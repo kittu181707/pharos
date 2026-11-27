@@ -149,7 +149,7 @@ export interface RecoveryOption {
   target_status?: string;
   meets_target?: boolean;
   conditions: string[];
-  incremental_cost?: number | null;
+  incremental_cost?: { amount: number; currency: string; sources: string[] } | null;
   cost_note?: string;
   owner?: string | null;
   next_action?: string;
@@ -166,10 +166,10 @@ export interface RankedLine {
 export interface RequirementCheck {
   field: string;
   label: string;
-  requirement?: string | null;
-  submittal_value?: string | null;
+  requirement?: unknown;
+  submittal_value?: unknown;
   basis?: string;
-  verdict: "complies" | "deviates" | "missing" | "unreadable" | "conflicting";
+  verdict: "complies" | "deviates" | "missing" | "unreadable" | "conflicting" | "needs_review";
   requirement_evidence: Evidence[];
   submittal_evidence: Evidence[];
   notes: string[];

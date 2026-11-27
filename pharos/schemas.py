@@ -79,7 +79,7 @@ class FieldComparison(BaseModel):
     deviates_from_spec: Optional[bool] = None
 
 
-Verdict = Literal["complies", "deviates", "missing", "unreadable", "conflicting"]
+Verdict = Literal["complies", "deviates", "missing", "unreadable", "conflicting", "needs_review"]
 
 
 class RequirementCheck(BaseModel):
@@ -114,6 +114,8 @@ CandidateVerdict = Literal["supported", "needs_confirmation", "falls_short"]
 
 
 class Candidate(BaseModel):
+    confidence: float = Field(default=0.0, ge=0, le=1)
+    confidence_basis: str = "No evaluated requirements."
     manufacturer: Optional[str] = None
     model: Optional[str] = None
     verdict: CandidateVerdict
@@ -128,6 +130,8 @@ class Candidate(BaseModel):
 
 
 class AlternativesResult(BaseModel):
+    confidence: float = Field(default=0.0, ge=0, le=1)
+    confidence_basis: str = "No supported candidate."
     case_id: Optional[str] = None
     equipment_type: str
     requirements_used: list[str]
@@ -243,6 +247,7 @@ class DecisionResult(BaseModel):
     case_id: str
     version: int
     inputs_hash: str
+    requirement_checks: list[RequirementCheck] = Field(default_factory=list)
     target_weeks: Optional[float] = None
     answer: Answer
     headline: str

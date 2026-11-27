@@ -57,6 +57,8 @@ class DeliveryRiskResult(BaseModel):
     post_handoff_weeks: WeekFact
     required_handoff_week: WeekFact | None
     recovery_target_weeks: WeekFact | None
+    confidence: float = Field(ge=0, le=1, description="Fraction of required readiness facts that are dated and have no open conditions.")
+    confidence_basis: str
 
 
 def _joint_handoff(dates: dict[str, ReadyDate]) -> int | None:
@@ -159,7 +161,11 @@ def assess_delivery_risk(
                 target_status = "conditional_on_open_items"
             else:
                 target_status = "met_on_stated_dates"
+    assessed_dates = list(original.values()) + [line.proposed for line in po_lines if line.proposed is not None]
+    settled = sum(date.week is not None and not date.open_conditions for date in assessed_dates)
     return DeliveryRiskResult(
+        confidence=round(settled / len(assessed_dates), 3),
+        confidence_basis=f"{settled}/{len(assessed_dates)} supplied readiness records are dated with no open conditions; not a forecast probability.",
         baseline=baseline, proposed=proposed, potential_recovery_weeks=recovery,
         recovery_target_status=target_status, latest_handoff_week_for_recovery=latest_for_target,
         action_deadline_week=deadline, post_handoff_weeks=post_handoff_weeks,

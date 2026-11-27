@@ -32,7 +32,7 @@ Text-based PDFs and `.txt` are supported. A page with no text layer is marked un
 
 ## `schedule.json`
 
-All times are project weeks (week 0 = order release unless `order_release_week` says otherwise).
+All times are project weeks on a shared calendar. Supply `order_release_week` explicitly (including `0` when supported). An omitted release week is unknown. For delivery lead times the schedule can supply a separate `transit_weeks` offset; do not use a factory-only lead time as an on-site quote without its transit duration.
 
 ```json
 {
@@ -51,7 +51,7 @@ All times are project weeks (week 0 = order release unless `order_release_week` 
 }
 ```
 
-* The alternate's arrival is `order_release_week + lead time`, plus `submittal_approval_weeks` when its lead time counts from approved drawings. If the quote does not say which, both cases are computed and the answer states the range.
+* Add the quoted duration to its sourced start event, plus any separately documented transit. Without a dated start the result is `needs_data`, with no dated milestone or purchase recommendation. If the quote does not say which event starts the clock and both dates are available, describe both as conditional scenarios.
 * `alternate_routes[].ready_week` is only used when a physical blocker (for example an elevator limit) is found; without a dated alternative the recovery is reported as potential, not promised.
 * A `cost` is reported only when it has a `source`.
 

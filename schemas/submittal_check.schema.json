@@ -144,7 +144,8 @@
             "deviates",
             "missing",
             "unreadable",
-            "conflicting"
+            "conflicting",
+            "needs_review"
           ],
           "title": "Verdict",
           "type": "string"

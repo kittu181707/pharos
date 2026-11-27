@@ -1159,7 +1159,11 @@ def _resolve_dims(doc: ParsedDocument, cands: list[Cand]) -> FieldValue:
         return _absent("dimensions_mm", doc)
     first = cands[0]
     for c in cands[1:]:
-        if any(not U.same_number(a, b, rel=5e-3) for a, b in zip(_dim_values(first), _dim_values(c))):
+        first_values, next_values = _dim_values(first), _dim_values(c)
+        if "unordered" not in first.value and "unordered" not in c.value:
+            first_values = [first.value[k] for k in ("length", "width", "height")]
+            next_values = [c.value[k] for k in ("length", "width", "height")]
+        if any(not U.same_number(a, b, rel=5e-3) for a, b in zip(first_values, next_values)):
             return FieldValue(
                 field="dimensions_mm",
                 status="conflicting",
@@ -1175,6 +1179,7 @@ def _resolve_dims(doc: ParsedDocument, cands: list[Cand]) -> FieldValue:
         value=first.value,
         unit="mm",
         detail={"ordered": ordered, "sorted_mm": _dim_values(first)},
+        qualifier=_qualifier(first.quote),
         evidence=_evidence_for(doc, cands),
         confidence=_confidence(cands, doc, corroborated=len(cands) > 1),
         notes=[] if ordered else ["dimension order (length / width / height) is not labelled"],

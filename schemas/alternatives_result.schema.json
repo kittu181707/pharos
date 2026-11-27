@@ -2,6 +2,18 @@
   "$defs": {
     "Candidate": {
       "properties": {
+        "confidence": {
+          "default": 0.0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "confidence_basis": {
+          "default": "No evaluated requirements.",
+          "title": "Confidence Basis",
+          "type": "string"
+        },
         "manufacturer": {
           "anyOf": [
             {
@@ -190,7 +202,8 @@
             "deviates",
             "missing",
             "unreadable",
-            "conflicting"
+            "conflicting",
+            "needs_review"
           ],
           "title": "Verdict",
           "type": "string"
@@ -246,6 +259,18 @@
     }
   },
   "properties": {
+    "confidence": {
+      "default": 0.0,
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "confidence_basis": {
+      "default": "No supported candidate.",
+      "title": "Confidence Basis",
+      "type": "string"
+    },
     "case_id": {
       "anyOf": [
         {

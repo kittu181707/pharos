@@ -550,6 +550,102 @@
       ],
       "title": "Requirement",
       "type": "object"
+    },
+    "RequirementCheck": {
+      "description": "One buyer requirement against what the supplier's submittal establishes, with both sides cited.",
+      "properties": {
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "requirement": {
+          "default": null,
+          "title": "Requirement"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        },
+        "basis": {
+          "title": "Basis",
+          "type": "string"
+        },
+        "submittal_value": {
+          "default": null,
+          "title": "Submittal Value"
+        },
+        "verdict": {
+          "enum": [
+            "complies",
+            "deviates",
+            "missing",
+            "unreadable",
+            "conflicting",
+            "needs_review"
+          ],
+          "title": "Verdict",
+          "type": "string"
+        },
+        "requirement_evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Requirement Evidence",
+          "type": "array"
+        },
+        "submittal_evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Submittal Evidence",
+          "type": "array"
+        },
+        "searched": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Searched"
+        },
+        "confidence": {
+          "default": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Notes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "field",
+        "label",
+        "basis",
+        "verdict"
+      ],
+      "title": "RequirementCheck",
+      "type": "object"
     }
   },
   "properties": {
@@ -564,6 +660,13 @@
     "inputs_hash": {
       "title": "Inputs Hash",
       "type": "string"
+    },
+    "requirement_checks": {
+      "items": {
+        "$ref": "#/$defs/RequirementCheck"
+      },
+      "title": "Requirement Checks",
+      "type": "array"
     },
     "target_weeks": {
       "anyOf": [

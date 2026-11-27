@@ -227,7 +227,7 @@ function Overview({ d, onTarget }: { d: Decision; onTarget: (n: number) => void 
                 <td>{o.ready_week ?? "—"}</td>
                 <td>{o.recovery_weeks_best ?? "—"} / {o.recovery_weeks_conservative ?? "—"}</td>
                 <td>{(o.target_status ?? "").replace(/_/g, " ")}</td>
-                <td>{o.incremental_cost != null ? o.incremental_cost.toLocaleString() : <span className="muted">not documented</span>}</td>
+                <td>{o.incremental_cost != null ? `${o.incremental_cost.amount.toLocaleString()} ${o.incremental_cost.currency}` : (o.cost_note || "Total unknown")}</td>
               </tr>))}</tbody>
           </table></div>
         </div>
@@ -335,14 +335,19 @@ function SubmittalTab({ caseId }: { caseId: string }) {
         <tbody>{r.requirements.map((q) => (
           <tr key={q.field}>
             <td>{q.label}</td>
-            <td>{q.requirement ?? "—"} <small className="muted">({q.basis})</small><div>{ev(q.requirement_evidence)}</div></td>
-            <td>{q.submittal_value ?? "—"}<div>{ev(q.submittal_evidence)}</div>
+            <td>{formatRequirement(q.requirement)} <small className="muted">({q.basis})</small><div>{ev(q.requirement_evidence)}</div></td>
+            <td>{formatRequirement(q.submittal_value)}<div>{ev(q.submittal_evidence)}</div>
               {q.searched && <div className="muted">searched pages {q.searched.readable_pages.join(", ") || "none"} for {q.searched.looking_for}{q.searched.unreadable_pages.length ? `; unreadable: ${q.searched.unreadable_pages.join(", ")}` : ""}</div>}</td>
             <td><strong>{q.verdict}</strong></td>
           </tr>))}</tbody>
       </table></div>
     </section>
   );
+}
+
+function formatRequirement(value: unknown): string {
+  if (value == null) return "—";
+  return typeof value === "object" ? JSON.stringify(value) : String(value);
 }
 
 function Queue({ d }: { d: Decision }) {

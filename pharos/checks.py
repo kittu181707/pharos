@@ -110,6 +110,8 @@ class ArrivalResult(BaseModel):
     onsite_week_range: tuple[int, int] | None
     reason: str
     sources: dict[str, str]
+    confidence: float = Field(ge=0, le=1, description="Completeness of the dated quote calculation, not probability of delivery.")
+    confidence_basis: str
     start: Literal["approval", "order"] = "approval"
     weeks_after_start: tuple[int, int] | None = None
     reference: ReferenceRange | None = None
@@ -165,6 +167,7 @@ def estimate_arrival(
         what = "approval" if start == "approval" else "order"
         return ArrivalResult(
             status=status_needed, weeks_after_approval=after_approval, onsite_week_range=None,
+            confidence=0.0, confidence_basis="No sourced start week; only elapsed durations can be calculated.",
             reason=f"Request the {what} week to place this interval on the project schedule.", sources=sources, **common,
         )
     sources[anchor_name] = anchor.source
@@ -173,6 +176,7 @@ def estimate_arrival(
     ref_window = (base + reference.weeks_after_start[0], base + reference.weeks_after_start[1]) if reference else None
     return ArrivalResult(
         status="conditional_on_quoted_terms", weeks_after_approval=after_approval, onsite_week_range=window,
+        confidence=1.0, confidence_basis="All inputs for the conditional calendar calculation were supplied with references; delivery reliability is unmeasured.",
         reason=f"{'Approval' if start == 'approval' else 'Order'} week plus quoted production duration plus transit; no other delays included.",
         sources=sources, reference_onsite_week_range=ref_window, **common,
     )

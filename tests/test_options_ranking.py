@@ -46,13 +46,21 @@ def test_a_priced_expedite_alone_does_not_help_when_the_transformer_controls():
 
 
 def test_substitute_plus_expedite_reaches_the_target_and_is_recommended_with_its_documented_cost():
-    res = go(schedule=sched(options=[EXPEDITE]))
+    res = go(schedule=sched(options=[EXPEDITE], substitution_cost={"amount": 15000, "currency": "USD", "source": "Alternate p3"}))
     c = opt(res, "substitute+expedite")
     assert c["recovery_weeks_best"] == 6 and c["meets_target"] is True       # handoff 82 -> max(30, 76) = 76
     assert "Factory slot confirmed" in c["conditions"]
-    assert c["incremental_cost"]["amount"] == 42000.0
-    assert res.recommendation.startswith("Recommended: Take the alternate")
-    assert "42,000 USD" in res.recommendation and "Quote Q-9 p2" in res.recommendation
+    assert c["incremental_cost"]["amount"] == 57000.0
+    assert set(c["incremental_cost"]["sources"]) == {"Alternate p3", "Quote Q-9 p2"}
+    assert res.recommendation.startswith("Confirm outstanding conditions")
+    assert "57,000.00 USD" in res.recommendation and "Quote Q-9 p2" in res.recommendation
+
+
+def test_known_expedite_premium_does_not_price_the_unknown_substitution():
+    res = go(schedule=sched(options=[EXPEDITE]))
+    combined = opt(res, "substitute+expedite")
+    assert combined["incremental_cost"] is None
+    assert "42,000.00 USD" in combined["cost_note"] and "Total unknown" in res.recommendation
 
 
 def test_cost_is_only_what_a_quote_supports():

@@ -410,6 +410,8 @@ def _heat(ctx: CaseContext, missing: list[str]) -> Optional[Finding]:
 
 # ----------------------------------------------------------------------- electrical / specification
 def _reactance(ctx: CaseContext) -> Optional[Finding]:
+    if ctx.equipment_type == "switchgear":
+        return None
     gen = ctx.equipment_type == "generator"
     name = "xd_subtransient_pct" if gen else "impedance_pct"
     what = "Subtransient reactance Xd''" if gen else "Impedance (%Z)"

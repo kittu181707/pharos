@@ -124,7 +124,9 @@ def find_alternatives(ctx: CaseContext, max_candidates: int = 10) -> Alternative
             man = f.get("manufacturer")
             lt = f.get("lead_time_weeks")
             shortfalls = [f"{r.label}: {r.submittal_value} against {r.basis}" for r in reqs if r.verdict == "deviates"]
-            open_pts = [f"{r.label}: {r.verdict}" for r in reqs if r.verdict in {"missing", "unreadable", "conflicting"}]
+            open_pts = [f"{r.label}: {r.verdict}" for r in reqs if r.verdict not in {"complies", "deviates"}]
+            if not reqs:
+                open_pts.append("No supported buyer requirements could be evaluated. Request the requirements before proposing an equivalent.")
             notes: list[str] = []
             if not model:
                 notes.append("the datasheet does not state a model designation; it cannot be ordered from this document alone")
@@ -132,6 +134,8 @@ def find_alternatives(ctx: CaseContext, max_candidates: int = 10) -> Alternative
                 notes.append("the document mentions options: confirm the exact configuration offered")
             verdict = "falls_short" if shortfalls else "needs_confirmation" if (open_pts or not model) else "supported"
             cands.append(Candidate(
+                confidence=min((r.confidence for r in reqs), default=0.0) if model else 0.0,
+                confidence_basis="Lowest requirement evidence score; zero without an identified model and evaluated requirements.",
                 manufacturer=str(man.value) if man and man.status == "documented" else None, model=model or None, verdict=verdict,
                 library_document=doc.name, library_ref=ref, requirements=reqs, matched=sum(1 for r in reqs if r.verdict == "complies"),
                 shortfalls=shortfalls, open_points=open_pts, lead_time_weeks=float(lt.value) if lt and lt.status == "documented" else None, notes=notes,
@@ -139,12 +143,13 @@ def find_alternatives(ctx: CaseContext, max_candidates: int = 10) -> Alternative
     order = {"supported": 0, "needs_confirmation": 1, "falls_short": 2}
     cands.sort(key=lambda c: (order[c.verdict], -c.matched, len(c.shortfalls), c.manufacturer or "", c.model or ""))
     shown = cands[:max_candidates]
-    ok = [c for c in cands if c.verdict != "falls_short"]
     mans = sorted({c.manufacturer for c in cands if c.manufacturer})
     n_s, n_c, n_f = (sum(1 for c in cands if c.verdict == v) for v in order)
     return AlternativesResult(
         case_id=ctx.case_id, equipment_type=ctx.equipment_type, requirements_used=used, library_documents=[d.name for d in lib],
-        manufacturers_considered=mans, candidates=shown, none_supported=not ok,
+        confidence=max((c.confidence for c in cands if c.verdict == "supported"), default=0.0),
+        confidence_basis="Best supported candidate's weakest requirement evidence; applies only to this library and the evaluated fields.",
+        manufacturers_considered=mans, candidates=shown, none_supported=n_s == 0,
         summary=(f"{len(cands)} model(s) found in {len(lib)} library document(s): {n_s} supported, {n_c} need confirmation, {n_f} fall short."
                  if lib else "No library was supplied, so no candidate can be proposed."),
     )

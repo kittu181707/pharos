@@ -179,12 +179,24 @@ def test_start_condition_not_stated_gives_a_range():
     assert m.max_recoverable_weeks == 56 and m.conservative_recoverable_weeks == 52
     assert any("start condition is not stated" in c for c in res.conditions)
     assert any("order placement or from approved drawings" in q for q in res.vendor_questions)
+    assert res.arrival["status"] == "needs_start_event" and res.arrival["start"] is None
+    assert res.arrival["onsite_week_range"] == [26, 30]
 
 
 def test_lead_time_from_approval_adds_approval_duration():
     alt = BASE_ALT.replace("30 weeks ARO", "36 weeks after approved drawings")
     res, _ = run(alt=alt, original=ORIG_SAME, spec=SPEC.replace("5.75", "5.00"), schedule=switchgear(10), target=4)
     assert res.milestone.weeks_earlier_alternate_ships == 82 - 40
+
+
+def test_undated_approval_keeps_relative_interval_and_requests_the_date():
+    s = switchgear(60)
+    del s["submittal_approval_weeks"]
+    alt = BASE_ALT.replace("30 weeks ARO", "30 weeks after approved drawings")
+    res, _ = run(alt=alt, original=ORIG_SAME, spec=SPEC, schedule=s, target=4)
+    assert res.answer == "needs_data" and res.milestone is None
+    assert res.arrival["start"] == "approval" and res.arrival["onsite_week_range"] is None
+    assert list(res.arrival["weeks_after_approval"]) == [30, 30]
 
 
 def test_lead_time_range_uses_both_ends():

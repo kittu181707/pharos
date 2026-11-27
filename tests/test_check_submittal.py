@@ -119,6 +119,26 @@ def test_both_documents_are_required():
         core.check_submittal(CaseInput(documents=[DocumentInput(role="spec", text=SPEC_TX, name="s.txt")]), Store(":memory:"))
 
 
+def test_dimensions_are_compared_by_labelled_axis():
+    spec = "Overall dimensions (L x W x H): 1,000 x 1,500 x 1,000 mm"
+    assert by(check(spec, spec))["dimensions_mm"].verdict == "complies"
+    swapped = spec.replace("1,000 x 1,500", "1,500 x 1,000")
+    assert by(check(spec, swapped))["dimensions_mm"].verdict == "deviates"
+    unordered = swapped.replace(" (L x W x H)", "")
+    assert by(check(spec, unordered))["dimensions_mm"].verdict == "needs_review"
+
+
+def test_recovery_brief_cannot_recommend_a_noncompliant_switchgear():
+    from helpers import run
+    schedule = {"order_release_week": 0, "substituted_item": "SG", "items": [{"id": "SG", "arrival_week": 82}]}
+    res, _ = run(alt=SUB_SG + "\nLead time: 30 weeks ARO", spec=SPEC_SG, schedule=schedule, target=4)
+    assert res.answer != "yes" and res.recommendation.startswith("Hold the substitution")
+    rating = next(r for r in res.requirement_checks if r.field == "short_circuit_ka")
+    assert rating.verdict == "deviates" and rating.requirement_evidence and rating.submittal_evidence
+    assert res.options[0]["eligible_for_recommendation"] is False
+    assert "electrical:impedance" not in {f.key for f in res.findings}
+
+
 def test_a_maximum_is_a_ceiling_not_an_exact_value():
     spec = "Total losses: 15.0 kW maximum\nRated power (ONAN): not less than 2,500 kVA\n"
     lower = by(check(spec, SUB_TX.replace("16.2 kW", "14.0 kW")))["heat_loss_kw"]

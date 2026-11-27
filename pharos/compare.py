@@ -71,6 +71,8 @@ def _same(a: FieldValue, b: FieldValue) -> Optional[bool]:
     if a.status != "documented" or b.status != "documented":
         return None
     if a.field == "dimensions_mm":
+        if "unordered" not in a.value and "unordered" not in b.value:
+            return all(U.same_number(a.value[k], b.value[k], rel=5e-3) for k in ("length", "width", "height"))
         va = sorted(a.value["unordered"] if "unordered" in a.value else a.value.values())
         vb = sorted(b.value["unordered"] if "unordered" in b.value else b.value.values())
         return all(U.same_number(x, y, rel=5e-3) for x, y in zip(va, vb))
@@ -86,7 +88,18 @@ def spec_deviation(spec: FieldValue, alt: FieldValue) -> Optional[bool]:
     if spec.field in IDENTITY_FIELDS or spec.field == "lead_time_start":
         return None
     if spec.field == "dimensions_mm":
-        return None  # a spec rarely fixes overall dimensions; room limits are screened separately
+        axes = ("length", "width", "height")
+        if not all(axis in spec.value and axis in alt.value for axis in axes):
+            return None  # Sorting dimensions would silently allow the wrong orientation.
+        for axis in axes:
+            required, offered = spec.value[axis], alt.value[axis]
+            if not U.same_number(required, offered, rel=1e-3):
+                if spec.qualifier == "max" and offered < required:
+                    continue
+                if spec.qualifier == "min" and offered > required:
+                    continue
+                return True
+        return False
     s, a = spec.value, alt.value
     if isinstance(s, (int, float)) and isinstance(a, (int, float)):
         if spec.qualifier == "min" or (spec.qualifier is None and spec.field in CAPABILITY_FIELDS):
@@ -242,8 +255,10 @@ def requirement_checks(fields: list[str], spec_f: dict, cand_f: dict, cand_doc) 
         base = dict(field=name, label=label, requirement=_display(sp), unit=sp.unit, basis=_basis(sp), requirement_evidence=sp.evidence)
         if al.status == "documented":
             dev = spec_deviation(sp, al)
-            reqs.append(RequirementCheck(**base, submittal_value=_display(al), verdict="deviates" if dev else "complies",
-                                         submittal_evidence=al.evidence, confidence=min(sp.confidence, al.confidence), notes=al.notes))
+            verdict = "needs_review" if dev is None else ("deviates" if dev else "complies")
+            reqs.append(RequirementCheck(**base, submittal_value=_display(al), verdict=verdict,
+                                         submittal_evidence=al.evidence, confidence=min(sp.confidence, al.confidence) if dev is not None else 0.0,
+                                         notes=al.notes if dev is not None else ["Cannot compare these values on a common basis; confirm the labelled axes."]))
         elif al.status == "conflicting":
             reqs.append(RequirementCheck(**base, verdict="conflicting", submittal_evidence=al.evidence, notes=al.notes or ["the document states conflicting values"]))
         elif al.status == "could_not_read":
@@ -261,10 +276,11 @@ def check_submittal(ctx: CaseContext) -> "SubmittalCheck":
     if not ctx.has("spec"):
         raise ValueError("check_submittal needs a 'spec' (buyer specification) document")
     reqs = requirement_checks(applicable_fields(ctx), ctx.fields.get("spec", {}), ctx.fields.get("alternate", {}), ctx.docs["alternate"])
-    counts = {v: sum(1 for r in reqs if r.verdict == v) for v in ("complies", "deviates", "missing", "unreadable", "conflicting")}
+    counts = {v: sum(1 for r in reqs if r.verdict == v) for v in ("complies", "deviates", "missing", "unreadable", "conflicting", "needs_review")}
     warnings = sorted({n for role in ("spec", "original", "alternate") for fv in ctx.fields.get(role, {}).values() for n in fv.notes if "table lists" in n})
     return SubmittalCheck(
         case_id=ctx.case_id, equipment_type=ctx.equipment_type, offered_model=ctx.facts.get("offered_model"),
         documents=[d.ref() for d in ctx.docs.values() if d.role != "library"], requirements=reqs, counts=counts, table_warnings=warnings,
-        summary=f"{len(reqs)} requirements: " + ", ".join(f"{n} {k}" for k, n in counts.items() if n) + ".",
+        summary=(f"{len(reqs)} requirements: " + ", ".join(f"{n} {k}" for k, n in counts.items() if n) + "."
+                 if reqs else "No supported requirements could be evaluated; request a readable specification or human review."),
     )

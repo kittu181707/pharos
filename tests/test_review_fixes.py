@@ -86,11 +86,12 @@ def test_a_required_item_without_an_arrival_week_is_not_silently_dropped():
     assert res.answer != "needs_data"
 
 
-def test_missing_order_release_is_stated_as_an_assumption():
+def test_missing_order_release_does_not_invent_an_absolute_arrival():
     s = sched()
     del s["order_release_week"]
     res, _ = run(original=ORIG, schedule=s, target=4)
-    assert any("order release week was not provided" in c for c in res.conditions)
+    assert res.answer == "needs_data" and res.milestone is None
+    assert res.arrival["onsite_week_range"] is None and "order release week" in res.missing_project_facts
 
 
 def test_an_alternate_route_only_resolves_the_blockers_it_covers():

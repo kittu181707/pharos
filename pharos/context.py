@@ -128,7 +128,8 @@ def build_context(
     eq_docs = [d for r, d in docs.items() if r in {"spec", "original", "alternate"}]
     eq_type = facts.get("equipment_type") if facts.get("equipment_type") in {"transformer", "generator", "switchgear"} else X.detect_equipment_type(eq_docs)
 
-    h = hashlib.sha256()
+    # Re-evaluate old, ungated recommendations when a stored case is reopened.
+    h = hashlib.sha256(b"pharos-recovery-v2\0")
     h.update(json.dumps({r: d.sha256 for r, d in sorted(docs.items())}, sort_keys=True).encode())
     h.update(json.dumps(facts, sort_keys=True).encode())
     h.update(json.dumps(eff_target).encode())

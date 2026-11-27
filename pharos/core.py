@@ -177,9 +177,9 @@ def decide_and_ask(inp: CaseInput, store: Optional[Store] = None) -> DecisionRes
             res = DecisionResult.model_validate(latest)
             res.history = st.history(ctx.case_id)
             return res
-    cmp_res = _compare(ctx)
+    compliance = _check_submittal(ctx) if ctx.has("spec") else None
     scr = _screen(ctx)
-    res = _decide(ctx, scr, cmp_res)
+    res = _decide(ctx, scr, compliance)
     res.version = st.next_version(ctx.case_id)
     prev = st.latest_decision(ctx.case_id)
     if prev is not None:

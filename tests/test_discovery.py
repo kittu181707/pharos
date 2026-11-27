@@ -46,3 +46,9 @@ def test_no_library_proposes_nothing():
     r = run(SPEC)
     assert r.candidates == [] and r.none_supported
     assert "No library" in r.summary
+
+
+def test_no_recognized_requirements_cannot_support_a_candidate():
+    r = run("The vendor must include bilingual manuals and witnessed commissioning.", ("lib.csv", CSV))
+    assert not r.requirements_used and r.none_supported
+    assert r.candidates and all(c.verdict == "needs_confirmation" and c.open_points for c in r.candidates)

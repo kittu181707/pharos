@@ -50,5 +50,13 @@ class ArrivalExtensions(unittest.TestCase):
         self.assertNotIn("percentile", r.reference.basis.replace("not a", ""))
 
 
+def test_confidence_measures_calendar_input_completeness():
+    args = (ProductionRange(minimum=8, maximum=10, source="quote p2"), WeekFact(value=1, source="transit row 4"))
+    missing = estimate_arrival(*args)
+    dated = estimate_arrival(*args, approval_week=WeekFact(value=0, source="approval row 1"))
+    assert missing.confidence == 0 and dated.confidence == 1
+    assert missing.confidence_basis and dated.confidence_basis
+
+
 if __name__ == "__main__":
     unittest.main()
