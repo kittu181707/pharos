@@ -1372,7 +1372,7 @@ def _row_fields(row: tuple, view: ParsedDocument) -> set[str]:
 def extract_document(doc: ParsedDocument, offered_model: Optional[str] = None) -> dict[str, FieldValue]:
     if doc.role == "logistics":
         return extract_constraints(doc)
-    if doc.role in {"spec", "original", "alternate"}:
+    if doc.role in {"spec", "original", "alternate", "library"}:
         from .tables import apply_model_view
 
         view = apply_model_view(doc, offered_model or _own_model(doc))

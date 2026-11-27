@@ -121,6 +121,10 @@ def parse_bytes(name: str, data: bytes, role: str, revision: Optional[str] = Non
         except Exception as exc:
             err = f"could not open PDF: {exc}"
             pages = [Page(number=1, text="", status="unreadable", reason=err)]
+    elif suffix == ".csv":
+        kind = "csv"
+        text = data.decode("utf-8-sig", errors="replace")
+        pages = [Page(number=1, text=text, status="ok" if text.strip() else "unreadable", reason=None if text.strip() else "empty file")]
     elif suffix == ".json" or role == "schedule":
         kind = "json"
         try:

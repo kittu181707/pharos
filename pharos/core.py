@@ -10,6 +10,7 @@ from .compare import check_submittal as _check_submittal
 from .compare import compare as _compare
 from .context import CaseContext, build_context
 from .decide import decide as _decide
+from .discovery import find_alternatives as _find_alternatives
 from .ingest import ParsedDocument, load_document
 from .schemas import (
     CaseInput,
@@ -76,6 +77,11 @@ def prepare_case(inp: CaseInput, store: Store) -> CaseContext:
             facts = {**manifest["project_facts"], **facts}
     if target is not None and target < 0:
         raise ValueError("recovery_target_weeks must not be negative")
+    if inp.library_dir:
+        lib = Path(inp.library_dir)
+        for f in sorted(lib.rglob("*")):
+            if f.is_file() and f.suffix.lower() in {".pdf", ".txt", ".csv"}:
+                docs_in.append(DocumentInput(role="library", path=str(f), name=str(f.relative_to(lib))))
     loaded = _docs_from_inputs(docs_in, base)
     revised = _docs_from_inputs(list(inp.revised_documents), base)
 
@@ -100,6 +106,11 @@ def prepare_case(inp: CaseInput, store: Store) -> CaseContext:
 def check_submittal(inp: CaseInput, store: Optional[Store] = None):
     st = get_store(store)
     return _check_submittal(prepare_case(inp, st))
+
+
+def find_alternatives(inp: CaseInput, store: Optional[Store] = None, max_candidates: int = 10):
+    st = get_store(store)
+    return _find_alternatives(prepare_case(inp, st), max_candidates)
 
 
 def compare_substitution(inp: CaseInput, store: Optional[Store] = None) -> CompareResult:

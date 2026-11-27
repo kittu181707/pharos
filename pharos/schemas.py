@@ -5,7 +5,7 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
-Role = Literal["spec", "original", "alternate", "logistics", "schedule"]
+Role = Literal["spec", "original", "alternate", "logistics", "schedule", "library"]
 FieldStatus = Literal["documented", "not_stated", "could_not_read", "conflicting"]
 Label = Literal["conclusive", "cleared", "needs_engineer", "not_stated", "could_not_read"]
 Answer = Literal["yes", "only_if", "no_not_alone", "no", "needs_data", "no_target"]
@@ -64,6 +64,7 @@ class CaseInput(BaseModel):
     revised_documents: list[DocumentInput] = Field(default_factory=list)
     project_facts: Optional[dict[str, Any]] = None
     recovery_target_weeks: Optional[float] = None
+    library_dir: Optional[str] = None  # folder of datasheets (PDF/txt) and CSV catalogues searched by find_alternatives
     offered_model: Optional[str] = None  # selects the offered model's column in multi-model tables
     equipment_type: Optional[Literal["transformer", "generator", "switchgear"]] = None
 
@@ -107,6 +108,36 @@ class SubmittalCheck(BaseModel):
     counts: dict[str, int]
     table_warnings: list[str] = Field(default_factory=list)
     summary: str
+
+
+CandidateVerdict = Literal["supported", "needs_confirmation", "falls_short"]
+
+
+class Candidate(BaseModel):
+    manufacturer: Optional[str] = None
+    model: Optional[str] = None
+    verdict: CandidateVerdict
+    library_document: str
+    library_ref: str  # page, table column or CSV row it came from
+    requirements: list[RequirementCheck]
+    matched: int = 0
+    shortfalls: list[str] = Field(default_factory=list)
+    open_points: list[str] = Field(default_factory=list)
+    lead_time_weeks: Optional[float] = None
+    notes: list[str] = Field(default_factory=list)
+
+
+class AlternativesResult(BaseModel):
+    case_id: Optional[str] = None
+    equipment_type: str
+    requirements_used: list[str]
+    library_documents: list[str]
+    manufacturers_considered: list[str]
+    candidates: list[Candidate]
+    none_supported: bool
+    summary: str
+    notice: str = ("A library listing is not stock, an offer or a certified equivalent. Candidates are proposals to verify: "
+                   "each needs a supplier submittal for the exact configuration, checked with check_submittal.")
 
 
 class Difference(BaseModel):

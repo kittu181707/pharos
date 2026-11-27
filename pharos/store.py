@@ -137,16 +137,20 @@ class Store:
             ).fetchall()
         return {r["role"]: ParsedDocument.model_validate_json(r["doc_json"]) for r in rows}
 
+    @staticmethod
+    def storage_role(doc: ParsedDocument) -> str:
+        return f"library:{doc.name}" if doc.role == "library" else doc.role
+
     def add_document(self, case_id: str, doc: ParsedDocument) -> bool:
         """Insert a new immutable revision unless it is identical to the active one. True if new."""
-        active = self.active_documents(case_id).get(doc.role)
+        active = self.active_documents(case_id).get(self.storage_role(doc))
         if active is not None and active.sha256 == doc.sha256 and active.revision == doc.revision:
             return False
         with self._conn() as c:
             c.execute(
                 "INSERT INTO documents(case_id, role, name, revision, sha256, created, doc_json, raw_b64) "
                 "VALUES (?,?,?,?,?,?,?,?)",
-                (case_id, doc.role, doc.name, doc.effective_revision, doc.sha256, _now(), doc.model_dump_json(), doc.raw_b64),
+                (case_id, self.storage_role(doc), doc.name, doc.effective_revision, doc.sha256, _now(), doc.model_dump_json(), doc.raw_b64),
             )
         return True
 

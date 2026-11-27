@@ -211,8 +211,7 @@ def _basis(spec: FieldValue) -> str:
     return f"{val}" + (f" within +/-{U.fmt(tol)} %" if tol is not None else " (exact)")
 
 
-def _searched(ctx: CaseContext, alt: FieldValue, label: str) -> dict:
-    doc = ctx.docs["alternate"]
+def _searched(doc, label: str) -> dict:
     return {
         "document": doc.name,
         "looking_for": label,
@@ -221,18 +220,18 @@ def _searched(ctx: CaseContext, alt: FieldValue, label: str) -> dict:
     }
 
 
-def check_submittal(ctx: CaseContext) -> "SubmittalCheck":
-    from .schemas import RequirementCheck, SubmittalCheck
+def requirement_checks(fields: list[str], spec_f: dict, cand_f: dict, cand_doc) -> list:
+    """Evaluate each buyer requirement against one candidate document. Shared by check_submittal and find_alternatives."""
+    from .schemas import RequirementCheck
 
-    if not ctx.has("alternate"):
-        raise ValueError("check_submittal needs an 'alternate' (supplier submittal) document")
-    if not ctx.has("spec"):
-        raise ValueError("check_submittal needs a 'spec' (buyer specification) document")
-    reqs: list[RequirementCheck] = []
-    for name in applicable_fields(ctx):
+    def get(d: dict, name: str) -> FieldValue:
+        return d.get(name) or FieldValue(field=name, status="not_stated", unit=None, confidence=0.0)
+
+    reqs = []
+    for name in fields:
         if name in IDENTITY_FIELDS or name == "lead_time_start":
             continue
-        sp, al = ctx.f("spec", name), ctx.f("alternate", name)
+        sp, al = get(spec_f, name), get(cand_f, name)
         label = FIELD_LABELS.get(name, name)
         if sp.status == "conflicting":
             reqs.append(RequirementCheck(field=name, label=label, basis="the specification states conflicting values", verdict="conflicting",
@@ -246,15 +245,26 @@ def check_submittal(ctx: CaseContext) -> "SubmittalCheck":
             reqs.append(RequirementCheck(**base, submittal_value=_display(al), verdict="deviates" if dev else "complies",
                                          submittal_evidence=al.evidence, confidence=min(sp.confidence, al.confidence), notes=al.notes))
         elif al.status == "conflicting":
-            reqs.append(RequirementCheck(**base, verdict="conflicting", submittal_evidence=al.evidence, notes=al.notes or ["the submittal states conflicting values"]))
+            reqs.append(RequirementCheck(**base, verdict="conflicting", submittal_evidence=al.evidence, notes=al.notes or ["the document states conflicting values"]))
         elif al.status == "could_not_read":
-            reqs.append(RequirementCheck(**base, verdict="unreadable", submittal_evidence=al.evidence, searched=_searched(ctx, al, label), notes=al.notes))
+            reqs.append(RequirementCheck(**base, verdict="unreadable", submittal_evidence=al.evidence, searched=_searched(cand_doc, label), notes=al.notes))
         else:
-            reqs.append(RequirementCheck(**base, verdict="missing", searched=_searched(ctx, al, label), notes=al.notes))
+            reqs.append(RequirementCheck(**base, verdict="missing", searched=_searched(cand_doc, label), notes=al.notes))
+    return reqs
+
+
+def check_submittal(ctx: CaseContext) -> "SubmittalCheck":
+    from .schemas import SubmittalCheck
+
+    if not ctx.has("alternate"):
+        raise ValueError("check_submittal needs an 'alternate' (supplier submittal) document")
+    if not ctx.has("spec"):
+        raise ValueError("check_submittal needs a 'spec' (buyer specification) document")
+    reqs = requirement_checks(applicable_fields(ctx), ctx.fields.get("spec", {}), ctx.fields.get("alternate", {}), ctx.docs["alternate"])
     counts = {v: sum(1 for r in reqs if r.verdict == v) for v in ("complies", "deviates", "missing", "unreadable", "conflicting")}
     warnings = sorted({n for role in ("spec", "original", "alternate") for fv in ctx.fields.get(role, {}).values() for n in fv.notes if "table lists" in n})
     return SubmittalCheck(
         case_id=ctx.case_id, equipment_type=ctx.equipment_type, offered_model=ctx.facts.get("offered_model"),
-        documents=[d.ref() for d in ctx.docs.values()], requirements=reqs, counts=counts, table_warnings=warnings,
+        documents=[d.ref() for d in ctx.docs.values() if d.role != "library"], requirements=reqs, counts=counts, table_warnings=warnings,
         summary=f"{len(reqs)} requirements: " + ", ".join(f"{n} {k}" for k, n in counts.items() if n) + ".",
     )
