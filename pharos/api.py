@@ -59,7 +59,7 @@ def _err(exc: Exception) -> HTTPException:
 
 @app.get("/api/health")
 def health() -> dict[str, Any]:
-    return {"status": "ok", "tools": ["compare_substitution", "screen_consequences", "decide_and_ask"]}
+    return {"status": "ok", "tools": ["check_submittal", "find_alternatives", "screen_consequences", "assess_delivery_risk", "estimate_arrival", "recovery_brief"]}
 
 
 @app.get("/api/samples")

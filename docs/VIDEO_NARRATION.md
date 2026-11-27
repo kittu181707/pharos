@@ -1,6 +1,6 @@
 # Narration script for the demo video
 
-`docs/media/pharos-demo.mp4` (3 min 8 s) is captioned, not voiced. These are the same lines with approximate start times if you want to record a voice-over. They are generated from `scripts/record_demo.js`, which also re-records the video.
+`docs/media/pharos-demo.mp4` (3 min 26 s) is captioned, not voiced. These are the same lines with approximate start times if you want to record a voice-over. They are generated from `scripts/record_demo.js`, which also re-records the video.
 
 | Time | Line |
 | --- | --- |
@@ -25,3 +25,6 @@
 | 2:17 | The answer becomes Yes. |
 | 2:22 | [MCP card] The same tools over MCP, the way Amber calls them (real output of examples/mcp_client_demo.py). |
 | 2:39 | [Closing card] A pre-screen with cited evidence. It never approves engineering. No electrical clearance, no arc-flash numbers, no invented costs. Evaluated on synthetic documents we wrote ourselves; first-run results are in the repo, including what broke. Default path needs no model: $0 and about 0.05 s per call. |
+
+
+Note: two captions were added after this table was timed (options and PO-line ranking under the answer; the check_submittal tab), so later times shift by about 17 s. The closing card states the blind-evaluation result: first run 5 of 27, 21 of 27 after fixes tuned on the same set.
