@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "./api";
-import type { CompareResult, Decision, Evidence, FieldValue, Finding, Label, PageText, Sample } from "./types";
+import type { SubmittalCheck, CompareResult, Decision, Evidence, FieldValue, Finding, Label, PageText, Sample } from "./types";
 
 const LABELS: Record<Label, { text: string; icon: string; hint: string }> = {
   conclusive: { text: "Conclusive", icon: "●", hint: "A documented value breaks a documented project constraint" },
@@ -213,6 +213,35 @@ function Overview({ d, onTarget }: { d: Decision; onTarget: (n: number) => void 
           </ul>
         </div>
       )}
+      {d.options && d.options.length > 0 && (
+        <div className="card">
+          <h3>Recovery options at the same milestone</h3>
+          {d.recommendation && <p><strong>{d.recommendation}</strong></p>}
+          <div className="tablewrap"><table>
+            <thead><tr><th>Option</th><th>Ready week</th><th>Weeks recovered (best / conservative)</th><th>Target</th><th>Cost</th></tr></thead>
+            <tbody>{d.options.map((o) => (
+              <tr key={o.id}>
+                <td>{o.description}{o.owner ? <span className="muted"> · {o.owner}</span> : null}
+                  {o.conditions.length > 0 && <ul>{o.conditions.map((c, i) => <li key={i}>{c}</li>)}</ul>}
+                  {o.next_action && <p className="muted">{o.next_action}</p>}</td>
+                <td>{o.ready_week ?? "—"}</td>
+                <td>{o.recovery_weeks_best ?? "—"} / {o.recovery_weeks_conservative ?? "—"}</td>
+                <td>{(o.target_status ?? "").replace(/_/g, " ")}</td>
+                <td>{o.incremental_cost != null ? o.incremental_cost.toLocaleString() : <span className="muted">not documented</span>}</td>
+              </tr>))}</tbody>
+          </table></div>
+        </div>
+      )}
+      {d.ranking && d.ranking.length > 0 && (
+        <div className="card">
+          <h3>PO lines by effect on the milestone</h3>
+          <div className="tablewrap"><table>
+            <thead><tr><th>Line</th><th>Ready week</th><th>Float</th><th>Margin to deadline</th><th>Action</th></tr></thead>
+            <tbody>{d.ranking.map((r) => (
+              <tr key={r.line_id}><td>{r.name}{r.owner ? <span className="muted"> · {r.owner}</span> : null}</td><td>{r.ready_week ?? "—"}</td><td>{r.float_to_handoff_weeks ?? "—"}</td><td>{r.margin_to_deadline_weeks ?? "—"}</td><td>{r.action.replace(/_/g, " ")}</td></tr>))}</tbody>
+          </table></div>
+        </div>
+      )}
       <div className="card">
         <h3>Conditions behind this answer</h3>
         {d.conditions.length ? <ul>{d.conditions.map((c, i) => <li key={i}>{c}</li>)}</ul> : <p className="muted">None stated.</p>}
@@ -286,6 +315,32 @@ function CompareTable({ caseId }: { caseId: string }) {
       </div>
       <h3>Not supplied or unreadable</h3>
       {c.supplier_gaps.length === 0 ? <p className="muted">Nothing missing.</p> : <ul>{c.supplier_gaps.map((g, i) => <li key={i}><strong>{g.label}</strong>: {g.reason}</li>)}</ul>}
+    </section>
+  );
+}
+
+function SubmittalTab({ caseId }: { caseId: string }) {
+  const [r, setR] = useState<SubmittalCheck | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { api.submittal(caseId).then(setR).catch((e) => setErr(e.message)); }, [caseId]);
+  if (err) return <p className="warn">{err}</p>;
+  if (!r) return <p className="muted">Checking the submittal…</p>;
+  const ev = (e: Evidence[]) => e.slice(0, 1).map((x, i) => <span key={i} className="muted">{x.document} p.{x.page}: “{x.quote}”</span>);
+  return (
+    <section>
+      <p>{r.summary}</p>
+      {r.table_warnings.map((w, i) => <p key={i} className="warn">{w}</p>)}
+      <div className="tablewrap"><table>
+        <thead><tr><th>Requirement</th><th>Spec says</th><th>Submittal says</th><th>Verdict</th></tr></thead>
+        <tbody>{r.requirements.map((q) => (
+          <tr key={q.field}>
+            <td>{q.label}</td>
+            <td>{q.requirement ?? "—"} <small className="muted">({q.basis})</small><div>{ev(q.requirement_evidence)}</div></td>
+            <td>{q.submittal_value ?? "—"}<div>{ev(q.submittal_evidence)}</div>
+              {q.searched && <div className="muted">searched pages {q.searched.readable_pages.join(", ") || "none"} for {q.searched.looking_for}{q.searched.unreadable_pages.length ? `; unreadable: ${q.searched.unreadable_pages.join(", ")}` : ""}</div>}</td>
+            <td><strong>{q.verdict}</strong></td>
+          </tr>))}</tbody>
+      </table></div>
     </section>
   );
 }
@@ -439,7 +494,7 @@ export default function App() {
   const [samples, setSamples] = useState<Sample[]>([]);
   const [d, setD] = useState<Decision | null>(null);
   const [sampleId, setSampleId] = useState<string | null>(null);
-  const [tab, setTab] = useState<"overview" | "findings" | "compare" | "queue" | "history">("overview");
+  const [tab, setTab] = useState<"overview" | "findings" | "submittal" | "compare" | "queue" | "history">("overview");
   const [err, setErr] = useState("");
   const [viewer, setViewer] = useState<Evidence | null>(null);
   useEffect(() => {
@@ -450,7 +505,7 @@ export default function App() {
     if (sid !== undefined) setSampleId(sid);
     setErr("");
   }, []);
-  const tabs: [typeof tab, string][] = [["overview", "Overview"], ["findings", "Findings"], ["compare", "Compare"], ["queue", "Clarification queue"], ["history", "History"]];
+  const tabs: [typeof tab, string][] = [["overview", "Overview"], ["findings", "Findings"], ["submittal", "Submittal check"], ["compare", "Compare"], ["queue", "Clarification queue"], ["history", "History"]];
   const counts = d ? { questions: d.vendor_questions.length + d.engineer_questions.length + d.readable_copy_requests.length } : null;
   return (
     <div className="app">
@@ -481,6 +536,7 @@ export default function App() {
                   {d.findings.map((f) => <FindingCard key={f.key} f={f} caseId={d.case_id} onOpen={setViewer} />)}
                 </section>
               )}
+              {tab === "submittal" && <SubmittalTab caseId={d.case_id} key={`${d.case_id}-${d.version}`} />}
               {tab === "compare" && <CompareTable caseId={d.case_id} key={`${d.case_id}-${d.version}`} />}
               {tab === "queue" && <Queue d={d} />}
               {tab === "history" && <History d={d} sampleId={sampleId} onDecision={(x) => onDecision(x)} onError={setErr} />}

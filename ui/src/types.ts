@@ -89,6 +89,9 @@ export interface Decision {
   confidence: number;
   documents: DocRef[];
   diff?: Diff | null;
+  options?: RecoveryOption[];
+  ranking?: RankedLine[];
+  recommendation?: string | null;
   history: { version: number; created: string; answer: string; max_recoverable?: number | null }[];
   notice: string;
 }
@@ -133,4 +136,48 @@ export interface PageText {
   status: string;
   reason?: string | null;
   text: string;
+}
+
+export interface RecoveryOption {
+  id: string;
+  type: string;
+  description: string;
+  line?: string;
+  ready_week?: number | null;
+  recovery_weeks_best?: number | null;
+  recovery_weeks_conservative?: number | null;
+  target_status?: string;
+  meets_target?: boolean;
+  conditions: string[];
+  incremental_cost?: number | null;
+  cost_note?: string;
+  owner?: string | null;
+  next_action?: string;
+}
+export interface RankedLine {
+  line_id: string;
+  name: string;
+  ready_week?: number | null;
+  float_to_handoff_weeks?: number | null;
+  margin_to_deadline_weeks?: number | null;
+  action: string;
+  owner?: string | null;
+}
+export interface RequirementCheck {
+  field: string;
+  label: string;
+  requirement?: string | null;
+  submittal_value?: string | null;
+  basis?: string;
+  verdict: "complies" | "deviates" | "missing" | "unreadable" | "conflicting";
+  requirement_evidence: Evidence[];
+  submittal_evidence: Evidence[];
+  notes: string[];
+  searched?: { document: string; looking_for: string; readable_pages: number[]; unreadable_pages: number[] } | null;
+}
+export interface SubmittalCheck {
+  summary: string;
+  counts: Record<string, number>;
+  requirements: RequirementCheck[];
+  table_warnings: string[];
 }

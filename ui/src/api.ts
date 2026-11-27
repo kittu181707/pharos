@@ -1,4 +1,4 @@
-import type { CompareResult, Decision, PageText, Sample } from "./types";
+import type { CompareResult, Decision, PageText, Sample, SubmittalCheck } from "./types";
 
 async function check(r: Response) {
   if (!r.ok) {
@@ -50,6 +50,8 @@ export const api = {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ case_id: caseId, recovery_target_weeks: target }),
     }).then(check),
+  submittal: (caseId: string): Promise<SubmittalCheck> =>
+    fetch("/api/tools/check-submittal", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ case_id: caseId }) }).then(check),
   compare: (caseId: string): Promise<CompareResult> => fetch(`/api/cases/${caseId}/compare`).then(check),
   page: (caseId: string, sha: string, page: number): Promise<PageText> =>
     fetch(`/api/cases/${caseId}/page?sha=${sha}&page=${page}`).then(check),
