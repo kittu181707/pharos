@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from typing import Any, Optional
 
+from .compare import check_submittal as _check_submittal
 from .compare import compare as _compare
 from .context import CaseContext, build_context
 from .decide import decide as _decide
@@ -58,6 +59,10 @@ def prepare_case(inp: CaseInput, store: Store) -> CaseContext:
     base: Optional[Path] = None
     docs_in = list(inp.documents)
     facts = dict(inp.project_facts or {})
+    if inp.offered_model:
+        facts["offered_model"] = inp.offered_model
+    if inp.equipment_type:
+        facts["equipment_type"] = inp.equipment_type
     target = inp.recovery_target_weeks
     title: Optional[str] = None
     if inp.package_dir:
@@ -90,6 +95,11 @@ def prepare_case(inp: CaseInput, store: Store) -> CaseContext:
     eff_target = target if target is not None else saved_target
     store.set_case_inputs(case_id, facts or None, target)
     return build_context(case_id, active, merged_facts, eff_target)
+
+
+def check_submittal(inp: CaseInput, store: Optional[Store] = None):
+    st = get_store(store)
+    return _check_submittal(prepare_case(inp, st))
 
 
 def compare_substitution(inp: CaseInput, store: Optional[Store] = None) -> CompareResult:

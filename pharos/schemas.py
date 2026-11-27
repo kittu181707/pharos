@@ -64,6 +64,8 @@ class CaseInput(BaseModel):
     revised_documents: list[DocumentInput] = Field(default_factory=list)
     project_facts: Optional[dict[str, Any]] = None
     recovery_target_weeks: Optional[float] = None
+    offered_model: Optional[str] = None  # selects the offered model's column in multi-model tables
+    equipment_type: Optional[Literal["transformer", "generator", "switchgear"]] = None
 
 
 class FieldComparison(BaseModel):
@@ -74,6 +76,37 @@ class FieldComparison(BaseModel):
     alternate: FieldValue
     changed_vs_original: Optional[bool] = None
     deviates_from_spec: Optional[bool] = None
+
+
+Verdict = Literal["complies", "deviates", "missing", "unreadable", "conflicting"]
+
+
+class RequirementCheck(BaseModel):
+    """One buyer requirement against what the supplier's submittal establishes, with both sides cited."""
+
+    field: str
+    label: str
+    requirement: Any = None
+    unit: Optional[str] = None
+    basis: str  # how the requirement was read, e.g. "at least 2,500 kVA"
+    submittal_value: Any = None
+    verdict: Verdict
+    requirement_evidence: list[Evidence] = Field(default_factory=list)
+    submittal_evidence: list[Evidence] = Field(default_factory=list)
+    searched: Optional[dict[str, Any]] = None  # for missing / unreadable: where we looked and what for
+    confidence: float = 0.0
+    notes: list[str] = Field(default_factory=list)
+
+
+class SubmittalCheck(BaseModel):
+    case_id: Optional[str] = None
+    equipment_type: str
+    offered_model: Optional[str] = None
+    documents: list[DocumentRef]
+    requirements: list[RequirementCheck]
+    counts: dict[str, int]
+    table_warnings: list[str] = Field(default_factory=list)
+    summary: str
 
 
 class Difference(BaseModel):

@@ -26,6 +26,7 @@ class Page(BaseModel):
     text: str
     status: str = "ok"  # ok | unreadable
     reason: Optional[str] = None
+    raw_text: Optional[str] = None  # original text when `text` was rewritten by a model-column view
 
 
 class ParsedDocument(BaseModel):
@@ -38,6 +39,9 @@ class ParsedDocument(BaseModel):
     data: Any = None  # parsed JSON for schedule documents
     text_revision: Optional[str] = None
     parse_error: Optional[str] = None
+    quote_map: dict[str, str] = Field(default_factory=dict, exclude=True)  # synthetic line -> original table row
+    table_notes: list[str] = Field(default_factory=list, exclude=True)
+    ambiguous_rows: list[dict[str, Any]] = Field(default_factory=list, exclude=True)
     raw_b64: Optional[str] = Field(default=None, exclude=True)
 
     def ref(self) -> DocumentRef:

@@ -106,7 +106,7 @@ def build_context(
     llm = llm_extract.client_from_env()
     notes: list[str] = []
     for role, doc in docs.items():
-        fields[role] = X.extract_document(doc)
+        fields[role] = X.extract_document(doc, facts.get("offered_model") if role == "alternate" else None)
         if llm is not None:
             notes += llm_extract.augment(doc, fields[role], llm)
     doc_constraints = fields.get("logistics", {})
@@ -126,7 +126,7 @@ def build_context(
         eff_target = float(facts["recovery_target_weeks"])
 
     eq_docs = [d for r, d in docs.items() if r in {"spec", "original", "alternate"}]
-    eq_type = X.detect_equipment_type(eq_docs)
+    eq_type = facts.get("equipment_type") if facts.get("equipment_type") in {"transformer", "generator", "switchgear"} else X.detect_equipment_type(eq_docs)
 
     h = hashlib.sha256()
     h.update(json.dumps({r: d.sha256 for r, d in sorted(docs.items())}, sort_keys=True).encode())

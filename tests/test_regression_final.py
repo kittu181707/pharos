@@ -32,7 +32,7 @@ def test_two_lines_with_different_impedance_are_conflicting_not_silently_picked(
 
 
 def test_unparsed_second_mention_lowers_confidence():
-    fv = fields("Percent impedance: 5.75 %\nImpedance on a 1,000 kVA base is stated in the test report")["impedance_pct"]
+    fv = fields("Percent impedance: 5.75 %\nImpedance at minimum tap is five point five pct (5.5 pct)")["impedance_pct"]
     assert fv.status == "documented"
     assert any("could not be parsed" in n for n in fv.notes) and fv.confidence <= 0.5
 

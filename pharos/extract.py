@@ -33,6 +33,13 @@ EQUIPMENT_FIELDS = [
     "heat_loss_kw",
     "lead_time_weeks",
     "lead_time_start",
+    "rated_voltage_kv",
+    "continuous_current_a",
+    "main_bus_a",
+    "short_circuit_ka",
+    "bil_kv",
+    "nema_type",
+    "frequency_hz",
 ]
 CONSTRAINT_FIELDS = [
     "elevator_capacity_kg",
@@ -58,6 +65,13 @@ FIELD_LABELS = {
     "heat_loss_kw": "Heat loss / rejection (kW)",
     "lead_time_weeks": "Quoted lead time (weeks)",
     "lead_time_start": "Lead-time start condition",
+    "rated_voltage_kv": "Rated voltage (kV)",
+    "continuous_current_a": "Rated continuous current (A)",
+    "main_bus_a": "Main bus rating (A)",
+    "short_circuit_ka": "Short-circuit / interrupting rating (kA)",
+    "bil_kv": "Basic impulse level, BIL (kV)",
+    "nema_type": "Enclosure type (NEMA)",
+    "frequency_hz": "Frequency (Hz)",
     "elevator_capacity_kg": "Freight elevator capacity (kg)",
     "slab_limit_kg_m2": "Floor loading limit (kg/m²)",
     "door_width_mm": "Door clear width (mm)",
@@ -77,6 +91,12 @@ FIELD_UNITS = {
     "total_weight_kg": "kg",
     "heat_loss_kw": "kW",
     "lead_time_weeks": "weeks",
+    "rated_voltage_kv": "kV",
+    "continuous_current_a": "A",
+    "main_bus_a": "A",
+    "short_circuit_ka": "kA",
+    "bil_kv": "kV",
+    "frequency_hz": "Hz",
     "elevator_capacity_kg": "kg",
     "slab_limit_kg_m2": "kg/m²",
     "door_width_mm": "mm",
@@ -118,7 +138,9 @@ def norm_ws(s: str) -> str:
 
 
 def verify_quote(page_text: str, quote: str) -> bool:
-    return norm_ws(quote).lower() in norm_ws(page_text).lower()
+    """A quote verifies if every part (parts of a table-row citation are joined by ' | ') is on the page."""
+    text = norm_ws(page_text).lower()
+    return all(norm_ws(part).lower() in text for part in quote.split(" | ") if part.strip())
 
 
 @dataclass
@@ -198,6 +220,7 @@ _RATIO_RE = re.compile(
 _PRI_LABEL = re.compile(r"\b(primary|hv|h\.v\.|high[- ]?voltage|input)\b", re.I)
 _SEC_LABEL = re.compile(r"\b(secondary|lv|l\.v\.|low[- ]?voltage|output)\b", re.I)
 _VOLT_EXCL = re.compile(r"\b(bil|insulation|withstand|impulse|test|tap|taps)\b", re.I)
+_VOLT_RANGE = re.compile(r"\bsystem\s+voltage|\bclass\b|\band\s+below\b|\bup\s+to\b|\bnot\s+exceeding\b|\bnot\s+more\s+than\b|\bgreater\s+than\b|\bless\s+than\b|\bmaximum\b|\bmax\.", re.I)
 
 
 _PAIR_LABEL = re.compile(r"\b(?:hv\s*/\s*lv|h\.?v\.?\s*/\s*l\.?v\.?|primary\s*/\s*secondary|high\s*/\s*low)\b", re.I)
@@ -235,8 +258,8 @@ def scan_voltages(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
     sec: list[Cand] = []
     for page, line in _lines(doc):
         s = clean_line(line)
-        if _VOLT_EXCL.search(s):
-            continue
+        if _VOLT_EXCL.search(s) or _VOLT_RANGE.search(s):
+            continue  # a range, ceiling or class describes the product line, not this unit
         if not re.search(r"\b(volt|voltage|ratio|primary|secondary|hv|lv|kv|v)\b", s.lower()):
             continue
         if _PAIR_LABEL.search(s):
@@ -270,7 +293,7 @@ def scan_voltages(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
 
 
 _IMP_LABEL = re.compile(r"(%\s*z\b|\bz\s*%|\bz\s*\(\s*%\s*\)|\bpercent(?:age)?\s+impedance|\bimpedance\b|\bimp\.)", re.I)
-_IMP_EXCL = re.compile(r"zero[- ]sequence|\bz0\b|\bx0\b|\br0\b|\bnegative[- ]sequence|impedance\s+toleran|toleran\w*\s+(?:on|of)\s+(?:the\s+)?impedance", re.I)
+_IMP_EXCL = re.compile(r"zero[- ]sequence|\bz0\b|\bx0\b|\br0\b|\bnegative[- ]sequence|impedance\s+toleran|toleran\w*\s+(?:on|of)\s+(?:the\s+)?impedance|of\s+nominal\s+value|impedance\s+values?\s+(?:greater|less)\s+than", re.I)
 _TIER1 = re.compile(rf"[^\d\n]{{0,40}}?({NUM})\s*(%|percent|per\s*cent|pu|p\.u\.)", re.I)
 _TIER0 = re.compile(rf"[^\d\n]{{0,12}}?\(\s*%\s*\)[\s:=.\-–—]*({NUM})\b", re.I)
 _TIER2 = re.compile(rf"[\s:=\-–—.]*({NUM})\b(?!\s*(?:kv|v\b|kva|ohm|Ω|mm|kg))(?!\s*[-–—]\s*\d)", re.I)
@@ -534,7 +557,7 @@ def _weight_match(s: str) -> Optional[tuple[float, str, int]]:
         n = U.parse_number(m.group(1))
         return (n, m.group(2), m.start()) if n is not None else None
     b = _BRACKET_W.search(s)
-    if b:
+    if b and len(re.findall(NUM, s[b.end():])) == 1:  # '(Lb) 225 1500 7500' is a rating list, not a weight
         t = _TRAILING_NUM.search(s)
         if t and t.start() > b.end() - 1:
             n = U.parse_number(t.group(1))
@@ -598,7 +621,7 @@ def _power_match(s: str) -> Optional[tuple[float, str]]:
         n = U.parse_number(m.group(1))
         return (n, m.group(2)) if n is not None else None
     b = _BRACKET_P.search(s)
-    if b:
+    if b and len(re.findall(NUM, s[b.end():])) == 1:
         t = _TRAILING_NUM.search(s)
         if t and t.start() > b.end() - 1:
             n = U.parse_number(t.group(1))
@@ -624,7 +647,7 @@ def scan_heat(doc: ParsedDocument) -> list[Cand]:
         elif _LOADLOSS.search(s) and not _HEAT_TOTAL.search(s):
             ll = ll or Cand(kw, page, line, "kW")
         elif _HEAT_TOTAL.search(s):
-            out.append(Cand(kw, page, line, "kW"))
+            out.append(Cand(kw, page, line, "kW", qualifier=_qualifier(line)))
     if not out and nl and ll:
         c = Cand(nl.value + ll.value, nl.page, nl.quote, "kW", detail={"sum_of": ["no-load loss", "load loss"]},
                  note="sum of no-load loss and load loss")
@@ -680,7 +703,7 @@ def scan_lead_time(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
             lo_w, hi_w = min(wlo, whi), max(wlo, whi)
             note = "months converted at 52/12 weeks per month" if approx else None
             quote = line if len(clauses) == 1 else clause.strip()
-            lts.append(Cand(hi_w, page, line, "weeks", explicit_unit=not approx, detail={"min": lo_w, "max": hi_w}, note=note))
+            lts.append(Cand(hi_w, page, line, "weeks", explicit_unit=not approx, detail={"min": lo_w, "max": hi_w}, note=note, qualifier=_qualifier(line)))
             window = clause
             ctx_line = line
             if len(clauses) == 1 and not (_START_ORDER.search(window) or _START_APPR.search(window)):
@@ -718,6 +741,94 @@ def scan_identity(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
         if m and re.search(r"\d", m.group(1)):
             models.append(Cand(norm_ws(m.group(1)), page, line))
     return mans, models
+
+
+_LISTISH = re.compile(rf"{NUM}\s*(?:kV|V|A|kA)?\s*(?:,|/|\band\b|\bor\b)\s*{NUM}", re.I)
+
+
+def scan_rated_voltage(doc: ParsedDocument) -> list[Cand]:
+    out: list[Cand] = []
+    for page, line in _lines(doc):
+        s = clean_line(line)
+        if not re.search(r"\b(?:rated|maximum|max\.?|nominal|system)\s+(?:maximum\s+)?(?:design\s+)?voltage|voltage\s+(?:class|rating)\b", s, re.I):
+            continue
+        if re.search(r"\b(primary|secondary|hv|lv|bil|impulse|withstand|test|up\s+to|not\s+exceeding)\b", s, re.I) or _LISTISH.search(s):
+            continue
+        m = re.search(rf"({NUM})\s*(kV|V)\b", s)
+        if m:
+            n = U.parse_number(m.group(1))
+            v = U.volts_from(n, m.group(2)) if n is not None else None
+            if v:
+                out.append(Cand(v / 1000.0, page, line, "kV", qualifier=_qualifier(line)))
+    return out
+
+
+def scan_currents(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
+    cont: list[Cand] = []
+    bus: list[Cand] = []
+    for page, line in _lines(doc):
+        s = clean_line(line)
+        if not re.search(r"\b(continuous\s+current|rated\s+current|ampacity|bus(?:\s+(?:rating|current|ampacity))?|main\s+breaker)\b", s, re.I):
+            continue
+        if _LISTISH.search(s) or re.search(r"\bup\s+to\b|\bnot\s+exceeding\b|\bavailable\b", s, re.I):
+            continue
+        m = re.search(rf"({NUM})\s*(?:A\b|amps?\b|amperes?\b)", s)
+        if not m:
+            continue
+        n = U.parse_number(m.group(1))
+        if n is None:
+            continue
+        c = Cand(n, page, line, "A", qualifier=_qualifier(line))
+        (bus if re.search(r"\bbus\b", s, re.I) else cont).append(c)
+    return cont, bus
+
+
+def scan_short_circuit(doc: ParsedDocument) -> list[Cand]:
+    out: list[Cand] = []
+    for page, line in _lines(doc):
+        s = clean_line(line)
+        if not re.search(r"\b(short[- ]circuit|interrupting|sccr|aic|fault\s+(?:current|rating)|short[- ]time\s+(?:withstand|current))\b", s, re.I):
+            continue
+        if re.search(r"\b(peak|crest|momentary|arc\s+flash|incident\s+energy)\b", s, re.I) or _LISTISH.search(s):
+            continue
+        m = re.search(rf"({NUM})\s*kA\b", s, re.I)
+        if m:
+            n = U.parse_number(m.group(1))
+            if n is not None:
+                out.append(Cand(n, page, line, "kA", qualifier=_qualifier(line)))
+    return out
+
+
+def scan_bil(doc: ParsedDocument) -> list[Cand]:
+    out: list[Cand] = []
+    for page, line in _lines(doc):
+        s = clean_line(line)
+        if not re.search(r"\bBIL\b|basic\s+impulse|impulse\s+withstand", s, re.I) or _LISTISH.search(s):
+            continue
+        m = re.search(rf"({NUM})\s*kV\b", s, re.I)
+        if m:
+            n = U.parse_number(m.group(1))
+            if n is not None:
+                out.append(Cand(n, page, line, "kV", qualifier=_qualifier(line)))
+    return out
+
+
+def scan_nema(doc: ParsedDocument) -> list[Cand]:
+    out: list[Cand] = []
+    for page, line in _lines(doc):
+        for m in re.finditer(r"\bNEMA\s*(?:type\s*)?(\d{1,2}[A-Za-z]{0,2})\b", line):
+            out.append(Cand(m.group(1).upper(), page, line, None))
+    return out
+
+
+def scan_frequency(doc: ParsedDocument) -> list[Cand]:
+    out: list[Cand] = []
+    for page, line in _lines(doc):
+        for m in re.finditer(rf"({NUM})\s*Hz\b", line, re.I):
+            n = U.parse_number(m.group(1))
+            if n in (50.0, 60.0):
+                out.append(Cand(n, page, line, "Hz"))
+    return out
 
 
 # --------------------------------------------------------------------------- constraint scanners
@@ -842,15 +953,16 @@ def scan_cooling(doc: ParsedDocument) -> list[Cand]:
 
 # --------------------------------------------------------------------------- resolution
 def _evidence(doc: ParsedDocument, page: int, quote: str) -> Evidence:
-    text = next((p.text for p in doc.pages if p.number == page), "")
+    raw = next((p.raw_text or p.text for p in doc.pages if p.number == page), "")
+    original = doc.quote_map.get(quote, quote)  # a table-column view cites the original table row
     return Evidence(
         document=doc.name,
         role=doc.role,
         revision=doc.effective_revision,
         sha256=doc.sha256,
         page=page,
-        quote=quote,
-        verified=verify_quote(text, quote),
+        quote=original,
+        verified=verify_quote(raw, original),
     )
 
 
@@ -884,12 +996,12 @@ def _confidence(cands: list[Cand], doc: ParsedDocument, corroborated: bool) -> f
 
 
 _MENTION = {
-    "impedance_pct": re.compile(r"(impedance|%\s*z\b|\bz\s*%)", re.I),
-    "dimensions_mm": re.compile(r"(dimension|overall\s+size|footprint|\bsize\b)", re.I),
+    "impedance_pct": re.compile(r"((impedance|%\s*z\b|\bz\s*%)[^\n]*(%|percent|per\s*cent|\bpct\b|\bpu\b)|(%|percent|per\s*cent|\bpct\b|\bpu\b)[^\n]*impedance)", re.I),
+    "dimensions_mm": re.compile(r"(dimension|overall\s+size|footprint)", re.I),
     "heaviest_transport_weight_kg": re.compile(r"((shipping|transport|heaviest|lift|section|piece|split).*(weight|mass)|(weight|mass).*(shipping|section|piece|lift|heaviest))", re.I),
     "total_weight_kg": re.compile(r"((total|gross|operating|filled|complete).*(weight|mass)|(weight|mass).*(total|filled|complete))", re.I),
     "heat_loss_kw": re.compile(r"(losses|loss\b|heat\s+(?:loss|rejection|dissipation))", re.I),
-    "lead_time_weeks": re.compile(r"(lead\s*time|delivery|ex[- ]works)", re.I),
+    "lead_time_weeks": re.compile(r"((lead\s*time|delivery|ex[- ]works)[^\n]*(week|wk|day|month)|(week|wk|day|month)[^\n]*(lead\s*time|delivery|ex[- ]works))", re.I),
     "rated_kva": re.compile(r"(kva|mva)", re.I),
     "primary_voltage_v": re.compile(r"(primary|\bhv\b|high[- ]voltage)", re.I),
     "secondary_voltage_v": re.compile(r"(secondary|\blv\b|low[- ]voltage)", re.I),
@@ -1164,6 +1276,14 @@ def extract_equipment(doc: ParsedDocument) -> dict[str, FieldValue]:
     out["heat_loss_kw"] = _resolve_heat(doc, scan_heat(doc))
     lts, starts = scan_lead_time(doc)
     out["lead_time_weeks"], out["lead_time_start"] = _resolve_lead(doc, lts, starts)
+    out["rated_voltage_kv"] = _resolve_numeric("rated_voltage_kv", doc, scan_rated_voltage(doc))
+    cont, bus = scan_currents(doc)
+    out["continuous_current_a"] = _resolve_numeric("continuous_current_a", doc, cont)
+    out["main_bus_a"] = _resolve_numeric("main_bus_a", doc, bus)
+    out["short_circuit_ka"] = _resolve_numeric("short_circuit_ka", doc, scan_short_circuit(doc))
+    out["bil_kv"] = _resolve_numeric("bil_kv", doc, scan_bil(doc))
+    out["nema_type"] = _resolve_string("nema_type", doc, scan_nema(doc))
+    out["frequency_hz"] = _resolve_numeric("frequency_hz", doc, scan_frequency(doc))
     return out
 
 
@@ -1179,18 +1299,69 @@ def extract_constraints(doc: ParsedDocument) -> dict[str, FieldValue]:
     return out
 
 
-def extract_document(doc: ParsedDocument) -> dict[str, FieldValue]:
+def _own_model(doc: ParsedDocument) -> Optional[str]:
+    _mans, models = scan_identity(doc)
+    values = {str(c.value) for c in models}
+    return values.pop() if len(values) == 1 else None
+
+
+def _flag_ambiguous(view: ParsedDocument, fields: dict[str, FieldValue]) -> None:
+    """Fields a withheld multi-model table would have supplied become 'conflicting', never a guess."""
+    from .tables import _synthetic
+
+    for amb in view.ambiguous_rows:
+        lines = [_synthetic(label, cells[0], unit) for label, cells, _raw, unit in amb["rows"]]
+        mini = view.model_copy(update={"pages": [view.pages[0].model_copy(update={"number": amb["page"], "text": "\n".join(lines), "raw_text": None, "status": "ok"})],
+                                       "quote_map": {}, "ambiguous_rows": [], "table_notes": []})
+        probe = extract_equipment(mini)
+        for name, fv in probe.items():
+            if fv.status == "documented" and fields.get(name) is not None and fields[name].status != "documented":
+                raw = next((r[2] for r in amb["rows"] if _synthetic(r[0], r[1][0], r[3]) in lines and name in _row_fields(r, view)), amb["rows"][0][2])
+                fields[name] = FieldValue(
+                    field=name, status="conflicting", unit=FIELD_UNITS.get(name),
+                    evidence=[Evidence(document=view.name, role=view.role, revision=view.effective_revision, sha256=view.sha256, page=amb["page"], quote=raw, verified=True)],
+                    detail={"models": amb["models"]}, confidence=0.0,
+                    notes=[f"p.{amb['page']}: a table lists models {', '.join(amb['models'])} and the offered model is not identified, so no column was used"],
+                )
+
+
+def _row_fields(row: tuple, view: ParsedDocument) -> set[str]:
+    from .tables import _synthetic
+
+    line = _synthetic(row[0], row[1][0], row[3])
+    mini = view.model_copy(update={"pages": [view.pages[0].model_copy(update={"text": line, "raw_text": None, "status": "ok"})], "quote_map": {}, "ambiguous_rows": [], "table_notes": []})
+    return {n for n, fv in extract_equipment(mini).items() if fv.status == "documented"}
+
+
+def extract_document(doc: ParsedDocument, offered_model: Optional[str] = None) -> dict[str, FieldValue]:
     if doc.role == "logistics":
         return extract_constraints(doc)
     if doc.role in {"spec", "original", "alternate"}:
-        return extract_equipment(doc)
+        from .tables import apply_model_view
+
+        view = apply_model_view(doc, offered_model or _own_model(doc))
+        fields = extract_equipment(view)
+        col_note = next((n for n in view.table_notes if "read column" in n), None)
+        if col_note:
+            for fv in fields.values():
+                if fv.status == "documented" and any(" | " in e.quote for e in fv.evidence):
+                    fv.notes = [*fv.notes, col_note]
+        if view.ambiguous_rows:
+            _flag_ambiguous(view, fields)
+        return fields
     return {}
 
 
 def detect_equipment_type(docs: list[ParsedDocument]) -> str:
     text = " ".join(p.text for d in docs for p in d.pages if p.status == "ok").lower()
+    # instrument and auxiliary transformers inside other equipment do not make it a power transformer
+    text = re.sub(r"\b(?:control[- ]power|potential|current|instrument|voltage|auxiliary|distribution)\s+transformers?\b|\bcpts?\b|\bpts?\b|\bcts?\b", " ", text)
     t = len(re.findall(r"\btransformer", text))
     g = len(re.findall(r"\b(generator|genset|generating set|alternator)", text))
-    if t == 0 and g == 0:
+    w = 3 * len(re.findall(r"\b(switchgear|switchboard|metal-clad|metal-enclosed|medium[- ]voltage\s+switch)", text))
+    best = max(t, g, w)
+    if best == 0:
         return "unknown"
+    if w == best:
+        return "switchgear"
     return "transformer" if t >= g else "generator"

@@ -36,9 +36,21 @@ REQUIRED_FROM_SUPPLIER = {
     "lead_time_start",
 }
 IDENTITY_FIELDS = {"manufacturer", "model"}
+# capability fields: a spec value with no qualifier ("short-circuit rating 40 kA") is read as a minimum
+CAPABILITY_FIELDS = {"continuous_current_a", "main_bus_a", "short_circuit_ka", "bil_kv"}
+SWITCHGEAR_FIELDS = ["manufacturer", "model", "rated_voltage_kv", "continuous_current_a", "main_bus_a", "short_circuit_ka", "bil_kv",
+                     "nema_type", "frequency_hz", "dimensions_mm", "heaviest_transport_weight_kg", "shipping_total_weight_kg",
+                     "total_weight_kg", "lead_time_weeks", "lead_time_start"]
+OPTIONAL_FIELDS = ["rated_voltage_kv", "continuous_current_a", "main_bus_a", "short_circuit_ka", "bil_kv", "nema_type", "frequency_hz"]
 
 
 def applicable_fields(ctx: CaseContext) -> list[str]:
+    if ctx.equipment_type == "switchgear":
+        return list(SWITCHGEAR_FIELDS)
+    extra = [
+        f for f in OPTIONAL_FIELDS
+        if any(ctx.fields.get(r, {}).get(f) and ctx.fields[r][f].status == "documented" for r in ("spec", "original", "alternate"))
+    ]
     reactance = {
         "transformer": ["impedance_pct"],
         "generator": ["xd_subtransient_pct"],
@@ -52,7 +64,7 @@ def applicable_fields(ctx: CaseContext) -> list[str]:
         reactance = found or ["impedance_pct"]
     fields = list(COMMON_FIELDS)
     idx = fields.index("winding_config")
-    return fields[:idx] + reactance + fields[idx:]
+    return fields[:idx] + reactance + fields[idx:-2] + extra + fields[-2:]
 
 
 def _same(a: FieldValue, b: FieldValue) -> Optional[bool]:
@@ -77,7 +89,7 @@ def spec_deviation(spec: FieldValue, alt: FieldValue) -> Optional[bool]:
         return None  # a spec rarely fixes overall dimensions; room limits are screened separately
     s, a = spec.value, alt.value
     if isinstance(s, (int, float)) and isinstance(a, (int, float)):
-        if spec.qualifier == "min":
+        if spec.qualifier == "min" or (spec.qualifier is None and spec.field in CAPABILITY_FIELDS):
             return a < s and not U.same_number(a, s, rel=1e-3)
         if spec.qualifier == "max":
             return a > s and not U.same_number(a, s, rel=1e-3)
@@ -183,4 +195,66 @@ def compare(ctx: CaseContext) -> CompareResult:
         differences=diffs,
         supplier_gaps=gaps,
         summary=summary,
+    )
+
+
+def _basis(spec: FieldValue) -> str:
+    v, u = spec.value, spec.unit or ""
+    val = f"{U.fmt(v) if isinstance(v, (int, float)) else v} {u}".strip()
+    if spec.qualifier == "min":
+        return f"at least {val}"
+    if spec.qualifier == "max":
+        return f"at most {val}"
+    if spec.field in CAPABILITY_FIELDS:
+        return f"at least {val} (an unqualified capability requirement is read as a minimum)"
+    tol = (spec.detail or {}).get("tolerance_pct") if isinstance(spec.detail, dict) else None
+    return f"{val}" + (f" within +/-{U.fmt(tol)} %" if tol is not None else " (exact)")
+
+
+def _searched(ctx: CaseContext, alt: FieldValue, label: str) -> dict:
+    doc = ctx.docs["alternate"]
+    return {
+        "document": doc.name,
+        "looking_for": label,
+        "readable_pages": [p.number for p in doc.pages if p.status == "ok"],
+        "unreadable_pages": [p.number for p in doc.pages if p.status != "ok"],
+    }
+
+
+def check_submittal(ctx: CaseContext) -> "SubmittalCheck":
+    from .schemas import RequirementCheck, SubmittalCheck
+
+    if not ctx.has("alternate"):
+        raise ValueError("check_submittal needs an 'alternate' (supplier submittal) document")
+    if not ctx.has("spec"):
+        raise ValueError("check_submittal needs a 'spec' (buyer specification) document")
+    reqs: list[RequirementCheck] = []
+    for name in applicable_fields(ctx):
+        if name in IDENTITY_FIELDS or name == "lead_time_start":
+            continue
+        sp, al = ctx.f("spec", name), ctx.f("alternate", name)
+        label = FIELD_LABELS.get(name, name)
+        if sp.status == "conflicting":
+            reqs.append(RequirementCheck(field=name, label=label, basis="the specification states conflicting values", verdict="conflicting",
+                                         requirement_evidence=sp.evidence, notes=["the buyer's own specification is ambiguous; resolve it first"]))
+            continue
+        if sp.status != "documented":
+            continue
+        base = dict(field=name, label=label, requirement=_display(sp), unit=sp.unit, basis=_basis(sp), requirement_evidence=sp.evidence)
+        if al.status == "documented":
+            dev = spec_deviation(sp, al)
+            reqs.append(RequirementCheck(**base, submittal_value=_display(al), verdict="deviates" if dev else "complies",
+                                         submittal_evidence=al.evidence, confidence=min(sp.confidence, al.confidence), notes=al.notes))
+        elif al.status == "conflicting":
+            reqs.append(RequirementCheck(**base, verdict="conflicting", submittal_evidence=al.evidence, notes=al.notes or ["the submittal states conflicting values"]))
+        elif al.status == "could_not_read":
+            reqs.append(RequirementCheck(**base, verdict="unreadable", submittal_evidence=al.evidence, searched=_searched(ctx, al, label), notes=al.notes))
+        else:
+            reqs.append(RequirementCheck(**base, verdict="missing", searched=_searched(ctx, al, label), notes=al.notes))
+    counts = {v: sum(1 for r in reqs if r.verdict == v) for v in ("complies", "deviates", "missing", "unreadable", "conflicting")}
+    warnings = sorted({n for role in ("spec", "original", "alternate") for fv in ctx.fields.get(role, {}).values() for n in fv.notes if "table lists" in n})
+    return SubmittalCheck(
+        case_id=ctx.case_id, equipment_type=ctx.equipment_type, offered_model=ctx.facts.get("offered_model"),
+        documents=[d.ref() for d in ctx.docs.values()], requirements=reqs, counts=counts, table_warnings=warnings,
+        summary=f"{len(reqs)} requirements: " + ", ".join(f"{n} {k}" for k, n in counts.items() if n) + ".",
     )
