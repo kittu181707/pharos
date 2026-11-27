@@ -7,14 +7,14 @@ Everything the Devpost form asks for, in one place. Items in **[brackets]** are 
 | Track | **Track 03: Vertical Agents (Amber sub-agents)** |
 | Challenge | A specialist Amber can call: *substitution decision* (what an alternate changes, which project constraint it hits, how many project weeks it can recover). It is not one of the listed specialists; it uses the lead-time and delivery-risk idea at the project milestone. |
 | Division | **[Students / Professionals]**: students-only teams enter Students; a team with any working professional enters Professionals |
-| Code repository | **[repository link]** (see "Repository" below) |
+| Code repository | https://github.com/kittu181707/pharos |
 | README | `README.md` |
-| Demo video (≤ 5 min) | `docs/media/pharos-demo.mp4`, 3 min 26 s, captioned. Upload it (for example to YouTube or Vimeo as unlisted) and paste the link: **[video link]**. Voice-over lines: `docs/VIDEO_NARRATION.md`. |
+| Demo video (≤ 5 min) | [Watch or download the captioned recording (3 min 26 s)](https://github.com/kittu181707/pharos/blob/main/docs/media/pharos-demo.mp4). If the submission form requires a supported video host, supply that URL. |
 | Pitch deck (8 to 10 slides) | `docs/Pharos-pitch-deck.pptx` (10 slides). Slide 1 has a team placeholder to fill. |
 | Team names and affiliations | **[names, college or company, for each of 2 to 4 members]** |
 | Models used | **None on the default path.** Extraction is deterministic rules; arithmetic and decisions are code. An optional model gap-filler exists (`PHAROS_LLM_PROVIDER`, `PHAROS_LLM_MODEL`); it is implemented and unit-tested but **not benchmarked, so no accuracy, speed or cost is claimed for any model**. |
-| Cost and response time per run | **$0** on the default path. Median **0.06 s** per tool call (max 0.12 s), 27 calls over the sample packages, on a 4-CPU Linux container, measured, including parsing five documents and database writes. |
-| Data | Synthetic only; fictional vendors. How it was built and the corrections made: `docs/DATA.md`. No confidential client data. |
+| Cost and response time per run | **$0 model API fees** on the default path; local compute still has a cost. Historical sample benchmark: median **0.06 s** per tool call (max 0.12 s), 27 calls on a 4-CPU Linux container, including parsing and database writes. This is not a timing guarantee for new documents. |
+| Data | Synthetic sample/evaluation packages. Separately downloadable public specifications for extraction checks. Provenance: `docs/DATA.md` and `data/public_docs_manifest.json`. No confidential client data. |
 | IP terms | The organisers said IP terms would be shared before launch. **[confirm once published]** |
 
 ## Short description (for the project tagline)
@@ -55,13 +55,13 @@ It is a pre-screen. It never approves engineering, issues no electrical clearanc
 
 ## Repository
 
-The code was built in this folder. The repository linked in the brief (`kittu181707/kaya`) refused the automated push (HTTP 403: the Claude GitHub App has no access to it), and the first commit and licence there belong to another person. A backup is on `vivekyarra/JavaScriptApps`, branch `claude/wonderful-cannon-z8cnd0`, folder `kaya/`. To publish: copy that folder's contents into the repository you submit and push as yourself. Before submitting, check that the repository is public (or shared with the organisers) and that `LICENSE` matches who owns it.
+Use the Pharos repository above and the locked setup in its README. No copying from a backup repository is required.
 
 ## Final checklist
 
 - [ ] Fill the **[brackets]** above and on deck slide 1.
-- [ ] Upload the video and paste its link.
+- [ ] Verify the demo link plays in the submission form.
 - [ ] Confirm the division with every team member's status.
-- [ ] Push the code to the repository you will submit; make sure it is reachable by the judges.
+- [ ] Verify judges can access the repository, deck and recording without signing in.
 - [ ] Fresh-clone test: `./run.sh`, then `pytest` and `python examples/mcp_client_demo.py`.
 - [ ] Submit early; Round 1 closes Sunday Dec 6, 2026 (11:45 p.m. IST per the organisers' dates).

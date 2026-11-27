@@ -10,9 +10,13 @@ from mcp.client.stdio import stdio_client
 
 ROOT = Path(__file__).resolve().parents[1]
 NO_NET = (
-    "import socket\n"
-    "def _blocked(*a, **k):\n    raise OSError('network disabled for offline test')\n"
-    "socket.socket.connect = _blocked\nsocket.create_connection = _blocked\n"
+    "import ipaddress, socket\n"
+    "original_connect = socket.socket.connect\n"
+    "def local_connect(sock, address):\n"
+    "    if isinstance(address, tuple) and ipaddress.ip_address(address[0]).is_loopback:\n"
+    "        return original_connect(sock, address)\n"
+    "    raise OSError('external network disabled for offline test')\n"
+    "socket.socket.connect = local_connect\n"
     "from pharos.server import main\nmain()\n"
 )
 SPEC = "Manufacturer: Orig (synthetic)\nModel: O-1\nRated capacity: 2,500 kVA\nVector group: Dyn11\nTotal losses: maximum 14.0 kW\n"

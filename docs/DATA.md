@@ -29,4 +29,6 @@ One scoring policy worth knowing: if any page of a document is unreadable, a fie
 
 ## Public references
 
+`data/public_docs_manifest.json` is a reproducible replacement for the previously untracked manifest. Its six UFGS specifications were retrieved and hashed on November 27, 2026. The old reference to 14 files is not a claim about this set. Download to `.cache/public_docs` using `scripts/fetch_public_docs.py`; only the manifest is committed. The synthetic blind evaluation does not read these PDFs or measure accuracy on them.
+
 Typical impedance tolerances, NEC article numbers and the like are stated in the product only as context for drafted questions; nothing is looked up at run time and no external service is called by the default path.

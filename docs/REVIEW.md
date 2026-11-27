@@ -16,7 +16,7 @@ After the evaluation work, an independent reviewer (a separate model session, re
 | 9 | Impossible targets gave nonsense (`must be ready by week -118`); a later alternate read "can recover -8 weeks" | low | impossible targets answer `no` with a clear reason, a negative target is rejected, delays are described as delays |
 | 10 | An alternate equal to the original but outside the specification's tolerance band raised nothing | medium | flagged for engineer review |
 | 12 | One alternate route resolved every physical blocker | medium | a route may list the findings it `resolves`; without a list it covers the physical route as documented |
-| 13 | A missing order release week was silently taken as 0 | low | stated as a condition |
+| 13 | A missing order release week was silently taken as 0 | high | The current brief requests the missing anchor; it does not publish an absolute date or recovery decision. |
 
 ## Not changed (design decisions)
 

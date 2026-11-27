@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from pharos.extract import extract_document
+from pharos.extract import extract_document, verify_quote
 from pharos.ingest import load_document
 from pharos.schemas import DocumentInput
 
@@ -26,8 +26,11 @@ def test_documented_values_have_verified_quotes(m):
     if hashlib.sha256(path.read_bytes()).hexdigest() != m["sha256"]:
         pytest.skip("publisher revised this file since the manifest was written")
     doc = load_document(DocumentInput(role=m.get("role", "alternate"), path=str(path), name=m["file"]))
+    assert any(p.status == "ok" for p in doc.pages), f"No readable pages in {m['file']}"
+    pages = {p.number: p.raw_text or p.text for p in doc.pages}
     fields = extract_document(doc)
     for name, fv in fields.items():
         if fv.status == "documented":
             assert fv.evidence, name
-            assert all(e.verified for e in fv.evidence), (m["file"], name)
+            for e in fv.evidence:
+                assert e.verified and e.sha256 == m["sha256"] and verify_quote(pages[e.page], e.quote), (m["file"], name, e.page)

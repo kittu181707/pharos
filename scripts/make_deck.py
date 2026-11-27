@@ -139,7 +139,7 @@ footer(s, 4)
 # 5 ---------------------------------------------------------------- labels
 s = prs.slides.add_slide(BLANK); title(s, "One finding vocabulary. Never “approved”.")
 rows = [("Conclusive", RED, "A documented value breaks a documented project constraint", "4,100 kg section vs a 3,600 kg freight elevator"),
-        ("Cleared", GREEN, "A documented value meets that one constraint only", "2,100 kg section vs the same elevator; route still open"),
+        ("Cleared", GREEN, "A documented value meets that one constraint only", "Gross lift, including rigging, is within capacity; route still open"),
         ("Needs engineer", BLUE, "The change alters a study input", "Impedance 5.75 % to 5.00 %: protection and arc-flash studies"),
         ("Not stated", AMBER, "The readable submittal does not give the value", "No %Z anywhere: drafted vendor request"),
         ("Could not read", GREY, "The text could not be read reliably", "Scanned weights page: ask for a readable copy")]
@@ -189,14 +189,14 @@ for r, row in enumerate(data):
         cell.fill.solid(); cell.fill.fore_color.rgb = INK if r == 0 else (PALE if r % 2 else RGBColor(255, 255, 255))
 bullets(s, 0.6, 4.0, 12.1, 3.0, [
     "The first run was poor: layouts and units, not logic. Unit-column tables, a Standard column beside the Offered one, models-in-rows catalogues, European numbers, short tons.",
-    "Six scenarios still fail: one refusal to guess a number locale, three semantic differences the author was not briefed on, one out-of-contract input. Each is explained in docs/BLIND_EVAL.md.",
+    "Six scenarios still fail: one locale ambiguity, four lift/route interpretation differences, and one out-of-contract input. See docs/BLIND_EVAL.md.",
     "Synthetic documents, one author. Real public PDFs are checked only for verified quotes. No engineer has reviewed these cases.",
 ], 15)
 footer(s, 9)
 
 # 10 --------------------------------------------------------------- build + next
 s = prs.slides.add_slide(BLANK); title(s, "Build quality and what comes next")
-for i, (n, l) in enumerate([("$0", "model cost per run on the default path"), ("5 + 1", "specialists plus the recovery brief"), ("176", "tests, including MCP with sockets disabled"), ("27", "blind scenarios, first run published")]):
+for i, (n, l) in enumerate([("$0", "model cost per run on the default path"), ("5 + 1", "specialists plus the recovery brief"), ("MCP", "tested over stdio with external networking disabled"), ("27", "blind scenarios, first run published")]):
     x = 0.6 + i * 3.05
     box(s, x, 1.6, 2.85, 1.7, PALE)
     text(s, x + 0.15, 1.7, 2.6, 0.8, n, 34, True, ACCENT)

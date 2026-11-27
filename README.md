@@ -11,7 +11,7 @@ rather than guess. The default path calls no model and needs no network or API k
 
 | Tool | Answers | Needs |
 |---|---|---|
-| `check_submittal` | Requirement by requirement: complies / deviates / missing / unreadable / conflicting, spec and submittal quoted side by side | spec + submittal documents |
+| `check_submittal` | Requirement by requirement: complies / deviates / missing / unreadable / conflicting / needs_review, spec and submittal quoted side by side | spec + submittal documents |
 | `find_alternatives` | Which models in a library **you supply** could meet the spec: supported / needs_confirmation / falls_short, or `none_supported` | spec + library (PDF, TXT, CSV) |
 | `screen_consequences` | What each documented change does to a project constraint (elevator, floor, door, clearance, cooling): conclusive / cleared (that one constraint only) / needs_engineer / not_stated / could_not_read | documents + logistics |
 | `assess_delivery_risk` | Weeks recovered at the shared handoff across all PO lines, who controls, float and margin, what must be ready by when | sourced week numbers |
@@ -19,6 +19,8 @@ rather than guess. The default path calls no model and needs no network or API k
 
 `recovery_brief` runs the document path end to end: options (substitute / expedite / combined) compared at the same milestone with sourced costs only,
 PO lines ranked by effect, a recommendation, and drafted questions for the vendor and the engineer of record. `compare_substitution` and `check_elevator_load` are also exposed.
+
+A schedule gain is not an authorization to switch: `requirement_checks` and each option's `eligible_for_recommendation` report the compliance gate. Incomplete prices return `incremental_cost: null` and separately cited `known_cost_components`. With an undated release or required drawing approval, the brief asks for the anchor rather than quoting a calendar week. Standalone schedule/arrival scores describe input completeness, not the probability a supplier will deliver.
 
 **Worked example.** Transformer baseline week 82, alternate week 30, switchgear week 80, buyer needs 4 weeks: only **2** are recoverable and switchgear must be ready by
 **week 78**. If switchgear is week 85 it controls both schedules and the swap gains **zero**.
@@ -48,7 +50,7 @@ Try it on the bundled synthetic packages: `package_dir: "samples/milestone/m-01-
   After fixing the layout and unit gaps it exposed: 21/27, 127/135, but that second score is **not** blind because the fixes were tuned on the same set. The six remaining
   failures are explained there, one by one. First-run result files are kept.
 - Earlier synthetic dev, milestone and final sets and their label corrections: `docs/EVAL.md`.
-- Public real documents (14 vendor and specification PDFs) are used only for invariants; see `scripts/fetch_public_docs.py` (hashes, URLs, access dates; PDFs not committed).
+- The [public-document manifest](data/public_docs_manifest.json) pins six publicly downloadable UFGS specification PDFs by URL, access date and SHA-256. Run `uv run --locked python scripts/fetch_public_docs.py` before the optional real-document tests. They check extraction invariants, not real-world accuracy. PDF files are not redistributed.
 - Documents in the samples are synthetic with fictional vendors. No confidential data.
 
 ## The calculators (no documents needed)
@@ -107,7 +109,7 @@ The structured result gives **24–26 weeks after approval**, or **project weeks
 ## Verify
 
 ```sh
-uv run --locked pytest -q                      # unit, interface, MCP (including offline) and regression tests
+uv run --locked python -m pytest -q            # unit, interface, MCP (including offline) and regression tests
 uv run --locked python -m unittest discover -s tests -v   # the calculators' original fixtures
 uv run --locked pharos-blind --label rerun     # score the blind set (first-run file is never overwritten)
 ```

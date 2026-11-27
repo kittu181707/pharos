@@ -49,8 +49,10 @@ It is a regression check (`tests/test_blind_regression.py`), kept as `eval/resul
 | fenwick-03, kestrel-04 | Label assumes crane-route remediation weeks are inside the route's ready date. | Pharos adds documented remediation weeks after the route is ready (conservative). Both readings are defensible; the label author flagged this as uncertain. |
 | kestrel-03 | Label uses schedule keys (`expedite_arrival_week`) that are not part of the schedule format. | Out of contract; expedite options belong under `options` with a source. |
 
-So of the six open scenarios, one is a deliberate refusal, three are semantic choices the author was not briefed on, and one is an out-of-contract
+So of the six open scenarios, one is a deliberate refusal, four concern disputed lift/route semantics, and one is an out-of-contract
 input. None is a hidden parsing error that we know of, but this is our reading; treat it as such.
+
+On Nov 27 the regression rerun on Windows reproduced **21/27 scenarios and 127/135 items** with byte-preserved PDF fixtures. Git must check out PDFs as binary: newline conversion invalidated cross-reference offsets in several previously ASCII-only fixtures. The recorded first blind result and all 27 labels remain unchanged. A new generalization score still requires independently labeled, previously unseen packages.
 
 ## Limits
 

@@ -1,0 +1,4 @@
+# PDF cross-reference offsets refer to exact bytes, even in ASCII-only fixtures.
+*.pdf binary
+ui/index.html text eol=lf
+ui/dist/index.html text eol=lf
