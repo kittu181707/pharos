@@ -25,6 +25,8 @@ class MultiTable:
     header_line: str
     models: list[str]
     rows: list[tuple[str, list[str], str, str]]  # label, cells, raw line, trailing unit
+    model_raws: Optional[list[str]] = None  # models-in-rows tables: the raw row of each model
+    lines: Optional[list[str]] = None  # every raw line the table occupies
 
 
 def _norm(tok: str) -> str:
@@ -93,6 +95,91 @@ def find_tables(page: Page) -> list[MultiTable]:
     return out
 
 
+_COLS = [
+    (re.compile(r"^(kva|mva|capacity|rating|power)$", re.I), "Rated power", "kVA"),
+    (re.compile(r"^(hv|primary)$", re.I), "Primary voltage", None),
+    (re.compile(r"^(lv|secondary)$", re.I), "Secondary voltage", None),
+    (re.compile(r"^(z|impedance|%z)$", re.I), "Impedance", "%"),
+    (re.compile(r"^(connection|vector|winding|group)$", re.I), "Winding connection", ""),
+    (re.compile(r"^(loss|losses)$", re.I), "Total losses", None),
+    (re.compile(r"^(mass|weight)$", re.I), "Total weight", None),
+    (re.compile(r"^(heaviest|largest)$", re.I), "Heaviest transport weight", None),
+]
+_MODEL_HEAD = re.compile(r"^(model|type|catalog(ue)?(\s+no\.?)?|cat\.?\s*no\.?|part)\b", re.I)
+_UNIT_TOKEN = re.compile(r"^\(\s*([A-Za-z%]{1,5})\s*\)$")
+
+
+_SWG = re.compile(
+    r"(?P<v>Rated\s+kV|Voltage\s+kV|Max\.?\s+kV)|(?P<c>Cont(?:\.|inuous)?\s+A)|(?P<b>Main\s+bus\s+A|Bus\s+A)|"
+    r"(?P<s>SCCR\s+kA|Short[- ]circuit\s+kA|kA\s+SC)|(?P<i>BIL\s+kV)|(?P<e>Enclosure|NEMA)", re.I)
+_SWG_COLS = {"v": ("Rated maximum voltage", "kV"), "c": ("Continuous current", "A"), "b": ("Main bus rating", "A"),
+             "s": ("Short-circuit rating", "kA"), "i": ("BIL", "kV"), "e": ("Enclosure", "")}
+
+
+def _row_columns(header: str) -> Optional[list[list]]:
+    toks = header.split()
+    if not toks or not _MODEL_HEAD.match(toks[0]):
+        return None
+    sw = [m.lastgroup for m in _SWG.finditer(" ".join(toks[1:]))]
+    if len(sw) >= 3:
+        return [list(_SWG_COLS[g]) for g in sw]
+    cols: list[list] = []  # [label, unit]
+    for t in toks[1:]:
+        u = _UNIT_TOKEN.match(t)
+        if u and cols:
+            cols[-1][1] = u.group(1)
+            continue
+        for rx, label, unit in _COLS:
+            if rx.match(t):
+                cols.append([label, unit])
+                break
+    return cols if len(cols) >= 3 else None
+
+
+def find_row_tables(page: Page) -> list[MultiTable]:
+    """Catalogue tables with one model per row and a column per parameter, transposed into models-in-columns form."""
+    lines = [ln.strip() for ln in page.text.splitlines()]
+    out: list[MultiTable] = []
+    i = 0
+    while i < len(lines):
+        cols = _row_columns(lines[i]) if lines[i] else None
+        if not cols:
+            i += 1
+            continue
+        j = i + 1
+        pending_units = None
+        if j < len(lines) and lines[j] and all(_UNIT_TOKEN.match(t) for t in lines[j].split()):
+            pending_units = [_UNIT_TOKEN.match(t).group(1) for t in lines[j].split()]
+            j += 1
+        rows: list[tuple[str, list[str], str]] = []
+        while j < len(lines):
+            if not lines[j]:
+                j += 1
+                continue
+            toks = lines[j].split()
+            if cols[-1][0] == "Enclosure" and len(toks) > len(cols) + 1:
+                toks = toks[: len(cols)] + [" ".join(toks[len(cols):])]
+            if len(toks) != len(cols) + 1 or not re.search(r"\d", toks[0]):
+                break
+            rows.append((toks[0], toks[1:], lines[j]))
+            j += 1
+        if len(rows) < 2:
+            i += 1
+            continue
+        numeric = [k for k in range(len(cols)) if cols[k][0] != "Enclosure" and all(_CELL.match(r[1][k]) for r in rows)]
+        lacking = [k for k in numeric if cols[k][1] is None]
+        if pending_units and len(pending_units) == len(lacking):
+            for k, u in zip(lacking, pending_units):
+                cols[k][1] = u
+        kept = [k for k in range(len(cols)) if cols[k][1] is not None or k not in numeric]
+        header_text = lines[i]
+        out.append(MultiTable(page.number, header_text, [r[0] for r in rows],
+                              [(cols[k][0], [r[1][k] for r in rows], "", cols[k][1] or "") for k in kept],
+                              model_raws=[r[2] for r in rows], lines=lines[i:j]))
+        i = j
+    return out
+
+
 def choose_column(models: list[str], offered: Optional[str]) -> Optional[int]:
     if not offered:
         return None
@@ -120,20 +207,20 @@ def apply_model_view(doc: ParsedDocument, offered: Optional[str]) -> ParsedDocum
     if doc.role not in {"spec", "original", "alternate", "library"}:
         return doc
     pages: list[Page] = []
-    quote_map: dict[str, str] = {}
-    notes: list[str] = []
+    quote_map: dict[str, str] = dict(doc.quote_map)
+    notes: list[str] = list(doc.table_notes)
     ambiguous: list[dict] = []
     changed = False
     for page in doc.pages:
         if page.status != "ok":
             pages.append(page)
             continue
-        tables = find_tables(page)
+        tables = find_tables(page) + find_row_tables(page)
         if not tables:
             pages.append(page)
             continue
         changed = True
-        drop = {r[2] for t in tables for r in t.rows} | {t.header_line for t in tables}
+        drop = {r[2] for t in tables if not t.lines for r in t.rows} | {t.header_line for t in tables if not t.lines} | {ln for t in tables if t.lines for ln in t.lines}
         keep = [ln for ln in page.text.splitlines() if ln.strip() not in drop]
         extra: list[str] = []
         for t in tables:
@@ -147,8 +234,71 @@ def apply_model_view(doc: ParsedDocument, offered: Optional[str]) -> ParsedDocum
             for label, cells, raw, unit in t.rows:
                 syn = _synthetic(label, cells[col], unit)
                 extra.append(syn)
-                quote_map[syn] = f"{t.header_line} | {raw}"
-        pages.append(page.model_copy(update={"text": "\n".join(keep + extra), "raw_text": page.text}))
+                quote_map[syn] = f"{t.header_line} | {t.model_raws[col] if t.model_raws else raw}"
+        pages.append(page.model_copy(update={"text": "\n".join(keep + extra), "raw_text": page.raw_text or page.text}))
     if not changed:
         return doc
     return doc.model_copy(update={"pages": pages, "quote_map": quote_map, "table_notes": notes, "ambiguous_rows": ambiguous})
+
+
+_UNIT_HEAD = re.compile(r"^(item|parameter|characteristic|description|property)\b(?P<mid>.*?)\bunit\b(?P<tail>.*)$", re.I)
+_UNIT_ROW = re.compile(r"^(?P<label>[A-Za-z][^\n]*?)\s+(?P<unit>kVA|MVA|kV|V|%|kW|W|kg|lbs?|mm|A|kA|Hz|-|\u2013)\s+(?P<rest>\S.*)$")
+_OFFERED = re.compile(r"offered|proposed|submitted|this project|bid", re.I)
+_BASELINE = re.compile(r"standard|baseline|catalog", re.I)
+
+
+def apply_unit_columns(doc: ParsedDocument) -> ParsedDocument:
+    """Tables laid out as 'Item | Unit | Value ...' become 'Item: value unit' lines. When a Standard/Baseline column sits
+    beside an Offered one, only the offered value is read; the original row stays the citation."""
+    if doc.role not in {"spec", "original", "alternate", "library"}:
+        return doc
+    qmap = dict(doc.quote_map)
+    notes = list(doc.table_notes)
+    pages = []
+    changed = False
+    for pg in doc.pages:
+        if pg.status != "ok":
+            pages.append(pg)
+            continue
+        out: list[str] = []
+        header: Optional[str] = None
+        nvals, pick = 1, 0
+        for line in pg.text.split("\n"):
+            s = line.strip()
+            h = _UNIT_HEAD.match(s)
+            if h:
+                header = s
+                tail = h.group("tail")
+                if _OFFERED.search(tail) and _BASELINE.search(tail):
+                    nvals = 2
+                    pick = 1 if _OFFERED.search(tail).start() > _BASELINE.search(tail).start() else 0
+                else:
+                    nvals, pick = 1, 0
+                out.append(line)
+                continue
+            m = _UNIT_ROW.match(s) if header else None
+            if not m:
+                if header and s and not re.search(r"\d", s):
+                    header = None  # a new heading ends the table
+                out.append(line)
+                continue
+            unit, rest = m.group("unit"), m.group("rest").split()
+            text_unit = unit in {"-", "\u2013"}
+            if nvals == 2:
+                if len(rest) < 2:
+                    out.append(line)
+                    continue
+                value, tail_toks = rest[pick], rest[2:]
+            elif text_unit:
+                value, tail_toks = " ".join(rest), []
+            else:
+                value, tail_toks = rest[0], rest[1:]
+            syn = f"{m.group('label')}: {value}" + ("" if text_unit else f" {unit}") + (f" {' '.join(tail_toks)}" if tail_toks else "")
+            qmap[syn.strip()] = f"{header} | {s}"
+            out.append(syn.strip())
+            changed = True
+        pages.append(pg.model_copy(update={"text": "\n".join(out), "raw_text": pg.raw_text or pg.text}))
+    if not changed:
+        return doc
+    notes.append("tables with a Unit column were read row by row" + ("; the Offered column was used, not the Standard one" if any("Offered" in (q or "") or "offered" in (q or "").lower() for q in qmap.values()) else ""))
+    return doc.model_copy(update={"pages": pages, "quote_map": qmap, "table_notes": notes})

@@ -263,7 +263,7 @@ def scan_voltages(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
     pri: list[Cand] = []
     sec: list[Cand] = []
     for page, line in _lines(doc):
-        s = clean_line(line)
+        s = re.sub(r"\([^)]*\b(?:tapping|taps?|tolerance|regulation)\b[^)]*\)", "", clean_line(line))  # a tapping range is not the rating
         if _VOLT_EXCL.search(s) or _VOLT_RANGE.search(s):
             continue  # a range, ceiling or class describes the product line, not this unit
         if not re.search(r"\b(volt|voltage|ratio|primary|secondary|hv|lv|kv|v)\b", s.lower()):
@@ -542,7 +542,7 @@ def scan_dimensions(doc: ParsedDocument) -> list[Cand]:
     return out
 
 
-_W_RE = re.compile(rf"({NUM})\s*(kgs?|tonnes?|metric tons?|t|lbs?\.?|pounds|kips?)(?![/\w²])", re.I)
+_W_RE = re.compile(rf"({NUM})\s*(kgs?|tonnes?|metric tons?|short tons?|us tons?|long tons?|t|lbs?\.?|pounds|kips?)(?![/\w²])", re.I)
 _W_AMBIG = re.compile(rf"({NUM})\s*(tons?)\b", re.I)
 _HEAVIEST = re.compile(r"\b(heaviest|largest|maximum|max\.?)\b", re.I)
 _SECTION_WORDS = re.compile(r"\b(section|piece|split|segment|lift|lifting|shipping group|shipping unit)\b", re.I)
@@ -596,15 +596,17 @@ def scan_weights(doc: ParsedDocument) -> dict[str, list[Cand]]:
         if _OIL.search(s) and not (is_section or is_heaviest or is_total):
             continue
         if is_heaviest:
-            res["heaviest"].append(Cand(kg, page, line, "kg"))
+            res["heaviest"].append(Cand(kg, page, line, "kg", qualifier=_qualifier(line)))
         elif is_section and (_SHIP_WORDS.search(s) or has_weight_word or re.search(r"\b(section|piece)\s*\w{0,3}\b", low)) and not is_total:
-            res["section"].append(Cand(kg, page, line, "kg", detail={"label": norm_ws(s[:w_start]).strip(" :-–—|")}))
+            res["section"].append(Cand(kg, page, line, "kg", qualifier=_qualifier(line), detail={"label": norm_ws(s[:w_start]).strip(" :-–—|")}))
+        elif is_ship_total and re.search(r"\b(complete|entire|whole|overall)\s+(unit|transformer|assembly|switchgear|lineup|equipment)\b", low):
+            res["total"].append(Cand(kg, page, line, "kg", qualifier=_qualifier(line), note="shipping weight of the complete unit read as total weight"))
         elif is_total and not is_ship_total:
-            res["total"].append(Cand(kg, page, line, "kg"))
+            res["total"].append(Cand(kg, page, line, "kg", qualifier=_qualifier(line)))
         elif is_ship_total:
-            res["ship_total"].append(Cand(kg, page, line, "kg"))
+            res["ship_total"].append(Cand(kg, page, line, "kg", qualifier=_qualifier(line)))
         elif is_total:
-            res["total"].append(Cand(kg, page, line, "kg"))
+            res["total"].append(Cand(kg, page, line, "kg", qualifier=_qualifier(line)))
         elif has_weight_word and re.match(r"^\s*(?:approx\.?\s*)?(?:unit\s+)?(?:weight|mass)\b", low):
             res["total"].append(Cand(kg, page, line, "kg", explicit_unit=True,
                                      note="unqualified 'weight' read as total weight"))
@@ -1202,6 +1204,7 @@ def _resolve_weights(doc: ParsedDocument, w: dict[str, list[Cand]]) -> dict[str,
                 status="documented",
                 value=mx,
                 unit="kg",
+                qualifier=next((c.qualifier for c in allc if c.qualifier), None),
                 detail={
                     "sections": [
                         {"label": (c.detail or {}).get("label"), "kg": c.value, "page": c.page, "quote": c.quote}
@@ -1373,8 +1376,9 @@ def extract_document(doc: ParsedDocument, offered_model: Optional[str] = None) -
     if doc.role == "logistics":
         return extract_constraints(doc)
     if doc.role in {"spec", "original", "alternate", "library"}:
-        from .tables import apply_model_view
+        from .tables import apply_model_view, apply_unit_columns
 
+        doc = apply_unit_columns(doc)
         view = apply_model_view(doc, offered_model or _own_model(doc))
         fields = extract_equipment(view)
         col_note = next((n for n in view.table_notes if "read column" in n), None)

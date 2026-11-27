@@ -161,4 +161,39 @@ def load_document(inp: DocumentInput, base_dir: Optional[Path] = None) -> Parsed
         name = inp.name or f"{inp.role}.txt"
     else:
         raise ValueError(f"document for role '{inp.role}' needs path, text or content_base64")
-    return parse_bytes(name, data, inp.role, inp.revision)
+    return european_numbers(parse_bytes(name, data, inp.role, inp.revision))
+
+
+_EU_THOUSANDS = re.compile(r"(?<![\d.,])\d{1,3}(?:\.\d{3})+(?:,\d+)?(?![\d.,])")
+_EU_DECIMAL = re.compile(r"(?<![\d.,])\d+,\d{1,2}(?![\d,.])")
+_US_THOUSANDS = re.compile(r"(?<![\d.,])\d{1,3}(?:,\d{3})+(?![\d,])")
+_US_DECIMAL = re.compile(r"(?<![\d.,])\d+\.\d{1,2}(?![\d,.])")
+
+
+def european_numbers(doc: ParsedDocument) -> ParsedDocument:
+    """Read a whole document as European format only when it proves itself: dot thousands and comma decimals appear
+    and no US-style number does. The original line stays the quoted evidence. Mixed or ambiguous documents are left alone."""
+    text = "\n".join(p.text for p in doc.pages if p.status == "ok")
+    if not (_EU_DECIMAL.search(text) and _EU_THOUSANDS.search(text) or len(_EU_DECIMAL.findall(text)) >= 2):
+        return doc
+    if _US_THOUSANDS.search(text) or _US_DECIMAL.search(text):
+        return doc
+
+    def conv(m: re.Match) -> str:
+        return m.group(0).replace(".", "").replace(",", ".")
+
+    qmap = dict(doc.quote_map)
+    pages = []
+    for pg in doc.pages:
+        if pg.status != "ok":
+            pages.append(pg)
+            continue
+        out = []
+        for line in pg.text.split("\n"):
+            new = _EU_DECIMAL.sub(conv, _EU_THOUSANDS.sub(conv, line))
+            if new != line:
+                qmap[new.strip()] = line.strip()
+            out.append(new)
+        pages.append(pg.model_copy(update={"text": "\n".join(out), "raw_text": pg.raw_text or pg.text}))
+    notes = list(doc.table_notes) + ["numbers read in European format (dot thousands, comma decimal); quotes show the original text"]
+    return doc.model_copy(update={"pages": pages, "quote_map": qmap, "table_notes": notes})
