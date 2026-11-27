@@ -1,5 +1,5 @@
 {
-  "purpose": "Synthetic, public development cases for the first KNOCK-ON checkpoint. Expected values are test labels, not inputs to the agent or independent blind evaluation results.",
+  "purpose": "Synthetic, public development cases for the first Pharos checkpoint. Expected values are test labels, not inputs to the agent or independent blind evaluation results.",
   "milestone_assumptions": "All readiness weeks share one origin. Work can start when both items are ready. Installation and testing then take two weeks. Both paths have the same calendar. Alternate dates assume timely approvals and a feasible route; the gain is potential, not guaranteed.",
   "milestone_cases": [
     {

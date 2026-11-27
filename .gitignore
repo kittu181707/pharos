@@ -1,3 +1,11 @@
 .venv/
 __pycache__/
 .pytest_cache/
+
+# Pharos local state
+data/
+ui/node_modules/
+*.db
+*.egg-info/
+# the prebuilt UI must ship with the repo (any dist/ rule would otherwise hide it)
+!ui/dist/
