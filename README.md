@@ -1,30 +1,57 @@
 # Pharos
 
-Pharos exposes three deterministic procurement tools over MCP stdio. They operate on facts you supply, return structured JSON, and preserve the supplied source references. They do not fetch or verify source documents, call a model, or require an API key.
+**A recovery-plan pre-screen for equipment substitutions.** When a vendor offers a faster transformer or switchgear lineup, the buyer needs to know four things:
+does the submittal actually meet the spec, what else could replace it, what does the swap break on this site, and how many project weeks can really be recovered once
+*every* line needed at the handoff is counted. Pharos answers each as its own MCP tool, with page and quote evidence, and then assembles a recovery brief.
+
+It is a pre-screen. It never approves engineering, issues no electrical clearance or arc-flash figure, invents no vendor, price or date, and says "could not read"
+rather than guess. The default path calls no model and needs no network or API key, so it can be deployed privately.
+
+## Five specialists on one MCP server
+
+| Tool | Answers | Needs |
+|---|---|---|
+| `check_submittal` | Requirement by requirement: complies / deviates / missing / unreadable / conflicting, spec and submittal quoted side by side | spec + submittal documents |
+| `find_alternatives` | Which models in a library **you supply** could meet the spec: supported / needs_confirmation / falls_short, or `none_supported` | spec + library (PDF, TXT, CSV) |
+| `screen_consequences` | What each documented change does to a project constraint (elevator, floor, door, clearance, cooling): conclusive / cleared (that one constraint only) / needs_engineer / not_stated / could_not_read | documents + logistics |
+| `assess_delivery_risk` | Weeks recovered at the shared handoff across all PO lines, who controls, float and margin, what must be ready by when | sourced week numbers |
+| `estimate_arrival` | An on-site week range from a quoted production interval plus transit (quote bounds, never percentiles) | sourced week numbers |
+
+`recovery_brief` runs the document path end to end: options (substitute / expedite / combined) compared at the same milestone with sourced costs only,
+PO lines ranked by effect, a recommendation, and drafted questions for the vendor and the engineer of record. `compare_substitution` and `check_elevator_load` are also exposed.
+
+**Worked example.** Transformer baseline week 82, alternate week 30, switchgear week 80, buyer needs 4 weeks: only **2** are recoverable and switchgear must be ready by
+**week 78**. If switchgear is week 85 it controls both schedules and the swap gains **zero**.
 
 ## Run
 
-From the repository root with [uv](https://docs.astral.sh/uv/) and Python 3.12 or newer:
-
 ```sh
 uv sync --locked
-uv run --locked python -m pharos.server
+uv run --locked python -m pharos.server            # MCP over stdio
+uv run --locked python -m pharos.server --http --port 8808
+uv run --locked pharos-api                          # web workbench + API on :8000
 ```
 
-The second command waits for an MCP client on stdin. To launch it from a client instead, use this configuration, replacing the directory with your checkout:
+MCP client configuration (replace the directory):
 
 ```json
-{
-  "mcpServers": {
-    "pharos": {
-      "command": "uv",
-      "args": ["--directory", "D:/opencode/pharos", "run", "--locked", "python", "-m", "pharos.server"]
-    }
-  }
-}
+{"mcpServers": {"pharos": {"command": "uv", "args": ["--directory", "/path/to/pharos", "run", "--locked", "python", "-m", "pharos.server"]}}}
 ```
 
-## Tools
+Try it on the bundled synthetic packages: `package_dir: "samples/milestone/m-01-harbor"`. `examples/mcp_client_demo.py` is a complete client.
+
+## Evidence and honesty
+
+- Every value carries document, revision, page and a verbatim quote that is checked against the page. A page that cannot be read is never reported as "not stated".
+- Multi-model catalogue tables use the offered model's column or are withheld; a number is never taken from a neighbouring row.
+- **Blind evaluation** (`docs/BLIND_EVAL.md`): 27 scenarios written by an independent author who never saw the code. **First run, frozen code: 5/27 scenarios, 72/135 items.**
+  After fixing the layout and unit gaps it exposed: 21/27, 127/135, but that second score is **not** blind because the fixes were tuned on the same set. The six remaining
+  failures are explained there, one by one. First-run result files are kept.
+- Earlier synthetic dev, milestone and final sets and their label corrections: `docs/EVAL.md`.
+- Public real documents (14 vendor and specification PDFs) are used only for invariants; see `scripts/fetch_public_docs.py` (hashes, URLs, access dates; PDFs not committed).
+- Documents in the samples are synthetic with fictional vendors. No confidential data.
+
+## The calculators (no documents needed)
 
 **`assess_delivery_risk`** ranks PO lines required together at one handoff and compares the current schedule with a vendor revision or proposed substitution. Example arguments (illustrative references):
 
@@ -80,7 +107,14 @@ The structured result gives **24–26 weeks after approval**, or **project weeks
 ## Verify
 
 ```sh
-uv run --locked python -m unittest discover -s tests -v
+uv run --locked pytest -q                      # unit, interface, MCP (including offline) and regression tests
+uv run --locked python -m unittest discover -s tests -v   # the calculators' original fixtures
+uv run --locked pharos-blind --label rerun     # score the blind set (first-run file is never overwritten)
 ```
 
-The tests exercise all 11 development cases in `tests/fixtures/pharos_development_cases.json` and additional boundary and conflict cases. The milestone-recovery and PO-slack fixtures run through an actual MCP stdio client/server subprocess, using only the fixture inputs in the tool calls. These are development checks, not blind evaluation results.
+The calculators' fixtures in `tests/fixtures/pharos_development_cases.json` are development checks, not blind results.
+
+## Layout
+
+`pharos/` core (ingest, tables, extract, compare, discovery, screen, schedule, checks, decide, server, api) · `ui/` React workbench · `samples/` synthetic packages ·
+`blind/` independently authored scenarios · `docs/` data, evaluation, submission notes · `schemas/` JSON Schemas for tool outputs.

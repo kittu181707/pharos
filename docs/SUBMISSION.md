@@ -23,7 +23,7 @@ When a vendor offers a faster alternate, Pharos tells the buyer how many of thos
 
 ## Description
 
-Data-center electrical equipment can take 52 to 160 weeks to arrive, so buyers accept substitutes every week. Document checkers flag the deviation ("5.00 % impedance instead of 5.75 %") but not what it does to the project. Pharos is a vertical agent with three tools Amber can call over MCP.
+Data-center electrical equipment can take 52 to 160 weeks to arrive, so buyers accept substitutes every week. Document checkers flag the deviation ("5.00 % impedance instead of 5.75 %") but not what it does to the project. Pharos is a vertical agent: five specialists Amber can call independently over MCP, plus a recovery brief.
 
 `compare_substitution` lines up the buyer's specification, the original equipment documents and the alternate submittal field by field, with document, revision, page, verbatim quote and units, and says whether each value is documented, not stated, could not be read, or conflicting. `screen_consequences` links each documented change to a project constraint (freight elevator, floor loading, door, overhead clearance, cooling) and labels it conclusive, cleared (that one constraint only), needs engineer, not stated or could not read. `decide_and_ask` takes the buyer's recovery target, compares baseline and alternate at the same project milestone, names the item that controls it, and answers yes, only if, no (not from this swap alone), no, or needs data, with the conditions, what else must be ready, who to call next, and drafted questions for the vendor and the engineer of record. A revised vendor document updates the same decision and returns a diff.
 
@@ -36,7 +36,7 @@ It is a pre-screen. It never approves engineering, issues no electrical clearanc
 | Requirement | Where |
 | --- | --- |
 | Structured output (JSON) | all three tools; schemas in `schemas/` |
-| Callable by another agent (MCP) | `python -m pharos.mcp_server` (stdio or `--http`); `examples/mcp_client_demo.py` |
+| Callable by another agent (MCP) | `python -m pharos.server` (stdio or `--http`); `examples/mcp_client_demo.py` |
 | Shows sources for every answer | document, revision, page and verbatim quote on every value; click through to the page in the workbench |
 | Confidence and human hand-off | confidence per finding; open items become drafted questions for the vendor or the engineer of record |
 | Never makes things up | quotes verified against the page text; costs only from a cited quote; missing values requested, not assumed; no electrical clearance |
