@@ -76,7 +76,34 @@ def _doc_candidates(doc: ParsedDocument) -> list[tuple[str, dict[str, FieldValue
     _mans, mods = scan_identity(doc)
     values = {str(c.value) for c in mods}
     model = values.pop() if len(values) == 1 else None
+    if not model:  # a datasheet title often carries the designation: 'DATASHEET - Maker IV-1000'
+        head = " ".join(ln for p in doc.pages[:1] if p.status == "ok" for ln in p.text.splitlines()[:3])
+        tok = _MODEL_TOKEN.findall(head)
+        model = tok[0] if len(set(tok)) == 1 else None
     return [("whole document", extract_document(doc, None), model)]
+
+
+_ORIG_LINE = re.compile(r"(?:original\s+model|basis\s+of\s+design|baseline\s+model|specified\s+model)[^:\n]*:\s*(?P<v>[^\n]+)", re.I)
+_MODEL_TOKEN = re.compile(r"\b[A-Z]{1,6}-?\d{2,5}(?:[-/][A-Z0-9]+)*\b")
+
+
+def _norm_model(m: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", m.lower())
+
+
+def _original_models(ctx: CaseContext) -> set[str]:
+    """Models the buyer already has (named by the original document or by the specification), never offered back as alternatives."""
+    out: set[str] = set()
+    if ctx.has("original"):
+        om = ctx.f("original", "model")
+        if om.status == "documented":
+            out.add(_norm_model(str(om.value)))
+    spec = ctx.docs.get("spec")
+    for p in (spec.pages if spec else []):
+        for m in _ORIG_LINE.finditer(p.text if p.status == "ok" else ""):
+            toks = _MODEL_TOKEN.findall(m.group("v"))
+            out.update(_norm_model(t) for t in toks)
+    return out
 
 
 def find_alternatives(ctx: CaseContext, max_candidates: int = 10) -> AlternativesResult:
@@ -85,16 +112,13 @@ def find_alternatives(ctx: CaseContext, max_candidates: int = 10) -> Alternative
     lib = [d for k, d in ctx.docs.items() if k.startswith("library:")]
     spec_f = ctx.fields.get("spec", {})
     fields = applicable_fields(ctx)
-    original_model = None
-    if ctx.has("original"):
-        om = ctx.f("original", "model")
-        original_model = str(om.value).lower() if om.status == "documented" else None
+    originals = _original_models(ctx)
     used = [f for f in fields if spec_f.get(f) is not None and spec_f[f].status in {"documented", "conflicting"} and f not in {"manufacturer", "model", "lead_time_start"}]
     cands: list[Candidate] = []
     for doc in lib:
         entries = _csv_candidates(doc) if doc.kind == "csv" else _doc_candidates(doc)
         for ref, f, model in entries:
-            if original_model and model and model.lower() == original_model:
+            if model and _norm_model(model) in originals:
                 continue
             reqs = requirement_checks(fields, spec_f, f, doc)
             man = f.get("manufacturer")

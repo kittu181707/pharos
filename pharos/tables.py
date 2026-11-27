@@ -284,13 +284,21 @@ def apply_unit_columns(doc: ParsedDocument) -> ParsedDocument:
                 continue
             unit, rest = m.group("unit"), m.group("rest").split()
             text_unit = unit in {"-", "\u2013"}
+            numeric_idx = [k for k, t in enumerate(rest) if re.fullmatch(r"[\d.,]+", t)]
             if nvals == 2:
                 if len(rest) < 2:
                     out.append(line)
                     continue
-                value, tail_toks = rest[pick], rest[2:]
+                if not text_unit and len(numeric_idx) >= 2:
+                    value = rest[numeric_idx[pick]]
+                    tail_toks = [t for k, t in enumerate(rest) if k not in numeric_idx[:2]]
+                else:
+                    value, tail_toks = rest[pick], rest[2:]
             elif text_unit:
                 value, tail_toks = " ".join(rest), []
+            elif numeric_idx:
+                value = rest[numeric_idx[0]]
+                tail_toks = rest[: numeric_idx[0]] + rest[numeric_idx[0] + 1:]  # 'maximum 13.0' keeps its qualifier
             else:
                 value, tail_toks = rest[0], rest[1:]
             syn = f"{m.group('label')}: {value}" + ("" if text_unit else f" {unit}") + (f" {' '.join(tail_toks)}" if tail_toks else "")
