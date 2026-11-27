@@ -699,6 +699,47 @@
       "title": "Confidence",
       "type": "number"
     },
+    "options": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Options",
+      "type": "array"
+    },
+    "ranking": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Ranking",
+      "type": "array"
+    },
+    "recommendation": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Recommendation"
+    },
+    "arrival": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Arrival"
+    },
     "documents": {
       "items": {
         "$ref": "#/$defs/DocumentRef"
