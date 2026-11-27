@@ -16,18 +16,18 @@ def test_mcp_exposes_exactly_three_tools_and_returns_structured_output():
     from mcp.client.stdio import stdio_client
 
     async def go():
-        params = StdioServerParameters(command=sys.executable, args=["-m", "pharos.mcp_server"], cwd=str(ROOT), env={**os.environ, "PHAROS_DB": ":memory:"})
+        params = StdioServerParameters(command=sys.executable, args=["-m", "pharos.server"], cwd=str(ROOT), env={**os.environ, "PHAROS_DB": ":memory:"})
         async with stdio_client(params) as (r, w):
             async with ClientSession(r, w) as s:
                 await s.initialize()
                 names = sorted(t.name for t in (await s.list_tools()).tools)
-                dec = await s.call_tool("decide_and_ask", {"package_dir": "samples/dev/dev-01-oakridge", "case_id": "mcp1"})
+                dec = await s.call_tool("recovery_brief", {"package_dir": "samples/dev/dev-01-oakridge", "case_id": "mcp1"})
                 cmp_ = await s.call_tool("compare_substitution", {"case_id": "mcp1"})
                 scr = await s.call_tool("screen_consequences", {"case_id": "mcp1"})
                 return names, json.loads(dec.content[0].text), json.loads(cmp_.content[0].text), json.loads(scr.content[0].text)
 
     names, dec, cmp_, scr = asyncio.run(go())
-    assert names == ["compare_substitution", "decide_and_ask", "screen_consequences"]
+    assert names == sorted(["assess_delivery_risk", "check_elevator_load", "check_submittal", "compare_substitution", "estimate_arrival", "find_alternatives", "recovery_brief", "screen_consequences"])
     assert dec["answer"] == "no_not_alone" and dec["milestone"]["max_recoverable_weeks"] == 2
     assert any(f["key"] == "electrical:impedance" for f in scr["findings"])
     assert all(c["alternate"]["status"] in {"documented", "not_stated", "could_not_read", "conflicting"} for c in cmp_["fields"])
@@ -93,19 +93,19 @@ def test_milestone_over_mcp_two_unfamiliar_packages_then_a_revised_document():
         return json.loads((await s.call_tool(name, args)).content[0].text)
 
     async def go():
-        params = StdioServerParameters(command=sys.executable, args=["-m", "pharos.mcp_server"], cwd=str(ROOT), env={**os.environ, "PHAROS_DB": ":memory:"})
+        params = StdioServerParameters(command=sys.executable, args=["-m", "pharos.server"], cwd=str(ROOT), env={**os.environ, "PHAROS_DB": ":memory:"})
         async with stdio_client(params) as (r, w):
             async with ClientSession(r, w) as s:
                 await s.initialize()
                 out = {}
                 # package 1: a documented constraint (the freight elevator), then a revision that splits the load
-                d1 = await call(s, "decide_and_ask", {"package_dir": "samples/milestone/m-01-harbor", "case_id": "m1"})
+                d1 = await call(s, "recovery_brief", {"package_dir": "samples/milestone/m-01-harbor", "case_id": "m1"})
                 scr1 = await call(s, "screen_consequences", {"case_id": "m1"})
-                d1b = await call(s, "decide_and_ask", {"case_id": "m1", "revised_documents": [
+                d1b = await call(s, "recovery_brief", {"case_id": "m1", "revised_documents": [
                     {"role": "alternate", "path": "samples/milestone/m-01-harbor/alternate_revD.pdf", "revision": "D"}]})
                 # package 2: a genuine unknown (a scanned page), then a readable copy
-                d2 = await call(s, "decide_and_ask", {"package_dir": "samples/milestone/m-02-meridian", "case_id": "m2"})
-                d2b = await call(s, "decide_and_ask", {"case_id": "m2", "revised_documents": [
+                d2 = await call(s, "recovery_brief", {"package_dir": "samples/milestone/m-02-meridian", "case_id": "m2"})
+                d2b = await call(s, "recovery_brief", {"case_id": "m2", "revised_documents": [
                     {"role": "alternate", "path": "samples/milestone/m-02-meridian/alternate_rev3.pdf", "revision": "3"}]})
                 out.update(d1=d1, scr1=scr1, d1b=d1b, d2=d2, d2b=d2b)
                 return out

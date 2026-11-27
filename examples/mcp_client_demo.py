@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 async def main(package: str, target: float | None) -> None:
-    params = StdioServerParameters(command=sys.executable, args=["-m", "pharos.mcp_server"], cwd=str(ROOT), env={**os.environ, "PHAROS_DB": ":memory:"})
+    params = StdioServerParameters(command=sys.executable, args=["-m", "pharos.server"], cwd=str(ROOT), env={**os.environ, "PHAROS_DB": ":memory:"})
     async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
@@ -24,7 +24,7 @@ async def main(package: str, target: float | None) -> None:
             args: dict = {"package_dir": package, "case_id": "mcp-demo"}
             if target is not None:
                 args["recovery_target_weeks"] = target
-            decision = json.loads((await session.call_tool("decide_and_ask", args)).content[0].text)
+            decision = json.loads((await session.call_tool("recovery_brief", args)).content[0].text)
             print("\nanswer  :", decision["answer"])
             print("headline:", decision["headline"])
             compare = json.loads((await session.call_tool("compare_substitution", {"case_id": "mcp-demo"})).content[0].text)
