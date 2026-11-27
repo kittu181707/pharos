@@ -175,8 +175,5 @@
         "must_be_ready_by_week": 61
       }
     ]
-  },
-  "label_corrections": [
-    "original.winding_config corrected to not_stated after the first final run: the original document has no vector-group line (authoring error in the label, found by comparing the label with the rendered document)."
-  ]
+  }
 }

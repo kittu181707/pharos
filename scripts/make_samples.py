@@ -56,7 +56,7 @@ def main() -> None:
     alt = dict(mfr=VENDOR_B, model="SPC-TX-2500", rev="A", kva=2500, pri_v=13800, sec_v=480, z_pct=5.0, family="delta-wye",
                dims=(2100, 1500, 2200), sections=[("core and coil", 4100)], total_kg=7800, lead_max=30, start="order")
     alt_b = {**alt, "rev": "B", "sections": [("core and coil, section 1", 2100), ("tank and fittings, section 2", 2050)]}
-    log = dict(elevator_kg=3600, door=(2400, 2600), slab=3000, cooling_kw=20, ceiling=3000)
+    log = dict(elevator_kg=3600, handling_kg=300, door=(2400, 2600), slab=3000, cooling_kw=20, ceiling=3000)
     sched = schedule_json(
         milestone={"name": "Energization", "install_test_weeks": 12}, order_release_week=0, submittal_approval_weeks=4,
         substituted_item="T1", substituted_item_label="transformer",
@@ -83,7 +83,7 @@ def main() -> None:
                 dims=(2000, 1400, 2100), sections=[("core and coil", 3600)], total_kg=7000, noload_kw=2.9, load_kw=11.0, lead_max=82, start="order")
     alt = dict(mfr=VENDOR_C, model="IEW-2000-X", rev="A", kva=2000, pri_v=13800, sec_v=480, z_pct=5.75, family="delta-wye",
                dims=(1950, 1350, 2050), sections=[("core and coil", 3300)], total_kg=6700, heat_kw=11.5, lead_max=40, start="order")
-    log = dict(elevator_kg=5000, door=(2400, 2600), slab=3000, cooling_kw=20, ceiling=3000)
+    log = dict(elevator_kg=5000, handling_kg=300, door=(2400, 2600), slab=3000, cooling_kw=20, ceiling=3000)
     sched = schedule_json(
         milestone={"name": "Energization", "install_test_weeks": 10}, order_release_week=0, submittal_approval_weeks=4,
         substituted_item="T1", substituted_item_label="transformer",

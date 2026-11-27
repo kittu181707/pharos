@@ -165,8 +165,5 @@
     "weeks_earlier_alternate_ships": 39.67,
     "controlling_item_alternate": "Main switchgear",
     "requirements": []
-  },
-  "label_corrections": [
-    "original.winding_config corrected to not_stated after the first final run: the original document has no vector-group line (authoring error in the label, found by comparing the label with the rendered document)."
-  ]
+  }
 }

@@ -85,36 +85,94 @@ class ProductionRange(CitedFact):
         return self
 
 
+class ComparableObservation(CitedFact):
+    """One delivered order comparable to this one: what was quoted and what actually happened, from the same start event."""
+
+    quoted_weeks: WholeWeeks
+    actual_weeks: WholeWeeks
+
+
+MIN_COMPARABLES = 5
+
+
+class ReferenceRange(BaseModel):
+    observations: int
+    slip_ratio_min: float
+    slip_ratio_median: float
+    slip_ratio_max: float
+    weeks_after_start: tuple[int, int]
+    basis: str
+
+
 class ArrivalResult(BaseModel):
-    status: Literal["conditional_on_quoted_terms", "needs_approval_date"]
-    weeks_after_approval: tuple[int, int]
+    status: Literal["conditional_on_quoted_terms", "needs_approval_date", "needs_order_date"]
+    weeks_after_approval: tuple[int, int] | None  # set when the quote starts at drawing approval
     onsite_week_range: tuple[int, int] | None
     reason: str
     sources: dict[str, str]
+    start: Literal["approval", "order"] = "approval"
+    weeks_after_start: tuple[int, int] | None = None
+    reference: ReferenceRange | None = None
+    reference_onsite_week_range: tuple[int, int] | None = None
+    reference_note: str | None = None
+
+
+def _reference(obs: list[ComparableObservation], earliest: int, latest: int, transit: int) -> tuple[ReferenceRange | None, str | None]:
+    """Spread of what comparable orders actually did against their quotes. Not a percentile forecast."""
+    if not obs:
+        return None, None
+    if len(obs) < MIN_COMPARABLES:
+        return None, f"{len(obs)} comparable observation(s) supplied; at least {MIN_COMPARABLES} are needed before any reference range is shown."
+    ratios = sorted(o.actual_weeks / o.quoted_weeks for o in obs if o.quoted_weeks > 0)
+    if len(ratios) < MIN_COMPARABLES:
+        return None, "Too few comparable observations have a positive quoted duration."
+    median = ratios[len(ratios) // 2] if len(ratios) % 2 else (ratios[len(ratios) // 2 - 1] + ratios[len(ratios) // 2]) / 2
+    prod_min, prod_max = earliest - transit, latest - transit
+    lo = int(prod_min * ratios[0]) + transit
+    hi = -int(-(prod_max * ratios[-1]) // 1) + transit  # round up
+    return ReferenceRange(
+        observations=len(ratios), slip_ratio_min=round(ratios[0], 3), slip_ratio_median=round(median, 3),
+        slip_ratio_max=round(ratios[-1], 3), weeks_after_start=(lo, hi),
+        basis=f"the observed spread of actual against quoted duration over {len(ratios)} comparable orders, applied to this quote; not a statistical forecast",
+    ), None
 
 
 def estimate_arrival(
     quoted_production_weeks: ProductionRange,
     transit_weeks: WeekFact,
     approval_week: WeekFact | None = None,
+    start: Literal["approval", "order"] = "approval",
+    order_week: WeekFact | None = None,
+    comparable_observations: list[ComparableObservation] | None = None,
 ) -> ArrivalResult:
-    """Calculate on-site weeks for a vendor quote starting at drawing approval.
+    """Calculate on-site weeks for a vendor quote that starts at drawing approval (default) or at order placement.
 
-    Transit follows production. All values use one project calendar. The output
-    is a conditional quote range, not a vendor commitment or a statistical forecast.
+    Transit follows production. All values use one project calendar. The output is a conditional
+    quote range, not a vendor commitment. Comparable delivered orders, if at least five are given,
+    add a reference range showing how far comparable orders slipped against their quotes; it is the
+    observed spread, never a percentile estimate.
     """
     earliest = quoted_production_weeks.minimum + transit_weeks.value
     latest = quoted_production_weeks.maximum + transit_weeks.value
     sources = {"quoted_production_weeks": quoted_production_weeks.source, "transit_weeks": transit_weeks.source}
-    if approval_week is None:
+    reference, note = _reference(comparable_observations or [], earliest, latest, transit_weeks.value)
+    if comparable_observations:
+        sources["comparable_observations"] = "; ".join(sorted({o.source for o in comparable_observations}))[:300]
+    anchor, anchor_name, status_needed = (approval_week, "approval_week", "needs_approval_date") if start == "approval" else (order_week, "order_week", "needs_order_date")
+    common = dict(start=start, weeks_after_start=(earliest, latest), reference=reference, reference_note=note)
+    after_approval = (earliest, latest) if start == "approval" else None
+    if anchor is None:
+        what = "approval" if start == "approval" else "order"
         return ArrivalResult(
-            status="needs_approval_date", weeks_after_approval=(earliest, latest), onsite_week_range=None,
-            reason="Request the approval week to place this interval on the project schedule.", sources=sources,
+            status=status_needed, weeks_after_approval=after_approval, onsite_week_range=None,
+            reason=f"Request the {what} week to place this interval on the project schedule.", sources=sources, **common,
         )
-    sources["approval_week"] = approval_week.source
+    sources[anchor_name] = anchor.source
+    base = anchor.value
+    window = (base + earliest, base + latest)
+    ref_window = (base + reference.weeks_after_start[0], base + reference.weeks_after_start[1]) if reference else None
     return ArrivalResult(
-        status="conditional_on_quoted_terms", weeks_after_approval=(earliest, latest),
-        onsite_week_range=(approval_week.value + earliest, approval_week.value + latest),
-        reason="Approval week plus quoted production duration plus transit; no other delays included.",
-        sources=sources,
+        status="conditional_on_quoted_terms", weeks_after_approval=after_approval, onsite_week_range=window,
+        reason=f"{'Approval' if start == 'approval' else 'Order'} week plus quoted production duration plus transit; no other delays included.",
+        sources=sources, reference_onsite_week_range=ref_window, **common,
     )

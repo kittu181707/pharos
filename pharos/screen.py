@@ -7,7 +7,10 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
+from decimal import Decimal
+
 from . import units as U
+from .checks import MassFact, check_elevator_load
 from .compare import applicable_fields, spec_deviation
 from .context import CaseContext
 from .extract import FIELD_LABELS
@@ -125,7 +128,19 @@ def _constraint_dict(name: str, fv: FieldValue) -> dict[str, Any]:
 
 
 # ----------------------------------------------------------------------- physical
+def _src(evs: list[Evidence]) -> str:
+    if not evs:
+        return "project fact"
+    e = evs[0]
+    return f"{e.document}{', rev ' + e.revision if e.revision else ''} p.{e.page}: {e.quote}"[:400]
+
+
+def _mass(value: float, evs: list[Evidence]) -> MassFact:
+    return MassFact(value=Decimal(str(round(float(value), 3))), source=_src(evs))
+
+
 def _elevator(ctx: CaseContext, missing: list[str]) -> Optional[Finding]:
+    """Freight elevator, through the deterministic check: a section under the limit clears only with the gross lift known."""
     cap = ctx.constraints["elevator_capacity_kg"]
     if cap.status != "documented":
         if cap.status == "conflicting":
@@ -136,56 +151,72 @@ def _elevator(ctx: CaseContext, missing: list[str]) -> Optional[Finding]:
     hv = ctx.f("alternate", "heaviest_transport_weight_kg")
     ship_total = ctx.f("alternate", "shipping_total_weight_kg")
     total = ctx.f("alternate", "total_weight_kg")
+    handling, gross = ctx.constraints["handling_load_kg"], ctx.constraints["gross_lift_kg"]
     cap_kg = float(cap.value)
     cdict = _constraint_dict("elevator_capacity_kg", cap)
-    scope = "Clears this one constraint only: the route, turns and installation are checked separately."
-    if hv.status == "documented":
-        w = float(hv.value)
-        conf = _min_conf(hv, cap)
-        if w > cap_kg:
+    ask_gross = (f"Please state the complete gross weight of each lift, including rigging, pallets and handling equipment (or the weight of all additional payload). "
+                 f"The freight elevator limit is {U.fmt(cap_kg)} kg.")
+    bounded = False
+    section = hv
+    if hv.status != "documented":
+        bound = ship_total if ship_total.status == "documented" else total if total.status == "documented" else None
+        if bound is None:
+            return _gap_finding(ctx, "weight:elevator", "physical", hv, "Heaviest shipping section",
+                                f"Please state the shipping sections and the weight of each. The freight elevator limit is {U.fmt(cap_kg)} kg.")
+        if float(bound.value) > cap_kg:
             return Finding(
-                key="weight:elevator", topic="physical", label="conclusive",
-                title="Heaviest shipping section exceeds the freight elevator limit",
-                summary=f"The heaviest shipping section is {U.fmt(w)} kg ({_page_ref(hv.evidence)}); the freight elevator is limited to {U.fmt(cap_kg)} kg. The elevator route fails for that section.",
-                constraint=cdict, requirement_evidence=cap.evidence, supplier_evidence=hv.evidence,
-                formula=f"{U.fmt(w)} kg > {U.fmt(cap_kg)} kg", computed={"transported_kg": w, "limit_kg": cap_kg, "excess_kg": round(w - cap_kg, 1)},
-                follow_up=FollowUp(kind="route", question=f"The heaviest shipping section is {U.fmt(w)} kg but the freight elevator limit is {U.fmt(cap_kg)} kg. Can the unit ship in sections no heavier than {U.fmt(cap_kg)} kg, or is another documented route available?"),
-                confidence=conf,
-            )
+                key="weight:elevator", topic="physical", label="not_stated",
+                title="Shipping split not stated; total weight exceeds the elevator limit",
+                summary=f"The submittal states a total of {U.fmt(float(bound.value))} kg ({_page_ref(bound.evidence)}) but no shipping sections. If it ships whole it exceeds the {U.fmt(cap_kg)} kg elevator limit; if it ships in lighter sections it may not.",
+                constraint=cdict, requirement_evidence=cap.evidence, supplier_evidence=bound.evidence,
+                computed={"total_kg": float(bound.value), "limit_kg": cap_kg},
+                follow_up=FollowUp(kind="vendor", question=f"Please state the shipping sections and the weight of each. The freight elevator limit is {U.fmt(cap_kg)} kg and the stated total is {U.fmt(float(bound.value))} kg."),
+                confidence=bound.confidence)
+        section, bounded = bound, True
+    kwargs: dict[str, MassFact] = {}
+    if handling.status == "documented":
+        kwargs["additional_load_kg"] = _mass(handling.value, handling.evidence)
+    if gross.status == "documented":
+        kwargs["documented_gross_kg"] = _mass(gross.value, gross.evidence)
+    res = check_elevator_load(section_kg=_mass(section.value, section.evidence), limit_kg=_mass(cap_kg, cap.evidence), **kwargs)
+    ev = section.evidence + handling.evidence + gross.evidence
+    conf = _min_conf(section, cap)
+    comp = {"section_kg": float(section.value), "limit_kg": cap_kg, "gross_kg": float(res.gross_kg) if res.gross_kg is not None else None, "bounded_by_total": bounded}
+    scope = "Clears the weight on this one lift only: the route, turns and installation are checked separately."
+    if res.status == "exceeds_limit":
+        gross_txt = f" With rigging and handling the gross lift is {U.fmt(float(res.gross_kg))} kg." if res.gross_kg is not None and float(section.value) <= cap_kg else ""
+        return Finding(
+            key="weight:elevator", topic="physical", label="conclusive",
+            title="Transported weight exceeds the freight elevator limit",
+            summary=f"The heaviest shipping section is {U.fmt(float(section.value))} kg ({_page_ref(section.evidence)}); the freight elevator is limited to {U.fmt(cap_kg)} kg.{gross_txt} The elevator route fails.",
+            constraint=cdict, requirement_evidence=cap.evidence, supplier_evidence=ev,
+            formula=f"{U.fmt(float(res.gross_kg if res.gross_kg is not None else section.value))} kg > {U.fmt(cap_kg)} kg",
+            computed={**comp, "excess_kg": round(float(res.gross_kg if res.gross_kg is not None else section.value) - cap_kg, 1)},
+            follow_up=FollowUp(kind="route", question=f"The lift weighs {U.fmt(float(res.gross_kg if res.gross_kg is not None else section.value))} kg but the freight elevator limit is {U.fmt(cap_kg)} kg. Can the unit ship in lifts no heavier than {U.fmt(cap_kg)} kg gross, or is another documented route available?"),
+            confidence=conf)
+    if res.status == "within_weight_limit":
+        note = scope + (" Bounded by the stated total weight, not by a stated shipping split." if bounded else "")
         return Finding(
             key="weight:elevator", topic="physical", label="cleared",
-            title="Heaviest shipping section is within the freight elevator limit",
-            summary=f"The heaviest shipping section is {U.fmt(w)} kg ({_page_ref(hv.evidence)}); the freight elevator limit is {U.fmt(cap_kg)} kg.",
-            constraint=cdict, requirement_evidence=cap.evidence, supplier_evidence=hv.evidence,
-            formula=f"{U.fmt(w)} kg ≤ {U.fmt(cap_kg)} kg", computed={"transported_kg": w, "limit_kg": cap_kg, "margin_kg": round(cap_kg - w, 1)},
-            scope_note=scope, confidence=conf,
-        )
-    bound = ship_total if ship_total.status == "documented" else total if total.status == "documented" else None
-    if hv.status in {"not_stated", "could_not_read", "conflicting"} and bound is not None:
-        t = float(bound.value)
-        if t <= cap_kg:
-            return Finding(
-                key="weight:elevator", topic="physical", label="cleared",
-                title="Total weight is within the freight elevator limit, so every section is",
-                summary=f"The submittal gives no shipping split, but the total is {U.fmt(t)} kg ({_page_ref(bound.evidence)}), at or below the {U.fmt(cap_kg)} kg elevator limit, so no section can exceed it.",
-                constraint=cdict, requirement_evidence=cap.evidence, supplier_evidence=bound.evidence,
-                formula=f"{U.fmt(t)} kg ≤ {U.fmt(cap_kg)} kg", computed={"bounding_total_kg": t, "limit_kg": cap_kg},
-                scope_note=scope + " Bounded by the stated total weight, not by a stated shipping split.",
-                confidence=min(_min_conf(bound, cap), 0.8),
-            )
+            title="Gross lift is within the freight elevator limit",
+            summary=f"Section {U.fmt(float(section.value))} kg plus handling gives a gross lift of {U.fmt(float(res.gross_kg))} kg ({_page_ref(ev)}); the limit is {U.fmt(cap_kg)} kg.",
+            constraint=cdict, requirement_evidence=cap.evidence, supplier_evidence=ev,
+            formula=f"{U.fmt(float(res.gross_kg))} kg ≤ {U.fmt(cap_kg)} kg", computed=comp, scope_note=note,
+            confidence=min(conf, 0.8 if bounded else 0.95))
+    if res.status == "needs_review":
         return Finding(
             key="weight:elevator", topic="physical", label="not_stated",
-            title="Shipping split not stated; total weight exceeds the elevator limit",
-            summary=f"The submittal states a total of {U.fmt(t)} kg ({_page_ref(bound.evidence)}) but no shipping sections. If it ships whole it exceeds the {U.fmt(cap_kg)} kg elevator limit; if it ships in lighter sections it may not.",
-            constraint=cdict, requirement_evidence=cap.evidence, supplier_evidence=bound.evidence,
-            computed={"total_kg": t, "limit_kg": cap_kg},
-            follow_up=FollowUp(kind="vendor", question=f"Please state the shipping sections and the weight of each. The freight elevator limit is {U.fmt(cap_kg)} kg and the stated total is {U.fmt(t)} kg."),
-            confidence=bound.confidence,
-        )
-    return _gap_finding(
-        ctx, "weight:elevator", "physical", hv, "Heaviest shipping section",
-        f"Please state the shipping sections and the weight of each. The freight elevator limit is {U.fmt(cap_kg)} kg.",
-    )
+            title="Weight records for the lift disagree",
+            summary="The documented gross weight does not reconcile with the section weight and the stated additional payload.",
+            constraint=cdict, requirement_evidence=cap.evidence, supplier_evidence=ev, computed=comp,
+            follow_up=FollowUp(kind="vendor", question="Please reconcile the gross weight of the lift with the section weight and the weight of rigging and handling equipment."),
+            confidence=0.0)
+    return Finding(
+        key="weight:elevator", topic="physical", label="not_stated",
+        title="Section is under the elevator limit, but the gross lift is not known",
+        summary=f"The section is {U.fmt(float(section.value))} kg ({_page_ref(section.evidence)}), under the {U.fmt(cap_kg)} kg limit, but a section alone cannot clear a lift: rigging, pallets and handling equipment are not documented.",
+        constraint=cdict, requirement_evidence=cap.evidence, supplier_evidence=ev, computed=comp,
+        follow_up=FollowUp(kind="vendor", question=ask_gross), confidence=conf)
 
 
 def _footprint_bounds(dims: FieldValue) -> Optional[tuple[float, float, bool]]:

@@ -161,7 +161,7 @@
     }
   },
   "findings": {
-    "weight:elevator": "cleared",
+    "weight:elevator": "not_stated",
     "weight:slab": "cleared",
     "dims:door": "conclusive",
     "heat:cooling": "cleared",

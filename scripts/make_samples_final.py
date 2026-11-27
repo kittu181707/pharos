@@ -64,7 +64,7 @@ def main() -> None:
     S.write_json(d / "labels.json", {
         "set": "final",
         "fields": {"spec": S.truth_fields(spec), "original": S.truth_fields({**orig, "heat_kw": 14.5}), "alternate": S.truth_fields(alt_truth)},
-        "findings": {"weight:elevator": "cleared", "weight:slab": "cleared", "dims:door": "conclusive", "heat:cooling": "cleared",
+        "findings": {"weight:elevator": "not_stated", "weight:slab": "cleared", "dims:door": "conclusive", "heat:cooling": "cleared",
                      "spec:kva": "conclusive", "spec:secondary_voltage": "conclusive"},
         "decision": {"answer": "only_if", "baseline_week": 82, "max_recoverable_weeks": 12, "weeks_earlier_alternate_ships": 56,
                      "controlling_item_alternate": "Main switchgear", "requirements": []}})

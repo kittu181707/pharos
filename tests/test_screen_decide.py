@@ -8,6 +8,7 @@ from pharos.schemas import CaseInput, DocumentInput
 from pharos.store import Store
 
 LOG = """Freight elevator capacity: 3,600 kg
+Rigging and handling equipment weight per lift: 300 kg
 Delivery door clear opening (W x H): 2,400 x 2,600 mm
 Floor loading limit: 3,000 kg/m2
 Cooling capacity available for this unit: 20 kW
@@ -48,7 +49,7 @@ def test_elevator_conclusive_then_cleared():
 
 
 def test_total_weight_bounds_every_section():
-    alt = BASE_ALT.replace("Heaviest shipping section: 3,000 kg\n", "").replace("Total weight: 7,000 kg", "Total weight: 3,500 kg")
+    alt = BASE_ALT.replace("Heaviest shipping section: 3,000 kg\n", "").replace("Total weight: 7,000 kg", "Total weight: 3,200 kg")
     res, _ = run(alt=alt, logistics=LOG)
     f = next(f for f in res.findings if f.key == "weight:elevator")
     assert f.label == "cleared" and "bounded" in (f.scope_note or "").lower()
@@ -210,7 +211,7 @@ def test_same_inputs_do_not_create_a_new_version():
 
 def test_revised_document_updates_the_same_decision_with_a_diff():
     st = Store(":memory:")
-    log = "Freight elevator capacity: 3,600 kg\nGeneral notes: synthetic delivery plan."
+    log = "Freight elevator capacity: 3,600 kg\nRigging and handling equipment weight per lift: 300 kg\nGeneral notes: synthetic delivery plan."
     heavy = BASE_ALT.replace("Heaviest shipping section: 3,000 kg", "Heaviest shipping section: 4,100 kg")
     first, _ = run(alt=heavy, original=ORIG_SAME, spec=SPEC.replace("5.75", "5.00"), logistics=log, schedule=switchgear(60), target=12, store=st, case_id="rev")
     assert labels(first)["weight:elevator"] == "conclusive" and first.answer == "only_if"

@@ -152,6 +152,8 @@ def tpl_logistics(d: dict[str, Any]) -> list[list[tuple]]:
         rows.append(["Freight elevator capacity", f"{_f(d['elevator_kg'])} kg"])
     if "door" in d:
         rows.append(["Delivery door clear opening (W x H)", f"{_f(d['door'][0])} x {_f(d['door'][1])} mm"])
+    if "handling_kg" in d:
+        rows.append(["Rigging and handling equipment weight per lift", f"{_f(d['handling_kg'])} kg"])
     if "slab" in d:
         rows.append(["Floor loading limit", f"{_f(d['slab'])} kg/m2"])
     if "cooling_kw" in d:

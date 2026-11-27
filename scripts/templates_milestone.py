@@ -29,6 +29,7 @@ def tpl_harbor(d: dict[str, Any]) -> list[list[tuple]]:
 def tpl_harbor_logistics(d: dict[str, Any]) -> list[list[tuple]]:
     rows = [["Site item", "Limit"],
             ["Service elevator rated load", "7,500 lb"],
+            ["Rigging and handling weight per lift", "660 lb"],
             ["Slab design live load", "250 psf"],
             ["Door clear opening", "96 in wide x 108 in high"],
             ["Allowable heat gain from this unit", "15 kW"]]
@@ -60,6 +61,7 @@ def tpl_meridian(d: dict[str, Any], scanned_weights: bool) -> list[list[tuple]]:
 def tpl_meridian_logistics(d: dict[str, Any]) -> list[list[tuple]]:
     rows = [["Site item", "Limit"],
             ["Freight lift (goods) maximum load", "4,500 kg"],
+            ["Rigging and handling weight per lift", "300 kg"],
             ["Floor capacity", "3,000 kg per square metre"],
             ["Plant room door, W x H", "2,100 mm x 2,400 mm"],
             ["Cooling available for equipment heat", "18 kW"],

@@ -48,6 +48,8 @@ CONSTRAINT_FIELDS = [
     "door_height_mm",
     "ceiling_clearance_mm",
     "cooling_capacity_kw",
+    "handling_load_kg",
+    "gross_lift_kg",
 ]
 FIELD_LABELS = {
     "manufacturer": "Manufacturer",
@@ -78,6 +80,8 @@ FIELD_LABELS = {
     "door_height_mm": "Door clear height (mm)",
     "ceiling_clearance_mm": "Ceiling / overhead clearance (mm)",
     "cooling_capacity_kw": "Room cooling capacity (kW)",
+    "handling_load_kg": "Rigging and handling load per lift (kg)",
+    "gross_lift_kg": "Documented gross weight of the whole lift (kg)",
 }
 FIELD_UNITS = {
     "rated_kva": "kVA",
@@ -103,6 +107,8 @@ FIELD_UNITS = {
     "door_height_mm": "mm",
     "ceiling_clearance_mm": "mm",
     "cooling_capacity_kw": "kW",
+    "handling_load_kg": "kg",
+    "gross_lift_kg": "kg",
 }
 
 # --------------------------------------------------------------------------- helpers
@@ -1287,6 +1293,34 @@ def extract_equipment(doc: ParsedDocument) -> dict[str, FieldValue]:
     return out
 
 
+def scan_handling_load(doc: ParsedDocument) -> list[Cand]:
+    out: list[Cand] = []
+    for page, line in _lines(doc):
+        s = line.translate(_QUOTE_FIX)
+        if re.search(r"\bgross\b", s, re.I) or not re.search(r"\b(rigging|handling|spreader|dunnage|pallets?|cradle|skid)\b", s, re.I):
+            continue
+        wm = _weight_match(s)
+        if wm:
+            kg = U.weight_to_kg(wm[0], wm[1])
+            if kg is not None:
+                out.append(Cand(kg, page, line, "kg"))
+    return out
+
+
+def scan_gross_lift(doc: ParsedDocument) -> list[Cand]:
+    out: list[Cand] = []
+    for page, line in _lines(doc):
+        s = line.translate(_QUOTE_FIX)
+        if not re.search(r"\bgross\b", s, re.I) or not re.search(r"\b(lift|elevator|transport|transported|load)\b", s, re.I):
+            continue
+        wm = _weight_match(s)
+        if wm:
+            kg = U.weight_to_kg(wm[0], wm[1])
+            if kg is not None:
+                out.append(Cand(kg, page, line, "kg"))
+    return out
+
+
 def extract_constraints(doc: ParsedDocument) -> dict[str, FieldValue]:
     out: dict[str, FieldValue] = {}
     out["elevator_capacity_kg"] = _resolve_numeric("elevator_capacity_kg", doc, scan_elevator(doc))
@@ -1296,6 +1330,8 @@ def extract_constraints(doc: ParsedDocument) -> dict[str, FieldValue]:
     out["door_height_mm"] = _resolve_numeric("door_height_mm", doc, heights)
     out["ceiling_clearance_mm"] = _resolve_numeric("ceiling_clearance_mm", doc, scan_ceiling(doc))
     out["cooling_capacity_kw"] = _resolve_numeric("cooling_capacity_kw", doc, scan_cooling(doc))
+    out["handling_load_kg"] = _resolve_numeric("handling_load_kg", doc, scan_handling_load(doc))
+    out["gross_lift_kg"] = _resolve_numeric("gross_lift_kg", doc, scan_gross_lift(doc))
     return out
 
 
