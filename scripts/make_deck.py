@@ -94,7 +94,7 @@ s = prs.slides.add_slide(BLANK)
 bg = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, 0, 0, prs.slide_width, prs.slide_height); bg.fill.solid(); bg.fill.fore_color.rgb = INK; bg.line.fill.background()
 text(s, 0.9, 1.5, 11.5, 1.2, "Pharos", 66, True, RGBColor(255, 255, 255))
 text(s, 0.9, 2.9, 11.5, 2.2, "The vendor says 52 weeks faster.\nPharos tells the buyer how many of those weeks the project can actually use, and what has to be true to get them.".split("\n"), 26, False, RGBColor(0xDD, 0xE6, 0xF5))
-text(s, 0.9, 5.6, 11.5, 0.5, "Kaya AI Grand Challenge  |  Track 03: Vertical Agents  |  three MCP tools Amber can call", 16, False, RGBColor(0x9D, 0xB8, 0xFF))
+text(s, 0.9, 5.6, 11.5, 0.5, "Kaya AI Grand Challenge  |  Track 03: Vertical Agents  |  five MCP specialists Amber can call", 16, False, RGBColor(0x9D, 0xB8, 0xFF))
 text(s, 0.9, 6.3, 11.5, 0.5, "Team: [names and affiliations]   Division: [Students / Professionals]", 14, False, RGBColor(0x9A, 0xA6, 0xB5))
 
 # 2 ---------------------------------------------------------------- problem
@@ -120,20 +120,20 @@ bullets(s, 6.9, 3.5, 5.8, 3.2, ["Returns: the answer, the conditions behind it, 
 footer(s, 3)
 
 # 4 ---------------------------------------------------------------- how it works
-s = prs.slides.add_slide(BLANK); title(s, "Three tools, one core", "Structured JSON in and out. The UI, the API and the MCP server call the same functions.")
+s = prs.slides.add_slide(BLANK); title(s, "Five specialists, one server", "Each is callable alone. Structured JSON in and out; the UI, API and MCP server call the same core.")
 for i, (name, desc) in enumerate([
-    ("compare_substitution", "What changed?\nSpec vs original vs alternate, per field, with document, revision, page, quote and units. Documented, not stated, could not read, or conflicting."),
-    ("screen_consequences", "Which constraint does each change hit?\nElevator, floor, door, overhead, cooling. Impedance change returns “engineer review needed”."),
-    ("decide_and_ask", "Will it recover the weeks?\nCompares at the same milestone, names the controlling item, answers the target, drafts the questions."),
+    ("check_submittal", "Does the submittal meet the spec?\nRequirement by requirement: complies, deviates, missing, unreadable, conflicting. Both sides quoted."),
+    ("find_alternatives", "What else could do it?\nSearches a library you supply. Supported, needs confirmation, falls short, or none supported. Never invents a product."),
+    ("screen_consequences", "What does the change break here?\nElevator, floor, door, overhead, cooling. Impedance change goes to the engineer."),
+    ("assess_delivery_risk", "How many weeks really recover?\nAll PO lines at one handoff. Who controls, float, margin, what must be ready by when."),
+    ("estimate_arrival", "When does it land on site?\nQuoted production plus transit, as a sourced range. Never a percentile."),
 ]):
-    x = 0.6 + i * 4.1
-    box(s, x, 1.9, 3.9, 3.0, PALE)
-    text(s, x + 0.2, 2.0, 3.5, 0.5, name, 18, True, ACCENT)
-    text(s, x + 0.2, 2.6, 3.5, 2.3, desc.split("\n"), 14)
-    if i < 2:
-        a = s.shapes.add_shape(MSO_SHAPE.RIGHT_ARROW, Inches(x + 3.93), Inches(3.2), Inches(0.2), Inches(0.4)); a.fill.solid(); a.fill.fore_color.rgb = MUTED; a.line.fill.background()
-box(s, 0.6, 5.3, 12.1, 1.2, INK)
-text(s, 0.9, 5.4, 11.5, 1.0, ["Shared core  |  text extraction with verified quotes  |  deterministic unit conversion and schedule logic  |  SQLite: immutable revisions, numbered decisions, clarification records", "No model on the default path: cost per run is $0."], 15, False, RGBColor(255, 255, 255), anchor=MSO_ANCHOR.MIDDLE)
+    x = 0.6 + i * 2.45
+    box(s, x, 1.9, 2.3, 3.2, PALE)
+    text(s, x + 0.12, 2.0, 2.1, 0.7, name, 14, True, ACCENT)
+    text(s, x + 0.12, 2.75, 2.1, 2.3, desc.split("\n"), 12)
+box(s, 0.6, 5.35, 12.1, 1.2, INK)
+text(s, 0.9, 5.45, 11.5, 1.0, ["recovery_brief assembles them: options at the same milestone, PO lines ranked, a recommendation, drafted questions for vendor and engineer.", "Verified quotes | deterministic units and schedule logic | no model, no network on the default path: $0 per run, deployable privately."], 14, False, RGBColor(255, 255, 255), anchor=MSO_ANCHOR.MIDDLE)
 footer(s, 4)
 
 # 5 ---------------------------------------------------------------- labels
@@ -172,33 +172,31 @@ text(s, 6.9, 5.6, 6.2, 1.3, ["An unfamiliar package with a scanned page: weights
 footer(s, 8)
 
 # 9 ---------------------------------------------------------------- evaluation
-s = prs.slides.add_slide(BLANK); title(s, "Honest evaluation: first run on unfamiliar documents", "Self-authored synthetic packages; the first-run files are kept unedited in the repo.")
-data = [("Set", "Fields", "Findings", "Decisions"),
-        ("Milestone, first run (2 packages)", "58/72", "2/11", "12/12"),
-        ("Final hold-out, first run (4 packages)", "125/144", "7/16", "14/19"),
-        ("Final, after correcting my label errors", "128/144", "7/16", "14/19"),
-        ("Final, after fixing what it exposed (no longer a hold-out)", "144/144", "15/16", "19/19")]
-tbl = s.shapes.add_table(len(data), 4, Inches(0.6), Inches(1.8), Inches(12.1), Inches(2.6)).table
+s = prs.slides.add_slide(BLANK); title(s, "Honest evaluation: a blind set we did not write", "27 scenarios, 10 packages, authored by an independent agent that never saw the code. First-run file kept.")
+data = [("Run", "Scenarios fully correct", "Labelled items correct"),
+        ("First run, code frozen", "5 / 27", "72 / 135"),
+        ("After fixing what it exposed (not blind any more)", "21 / 27", "127 / 135")]
+tbl = s.shapes.add_table(len(data), 3, Inches(0.6), Inches(1.8), Inches(12.1), Inches(1.8)).table
 tbl.columns[0].width = Inches(6.1)
-for c in range(1, 4): tbl.columns[c].width = Inches(2.0)
+for c_ in range(1, 3): tbl.columns[c_].width = Inches(3.0)
 for r, row in enumerate(data):
-    for c, val in enumerate(row):
-        cell = tbl.cell(r, c); cell.text = val
+    for c_, val in enumerate(row):
+        cell = tbl.cell(r, c_); cell.text = val
         for p in cell.text_frame.paragraphs:
             for run in p.runs:
-                run.font.size = Pt(15); run.font.bold = (r == 0); run.font.name = "Calibri"
+                run.font.size = Pt(16); run.font.bold = (r == 0); run.font.name = "Calibri"
                 run.font.color.rgb = RGBColor(255, 255, 255) if r == 0 else INK
         cell.fill.solid(); cell.fill.fore_color.rgb = INK if r == 0 else (PALE if r % 2 else RGBColor(255, 255, 255))
-bullets(s, 0.6, 4.7, 12.1, 2.3, [
-    "The decision logic held on unfamiliar inputs; extraction did not generalise on the first try: units in table headers, “per cent”, “wide by … high”, a bullet glyph that blanked a page.",
-    "Most misses were abstentions that route to a person. Not all: the milestone first run read two voltages against the wrong winding. Fixed, and covered by tests.",
-    "No engineer has reviewed these cases. Real vendor PDFs will differ.",
+bullets(s, 0.6, 4.0, 12.1, 3.0, [
+    "The first run was poor: layouts and units, not logic. Unit-column tables, a Standard column beside the Offered one, models-in-rows catalogues, European numbers, short tons.",
+    "Six scenarios still fail: one refusal to guess a number locale, three semantic differences the author was not briefed on, one out-of-contract input. Each is explained in docs/BLIND_EVAL.md.",
+    "Synthetic documents, one author. Real public PDFs are checked only for verified quotes. No engineer has reviewed these cases.",
 ], 15)
 footer(s, 9)
 
 # 10 --------------------------------------------------------------- build + next
 s = prs.slides.add_slide(BLANK); title(s, "Build quality and what comes next")
-for i, (n, l) in enumerate([("$0", "model cost per run on the default path"), ("0.05 s", "median per tool call, 4 CPUs"), ("98", "tests: units, every decision branch, MCP, API"), ("1 command", "./run.sh from a fresh clone")]):
+for i, (n, l) in enumerate([("$0", "model cost per run on the default path"), ("5 + 1", "specialists plus the recovery brief"), ("176", "tests, including MCP with sockets disabled"), ("27", "blind scenarios, first run published")]):
     x = 0.6 + i * 3.05
     box(s, x, 1.6, 2.85, 1.7, PALE)
     text(s, x + 0.15, 1.7, 2.6, 0.8, n, 34, True, ACCENT)
