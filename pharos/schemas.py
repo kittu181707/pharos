@@ -229,6 +229,10 @@ class DecisionResult(BaseModel):
     readable_copy_requests: list[str] = Field(default_factory=list)
     missing_project_facts: list[str] = Field(default_factory=list)
     confidence: float = 0.0
+    options: list[dict[str, Any]] = Field(default_factory=list)  # recovery options compared at the same milestone
+    ranking: list[dict[str, Any]] = Field(default_factory=list)  # PO lines ordered by effect on the milestone
+    recommendation: Optional[str] = None
+    arrival: Optional[dict[str, Any]] = None
     documents: list[DocumentRef] = Field(default_factory=list)
     diff: Optional[DecisionDiff] = None
     history: list[dict[str, Any]] = Field(default_factory=list)

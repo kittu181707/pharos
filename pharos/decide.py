@@ -9,7 +9,11 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
+import math
+
+from .checks import ComparableObservation, ProductionRange, WeekFact, estimate_arrival
 from .context import CaseContext
+from .schedule import OpenCondition, PurchaseOrderLine, ReadyDate, assess_delivery_risk
 from .schemas import (
     CompareResult,
     CostItem,
@@ -37,6 +41,18 @@ def _uniq(seq: list[str]) -> list[str]:
 
 def _num(v: Any) -> Optional[float]:
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def _ceil(x: Any) -> int:
+    """Whole weeks, rounding part weeks up (the cautious direction for a delivery date)."""
+    return max(0, int(math.ceil(float(x) - 1e-9)))
+
+
+def _src(evs: list) -> str:
+    if not evs:
+        return ""
+    e = evs[0]
+    return f"{e.document}{', rev ' + e.revision if e.revision else ''} p.{e.page}: {e.quote}"[:400]
 
 
 def _blocker_phrase(f: Finding) -> str:
@@ -141,34 +157,53 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, cmp_res: CompareResult) -
     ms_name = str(ms_cfg.get("name") or "Milestone")
     install_test = _num(ms_cfg.get("install_test_weeks"))
 
-    # ---- alternate arrival (range)
+    # ---- alternate arrival window, through the deterministic estimate_arrival
     order_given = _num(sched.get("order_release_week")) is not None
     order_wk = _num(sched.get("order_release_week")) or 0.0
     appr = _num(sched.get("submittal_approval_weeks"))
+    transit = _num(sched.get("transit_weeks"))
     lt_min = float((lt.detail or {}).get("min", lt.value))
     lt_max = float((lt.detail or {}).get("max", lt.value))
     start = st.value if st.status == "documented" else None
     conditions: list[str] = []
     short: list[str] = []
+    lt_src = _src(lt.evidence)
+    pr = ProductionRange(minimum=_ceil(lt_min), maximum=_ceil(lt_max), source=lt_src)  # part weeks round up
+    tw = WeekFact(value=_ceil(transit or 0), source="schedule: transit_weeks" if transit is not None else "not provided; taken as 0")
+    ow = WeekFact(value=_ceil(order_wk), source="schedule: order_release_week" if order_given else "not provided; taken as week 0")
+    obs_raw = (ctx.facts.get("arrival_observations") or (sched or {}).get("arrival_observations") or [])
+    observations = [ComparableObservation(quoted_weeks=_ceil(o["quoted_weeks"]), actual_weeks=_ceil(o["actual_weeks"]), source=str(o.get("source") or "observation")) for o in obs_raw if isinstance(o, dict) and o.get("quoted_weeks") and o.get("actual_weeks") is not None]
+    a_order = estimate_arrival(pr, tw, start="order", order_week=ow, comparable_observations=observations)
+    a_appr = estimate_arrival(pr, tw, approval_week=WeekFact(value=_ceil(order_wk + appr), source="schedule: order release plus submittal approval"), comparable_observations=observations) if appr is not None else None
     if start == "order":
-        arr_best, arr_cons = order_wk + lt_min, order_wk + lt_max
+        arrival = a_order
+        arr_best, arr_cons = arrival.onsite_week_range
     elif start == "approval":
-        if appr is None:
+        if a_appr is None:
             missing.append("submittal approval duration (the alternate's lead time counts from approved drawings)")
             conditions.append("the submittal approval duration is not provided; it is counted as 0 weeks in the best case")
-            arr_best, arr_cons = order_wk + lt_min, order_wk + lt_max
+            arrival = a_order
         else:
-            arr_best, arr_cons = order_wk + appr + lt_min, order_wk + appr + lt_max
+            arrival = a_appr
+        arr_best, arr_cons = arrival.onsite_week_range
     else:
-        arr_best = order_wk + lt_min
-        if appr is not None:
-            arr_cons = order_wk + appr + lt_max
+        arrival = a_order
+        arr_best = a_order.onsite_week_range[0]
+        if a_appr is not None:
+            arr_cons = a_appr.onsite_week_range[1]
             conditions.append(f"the lead-time start condition is not stated; the best case counts from order release and the conservative case adds the {_g(appr)}-week submittal approval")
         else:
-            arr_cons = order_wk + lt_max
+            arr_cons = a_order.onsite_week_range[1]
             conditions.append("the lead-time start condition is not stated and the approval duration is unknown; the best case counts from order release")
             missing.append("submittal approval duration")
         vendor_q.append("Please state whether the quoted lead time counts from order placement or from approved drawings.")
+    if arrival.reference is not None:
+        ref_hi = (arrival.reference_onsite_week_range or (arr_best, arr_cons))[1]
+        if ref_hi > arr_cons:
+            arr_cons = ref_hi
+        conditions.append(f"comparable delivered orders ({arrival.reference.observations}) slipped between {arrival.reference.slip_ratio_min:g}x and {arrival.reference.slip_ratio_max:g}x of their quotes; the conservative window allows for that observed spread")
+    elif arrival.reference_note:
+        conditions.append(arrival.reference_note)
     if lt_max > lt_min:
         conditions.append(f"the quoted lead time is a range ({_g(round(lt_min, 1))}–{_g(round(lt_max, 1))} weeks)")
 
@@ -192,8 +227,9 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, cmp_res: CompareResult) -
         if isinstance(c, dict) and _num(c.get("amount")) is not None and c.get("source"):
             costs.append(CostItem(item=str(r.get("description", "remediation")), amount=float(c["amount"]), currency=str(c.get("currency", "")), source=str(c["source"])))
     unresolved = [f for f in blockers if not (f.topic == "physical" and route_for(f) is not None)]
-    alt_ready_best = max(arr_best, route_ready or 0.0) + rem_weeks
-    alt_ready_cons = max(arr_cons, route_ready or 0.0) + rem_weeks
+    open_findings = [f for f in findings if f.label not in {"conclusive", "cleared"}]
+    alt_ready_best = _ceil(max(arr_best, route_ready or 0.0) + rem_weeks)
+    alt_ready_cons = _ceil(max(arr_cons, route_ready or 0.0) + rem_weeks)
     if route_ready is not None:
         conditions.append(f"the documented alternative route is ready in week {_g(route_ready)}")
     if rem_weeks:
@@ -207,24 +243,58 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, cmp_res: CompareResult) -
     conditions.append("installation and testing durations are unchanged")
     short.append("installation and testing durations are unchanged")
 
-    # ---- milestone
+    # ---- the shared schedule engine: baseline ranking and the substitution scenario, best and conservative
+    sched_src = ctx.docs["schedule"].name if "schedule" in ctx.docs else "project facts: schedule"
+    base_lines: list[PurchaseOrderLine] = []
+    for it in items:
+        if it.get("requires") is False:
+            continue
+        w = _num(it.get("arrival_week", it.get("baseline_arrival_week")))
+        base_lines.append(PurchaseOrderLine(line_id=str(it.get("id") or it.get("name")), baseline=ReadyDate(week=_ceil(w or 0), source=f"{sched_src}, item {it.get('id') or it.get('name')}")))
+    sub_line_id = str(sub.get("id") or sub.get("name"))
+    post = WeekFact(value=_ceil(install_test or 0), source=f"{sched_src}: milestone install_test_weeks" if install_test is not None else "not provided; taken as 0 (only differences between scenarios are meaningful)")
+    tgt = WeekFact(value=_ceil(target), source="requested recovery target") if target is not None and target > 0 else None
+    conds = [OpenCondition(description=f.title, source=_src(f.supplier_evidence or f.requirement_evidence) or f.key) for f in (unresolved + open_findings)]
+
+    def run_engine(week: int, lines_override: Optional[dict[str, ReadyDate]] = None):
+        lines = []
+        for ln in base_lines:
+            prop = None
+            if ln.line_id == sub_line_id:
+                prop = ReadyDate(week=week, source=lt_src, open_conditions=conds)
+            elif lines_override and ln.line_id in lines_override:
+                prop = lines_override[ln.line_id]
+            lines.append(PurchaseOrderLine(line_id=ln.line_id, baseline=ln.baseline, proposed=prop))
+        return assess_delivery_risk(lines, post, recovery_target_weeks=tgt)
+
+    eng_best = run_engine(alt_ready_best)
+    eng_cons = run_engine(alt_ready_cons)
+    baseline_ms = float(eng_best.baseline.handoff_week)
+    alt_ms_best = float(eng_best.proposed.handoff_week)
+    alt_ms_cons = float(eng_cons.proposed.handoff_week)
+    max_rec = float(eng_best.potential_recovery_weeks)
+    cons_rec = float(eng_cons.potential_recovery_weeks)
+    base_sub = float(next(l.baseline.week for l in base_lines if l.line_id == sub_line_id))
+    ships_earlier = float(base_sub - _ceil(arr_best))
+    names = {str(it.get("id") or it.get("name")): str(it.get("name") or it.get("id")) for it in items}
+    vendors = {str(it.get("id") or it.get("name")): it.get("vendor") for it in items}
+    others = [(names[l.line_id], float(l.baseline.week), vendors[l.line_id]) for l in base_lines if l.line_id != sub_line_id]
     max_other = max((w for _, w, _ in others), default=None)
-    baseline_ms = max(base_sub, max_other) if max_other is not None else base_sub
-    alt_ms_best = max(alt_ready_best, max_other) if max_other is not None else alt_ready_best
-    alt_ms_cons = max(alt_ready_cons, max_other) if max_other is not None else alt_ready_cons
-    max_rec = round(baseline_ms - alt_ms_best, 2)
-    cons_rec = round(baseline_ms - alt_ms_cons, 2)
-    ships_earlier = round(base_sub - arr_best, 2)
-    ctrl_base = "substituted item" if max_other is None or base_sub >= max_other else max(others, key=lambda o: o[1])[0]
-    if max_other is not None and base_sub >= max_other:
-        ctrl_base = sub_name
+    ctrl_base_ids = eng_best.baseline.controlling_line_ids
+    ctrl_base = " and ".join(names[i] if i != sub_line_id else sub_name for i in ctrl_base_ids) or sub_name
     ctrl_alt_item = max(others, key=lambda o: o[1]) if others else None
-    ctrl_alt = sub_name if (ctrl_alt_item is None or alt_ready_best >= ctrl_alt_item[1]) else ctrl_alt_item[0]
+    alt_ctrl_ids = eng_best.proposed.controlling_line_ids
+    ctrl_alt = sub_name if (ctrl_alt_item is None or sub_line_id in alt_ctrl_ids and alt_ready_best >= ctrl_alt_item[1]) else ctrl_alt_item[0]
     milestone = MilestoneResult(
         name=ms_name, baseline_week=baseline_ms, alternate_week_best=alt_ms_best, alternate_week_conservative=alt_ms_cons,
         max_recoverable_weeks=max_rec, conservative_recoverable_weeks=cons_rec, weeks_earlier_alternate_ships=ships_earlier,
         controlling_item_baseline=ctrl_base, controlling_item_alternate=ctrl_alt, install_test_weeks=install_test,
     )
+    ranking = [
+        {"line_id": r.line_id, "name": names.get(r.line_id, r.line_id), "ready_week": r.ready.week, "float_to_handoff_weeks": r.float_to_handoff_weeks,
+         "margin_to_deadline_weeks": r.margin_to_deadline_weeks, "action": r.action, "owner": vendors.get(r.line_id)}
+        for r in eng_best.baseline.lines_by_urgency
+    ]
 
     if ships_earlier > 0:
         ships_txt = f"The alternate ships {_g(ships_earlier)} weeks earlier"
@@ -261,7 +331,6 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, cmp_res: CompareResult) -
                 reqs.append(Requirement(item=name, currently_week=w, must_be_ready_by_week=round(needed, 2), owner=vendor))
         if alt_ok and not reqs:
             cons_miss = alt_ready_cons > needed + 1e-9
-            open_findings = [f for f in findings if f.label not in {"conclusive", "cleared"}]
             if unresolved or cons_miss or open_findings:
                 answer = "only_if"
                 need = list(short[:-1])
@@ -298,7 +367,86 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, cmp_res: CompareResult) -
     elif eng_q:
         next_call = {"party": "Engineer of record", "why": "open electrical review questions (see engineer questions)"}
 
+    # ---- recovery options compared at the same milestone: substitute, priced expedites, and the combination
+    def meets(res) -> Optional[bool]:
+        st = res.recovery_target_status
+        return None if st is None else (True if st in {"met_on_stated_dates", "conditional_on_open_items"} else False if st == "not_met" else None)
+
+    def cost_of(parts: list[Optional[dict]]) -> tuple[Optional[dict], str]:
+        if parts and all(p is not None for p in parts):
+            cur = {p["currency"] for p in parts}
+            if len(cur) == 1:
+                return {"amount": sum(p["amount"] for p in parts), "currency": cur.pop(), "sources": [p["source"] for p in parts]}, "Sum of the documented quotes cited; nothing else is included."
+        return None, "Incremental cost is not documented in full: request a quote. No price is assumed."
+
+    def sub_cost() -> Optional[dict]:
+        """Documented extra cost of the substitution: its sourced price difference plus any sourced remediation cost."""
+        sc = sched.get("substitution_cost")
+        if not (isinstance(sc, dict) and _num(sc.get("amount")) is not None and sc.get("source")):
+            return None
+        parts = [{"amount": float(sc["amount"]), "currency": str(sc.get("currency", "")), "source": str(sc["source"])}] + \
+                [{"amount": c.amount, "currency": c.currency, "source": c.source} for c in costs]
+        if len({p["currency"] for p in parts}) != 1:
+            return None
+        return {"amount": sum(p["amount"] for p in parts), "currency": parts[0]["currency"], "sources": [p["source"] for p in parts]}
+
+    sub_conditions = [c.description for c in conds]
+    sub_next = (unresolved[0].follow_up.question if unresolved and unresolved[0].follow_up.question else
+                (open_findings[0].follow_up.question if open_findings and open_findings[0].follow_up.question else None))
+    options: list[dict[str, Any]] = [{
+        "id": "substitute", "type": "substitute", "description": f"Take the alternate {sub_name}", "line": sub_line_id,
+        "ready_week": alt_ready_best, "recovery_weeks_best": max_rec, "recovery_weeks_conservative": cons_rec,
+        "target_status": eng_best.recovery_target_status, "meets_target": meets(eng_best), "conditions": sub_conditions,
+        "incremental_cost": sub_cost(), "cost_note": "Sum of the documented quotes cited; nothing else is included." if sub_cost() else "The price difference of the alternate is not documented (give a sourced substitution_cost): request a quote. No price is assumed.",
+        "owner": f"{sub_name} vendor", "next_action": sub_next,
+    }]
+    expedites = [o for o in (sched.get("options") or []) if isinstance(o, dict) and o.get("type") == "expedite" and str(o.get("line")) in names and _num(o.get("new_week")) is not None]
+
+    def ready_for(o: dict) -> ReadyDate:
+        return ReadyDate(
+            week=_ceil(o["new_week"]), source=str(o.get("source") or f"{sched_src}, option {o.get('id')}"),
+            open_conditions=[OpenCondition(description=str(c.get("description", "condition")), source=str(c.get("source") or "option")) for c in (o.get("conditions") or []) if isinstance(c, dict)],
+        )
+
+    def prem(o: dict) -> Optional[dict]:
+        pr_ = o.get("premium")
+        return {"amount": float(pr_["amount"]), "currency": str(pr_.get("currency", "")), "source": str(pr_["source"])} if isinstance(pr_, dict) and _num(pr_.get("amount")) is not None and pr_.get("source") else None
+
+    for o in expedites:
+        eng = assess_delivery_risk([PurchaseOrderLine(line_id=l.line_id, baseline=l.baseline, proposed=ready_for(o) if l.line_id == str(o["line"]) else None) for l in base_lines], post, recovery_target_weeks=tgt)
+        cost, note = cost_of([prem(o)])
+        options.append({
+            "id": str(o.get("id") or f"expedite-{o['line']}"), "type": "expedite", "description": str(o.get("description") or f"Expedite {names[str(o['line'])]}"),
+            "line": str(o["line"]), "ready_week": _ceil(o["new_week"]), "recovery_weeks_best": float(eng.potential_recovery_weeks), "recovery_weeks_conservative": float(eng.potential_recovery_weeks),
+            "target_status": eng.recovery_target_status, "meets_target": meets(eng), "conditions": [c.description for c in ready_for(o).open_conditions],
+            "incremental_cost": cost, "cost_note": note, "owner": vendors.get(str(o["line"])) or names[str(o["line"])],
+            "next_action": f"Ask {vendors.get(str(o['line'])) or names[str(o['line'])]} to commit in writing to week {_ceil(o['new_week'])}" + (f" at the quoted premium" if cost else " and to quote the premium"),
+        })
+    if expedites:
+        over = {str(o["line"]): ready_for(o) for o in expedites}
+        eb, ec = run_engine(alt_ready_best, over), run_engine(alt_ready_cons, over)
+        cost, note = cost_of([prem(o) for o in expedites] + ([sub_cost()] if sched.get("substitution_cost") else []))
+        options.append({
+            "id": "substitute+expedite", "type": "combined", "description": f"Take the alternate {sub_name} and expedite " + ", ".join(names[k] for k in over),
+            "line": sub_line_id, "ready_week": alt_ready_best, "recovery_weeks_best": float(eb.potential_recovery_weeks), "recovery_weeks_conservative": float(ec.potential_recovery_weeks),
+            "target_status": eb.recovery_target_status, "meets_target": meets(eb), "conditions": sub_conditions + [c.description for ex in over.values() for c in ex.open_conditions],
+            "incremental_cost": cost, "cost_note": note, "owner": "several parties", "next_action": "Both the substitution conditions and the expedite commitments must be resolved.",
+        })
+    viable = [o for o in options if o["meets_target"]]
+    recommendation: Optional[str] = None
+    if tgt is None:
+        recommendation = "Set a recovery target to compare the options against it."
+    elif viable:
+        best = sorted(viable, key=lambda o: (-o["recovery_weeks_best"], len(o["conditions"]), (o["incremental_cost"] or {}).get("amount", float("inf"))))[0]
+        c = best["incremental_cost"]
+        recommendation = (f"Recommended: {best['description']}. It recovers up to {_g(best['recovery_weeks_best'])} weeks against a {_g(target)}-week target"
+                          + (f", with {len(best['conditions'])} open condition(s)" if best["conditions"] else "")
+                          + (f"; documented extra cost {c['amount']:,.0f} {c['currency']} ({'; '.join(c['sources']) if 'sources' in c else c['source']})." if c else "; extra cost is not documented, so request a quote."))
+    else:
+        recommendation = "No option on the table reaches the target. " + (f"Closest: {sorted(options, key=lambda o: -o['recovery_weeks_best'])[0]['description']} at {_g(sorted(options, key=lambda o: -o['recovery_weeks_best'])[0]['recovery_weeks_best'])} weeks." if options else "")
+
     return result(
         answer, headline, milestone=milestone, conditions=_uniq(conditions), requirements_to_hit_target=reqs, next_call=next_call,
         costs=costs, cost_note=cost_note, confidence=base_conf,
+        options=options, ranking=ranking, recommendation=recommendation, arrival=arrival.model_dump(mode="json"),
     )
