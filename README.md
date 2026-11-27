@@ -1,6 +1,6 @@
 # Pharos
 
-Pharos exposes two deterministic procurement checks over MCP stdio. They operate on facts you supply, return structured JSON, and echo the source reference for each input. They do not fetch or verify source documents. Neither tool calls a model or requires an API key.
+Pharos exposes three deterministic procurement tools over MCP stdio. They operate on facts you supply, return structured JSON, and preserve the supplied source references. They do not fetch or verify source documents, call a model, or require an API key.
 
 ## Run
 
@@ -25,6 +25,34 @@ The second command waits for an MCP client on stdin. To launch it from a client 
 ```
 
 ## Tools
+
+**`assess_delivery_risk`** ranks PO lines required together at one handoff and compares the current schedule with a vendor revision or proposed substitution. Example arguments (illustrative references):
+
+```json
+{
+  "po_lines": [
+    {
+      "line_id": "transformer",
+      "baseline": {"week": 82, "source": "PO-17 rev A, line 1"},
+      "proposed": {
+        "week": 30,
+        "source": "Substitution quote rev B, page 2",
+        "open_conditions": [{"description": "Confirm transport route", "source": "Logistics register, item 4"}]
+      }
+    },
+    {"line_id": "switchgear", "baseline": {"week": 80, "source": "PO-25 rev C, line 3"}}
+  ],
+  "post_handoff_weeks": {"value": 2, "source": "Schedule, install and test activity 9"},
+  "recovery_target_weeks": {"value": 4, "source": "Package manager's recovery brief, page 1"}
+}
+```
+
+On the supplied dates, baseline completion is **week 84** (`max(82, 80) + 2`). The proposed completion is **conditionally week 82** (`max(30, 80) + 2`). Potential recovery is **two weeks**, so the four-week target is `not_met` even if the route is confirmed. The proposed ranking puts switchgear first with action `seek_earlier_date`: both items would have to be ready by **week 78**. The transformer still has a separate `resolve_condition` action. Change the switchgear baseline to week 85 and it controls both schedules: potential recovery becomes **zero**.
+
+- **Inputs:** use unique PO-line IDs, nonnegative whole readiness weeks with the same origin, and the same fixed post-handoff duration in both scenarios. Readiness means ready at the handoff, not shipped. Include only lines required at this joint handoff. This is not a general multi-stage critical-path engine.
+- **Revisions:** omit `proposed` for unchanged lines. To withdraw a date, supply a proposed record with `week: null` and its source. A proposed record replaces the whole baseline readiness record for that line: include conditions that still apply. With no revisions the tool returns baseline triage only.
+- **Slack and actions:** `float_to_handoff_weeks` is how far a line can slip before the scenario handoff moves. `margin_to_deadline_weeks` is relative to the earlier of an optional `required_handoff_week` and the handoff needed for the recovery target. Negative margin calls for an earlier date, even on a line with positive float. `keep_order` is a schedule-only recommendation. For example, with a week-82 handoff, a change from week 70 to 75 is five weeks late versus the prior promise but still has seven weeks of slack.
+- **Uncertainty and ties:** undated lines are listed first for follow-up; an incomplete scenario has no milestone or controlling-line claim. Known dates are ordered latest first, with all ties retained and IDs breaking display ties. Open conditions make calculated dates conditional. If the baseline itself is uncertain, any computed delta is a what-if comparison and the recovery-target verdict is `needs_data`. A recovery target compares the two milestones, independently of the absolute need-by date. Negative recovery means the revision makes completion later.
 
 **`check_elevator_load`** compares a single lift with its documented payload limit in kilograms. Example arguments (illustrative references):
 
@@ -55,4 +83,4 @@ The structured result gives **24–26 weeks after approval**, or **project weeks
 uv run --locked python -m unittest discover -s tests -v
 ```
 
-The suite exercises the elevator and arrival development fixtures, boundary and conflict cases, and a real MCP client/server subprocess. The milestone-recovery and PO-slack cases in `tests/fixtures/pharos_development_cases.json` are specifications for a later checkpoint; those tools are not implemented here yet.
+The tests exercise all 11 development cases in `tests/fixtures/pharos_development_cases.json` and additional boundary and conflict cases. The milestone-recovery and PO-slack fixtures run through an actual MCP stdio client/server subprocess, using only the fixture inputs in the tool calls. These are development checks, not blind evaluation results.
