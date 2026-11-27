@@ -42,6 +42,8 @@ def _guard(inp: CaseInput) -> CaseInput:
     """The web API only reads files under samples/. Uploaded files arrive as bytes, never as paths."""
     if inp.package_dir and not _allowed(inp.package_dir):
         raise HTTPException(400, "package_dir must be inside the samples directory")
+    if inp.library_dir and not _allowed(inp.library_dir):
+        raise HTTPException(400, "library_dir must be inside the samples directory")
     for d in list(inp.documents) + list(inp.revised_documents):
         if d.path:
             base = Path(inp.package_dir) if inp.package_dir else None
@@ -92,6 +94,22 @@ def tool_compare(inp: CaseInput) -> Any:
 def tool_screen(inp: CaseInput) -> Any:
     try:
         return core.screen_consequences(_guard(inp)).model_dump(mode="json")
+    except (ValueError, FileNotFoundError) as exc:
+        raise _err(exc)
+
+
+@app.post("/api/tools/check-submittal")
+def tool_check_submittal(inp: CaseInput) -> Any:
+    try:
+        return core.check_submittal(_guard(inp)).model_dump(mode="json")
+    except (ValueError, FileNotFoundError) as exc:
+        raise _err(exc)
+
+
+@app.post("/api/tools/find-alternatives")
+def tool_find_alternatives(inp: CaseInput) -> Any:
+    try:
+        return core.find_alternatives(_guard(inp)).model_dump(mode="json")
     except (ValueError, FileNotFoundError) as exc:
         raise _err(exc)
 

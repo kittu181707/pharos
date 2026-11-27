@@ -48,3 +48,17 @@ class ServerTools(unittest.IsolatedAsyncioTestCase):
             await s.initialize()
             res = await s.call_tool("find_alternatives", {"documents": [{"role": "library", "text": CSV, "name": "lib.csv"}]})
             self.assertTrue(res.isError)
+
+
+def test_api_new_endpoints_and_library_guard():
+    from fastapi.testclient import TestClient
+
+    from pharos.api import app
+
+    c = TestClient(app)
+    docs = [{"role": "spec", "text": SPEC, "name": "spec.txt"}, {"role": "alternate", "text": SUB, "name": "sub.txt"}]
+    r = c.post("/api/tools/check-submittal", json={"documents": docs})
+    assert r.status_code == 200 and r.json()["counts"]["deviates"] == 1
+    r = c.post("/api/tools/find-alternatives", json={"documents": [docs[0], {"role": "library", "text": CSV, "name": "lib.csv"}]})
+    assert r.status_code == 200 and r.json()["candidates"][0]["model"] == "AF-1"
+    assert c.post("/api/tools/find-alternatives", json={"documents": [docs[0]], "library_dir": "/etc"}).status_code == 400
