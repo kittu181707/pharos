@@ -1,0 +1,6 @@
+[project]
+name = "pharos"
+version = "0.1.0"
+description = "Evidence-linked procurement checks for Amber"
+requires-python = ">=3.12"
+dependencies = ["mcp>=1.18,<2", "pydantic>=2.10,<3"]
