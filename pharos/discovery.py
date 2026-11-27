@@ -84,7 +84,7 @@ def _doc_candidates(doc: ParsedDocument) -> list[tuple[str, dict[str, FieldValue
 
 
 _ORIG_LINE = re.compile(r"(?:original\s+model|basis\s+of\s+design|baseline\s+model|specified\s+model)[^:\n]*:\s*(?P<v>[^\n]+)", re.I)
-_MODEL_TOKEN = re.compile(r"\b[A-Z]{1,6}-?\d{2,5}(?:[-/][A-Z0-9]+)*\b")
+_MODEL_TOKEN = re.compile(r"\b[A-Z]{1,6}-?\d{2,5}[A-Z]{0,3}(?:[-/][A-Z0-9]+)*\b")
 
 
 def _norm_model(m: str) -> str:
