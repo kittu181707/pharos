@@ -9,3 +9,4 @@ ui/node_modules/
 *.egg-info/
 # the prebuilt UI must ship with the repo (any dist/ rule would otherwise hide it)
 !ui/dist/
+.cache/
