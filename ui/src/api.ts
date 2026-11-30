@@ -16,10 +16,12 @@ async function check(r: Response) {
 
 export const api = {
   samples: (): Promise<Sample[]> => fetch("/api/samples").then(check),
-  fromSample: (sampleId: string, caseId: string): Promise<Decision> => {
+  fromSample: (sampleId: string, caseId: string, target: string, facts: string): Promise<Decision> => {
     const f = new FormData();
     f.set("sample_id", sampleId);
     f.set("case_id", caseId);
+    if (target !== "") f.set("recovery_target_weeks", target);
+    if (facts.trim()) f.set("project_facts_json", facts);
     return fetch("/api/cases/from-sample", { method: "POST", body: f }).then(check);
   },
   applySampleRevision: (caseId: string, sampleId: string, label: string): Promise<Decision> => {

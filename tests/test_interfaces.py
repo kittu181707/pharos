@@ -29,6 +29,8 @@ def test_mcp_exposes_exactly_three_tools_and_returns_structured_output():
     names, dec, cmp_, scr = asyncio.run(go())
     assert names == sorted(["assess_delivery_risk", "check_elevator_load", "check_submittal", "compare_substitution", "estimate_arrival", "find_alternatives", "recovery_brief", "screen_consequences"])
     assert dec["answer"] == "no_not_alone" and dec["milestone"]["max_recoverable_weeks"] == 2
+    for out in (dec, cmp_, scr):
+        assert out["meta"]["latency_ms"] > 0 and out["meta"]["cost_usd"] == 0
     assert any(f["key"] == "electrical:impedance" for f in scr["findings"])
     assert all(c["alternate"]["status"] in {"documented", "not_stated", "could_not_read", "conflicting"} for c in cmp_["fields"])
 
@@ -48,6 +50,9 @@ def client(monkeypatch):
 def test_api_matches_mcp_core_and_guards_paths(client):
     r = client.post("/api/cases/from-sample", data={"sample_id": "dev/dev-01-oakridge", "case_id": "api1"})
     assert r.status_code == 200 and r.json()["answer"] == "no_not_alone"
+    assert r.json()["meta"]["model_calls"] == 0 and r.json()["meta"]["latency_ms"] > 0
+    from importlib.metadata import version
+    assert client.get("/openapi.json").json()["info"]["version"] == version("pharos")
     r2 = client.post("/api/cases/api1/apply-sample-revision", data={"sample_id": "dev/dev-01-oakridge", "label": "B"})
     assert r2.status_code == 200 and r2.json()["diff"]["changed"][0]["to"] == "cleared"
     assert client.get("/api/cases/api1").json()["history"][-1]["version"] == 2

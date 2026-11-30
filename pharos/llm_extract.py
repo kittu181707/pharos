@@ -21,6 +21,7 @@ from . import units as U
 from .extract import FIELD_UNITS, _evidence, norm_ws, verify_quote
 from .ingest import ParsedDocument
 from .schemas import FieldValue
+from .telemetry import record_provider_usage
 
 SUPPORTED = {
     "rated_kva": ("kVA or MVA", lambda v, u: U.kva_from(v, u)),
@@ -54,26 +55,36 @@ class HTTPClient:
 
     def complete(self, system: str, user: str) -> str:
         self.calls += 1
+        usage = {}
+        model = self.model
+        try:
+            body = self._request(system, user)
+            usage = body["usage"] if isinstance(body.get("usage"), dict) else {}
+            if isinstance(body.get("model"), str) and body["model"]:
+                model = body["model"]
+            if self.provider == "anthropic":
+                return "".join(b.get("text", "") for b in body.get("content", []))
+            return body["choices"][0]["message"]["content"]
+        finally:
+            self.last_usage = usage
+            record_provider_usage(self.provider, model, usage)
+
+    def _request(self, system: str, user: str) -> dict:
         if self.provider == "anthropic":
             req = urllib.request.Request(
                 os.environ.get("ANTHROPIC_BASE_URL", "https://api.anthropic.com") + "/v1/messages",
                 data=json.dumps({"model": self.model, "max_tokens": 1500, "system": system, "messages": [{"role": "user", "content": user}]}).encode(),
                 headers={"content-type": "application/json", "x-api-key": os.environ["ANTHROPIC_API_KEY"], "anthropic-version": "2023-06-01"},
             )
-            with urllib.request.urlopen(req, timeout=self.timeout) as r:  # noqa: S310 - fixed https endpoint unless overridden by env
-                body = json.loads(r.read())
-            self.last_usage = body.get("usage", {})
-            return "".join(b.get("text", "") for b in body.get("content", []))
-        base = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1")
-        req = urllib.request.Request(
-            base + "/chat/completions",
-            data=json.dumps({"model": self.model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}], "temperature": 0}).encode(),
-            headers={"content-type": "application/json", "authorization": f"Bearer {os.environ.get('OPENAI_API_KEY', '')}"},
-        )
+        else:
+            base = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1")
+            req = urllib.request.Request(
+                base + "/chat/completions",
+                data=json.dumps({"model": self.model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}], "temperature": 0}).encode(),
+                headers={"content-type": "application/json", "authorization": f"Bearer {os.environ.get('OPENAI_API_KEY', '')}"},
+            )
         with urllib.request.urlopen(req, timeout=self.timeout) as r:  # noqa: S310
-            body = json.loads(r.read())
-        self.last_usage = body.get("usage", {})
-        return body["choices"][0]["message"]["content"]
+            return json.loads(r.read())
 
 
 def client_from_env() -> Optional[LLMClient]:

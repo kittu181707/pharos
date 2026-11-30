@@ -163,7 +163,7 @@ function FindingCard({ f, caseId, onOpen }: { f: Finding; caseId: string; onOpen
               {f.follow_up.question}
             </p>
           )}
-          <p className="muted">Confidence {f.confidence ? f.confidence.toFixed(2) : "n/a"} · key {f.key}</p>
+          <p className="muted">Finding evidence score {f.confidence.toFixed(2)} · key {f.key}</p>
         </div>
       )}
     </article>
@@ -192,6 +192,26 @@ function Overview({ d, onTarget }: { d: Decision; onTarget: (n: number) => void 
           </p>
         )}
       </div>
+      {d.options?.some(o => o.delay_exposure) && <div className="card">
+        <h3>What the recovery is worth at the contractual milestone</h3>
+        {d.options.map(o => {
+          const e = o.delay_exposure;
+          if (!e) return null;
+          if (!e.best || !e.conservative || !e.term) return <p key={o.id}>{o.description}: {e.reason}</p>;
+          const range = (low: number | null, high: number | null, suffix: string) => {
+            if (low === null || high === null) return "not established";
+            return `${low.toLocaleString()}${low === high ? "" : ` to ${high.toLocaleString()}`} ${suffix}`;
+          };
+          return <section key={o.id}>
+            <strong>{o.description}</strong>{o.eligible_for_recommendation === false && " · compliance hold"}
+            <p>Incremental cost: {o.incremental_cost ? `${o.incremental_cost.amount.toLocaleString()} ${o.incremental_cost.currency} (${o.incremental_cost.sources.join("; ")})` : o.cost_note || "not documented"}.</p>
+            <p>Conditional exposure avoided: {range(e.conservative.gross_avoided, e.best.gross_avoided, e.term.currency)}.
+              {" "}Net benefit: {range(e.conservative.net_benefit, e.best.net_benefit, e.term.currency)}.
+              {" "}Return on incremental cost: {range(e.conservative.roi_percent, e.best.roi_percent, "%")}.</p>
+            <p className="muted">{e.term.milestone}, due week {e.term.due_week} · {e.term.source}. {e.reason}</p>
+          </section>;
+        })}
+      </div>}
       {m && (
         <div className="grid4">
           <div className="stat"><span className="stat-n">{m.baseline_week ?? "—"}</span><span>baseline week for {m.name.toLowerCase()}</span></div>
@@ -467,13 +487,15 @@ function Start({ onDecision, onError, samples }: { onDecision: (d: Decision, sam
   return (
     <aside className="start">
       <h2>Start a case</h2>
+      <label className="filerow">Weeks to recover (optional)<input type="number" min={0} value={target} onChange={(e) => setTarget(e.target.value)} /></label>
+      <label className="filerow">Project facts for this run (optional JSON)<textarea rows={3} value={facts} onChange={(e) => setFacts(e.target.value)} placeholder='{"elevator_capacity_kg": 3600}' /></label>
       <h3>Sample packages</h3>
       <p className="muted small">Synthetic documents; fictional vendors.</p>
       {Object.entries(bySet).map(([set, list]) => (
         <div key={set}>
           <h4>{set}</h4>
           {list.map((s) => (
-            <button key={s.id} className="sample" disabled={busy} onClick={() => go(api.fromSample(s.id, `ui-${s.name}`), s.id)}>
+            <button key={s.id} className="sample" disabled={busy} onClick={() => go(api.fromSample(s.id, `ui-${s.name}-${crypto.getRandomValues(new Uint32Array(2)).join("-")}`, target, facts), s.id)}>
               <strong>{s.name}</strong>
               <span>{s.title}</span>
             </button>
@@ -488,9 +510,7 @@ function Start({ onDecision, onError, samples }: { onDecision: (d: Decision, sam
           <input type="file" onChange={(e) => setFiles({ ...files, [r]: e.target.files?.[0] })} />
         </label>
       ))}
-      <label className="filerow">Weeks we need to recover<input type="number" min={0} value={target} onChange={(e) => setTarget(e.target.value)} /></label>
-      <label className="filerow">Project facts (JSON, optional)<textarea rows={3} value={facts} onChange={(e) => setFacts(e.target.value)} placeholder='{"elevator_capacity_kg": 3600}' /></label>
-      <button className="primary" disabled={busy} onClick={submit}>{busy ? "Working…" : "Run the three tools"}</button>
+      <button className="primary" disabled={busy} onClick={submit}>{busy ? "Working…" : "Run recovery brief"}</button>
     </aside>
   );
 }
@@ -525,7 +545,7 @@ export default function App() {
           {!d && <div className="card empty"><h2>Pick a sample package or upload your documents</h2><p>Pharos compares the alternate with the specification and the original equipment, links each change to your project's constraints, and tells you how many weeks it can recover. It pre-screens only; it never approves engineering.</p></div>}
           {d && (
             <>
-              <div className="caseline"><strong>{d.case_id}</strong> · version {d.version} · confidence {d.confidence.toFixed(2)}</div>
+              <div className="caseline"><strong>{d.case_id}</strong> · version {d.version} · evidence score {d.confidence.toFixed(2)}</div>
               <nav className="tabs" role="tablist">
                 {tabs.map(([k, label]) => (
                   <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "active" : undefined} onClick={() => setTab(k)}>
@@ -545,6 +565,8 @@ export default function App() {
               {tab === "compare" && <CompareTable caseId={d.case_id} key={`${d.case_id}-${d.version}`} />}
               {tab === "queue" && <Queue d={d} />}
               {tab === "history" && <History d={d} sampleId={sampleId} onDecision={(x) => onDecision(x)} onError={setErr} />}
+              {d.meta && <footer className="muted small">Recovery brief: {d.meta.latency_ms.toLocaleString()} ms · {d.meta.model_calls} model calls
+                {d.meta.models_used.length > 0 && ` (${d.meta.models_used.join(", ")})`} · {d.meta.tokens ?? "unknown"} tokens · model API fees: {d.meta.cost_usd == null ? "not reported" : `$${d.meta.cost_usd} USD`}</footer>}
             </>
           )}
         </main>

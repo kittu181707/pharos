@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+from importlib.metadata import version
 from pathlib import Path
 from typing import Any, Optional
 
@@ -21,7 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SAMPLES = ROOT / "samples"
 UI_DIST = ROOT / "ui" / "dist"
 
-app = FastAPI(title="Pharos", version="0.1.0", description="Substitution decision tools: workbench API")
+app = FastAPI(title="Pharos", version=version("pharos"), description="Substitution decision tools: workbench API")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"], allow_methods=["*"], allow_headers=["*"])
 
 
@@ -55,6 +56,18 @@ def _guard(inp: CaseInput) -> CaseInput:
 
 def _err(exc: Exception) -> HTTPException:
     return HTTPException(400, str(exc))
+
+
+def _project_facts(raw: Optional[str]) -> dict | None:
+    if not raw:
+        return None
+    try:
+        facts = json.loads(raw)
+    except ValueError as exc:
+        raise _err(exc)
+    if not isinstance(facts, dict):
+        raise HTTPException(400, "project_facts_json must be a JSON object")
+    return facts
 
 
 @app.get("/api/health")
@@ -123,11 +136,12 @@ def tool_decide(inp: CaseInput) -> Any:
 
 
 @app.post("/api/cases/from-sample")
-def from_sample(sample_id: str = Form(...), case_id: Optional[str] = Form(None), recovery_target_weeks: Optional[float] = Form(None)) -> Any:
+def from_sample(sample_id: str = Form(...), case_id: Optional[str] = Form(None), recovery_target_weeks: Optional[float] = Form(None), project_facts_json: Optional[str] = Form(None)) -> Any:
     pkg = (SAMPLES / sample_id).resolve()
     if not _inside(pkg, SAMPLES) or not (pkg / "manifest.json").exists():
         raise HTTPException(404, "unknown sample package")
-    inp = CaseInput(package_dir=str(pkg), case_id=case_id, recovery_target_weeks=recovery_target_weeks)
+    inp = CaseInput(package_dir=str(pkg), case_id=case_id, recovery_target_weeks=recovery_target_weeks,
+                    project_facts=_project_facts(project_facts_json))
     try:
         return core.decide_and_ask(inp).model_dump(mode="json")
     except (ValueError, FileNotFoundError) as exc:
@@ -169,7 +183,7 @@ async def upload(
             raise HTTPException(400, f"unknown role '{role}'")
         data = await f.read()
         docs.append(DocumentInput(role=role, content_base64=base64.b64encode(data).decode("ascii"), name=f.filename, revision=rev))  # type: ignore[arg-type]
-    facts = json.loads(project_facts_json) if project_facts_json else None
+    facts = _project_facts(project_facts_json)
     inp = CaseInput(case_id=case_id, documents=docs, project_facts=facts, recovery_target_weeks=recovery_target_weeks)
     try:
         return core.decide_and_ask(inp).model_dump(mode="json")

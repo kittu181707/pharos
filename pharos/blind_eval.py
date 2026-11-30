@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 import sys
 import time
@@ -17,6 +18,8 @@ from typing import Any
 
 from . import core
 from .schemas import CaseInput, DocumentInput
+from .checks import WeekFact
+from .schedule import PurchaseOrderLine, assess_delivery_risk
 from .store import Store
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -48,6 +51,20 @@ def _docs(d: Path) -> list[DocumentInput]:
     return docs
 
 
+def _expected_checks(lab: dict) -> dict:
+    """Keep every labeled item in the denominator, including when a tool crashes."""
+    kind, exp = lab['kind'], lab['expected']
+    if kind == 'check_submittal':
+        return exp['verdicts']
+    if kind == 'find_alternatives':
+        return {key: exp.get(key, []) for key in ('supported', 'falls_short', 'needs_confirmation')} | {'none_supported': exp['none_supported']}
+    checks = {f'action:{line}': action for line, action in exp.get('line_actions', {}).items()}
+    if kind == 'decide':
+        checks.update({key: exp[key] for key in ('answer', 'recommended_option_id', 'next_call_party', 'buyer_action') if key in exp})
+        checks['max_recoverable_weeks'] = exp.get('max_recoverable_weeks')
+    return checks
+
+
 def run_scenario(d: Path, lab: dict[str, Any]) -> dict[str, Any]:
     kind, exp = lab["kind"], lab["expected"]
     st = Store(":memory:")
@@ -63,8 +80,25 @@ def run_scenario(d: Path, lab: dict[str, Any]) -> dict[str, Any]:
         mx = res.milestone.max_recoverable_weeks if res.milestone else None
         want_mx = exp.get("max_recoverable_weeks")
         mx_ok = (mx is None and want_mx is None) or (mx is not None and want_mx is not None and abs(float(mx) - float(want_mx)) < 0.51)
-        return {"checks": {"answer": {"expected": exp["answer"], "got": res.answer, "ok": res.answer == exp["answer"]},
-                           "max_recoverable_weeks": {"expected": want_mx, "got": mx, "ok": mx_ok}}}
+        checks = {"answer": {"expected": exp["answer"], "got": res.answer, "ok": res.answer == exp["answer"]},
+                  "max_recoverable_weeks": {"expected": want_mx, "got": mx, "ok": mx_ok}}
+        observed = {"buyer_action": res.buyer_action, "recommended_option_id": res.recommended_option_id,
+                    "next_call_party": (res.next_call or {}).get("party")}
+        for key, got in observed.items():
+            if key in exp:
+                checks[key] = {"expected": exp[key], "got": got, "ok": got == exp[key]}
+        actions = {row["line_id"]: row["action"] for row in res.ranking}
+        for line, want in exp.get("line_actions", {}).items():
+            checks[f"action:{line}"] = {"expected": want, "got": actions.get(line), "ok": actions.get(line) == want}
+        return {"checks": checks}
+    if kind == "assess_delivery_risk":
+        request = json.loads((d / "request.json").read_text(encoding="utf-8"))
+        lines = [PurchaseOrderLine.model_validate(line) for line in request.pop("po_lines")]
+        result = assess_delivery_risk(lines, **{key: WeekFact.model_validate(value) for key, value in request.items() if value is not None})
+        scenario = result.proposed or result.baseline
+        actions = {row.line_id: row.action for row in scenario.lines_by_urgency}
+        return {"checks": {f"action:{line}": {"expected": want, "got": actions.get(line), "ok": actions.get(line) == want}
+                           for line, want in exp["line_actions"].items()}}
     if kind == "find_alternatives":
         res = core.find_alternatives(CaseInput(documents=_docs(d)), st)
         by: dict[str, set[str]] = {"supported": set(), "falls_short": set(), "needs_confirmation": set()}
@@ -76,16 +110,25 @@ def run_scenario(d: Path, lab: dict[str, Any]) -> dict[str, Any]:
     raise ValueError(f"unknown kind {kind}")
 
 
-def run(label: str) -> dict[str, Any]:
-    scen = sorted(p for p in BLIND.iterdir() if (p / "labels.json").exists())
+def run(label: str, dataset: Path = BLIND) -> dict[str, Any]:
+    scen = sorted(p for p in dataset.iterdir() if (p / "labels.json").is_file())
+    if not scen:
+        raise ValueError("No labeled scenario directories in the evaluation set.")
+    digest = hashlib.sha256()
+    for scenario in scen:
+        for file in sorted(p for p in scenario.rglob("*") if p.is_file()):
+            digest.update(file.relative_to(dataset).as_posix().encode() + b"\0" + hashlib.sha256(file.read_bytes()).digest())
     rows, per_kind, per_pkg = [], {}, {}
     for d in scen:
         lab = json.loads((d / "labels.json").read_text(encoding="utf-8"))
+        expected = _expected_checks(lab)
+        if not expected:
+            raise ValueError(f"Missing scorable labels for {d.name}")
         try:
             r = run_scenario(d, lab)
         except Exception as exc:  # a crash is a failure, recorded as such
-            r = {"error": f"{type(exc).__name__}: {exc}", "checks": {}}
-        ok = not r.get("error") and all(c["ok"] for c in r["checks"].values())
+            r = {"error": f"{type(exc).__name__}: {exc}", "checks": {k: {"expected": v, "got": None, "ok": False} for k, v in expected.items()}}
+        ok = bool(r["checks"]) and not r.get("error") and all(c["ok"] for c in r["checks"].values())
         n_ok = sum(c["ok"] for c in r["checks"].values())
         rows.append({"id": lab["id"], "package": lab["package"], "kind": lab["kind"], "scenario_ok": ok, "items_ok": n_ok, "items": len(r["checks"]), **r})
         for key, agg in ((lab["kind"], per_kind), (lab["package"], per_pkg)):
@@ -95,21 +138,25 @@ def run(label: str) -> dict[str, Any]:
             a["items"] += len(r["checks"])
             a["items_ok"] += n_ok
     tot = {"scenarios": len(rows), "scenarios_ok": sum(r["scenario_ok"] for r in rows), "items": sum(r["items"] for r in rows), "items_ok": sum(r["items_ok"] for r in rows)}
-    return {"label": label, "ran_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "fingerprint": source_fingerprint(), "totals": tot, "by_kind": per_kind, "by_package": per_pkg, "scenarios": rows}
+    return {"label": label, "dataset_sha256": digest.hexdigest(), "ran_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "fingerprint": source_fingerprint(), "totals": tot, "by_kind": per_kind, "by_package": per_pkg, "scenarios": rows}
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="pharos-blind")
     ap.add_argument("--label", default="first-run", help="result file label; 'first-run' can be written once")
+    ap.add_argument("--dataset", type=Path, default=BLIND, help="directory containing independently labeled scenario folders")
     args = ap.parse_args(argv)
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", args.label) or not args.dataset.is_dir():
+        ap.error("supply a dataset directory and a simple alphanumeric, dash or underscore label")
     RESULTS.mkdir(parents=True, exist_ok=True)
     name = "blind-first-run.json" if args.label == "first-run" else f"blind-{args.label}.json"
     out = RESULTS / name
     if out.exists():
         print(f"{out} already exists and is not overwritten; use --label <name> for a re-run", file=sys.stderr)
         return 2
-    res = run(args.label)
-    out.write_text(json.dumps(res, indent=2, ensure_ascii=False), encoding="utf-8")
+    res = run(args.label, args.dataset)
+    with out.open("x", encoding="utf-8") as f:
+        json.dump(res, f, indent=2, ensure_ascii=False)
     t = res["totals"]
     print(f"{t['scenarios_ok']}/{t['scenarios']} scenarios fully correct; {t['items_ok']}/{t['items']} labelled items correct -> {out}")
     for r in res["scenarios"]:

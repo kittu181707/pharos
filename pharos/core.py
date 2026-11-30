@@ -22,6 +22,7 @@ from .schemas import (
 )
 from .screen import screen as _screen
 from .store import Store
+from .telemetry import measured
 
 _DEFAULT_STORE: Optional[Store] = None
 
@@ -103,21 +104,25 @@ def prepare_case(inp: CaseInput, store: Store) -> CaseContext:
     return build_context(case_id, active, merged_facts, eff_target)
 
 
+@measured
 def check_submittal(inp: CaseInput, store: Optional[Store] = None):
     st = get_store(store)
     return _check_submittal(prepare_case(inp, st))
 
 
+@measured
 def find_alternatives(inp: CaseInput, store: Optional[Store] = None, max_candidates: int = 10):
     st = get_store(store)
     return _find_alternatives(prepare_case(inp, st), max_candidates)
 
 
+@measured
 def compare_substitution(inp: CaseInput, store: Optional[Store] = None) -> CompareResult:
     st = get_store(store)
     return _compare(prepare_case(inp, st))
 
 
+@measured
 def screen_consequences(inp: CaseInput, store: Optional[Store] = None) -> ScreenResult:
     st = get_store(store)
     return _screen(prepare_case(inp, st))
@@ -167,6 +172,7 @@ def _diff(prev: dict[str, Any], new: DecisionResult) -> DecisionDiff:
     )
 
 
+@measured
 def decide_and_ask(inp: CaseInput, store: Optional[Store] = None) -> DecisionResult:
     st = get_store(store)
     ctx = prepare_case(inp, st)

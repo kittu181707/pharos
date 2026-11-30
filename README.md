@@ -42,6 +42,16 @@ MCP client configuration (replace the directory):
 
 Try it on the bundled synthetic packages: `package_dir: "samples/milestone/m-01-harbor"`. `examples/mcp_client_demo.py` is a complete client.
 
+[Play the captioned 3:26 walkthrough](https://cdn.jsdelivr.net/gh/kittu181707/pharos@928a2bea7a294c334bca7af984bb3d56e2b7c614/docs/media/pharos-demo.mp4). To run discovery **and** carry its supported offer into the recovery brief on the current build:
+
+```sh
+uv run --locked python examples/mcp_client_demo.py samples/dev/dev-02-birch 4 --candidate samples/dev/dev-01-oakridge/alternate.pdf --candidate samples/dev/dev-02-birch/alternate.pdf --facts examples/delay-exposure.json
+```
+
+This example uses disclosed synthetic inputs. The same `examples/delay-exposure.json` can be pasted into **Project facts** in the workbench before opening Birch. It models **one** late week at USD 25,000 versus a USD 30,000 premium: even if the schedule improves by 22 weeks, the conditional net benefit under that clause is **−USD 5,000**. The recommendation still respects technical holds. See [contract term inputs](docs/INPUTS.md#optional-delay-exposure).
+
+Successful specialist and recovery calls return `meta`: elapsed tool wall time in milliseconds (excluding transport), attempted model calls, model IDs, tokens, and model API fees in USD. Values aggregate across documents and nested checks for the **current call**, including a reused decision; historic documents are not re-billed by reading a stored JSON record. With no model calls, tokens and fees are zero. If a provider doesn't report complete usage or an explicit USD fee, the corresponding total is `null`, not a guessed price. This is not a measure of local compute costs. The workbench footer shows the brief's live run metadata.
+
 ## Evidence and honesty
 
 - Every value carries document, revision, page and a verbatim quote that is checked against the page. A page that cannot be read is never reported as "not stated".

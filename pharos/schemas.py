@@ -5,6 +5,8 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from .telemetry import ToolOutput
+
 Role = Literal["spec", "original", "alternate", "logistics", "schedule", "library"]
 FieldStatus = Literal["documented", "not_stated", "could_not_read", "conflicting"]
 Label = Literal["conclusive", "cleared", "needs_engineer", "not_stated", "could_not_read"]
@@ -99,7 +101,7 @@ class RequirementCheck(BaseModel):
     notes: list[str] = Field(default_factory=list)
 
 
-class SubmittalCheck(BaseModel):
+class SubmittalCheck(ToolOutput):
     case_id: Optional[str] = None
     equipment_type: str
     offered_model: Optional[str] = None
@@ -129,7 +131,7 @@ class Candidate(BaseModel):
     notes: list[str] = Field(default_factory=list)
 
 
-class AlternativesResult(BaseModel):
+class AlternativesResult(ToolOutput):
     confidence: float = Field(default=0.0, ge=0, le=1)
     confidence_basis: str = "No supported candidate."
     case_id: Optional[str] = None
@@ -162,7 +164,7 @@ class SupplierGap(BaseModel):
     unreadable_pages: list[int] = Field(default_factory=list)
 
 
-class CompareResult(BaseModel):
+class CompareResult(ToolOutput):
     case_id: Optional[str] = None
     equipment_type: str
     documents: list[DocumentRef]
@@ -193,7 +195,7 @@ class Finding(BaseModel):
     confidence: float = 0.0
 
 
-class ScreenResult(BaseModel):
+class ScreenResult(ToolOutput):
     case_id: Optional[str] = None
     findings: list[Finding]
     missing_project_facts: list[str]
@@ -243,7 +245,7 @@ class DecisionDiff(BaseModel):
     max_recoverable_after: Optional[float] = None
 
 
-class DecisionResult(BaseModel):
+class DecisionResult(ToolOutput):
     case_id: str
     version: int
     inputs_hash: str
@@ -268,6 +270,8 @@ class DecisionResult(BaseModel):
     options: list[dict[str, Any]] = Field(default_factory=list)  # recovery options compared at the same milestone
     ranking: list[dict[str, Any]] = Field(default_factory=list)  # PO lines ordered by effect on the milestone
     recommendation: Optional[str] = None
+    recommended_option_id: Optional[str] = None  # preferred for schedule review, not authorization to buy
+    buyer_action: Literal["ask", "switch", "expedite", "switch_and_expedite"] = "ask"
     arrival: Optional[dict[str, Any]] = None
     documents: list[DocumentRef] = Field(default_factory=list)
     diff: Optional[DecisionDiff] = None

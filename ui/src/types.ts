@@ -68,6 +68,7 @@ export interface DocRef {
   unreadable_pages: number[];
 }
 export interface Decision {
+  meta?: { latency_ms: number; model_calls: number; models_used: string[]; tokens: number | null; cost_usd: number | null } | null;
   case_id: string;
   version: number;
   target_weeks?: number | null;
@@ -139,6 +140,12 @@ export interface PageText {
 }
 
 export interface RecoveryOption {
+  eligible_for_recommendation?: boolean;
+  delay_exposure?: {
+    status: "conditional_scenario" | "needs_data"; reason: string;
+    term?: { currency: string; source: string; milestone: string; due_week: number };
+    best?: ExposureBound; conservative?: ExposureBound;
+  };
   id: string;
   type: string;
   description: string;
@@ -153,6 +160,9 @@ export interface RecoveryOption {
   cost_note?: string;
   owner?: string | null;
   next_action?: string;
+}
+interface ExposureBound {
+  gross_avoided: number; net_benefit: number | null; roi_percent: number | null;
 }
 export interface RankedLine {
   line_id: string;

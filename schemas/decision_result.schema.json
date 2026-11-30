@@ -646,9 +646,67 @@
       ],
       "title": "RequirementCheck",
       "type": "object"
+    },
+    "RunMeta": {
+      "properties": {
+        "latency_ms": {
+          "default": 0.0,
+          "title": "Latency Ms",
+          "type": "number"
+        },
+        "models_used": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Models Used",
+          "type": "array"
+        },
+        "model_calls": {
+          "default": 0,
+          "title": "Model Calls",
+          "type": "integer"
+        },
+        "tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0,
+          "title": "Tokens"
+        },
+        "cost_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0.0,
+          "title": "Cost Usd"
+        }
+      },
+      "title": "RunMeta",
+      "type": "object"
     }
   },
   "properties": {
+    "meta": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RunMeta"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "case_id": {
       "title": "Case Id",
       "type": "string"
@@ -829,6 +887,29 @@
       ],
       "default": null,
       "title": "Recommendation"
+    },
+    "recommended_option_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Recommended Option Id"
+    },
+    "buyer_action": {
+      "default": "ask",
+      "enum": [
+        "ask",
+        "switch",
+        "expedite",
+        "switch_and_expedite"
+      ],
+      "title": "Buyer Action",
+      "type": "string"
     },
     "arrival": {
       "anyOf": [

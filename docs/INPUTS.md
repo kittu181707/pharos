@@ -64,6 +64,12 @@ All times are project weeks on a shared calendar. Supply `order_release_week` ex
 
 If a logistics document and a project fact disagree, the value is treated as `conflicting` and not used.
 
+## Optional delay exposure
+
+Supply one `delay_cost_per_week` object in `schedule.json` or as a project fact. An explicit project fact overrides the schedule term. Use the exact scheduled milestone name, an integer contractual `due_week` on the project calendar, one currency and a source for both trigger and rate. `basis` must affirm **flat_uncapped_per_late_week**. See [an illustrative term and separate priced option](../examples/delay-exposure.json). Other clauses (caps, grace periods not captured in the due date, tiers, combined revenue and damages) are outside scope. A nonmatching or unsupported term yields `needs_data`; absent terms produce no financial panel.
+
+Completion = handoff + documented installation/testing duration. Late weeks = max(0, completion − due week). For each option, avoided exposure = (baseline late weeks − option late weeks) × weekly rate, separately on best and conservative dates. A worse option can increase exposure. Net benefit subtracts the complete incremental cost in the same currency; ROI is net benefit / incremental cost × 100 and requires positive cost. Report unknowns as null. These are conditional scenarios, not guaranteed savings or an award recommendation. `buyer_action` is the next procurement step; `recommended_option_id` is the time-based option being investigated, even when the buyer still needs to ask for a price or confirmation.
+
 ## Cases accumulate
 
 A `case_id` names one job. Documents, project facts and the recovery target given for it **accumulate**: a new document for a role is stored as a new revision and replaces the previous one for that role, but a role you do not resend keeps its last document, and facts and a target stay until overwritten. Use a new `case_id` for a different job, otherwise an old specification or schedule can silently apply. Nothing is ever overwritten in the store; every revision and every decision version is kept.

@@ -58,3 +58,11 @@ On Nov 27 the regression rerun on Windows reproduced **21/27 scenarios and 127/1
 
 27 scenarios from one author is small. Documents are synthetic. Real public PDFs are checked only for invariants
 (`tests/test_real_documents.py`: every documented value has a verified quote), not for accuracy. Re-author a fresh set before trusting any of these numbers.
+
+## Next independent buying-decision evaluation (not yet run)
+
+1. A teammate who did not implement or tune the decision rules prepares new packages and expected outcomes **before seeing predictions**. Group by equipment family, source layout and package rather than renaming old files. Aim for 10–15 packages if they can be labeled carefully. Record the labeler's name/role, the signed-off input revision and the reasoning/source pages for each expected buying action separately from any model inputs. No confidential files. Do not send a label file as a tool document.
+2. In a separate directory, put each scenario in its own subfolder with `labels.json` and inputs. Use the existing `blind/` formats for `check_submittal`, `find_alternatives` and `decide`; a `decide` scenario also supports `expected.buyer_action` (`ask`, `switch`, `expedite`, `switch_and_expedite`), `recommended_option_id`, `next_call_party` and `line_actions` keyed by PO-line ID. For triage without an alternate, use `kind: "assess_delivery_risk"`, a `request.json` of the tool's actual arguments, and `expected.line_actions`. Include keep-with-slack, binding expedite, valid switch, unknown approval, unreadable evidence and a cost that exceeds the contractual benefit. These are case categories, not expected answers for specific files.
+3. Freeze the commit and keep labels outside the tool's retrieval paths. On the default no-model path, run **once**: `uv run --locked python -m pharos.blind_eval --dataset /path/to/sealed-packages --label independent-round1`. The result in `eval/results/` records the package+label content digest, code fingerprint, item and package counts, and failures; it refuses to overwrite an existing report. Crashes count as failed items. Check the recorded code state is clean. Any later tune-and-rerun is a regression run, not a new blind score.
+
+No independent score is claimed until that separately authored set exists and has been scored. The public `blind/` directory is now a regression set.

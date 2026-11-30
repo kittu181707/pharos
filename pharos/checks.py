@@ -5,6 +5,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
+from .telemetry import ToolOutput, measured
+
 
 class CitedFact(BaseModel, extra="forbid"):
     source: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] = Field(
@@ -16,13 +18,14 @@ class MassFact(CitedFact):
     value: Decimal = Field(ge=0, max_digits=12, decimal_places=3, description="Kilograms per lift.")
 
 
-class WeightResult(BaseModel):
+class WeightResult(ToolOutput):
     status: Literal["exceeds_limit", "within_weight_limit", "needs_data", "needs_review"]
     gross_kg: Decimal | None
     reason: str
     sources: dict[str, str]
 
 
+@measured
 def check_elevator_load(
     section_kg: MassFact,
     limit_kg: MassFact,
@@ -104,7 +107,7 @@ class ReferenceRange(BaseModel):
     basis: str
 
 
-class ArrivalResult(BaseModel):
+class ArrivalResult(ToolOutput):
     status: Literal["conditional_on_quoted_terms", "needs_approval_date", "needs_order_date"]
     weeks_after_approval: tuple[int, int] | None  # set when the quote starts at drawing approval
     onsite_week_range: tuple[int, int] | None
@@ -139,6 +142,7 @@ def _reference(obs: list[ComparableObservation], earliest: int, latest: int, tra
     ), None
 
 
+@measured
 def estimate_arrival(
     quoted_production_weeks: ProductionRange,
     transit_weeks: WeekFact,

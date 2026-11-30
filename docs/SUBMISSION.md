@@ -9,13 +9,13 @@ Everything the Devpost form asks for, in one place. Items in **[brackets]** are 
 | Division | **[Students / Professionals]**: students-only teams enter Students; a team with any working professional enters Professionals |
 | Code repository | https://github.com/kittu181707/pharos |
 | README | `README.md` |
-| Demo video (≤ 5 min) | [Watch or download the captioned recording (3 min 26 s)](https://github.com/kittu181707/pharos/blob/main/docs/media/pharos-demo.mp4). If the submission form requires a supported video host, supply that URL. |
+| Demo video (≤ 5 min) | [Play the captioned recording (3 min 26 s)](https://cdn.jsdelivr.net/gh/kittu181707/pharos@928a2bea7a294c334bca7af984bb3d56e2b7c614/docs/media/pharos-demo.mp4) · [repository copy](https://github.com/kittu181707/pharos/blob/main/docs/media/pharos-demo.mp4). The pinned playback link was tested signed out on November 30; the GitHub blob page itself only offered a download. Confirm the actual Devpost form accepts the host. The recording predates the optional financial scenarios and per-run telemetry; the executable demo in the README shows both. |
 | Pitch deck (8 to 10 slides) | `docs/Pharos-pitch-deck.pptx` (10 slides). Slide 1 has a team placeholder to fill. |
 | Team names and affiliations | **[names, college or company, for each of 2 to 4 members]** |
 | Models used | **None on the default path.** Extraction is deterministic rules; arithmetic and decisions are code. An optional model gap-filler exists (`PHAROS_LLM_PROVIDER`, `PHAROS_LLM_MODEL`); it is implemented and unit-tested but **not benchmarked, so no accuracy, speed or cost is claimed for any model**. |
 | Cost and response time per run | **$0 model API fees** on the default path; local compute still has a cost. Historical sample benchmark: median **0.06 s** per tool call (max 0.12 s), 27 calls on a 4-CPU Linux container, including parsing and database writes. This is not a timing guarantee for new documents. |
 | Data | Synthetic sample/evaluation packages. Separately downloadable public specifications for extraction checks. Provenance: `docs/DATA.md` and `data/public_docs_manifest.json`. No confidential client data. |
-| IP terms | The organisers said IP terms would be shared before launch. **[confirm once published]** |
+| IP terms | On November 30 the [official rules](https://kaya-ai-grand-challenge.devpost.com/rules) still said terms would be shared before launch. Confirm current terms with the organizer before submission. |
 
 ## Short description (for the project tagline)
 

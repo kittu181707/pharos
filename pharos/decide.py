@@ -13,6 +13,7 @@ import math
 
 from .checks import ComparableObservation, ProductionRange, WeekFact, estimate_arrival
 from .context import CaseContext
+from .exposure import add_delay_exposure
 from .schedule import OpenCondition, PurchaseOrderLine, ReadyDate, assess_delivery_risk
 from .schemas import (
     SubmittalCheck,
@@ -475,8 +476,12 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
             option["eligible_for_recommendation"] = False
         else:
             option["eligible_for_recommendation"] = True
+    add_delay_exposure(options, ctx.facts.get("delay_cost_per_week", sched.get("delay_cost_per_week")),
+                       ms_cfg.get("name"), eng_best.baseline.milestone_week, install_test is not None and install_test >= 0)
     viable = [o for o in options if o["meets_target"] and o["eligible_for_recommendation"]]
     recommendation: Optional[str] = None
+    recommended_option_id = None
+    buyer_action = "ask"
     if tgt is None:
         recommendation = "Set a recovery target to compare the options against it."
     elif viable:
@@ -486,16 +491,25 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
             return (-o["recovery_weeks_best"], len(o["conditions"]), cost is None,
                     cost["amount"] if cost and len(currencies) == 1 else 0)
         best = min(viable, key=option_priority)
+        recommended_option_id = best['id']
         c = best["incremental_cost"]
+        net_best = (best.get("delay_exposure", {}).get("best") or {}).get("net_benefit")
         if c is None:
             action = "Request a complete quote before choosing this option"
         elif best["conditions"]:
             action = "Confirm outstanding conditions before choosing this option"
+        elif net_best is not None and net_best < 0:
+            action = "Seek a lower premium or document another benefit before spending"
+        elif best['recovery_weeks_conservative'] < target:
+            action = "Confirm a binding delivery date before choosing this option"
         else:
             action = "Recommended for buyer review"
+            buyer_action = {"substitute": "switch", "expedite": "expedite", "combined": "switch_and_expedite"}[best['type']]
         recommendation = (f"{action}: {best['description']}. It recovers up to {_g(best['recovery_weeks_best'])} weeks against a {_g(target)}-week target"
                           + (f", with {len(best['conditions'])} open condition(s)" if best["conditions"] else "")
-                          + (f"; documented extra cost {c['amount']:,.2f} {c['currency']} ({'; '.join(c['sources'])})." if c else ". " + best['cost_note']))
+                           + (f"; documented extra cost {c['amount']:,.2f} {c['currency']} ({'; '.join(c['sources'])})." if c else ". " + best['cost_note']))
+        if net_best is not None and net_best < 0:
+            recommendation += " Even in the best modeled case the avoided delay exposure alone does not pay for this option."
     elif compliance_holds:
         recommendation = "Hold the substitution pending compliance review: " + "; ".join(compliance_holds) + "."
     else:
@@ -513,5 +527,6 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
     return result(
         answer, headline, milestone=milestone, conditions=_uniq(conditions), requirements_to_hit_target=reqs, next_call=next_call,
         costs=costs, cost_note=cost_note, confidence=base_conf,
-        options=options, ranking=ranking, recommendation=recommendation, arrival=arrival_data,
+        options=options, ranking=ranking, recommendation=recommendation, recommended_option_id=recommended_option_id,
+        buyer_action=buyer_action, arrival=arrival_data,
     )

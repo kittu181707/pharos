@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, StringConstraints
 
 from pharos.checks import CitedFact, WeekFact, WholeWeeks
+from pharos.telemetry import ToolOutput, measured
 
 
 NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -47,7 +48,7 @@ class Scenario(BaseModel):
     lines_by_urgency: list[LineRisk]
 
 
-class DeliveryRiskResult(BaseModel):
+class DeliveryRiskResult(ToolOutput):
     baseline: Scenario
     proposed: Scenario | None
     potential_recovery_weeks: int | None
@@ -114,6 +115,7 @@ def _scenario(
     )
 
 
+@measured
 def assess_delivery_risk(
     po_lines: Annotated[list[PurchaseOrderLine], Field(min_length=1)],
     post_handoff_weeks: WeekFact,
