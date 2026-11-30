@@ -1,6 +1,8 @@
 """Recovery options compared at the same milestone, the PO-line ranking, and 'keep the order'."""
 import copy
 
+import pytest
+
 from helpers import BASE_ALT, SCHEDULE, run
 
 ORIG = BASE_ALT.replace("TV-1", "OLD-1").replace("Lead time: 30 weeks ARO", "Lead time: 82 weeks ARO")
@@ -54,6 +56,43 @@ def test_substitute_plus_expedite_reaches_the_target_and_is_recommended_with_its
     assert set(c["incremental_cost"]["sources"]) == {"Alternate p3", "Quote Q-9 p2"}
     assert res.recommendation.startswith("Confirm outstanding conditions")
     assert "57,000.00 USD" in res.recommendation and "Quote Q-9 p2" in res.recommendation
+    assert res.buyer_action == "ask"
+    assert res.next_call["party"] == "Switchgear vendor"
+    assert "Factory slot confirmed" in res.next_call["why"]
+
+
+def test_two_week_target_prefers_the_cleared_lower_cost_substitution():
+    premium = {"amount": 15000, "currency": "USD", "source": "Alternate p3"}
+    res = go(target=2, schedule=sched(options=[EXPEDITE], substitution_cost=premium))
+    assert res.recommended_option_id == "substitute" and res.buyer_action == "switch"
+    assert opt(res, "substitute+expedite")["meets_target"] is True
+    assert "+42,000.00 USD" in res.recommendation
+    assert "4 more weeks" in res.recommendation
+
+
+@pytest.mark.parametrize("other_premium", [None, {"amount": 42000, "currency": "EUR", "source": "Quote Q-9 p2"}])
+def test_ambiguous_prices_between_condition_free_options_are_a_procurement_question(other_premium):
+    premium = {"amount": 15000, "currency": "USD", "source": "Alternate p3"}
+    quotes = [{**EXPEDITE, "premium": other_premium, "conditions": []}]
+    res = go(target=2, schedule=sched(options=quotes, substitution_cost=premium))
+    assert res.recommended_option_id is None and res.buyer_action == "ask"
+    assert res.next_call["party"] == "Procurement team"
+    assert "complete quotes on a common currency basis" in res.recommendation
+
+
+def test_a_more_expensive_firm_option_is_not_preferred_for_surplus_weeks():
+    premium = {"amount": 15000, "currency": "USD", "source": "Alternate p3"}
+    res = go(target=2, schedule=sched(options=[{**EXPEDITE, "conditions": []}], substitution_cost=premium))
+    assert res.recommended_option_id == "substitute"
+    assert opt(res, "substitute+expedite")["target_status"] == "met_on_stated_dates"
+
+
+def test_a_best_case_target_match_requires_a_binding_date():
+    premium = {"amount": 15000, "currency": "USD", "source": "Alternate p3"}
+    res = go(target=2, schedule=sched(substitution_cost=premium),
+             alt=BASE_ALT.replace("30 weeks ARO", "79-82 weeks ARO"))
+    assert opt(res, "substitute")["target_status"] == "best_case_only"
+    assert res.buyer_action == "ask" and res.recommendation.startswith("Confirm a binding delivery date")
 
 
 def test_known_expedite_premium_does_not_price_the_unknown_substitution():

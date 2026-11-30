@@ -93,6 +93,8 @@ export interface Decision {
   options?: RecoveryOption[];
   ranking?: RankedLine[];
   recommendation?: string | null;
+  recommended_option_id?: string | null;
+  buyer_action?: string | null;
   history: { version: number; created: string; answer: string; max_recoverable?: number | null }[];
   notice: string;
 }

@@ -431,6 +431,7 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
     sub_conditions = [c.description for c in conds]
     sub_next = (unresolved[0].follow_up.question if unresolved and unresolved[0].follow_up.question else
                 (open_findings[0].follow_up.question if open_findings and open_findings[0].follow_up.question else None))
+    option_follow_ups: dict[str, dict[str, str]] = {}
     options: list[dict[str, Any]] = [{
         "id": "substitute", "type": "substitute", "description": f"Take the alternate {sub_name}", "line": sub_line_id,
         "ready_week": alt_ready_best, "recovery_weeks_best": max_rec, "recovery_weeks_conservative": cons_rec,
@@ -447,14 +448,23 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         )
 
     for o in expedites:
-        eng = assess_delivery_risk([PurchaseOrderLine(line_id=l.line_id, baseline=l.baseline, proposed=ready_for(o) if l.line_id == str(o["line"]) else None) for l in base_lines], post, recovery_target_weeks=tgt)
+        line_id = str(o["line"])
+        option_id = str(o.get("id") or f"expedite-{line_id}")
+        ready = ready_for(o)
+        eng = assess_delivery_risk([PurchaseOrderLine(line_id=l.line_id, baseline=l.baseline, proposed=ready if l.line_id == line_id else None) for l in base_lines], post, recovery_target_weeks=tgt)
         pricing = cost_of([priced_part(o.get("premium"))])
+        owner = vendors.get(line_id) or names[line_id]
+        next_action = f"Confirm {names[line_id]} on site in week {ready.week} ({ready.source})"
+        if ready.open_conditions:
+            next_action += ". Resolve " + "; ".join(f"{c.description} ({c.source})" for c in ready.open_conditions)
+        if pricing["incremental_cost"] is None:
+            next_action += ". Request the expedite premium"
+        option_follow_ups[option_id] = {"party": owner, "why": next_action}
         options.append({
-            "id": str(o.get("id") or f"expedite-{o['line']}"), "type": "expedite", "description": str(o.get("description") or f"Expedite {names[str(o['line'])]}"),
-            "line": str(o["line"]), "ready_week": _ceil(o["new_week"]), "recovery_weeks_best": float(eng.potential_recovery_weeks), "recovery_weeks_conservative": float(eng.potential_recovery_weeks),
-            "target_status": eng.recovery_target_status, "meets_target": meets(eng), "conditions": [c.description for c in ready_for(o).open_conditions],
-            **pricing, "owner": vendors.get(str(o["line"])) or names[str(o["line"])],
-            "next_action": f"Ask {vendors.get(str(o['line'])) or names[str(o['line'])]} to commit in writing to week {_ceil(o['new_week'])}" + (" at the quoted premium" if pricing['incremental_cost'] else " and to quote the premium"),
+            "id": option_id, "type": "expedite", "description": str(o.get("description") or f"Expedite {names[line_id]}"),
+            "line": line_id, "ready_week": ready.week, "recovery_weeks_best": float(eng.potential_recovery_weeks), "recovery_weeks_conservative": float(eng.potential_recovery_weeks),
+            "target_status": eng.recovery_target_status, "meets_target": meets(eng), "conditions": [c.description for c in ready.open_conditions],
+            **pricing, "owner": owner, "next_action": next_action,
         })
     # A quote to expedite the original cannot also expedite its replacement.
     # Multiple mutually exclusive quotes for the same line cannot be summed.
@@ -463,11 +473,20 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         over = {str(o["line"]): ready_for(o) for o in compatible}
         eb, ec = run_engine(alt_ready_best, over), run_engine(alt_ready_cons, over)
         pricing = cost_of(sub_parts + [priced_part(o.get("premium")) for o in compatible])
+        # When the substitution has no open conditions, route a combined plan's
+        # follow-up to its first conditional supplier, latest quoted week first.
+        combined_call = None
+        if not sub_conditions:
+            ordered = sorted(compatible, key=lambda o: (
+                not over[str(o["line"])].open_conditions, -over[str(o["line"])].week, str(o["line"])))
+            first = ordered[0]
+            combined_call = option_follow_ups[str(first.get("id") or f"expedite-{first['line']}")]
+            option_follow_ups["substitute+expedite"] = combined_call
         options.append({
             "id": "substitute+expedite", "type": "combined", "description": f"Take the alternate {sub_name} and expedite " + ", ".join(names[k] for k in over),
             "line": sub_line_id, "ready_week": alt_ready_best, "recovery_weeks_best": float(eb.potential_recovery_weeks), "recovery_weeks_conservative": float(ec.potential_recovery_weeks),
             "target_status": eb.recovery_target_status, "meets_target": meets(eb), "conditions": sub_conditions + [c.description for ex in over.values() for c in ex.open_conditions],
-            **pricing, "owner": "several parties", "next_action": "Both the substitution conditions and the expedite commitments must be resolved.",
+            **pricing, "owner": "several parties", "next_action": combined_call["why"] if combined_call else sub_next,
         })
     for option in options:
         if option["type"] in {"substitute", "combined"} and compliance_holds:
@@ -476,6 +495,11 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
             option["eligible_for_recommendation"] = False
         else:
             option["eligible_for_recommendation"] = True
+        if tgt is not None and option["meets_target"]:
+            if not option["eligible_for_recommendation"]:
+                option["target_status"] = "compliance_hold"
+            elif option["recovery_weeks_conservative"] < tgt.value:
+                option["target_status"] = "best_case_only"
     add_delay_exposure(options, ctx.facts.get("delay_cost_per_week", sched.get("delay_cost_per_week")),
                        ms_cfg.get("name"), eng_best.baseline.milestone_week, install_test is not None and install_test >= 0)
     viable = [o for o in options if o["meets_target"] and o["eligible_for_recommendation"]]
@@ -485,31 +509,16 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
     if tgt is None:
         recommendation = "Set a recovery target to compare the options against it."
     elif viable:
-        currencies = {o["incremental_cost"]["currency"] for o in viable if o["incremental_cost"]}
-        def option_priority(o: dict) -> tuple:
-            cost = o["incremental_cost"]
-            return (-o["recovery_weeks_best"], len(o["conditions"]), cost is None,
-                    cost["amount"] if cost and len(currencies) == 1 else 0)
-        best = min(viable, key=option_priority)
-        recommended_option_id = best['id']
-        c = best["incremental_cost"]
-        net_best = (best.get("delay_exposure", {}).get("best") or {}).get("net_benefit")
-        if c is None:
-            action = "Request a complete quote before choosing this option"
-        elif best["conditions"]:
-            action = "Confirm outstanding conditions before choosing this option"
-        elif net_best is not None and net_best < 0:
-            action = "Seek a lower premium or document another benefit before spending"
-        elif best['recovery_weeks_conservative'] < target:
-            action = "Confirm a binding delivery date before choosing this option"
+        best, comparison = _select_recovery_option(viable, tgt.value)
+        if best is None:
+            recommendation = ("Request complete quotes on a common currency basis before choosing between "
+                              f"{comparison}. Each option meets the target on conservative dates with no open conditions.")
+            next_call = {"party": "Procurement team", "why": recommendation}
         else:
-            action = "Recommended for buyer review"
-            buyer_action = {"substitute": "switch", "expedite": "expedite", "combined": "switch_and_expedite"}[best['type']]
-        recommendation = (f"{action}: {best['description']}. It recovers up to {_g(best['recovery_weeks_best'])} weeks against a {_g(target)}-week target"
-                          + (f", with {len(best['conditions'])} open condition(s)" if best["conditions"] else "")
-                           + (f"; documented extra cost {c['amount']:,.2f} {c['currency']} ({'; '.join(c['sources'])})." if c else ". " + best['cost_note']))
-        if net_best is not None and net_best < 0:
-            recommendation += " Even in the best modeled case the avoided delay exposure alone does not pay for this option."
+            recommendation, buyer_action = _recommend_recovery_option(best, target, comparison)
+            recommended_option_id = best["id"]
+            if best["id"] in option_follow_ups:
+                next_call = option_follow_ups[best["id"]]
     elif compliance_holds:
         recommendation = "Hold the substitution pending compliance review: " + "; ".join(compliance_holds) + "."
     else:
@@ -530,3 +539,77 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         options=options, ranking=ranking, recommendation=recommendation, recommended_option_id=recommended_option_id,
         buyer_action=buyer_action, arrival=arrival_data,
     )
+
+
+def _select_recovery_option(viable: list[dict], target: int) -> tuple[dict | None, str]:
+    firm = [o for o in viable if not o["conditions"] and o["recovery_weeks_conservative"] >= target]
+    if not firm:
+        # Pick a route to investigate, with certainty ahead of surplus recovery.
+        return min(viable, key=lambda o: (
+            o["recovery_weeks_conservative"] < target, len(o["conditions"]),
+            -o["recovery_weeks_conservative"], -o["recovery_weeks_best"], o["id"],
+        )), ""
+
+    costs = [o["incremental_cost"] for o in firm]
+    if len(firm) > 1 and (any(c is None for c in costs) or len({c["currency"] for c in costs if c}) > 1):
+        return None, " and ".join(o["description"].lower() for o in firm)
+
+    best = min(firm, key=lambda o: (
+        o["incremental_cost"]["amount"] if o["incremental_cost"] else 0,
+        -o["recovery_weeks_conservative"], -o["recovery_weeks_best"], o["id"],
+    ))
+    price = best["incremental_cost"]
+    tradeoffs = []
+    for option in viable:
+        extra_weeks = option["recovery_weeks_best"] - best["recovery_weeks_best"]
+        if extra_weeks <= 0:
+            continue
+        other = option["incremental_cost"]
+        if not price or not other or other["currency"] != price["currency"]:
+            cost_change = "The incremental price difference needs comparable quotes."
+        else:
+            delta = other["amount"] - price["amount"]
+            cost_change = (f"Documented price difference: {delta:+,.2f} {price['currency']}."
+                           if delta else "Documented incremental costs are equal.")
+        conditions = len(option["conditions"])
+        qualifier = f", with {conditions} open condition(s)" if conditions else ""
+        tradeoffs.append(f"The faster option ({option['description'].lower()}) could recover up to {_g(extra_weeks)} more weeks{qualifier}. {cost_change}")
+    return best, " ".join(tradeoffs)
+
+
+def _recommend_recovery_option(best: dict, target: float, comparison: str) -> tuple[str, str]:
+    cost = best["incremental_cost"]
+    exposure = best.get("delay_exposure", {})
+    net_best = (exposure.get("best") or {}).get("net_benefit")
+    net_conservative = (exposure.get("conservative") or {}).get("net_benefit")
+    buyer_action = "ask"
+    if cost is None:
+        action = "Request a complete quote before choosing this option"
+    elif best["conditions"]:
+        action = "Confirm outstanding conditions before choosing this option"
+    elif best["recovery_weeks_conservative"] < target:
+        action = "Confirm a binding delivery date before choosing this option"
+    elif net_conservative is not None and net_conservative < 0:
+        action = "Seek a lower premium or document another benefit before spending"
+    else:
+        action = "Recommended for buyer review"
+        buyer_action = {"substitute": "switch", "expedite": "expedite", "combined": "switch_and_expedite"}[best["type"]]
+
+    recovery = _g(best["recovery_weeks_best"])
+    conservative = _g(best["recovery_weeks_conservative"])
+    measured_recovery = f"{conservative} to {recovery}" if conservative != recovery else recovery
+    recommendation = (f"{action}: {best['description']}. Modeled recovery is {measured_recovery} weeks against a "
+                      f"{_g(target)}-week target.")
+    if best["conditions"]:
+        recommendation += f" {len(best['conditions'])} open condition(s)."
+    if cost:
+        recommendation += f" Documented extra cost {cost['amount']:,.2f} {cost['currency']} ({'; '.join(cost['sources'])})."
+    else:
+        recommendation += " " + best["cost_note"]
+    if net_best is not None and net_best < 0:
+        recommendation += " Even in the best modeled case the avoided delay exposure alone does not pay for this option."
+    elif net_conservative is not None and net_conservative < 0:
+        recommendation += " On conservative dates the avoided delay exposure alone does not pay for this option."
+    if comparison:
+        recommendation += " " + comparison
+    return recommendation, buyer_action

@@ -1,0 +1,12 @@
+{
+  "id": "target-tradeoff",
+  "title": "Buyer demo: two weeks for $15,000",
+  "recovery_target_weeks": 2,
+  "documents": [
+    { "role": "spec", "path": "spec.txt" },
+    { "role": "original", "path": "original.txt" },
+    { "role": "alternate", "path": "alternate.txt" },
+    { "role": "logistics", "path": "logistics.txt" },
+    { "role": "schedule", "path": "schedule.json" }
+  ]
+}

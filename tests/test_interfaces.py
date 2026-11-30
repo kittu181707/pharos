@@ -72,6 +72,19 @@ def test_api_upload_flow(client):
     assert bad.status_code == 400
 
 
+def test_buyer_sample_revises_only_the_target_and_preserves_quote_trace(client):
+    first = client.post("/api/cases/from-sample", data={"sample_id": "buyer/target-tradeoff", "case_id": "buyer"}).json()
+    second = client.post("/api/tools/decide", json={"case_id": "buyer", "recovery_target_weeks": 4}).json()
+    assert first["version"] == 1 and second["version"] == 2
+    assert first["documents"] == second["documents"]
+    assert first["target_weeks"] == 2 and first["recommended_option_id"] == "substitute"
+    assert second["recommended_option_id"] == "substitute+expedite" and second["buyer_action"] == "ask"
+    assert "SG-42" in second["next_call"]["why"]
+    options = {option["id"]: option for option in second["options"]}
+    assert options["substitute"]["delay_exposure"]["best"]["net_benefit"] == 35000
+    assert options["substitute+expedite"]["delay_exposure"]["best"]["net_benefit"] == -7000
+
+
 def test_dev_and_milestone_sets_pass_in_full():
     from pharos.evaluate import list_packages, run_package, summarise
 

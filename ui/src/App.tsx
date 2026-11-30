@@ -178,14 +178,15 @@ function Overview({ d, onTarget }: { d: Decision; onTarget: (n: number) => void 
     <section aria-label="Decision">
       <div className={`card answer answer-${d.answer}`}>
         <div className="answer-top">
-          <span className="answer-badge">{ANSWERS[d.answer]}</span>
+          <span className="answer-badge">Substitution alone · {ANSWERS[d.answer]}</span>
           <label className="target">
             Weeks we need to recover
             <input type="number" min={0} value={t} onChange={(e) => setT(e.target.value)} />
-            <button onClick={() => t !== "" && onTarget(Number(t))}>Ask</button>
+            <button onClick={() => t !== "" && onTarget(Number(t))}>Recalculate</button>
           </label>
         </div>
-        <p className="headline">{d.headline}</p>
+        <p className="headline">{d.recommendation || d.headline}</p>
+        {d.recommendation && <p className="muted">{d.headline}</p>}
         {d.next_call && (
           <p className="nextcall">
             <strong>Call next:</strong> {d.next_call.party}. <span className="muted">{d.next_call.why}</span>
@@ -236,18 +237,21 @@ function Overview({ d, onTarget }: { d: Decision; onTarget: (n: number) => void 
       {d.options && d.options.length > 0 && (
         <div className="card">
           <h3>Recovery options at the same milestone</h3>
-          {d.recommendation && <p><strong>{d.recommendation}</strong></p>}
           <div className="tablewrap"><table>
             <thead><tr><th>Option</th><th>Ready week</th><th>Weeks recovered (best / conservative)</th><th>Target</th><th>Cost</th></tr></thead>
             <tbody>{d.options.map((o) => (
-              <tr key={o.id}>
+              <tr key={o.id} className={d.recommended_option_id === o.id ? "preferred-option" : undefined}>
                 <td>{o.description}{o.owner ? <span className="muted"> · {o.owner}</span> : null}
+                  {d.recommended_option_id === o.id && <strong className="option-label"> {d.buyer_action === "ask" ? " · Investigate first" : " · Selected for buyer review"}</strong>}
                   {o.conditions.length > 0 && <ul>{o.conditions.map((c, i) => <li key={i}>{c}</li>)}</ul>}
                   {o.next_action && <p className="muted">{o.next_action}</p>}</td>
                 <td>{o.ready_week ?? "—"}</td>
                 <td>{o.recovery_weeks_best ?? "—"} / {o.recovery_weeks_conservative ?? "—"}</td>
                 <td>{(o.target_status ?? "").replace(/_/g, " ")}</td>
-                <td>{o.incremental_cost != null ? `${o.incremental_cost.amount.toLocaleString()} ${o.incremental_cost.currency}` : (o.cost_note || "Total unknown")}</td>
+                <td>{o.incremental_cost != null
+                  ? <>{o.incremental_cost.amount.toLocaleString()} {o.incremental_cost.currency}
+                    <div className="muted small">{o.incremental_cost.sources.join(" · ")}</div></>
+                  : (o.cost_note || "Total unknown")}</td>
               </tr>))}</tbody>
           </table></div>
         </div>
