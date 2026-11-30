@@ -55,6 +55,29 @@ All times are project weeks on a shared calendar. Supply `order_release_week` ex
 * `alternate_routes[].ready_week` is only used when a physical blocker (for example an elevator limit) is found; without a dated alternative the recovery is reported as potential, not promised.
 * A `cost` is reported only when it has a `source`.
 
+### Competing expedite quotes
+
+Add `options` entries for suppliers' proposed changes to an existing order. Give separate offers for the same PO line distinct IDs. Quote prices are incremental and should cover the same required scope.
+
+```json
+{
+  "options": [
+    {
+      "id": "swgr-rush",
+      "type": "expedite",
+      "line": "SWGR1",
+      "new_week": 76,
+      "new_week_conservative": 79,
+      "source": "Quote SG-42, page 1",
+      "premium": {"amount": 42000, "currency": "USD", "source": "Quote SG-42, page 2"},
+      "conditions": [{"description": "Confirm factory slot in writing", "source": "Quote SG-42, page 1"}]
+    }
+  ]
+}
+```
+
+Omit `new_week_conservative` for a single quoted readiness week. Use both endpoints for ranges. The target cutoff is baseline handoff minus target weeks. A plan includes at most one quote per required line, only when the baseline line would miss the plan's cutoff. An expedite on the replaced line applies to the original order only. The brief compares plans at the requested target and the earliest modeled handoff under the supplied dates, with each quote and its source listed in `quote_dates`. Individual quotes still appear for reference. Duplicate option IDs and inverted or missing quoted dates return an input error.
+
 ## `project_facts`
 
 ```json

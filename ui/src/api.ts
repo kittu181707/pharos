@@ -1,4 +1,4 @@
-import type { CompareResult, Decision, PageText, Sample, SubmittalCheck } from "./types";
+import type { CompareResult, Decision, PageText, Sample, SavedCase, SubmittalCheck } from "./types";
 
 async function check(r: Response) {
   if (!r.ok) {
@@ -16,6 +16,8 @@ async function check(r: Response) {
 
 export const api = {
   samples: (): Promise<Sample[]> => fetch("/api/samples").then(check),
+  cases: (): Promise<SavedCase[]> => fetch("/api/cases").then(check),
+  openCase: (id: string): Promise<{ decision: Decision }> => fetch(`/api/cases/${encodeURIComponent(id)}`).then(check),
   fromSample: (sampleId: string, caseId: string, target: string, facts: string): Promise<Decision> => {
     const f = new FormData();
     f.set("sample_id", sampleId);

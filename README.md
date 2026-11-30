@@ -7,6 +7,26 @@ does the submittal actually meet the spec, what else could replace it, what does
 It is a pre-screen. It never approves engineering, issues no electrical clearance or arc-flash figure, invents no vendor, price or date, and says "could not read"
 rather than guess. The default path calls no model and needs no network or API key, so it can be deployed privately.
 
+## Try the buying decision
+
+Open the workbench with `uv run --locked pharos-api` and select **Buyer demo: two weeks for $15,000**. Change the target to **4** and click **Recalculate**. Pharos uses the same documents and stores the new brief as a second decision version.
+
+| Buyer target | What to pursue | Why |
+| --- | --- | --- |
+| 2 weeks | $15,000 transformer substitution | Meets the target on conservative dates. The $42,000 expedite premium buys four additional modeled weeks and adds a factory-slot condition. |
+| 4 weeks | Call the switchgear vendor about the $57,000 combined option | The swap alone recovers two weeks. The combined path could recover six if the slot is confirmed. Its $50,000 maximum modeled contract benefit is $7,000 below its cost. |
+
+The [synthetic case](samples/buyer/target-tradeoff/) contains the spec, both equipment records, site constraints and cited quotes. Buyer guidance uses the lowest documented comparable cost among options that clear the compliance gate and meet the target on conservative dates with no unresolved conditions. If those prices are incomplete or in different currencies, the brief asks procurement for comparable quotes.
+
+For competing expedite quotes, Pharos compares one offer per PO line and adds a premium only where the line would miss that plan's handoff cutoff. [Schedule inputs and quote ranges](docs/INPUTS.md#competing-expedite-quotes). Open a saved case to continue after a reload, or select **Download brief** to hand off the version, quotes and next call.
+
+```sh
+uv run --locked python examples/mcp_client_demo.py samples/buyer/target-tradeoff 2
+uv run --locked python examples/mcp_client_demo.py samples/buyer/target-tradeoff 4
+```
+
+[Round 1 submission materials](docs/SUBMISSION.md) · [Evaluation and published misses](docs/BLIND_EVAL.md) · [Competitive review](docs/COMPETITIVE_REVIEW.md)
+
 ## Five specialists on one MCP server
 
 | Tool | Answers | Needs |
@@ -42,7 +62,7 @@ MCP client configuration (replace the directory):
 
 Try it on the bundled synthetic packages: `package_dir: "samples/milestone/m-01-harbor"`. `examples/mcp_client_demo.py` is a complete client.
 
-[Play the captioned 3:26 walkthrough](https://cdn.jsdelivr.net/gh/kittu181707/pharos@928a2bea7a294c334bca7af984bb3d56e2b7c614/docs/media/pharos-demo.mp4). To run discovery **and** carry its supported offer into the recovery brief on the current build:
+To run discovery and carry its supported offer into the recovery brief:
 
 ```sh
 uv run --locked python examples/mcp_client_demo.py samples/dev/dev-02-birch 4 --candidate samples/dev/dev-01-oakridge/alternate.pdf --candidate samples/dev/dev-02-birch/alternate.pdf --facts examples/delay-exposure.json
@@ -61,6 +81,7 @@ Successful specialist and recovery calls return `meta`: elapsed tool wall time i
   failures are explained there, one by one. First-run result files are kept.
 - Earlier synthetic dev, milestone and final sets and their label corrections: `docs/EVAL.md`.
 - The [public-document manifest](data/public_docs_manifest.json) pins six publicly downloadable UFGS specification PDFs by URL, access date and SHA-256. Run `uv run --locked python scripts/fetch_public_docs.py` before the optional real-document tests. They check extraction invariants, not real-world accuracy. PDF files are not redistributed.
+- A first run on [UFGS 26 11 16](docs/BLIND_EVAL.md#public-guide-specification-probe) exposed project voltage examples in editor notes. Pharos now treats explicit blank project ratings as human-review holds.
 - Documents in the samples are synthetic with fictional vendors. No confidential data.
 
 ## The calculators (no documents needed)

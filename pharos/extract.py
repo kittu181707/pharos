@@ -172,13 +172,30 @@ def _qualifier(line: str) -> Optional[str]:
     return None
 
 
+_EDITORIAL_DIVIDER = re.compile(r"\*{10,}")
+
+
 def _lines(doc: ParsedDocument) -> Iterable[tuple[int, str]]:
+    editorial = False
+    after_divider = False
     for p in doc.pages:
         if p.status != "ok":
+            after_divider = False
             continue
         for raw in p.text.splitlines():
             line = raw.strip()
-            if line:
+            if not line:
+                continue
+            if doc.role == "spec" and _EDITORIAL_DIVIDER.fullmatch(line):
+                after_divider = not editorial
+                editorial = False
+                continue
+            if after_divider:
+                # Guide specifications explicitly fence drafting instructions
+                # for the spec writer. Their examples never set project values.
+                editorial = line.upper().startswith("NOTE:")
+                after_divider = False
+            if not editorial:
                 yield p.number, line
 
 
@@ -1377,6 +1394,33 @@ def _row_fields(row: tuple, view: ParsedDocument) -> set[str]:
     return {n for n, fv in extract_equipment(mini).items() if fv.status == "documented"}
 
 
+_BLANK_SPEC_RATINGS = (
+    (re.compile(r"\b(?:rated kilovolt amperes|rated power|transformer must be rated)\b[^\n]*\[\s*_{2,}\s*\]\s*kva\b", re.I),
+     ("rated_kva",)),
+    (re.compile(r"\bvoltage ratings?\s*:\s*\[\s*_{2,}\s*\]\s*v\s*[-–]\s*\[\s*_{2,}\s*\]\s*v\b", re.I),
+     ("primary_voltage_v", "secondary_voltage_v")),
+    (re.compile(r"\bimpedance\b[^\n]*\[\s*_{2,}\s*\](?:\s*(?:%|percent\b)|\s*$)", re.I),
+     ("impedance_pct",)),
+)
+
+
+def _flag_unfilled_spec_ratings(doc: ParsedDocument, fields: dict[str, FieldValue]) -> None:
+    """An explicit blank selection outweighs incidental numeric references."""
+    for page, line in _lines(doc):
+        for pattern, names in _BLANK_SPEC_RATINGS:
+            if not pattern.search(line):
+                continue
+            for name in names:
+                if (fields[name].detail or {}).get("unfilled_requirement"):
+                    continue
+                fields[name] = FieldValue(
+                    field=name, status="could_not_read", unit=FIELD_UNITS[name],
+                    evidence=[_evidence(doc, page, line)], confidence=0,
+                    detail={"unfilled_requirement": True},
+                    notes=["The guide specification leaves this project rating blank. Request the issued project specification."],
+                )
+
+
 def extract_document(doc: ParsedDocument, offered_model: Optional[str] = None) -> dict[str, FieldValue]:
     if doc.role == "logistics":
         return extract_constraints(doc)
@@ -1393,6 +1437,8 @@ def extract_document(doc: ParsedDocument, offered_model: Optional[str] = None) -
                     fv.notes = [*fv.notes, col_note]
         if view.ambiguous_rows:
             _flag_ambiguous(view, fields)
+        if view.role == "spec":
+            _flag_unfilled_spec_ratings(view, fields)
         return fields
     return {}
 

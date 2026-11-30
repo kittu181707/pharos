@@ -126,7 +126,8 @@ def augment(doc: ParsedDocument, fields: dict[str, FieldValue], client: Optional
     """Fill not_stated / could_not_read numeric fields from model proposals that pass verification. Returns notes."""
     if client is None or doc.role not in {"spec", "original", "alternate"}:
         return []
-    gaps = [f for f in SUPPORTED if f in fields and fields[f].status in {"not_stated", "could_not_read"}]
+    gaps = [f for f in SUPPORTED if f in fields and fields[f].status in {"not_stated", "could_not_read"}
+            and not (fields[f].detail or {}).get("unfilled_requirement")]
     readable = [p for p in doc.pages if p.status == "ok"]
     if not gaps or not readable:
         return []

@@ -1,0 +1,3 @@
+Synthetic freight route evidence
+Freight elevator capacity: 3,600 kg
+Rigging and handling equipment weight per lift: 300 kg

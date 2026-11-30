@@ -1,7 +1,13 @@
 """Recovery options compared at the same milestone, the PO-line ranking, and 'keep the order'."""
 import copy
+from itertools import product
+from random import Random
+
+import pytest
 
 from helpers import BASE_ALT, SCHEDULE, run
+from pharos.recovery_options import ExpediteQuote, plan_quote_sets
+from pharos.schedule import ReadyDate
 
 ORIG = BASE_ALT.replace("TV-1", "OLD-1").replace("Lead time: 30 weeks ARO", "Lead time: 82 weeks ARO")
 SPEC = "Rated power (ONAN): not less than 2,500 kVA\nImpedance 5.00 % (tolerance +/-7.5 %)\n"
@@ -54,6 +60,145 @@ def test_substitute_plus_expedite_reaches_the_target_and_is_recommended_with_its
     assert set(c["incremental_cost"]["sources"]) == {"Alternate p3", "Quote Q-9 p2"}
     assert res.recommendation.startswith("Confirm outstanding conditions")
     assert "57,000.00 USD" in res.recommendation and "Quote Q-9 p2" in res.recommendation
+    assert res.buyer_action == "ask"
+    assert res.next_call["party"] == "Switchgear vendor"
+    assert "Factory slot confirmed" in res.next_call["why"]
+
+
+def test_two_week_target_prefers_the_cleared_lower_cost_substitution():
+    premium = {"amount": 15000, "currency": "USD", "source": "Alternate p3"}
+    res = go(target=2, schedule=sched(options=[EXPEDITE], substitution_cost=premium))
+    assert res.recommended_option_id == "substitute" and res.buyer_action == "switch"
+    assert opt(res, "substitute+expedite")["meets_target"] is True
+    assert "+42,000.00 USD" in res.recommendation
+    assert "4 more weeks" in res.recommendation
+
+
+@pytest.mark.parametrize("other_premium", [None, {"amount": 42000, "currency": "EUR", "source": "Quote Q-9 p2"}])
+def test_ambiguous_prices_between_condition_free_options_are_a_procurement_question(other_premium):
+    premium = {"amount": 15000, "currency": "USD", "source": "Alternate p3"}
+    quotes = [{**EXPEDITE, "premium": other_premium, "conditions": []}]
+    res = go(target=2, schedule=sched(options=quotes, substitution_cost=premium))
+    assert res.recommended_option_id is None and res.buyer_action == "ask"
+    assert res.next_call["party"] == "Procurement team"
+    assert "complete quotes on a common currency basis" in res.recommendation
+
+
+def test_a_more_expensive_firm_option_is_not_preferred_for_surplus_weeks():
+    premium = {"amount": 15000, "currency": "USD", "source": "Alternate p3"}
+    res = go(target=2, schedule=sched(options=[{**EXPEDITE, "conditions": []}], substitution_cost=premium))
+    assert res.recommended_option_id == "substitute"
+    assert opt(res, "substitute+expedite")["target_status"] == "met_on_stated_dates"
+
+
+def test_a_best_case_target_match_requires_a_binding_date():
+    premium = {"amount": 15000, "currency": "USD", "source": "Alternate p3"}
+    res = go(target=2, schedule=sched(substitution_cost=premium),
+             alt=BASE_ALT.replace("30 weeks ARO", "79-82 weeks ARO"))
+    assert opt(res, "substitute")["target_status"] == "best_case_only"
+    assert res.buyer_action == "ask" and res.recommendation.startswith("Confirm a binding delivery date")
+
+
+def test_competing_quotes_only_buy_the_scope_needed_by_the_target():
+    price = {"amount": 15000, "currency": "USD", "source": "Alternate p3"}
+    setup = sched(substitution_cost=price)
+    setup["items"].append({"id": "CTRL", "name": "Controls", "arrival_week": 77, "vendor": "Controls vendor"})
+    setup["options"] = [
+        {**EXPEDITE, "conditions": []},
+        {**EXPEDITE, "id": "switchgear-week-78", "new_week": 78, "conditions": [],
+         "premium": {"amount": 9000, "currency": "USD", "source": "Quote Q-10 p1"}},
+        {"id": "controls-week-75", "type": "expedite", "line": "CTRL", "new_week": 75,
+         "premium": {"amount": 12000, "currency": "USD", "source": "Quote C-12 p1"}},
+    ]
+    four = go(target=4, schedule=setup)
+    six = go(target=6, schedule=setup)
+    selected = opt(four, four.recommended_option_id)
+    assert selected["quote_ids"] == ["switchgear-week-78"]
+    assert selected["incremental_cost"]["amount"] == 24000
+    assert selected["handoff_week_conservative"] == 78
+    faster = opt(six, six.recommended_option_id)
+    assert faster["quote_ids"] == ["controls-week-75", "expedite-sg"]
+    assert faster["incremental_cost"]["amount"] == 69000
+    assert faster["handoff_week_conservative"] == 76
+    assert all(len({q["line_id"] for q in option.get("quote_dates", [])}) == len(option.get("quote_ids", []))
+               for option in four.options + six.options)
+
+
+def test_expedite_range_can_make_the_combination_best_case_only():
+    price = {"amount": 15000, "currency": "USD", "source": "Alternate p3"}
+    quote = {**EXPEDITE, "new_week_conservative": 81, "conditions": []}
+    res = go(target=4, schedule=sched(options=[quote], substitution_cost=price))
+    combined = opt(res, "substitute+expedite")
+    assert combined["recovery_weeks_best"] == 6 and combined["recovery_weeks_conservative"] == 1
+    assert combined["target_status"] == "best_case_only" and res.buyer_action == "ask"
+    assert "week 76 to 81" in res.next_call["why"]
+
+
+def test_two_original_order_expedites_can_hit_target_without_a_substitution():
+    final_quote = {**EXPEDITE, "conditions": []}
+    original_rush = {"id": "rush-original", "type": "expedite", "line": "T1", "new_week": 76,
+                     "premium": {"amount": 3000, "currency": "USD", "source": "Original quote p4"}}
+    res = go(target=6, schedule=sched(options=[final_quote, original_rush],
+                                    substitution_cost={"amount": 15000, "currency": "USD", "source": "Alternate p3"}))
+    selected = opt(res, res.recommended_option_id)
+    assert res.buyer_action == "expedite"
+    assert selected["quote_ids"] == ["expedite-sg", "rush-original"]
+    assert selected["incremental_cost"]["amount"] == 45000
+
+
+@pytest.mark.parametrize("change", [{"new_week_conservative": 75}, {"new_week": -1}, {"new_week": None}])
+def test_invalid_quote_dates_fail_before_choosing_a_plan(change):
+    with pytest.raises(ValueError, match="valid readiness week"):
+        go(schedule=sched(options=[{**EXPEDITE, **change}]))
+
+
+def test_duplicate_quote_ids_fail_before_choosing_a_plan():
+    with pytest.raises(ValueError, match="unique option ID"):
+        go(schedule=sched(options=[EXPEDITE, EXPEDITE]))
+
+
+def test_competing_unpriced_quote_prevents_a_firm_commercial_recommendation():
+    price = {"amount": 15000, "currency": "USD", "source": "Alternate p3"}
+    formal = {**EXPEDITE, "conditions": []}
+    unpriced = {**formal, "id": "pending-price", "new_week": 78, "premium": None}
+    res = go(target=4, schedule=sched(options=[formal, unpriced], substitution_cost=price))
+    assert res.recommended_option_id is None and res.buyer_action == "ask"
+    assert res.next_call["party"] == "Procurement team"
+
+
+def test_quote_planner_matches_brute_force_on_reproducible_small_cases():
+    rng = Random(8417)
+    for scenario in range(50):
+        baseline = {f"L{i}": rng.randint(84, 91) for i in range(4)}
+        groups = []
+        for line in baseline:
+            group = []
+            for j in range(3):
+                ready = ReadyDate(week=rng.randint(68, 86), source=f"Quote {scenario}-{line}-{j}")
+                group.append(ExpediteQuote(f"{line}-{j}", line, line, ready, ready,
+                                           {"amount": rng.randint(1, 50), "currency": "USD", "source": ready.source}))
+            groups.append(group)
+        cutoff = 80
+        feasible = [bundle for bundle in product(*groups) if all(q.conservative.week <= cutoff for q in bundle)]
+        plans = plan_quote_sets(baseline, [q for group in groups for q in group], cutoff)
+        target_plans = [bundle for bundle in plans if len(bundle) == len(baseline) and all(q.conservative.week <= cutoff for q in bundle)]
+        actual = min((sum(q.price["amount"] for q in bundle) for bundle in target_plans), default=None)
+        expected = min((sum(q.price["amount"] for q in bundle) for bundle in feasible), default=None)
+        assert actual == expected, scenario
+
+
+def test_quote_planner_stays_bounded_with_many_exclusive_offers():
+    baseline = {f"L{i:02}": 92 for i in range(24)}
+    quotes = []
+    for line in baseline:
+        for i in range(6):
+            date = ReadyDate(week=76 + i, source=f"{line} quote {i}")
+            quotes.append(ExpediteQuote(f"{line}-{i}", line, "Expedite", date, date,
+                                        {"amount": 6000 - i * 1000, "currency": "USD", "source": date.source}))
+    plans = plan_quote_sets(baseline, quotes, 80)
+    assert len(plans) == 2
+    assert plans == plan_quote_sets(baseline, list(reversed(quotes)), 80)
+    assert any(all(q.id.endswith("-4") for q in plan) for plan in plans)
 
 
 def test_known_expedite_premium_does_not_price_the_unknown_substitution():
