@@ -1,67 +1,58 @@
-# Round 1 submission package
+# Pharos for Amber
 
-Everything the Devpost form asks for, in one place. Items in **[brackets]** are facts only the team can supply.
+**Round 1 · Track 03 Vertical Agents · Students division**
+
+## Devpost copy
+
+**Project tagline**
+
+Pharos tells procurement teams which equipment recovery plan meets the deadline, what it costs, and who to call before spending.
+
+**What it does**
+
+A data-center buyer is offered a transformer that ships 52 weeks sooner. The switchgear still controls energization. Pharos checks the submittal and site constraints, calculates the milestone across all required PO lines, and compares the quoted recovery paths against the buyer's target.
+
+In the synthetic demo, the two-week target selects the **$15,000** transformer substitution for buyer review. Change only the target to four weeks and Pharos routes the **$57,000** combined plan to the switchgear vendor for factory-slot confirmation. The contractual late-week model shows at most $50,000 of avoided exposure, so the buyer can see the $7,000 shortfall before committing.
+
+When suppliers offer several expedite dates for the same order, the planner compares them as alternatives. It includes premiums only for lines that must move to meet the plan's cutoff. Ranges, missing prices, differing currencies and unresolved conditions remain visible. A buyer can reopen the saved case, recalculate against a new target, or download a versioned brief with the quote sources and next call.
+
+**How it works**
+
+Amber connects to the MCP server over stdio or Streamable HTTP. Five specialist tools check submittals, find supported alternatives in a supplied library, screen project consequences, assess the joint-handoff schedule and estimate arrival. `recovery_brief` composes the decision. The workbench, MCP server and API call the same Python code. Typical results include source pages and quotes, an evidence score, the proposed actions and any human review needed.
+
+The default demo uses deterministic parsing, unit conversions and schedule arithmetic. It requires zero model calls and has zero model API fees. An optional model can propose extractions when configured, subject to quote verification. Its accuracy, time and cost have no measured benchmark. Each successful tool call reports live latency, model calls, tokens and reported fees.
+
+Across 20 fresh cases from the bundled text and schedule package, measured tool wall time was **15.6 ms median** and **23.8 ms p95** on a Windows laptop with an Intel Core i7-1355U, using an in-memory SQLite store. The measure includes parsing and decision writes and excludes MCP transport. It applies to that package. On the 50-page public guide, the probe took about **4.1 s** on the same machine.
+
+**Evidence and testing**
+
+- The historical independent first run was **5/27 scenarios**. The tuned regression is **21/27** and the six misses remain published.
+- A new public guide specification test found two false project voltage values from drafting notes. The first run is **2/4**. The repaired regression is **4/4** and requests the issued specification instead of filling the blanks.
+- In the **50 seeded planner comparisons**, the least-cost target plan matched exhaustive enumeration. A separate 144-offer stress case across 24 PO lines checks bounded, deterministic planning.
+- The supplied buying packages are synthetic. The public PDF is pinned by URL and hash, and is downloaded from the original publisher. A fresh independently labeled buying set and practitioner review remain unverified.
+
+The project performs a procurement pre-screen. The buyer owns commercial approval and the engineer of record owns technical approval. Schedule modeling covers a single joint handoff. Image-only pages request a readable copy.
+
+## Submission files
 
 | Field | Entry |
 | --- | --- |
-| Track | **Track 03: Vertical Agents (Amber sub-agents)** |
-| Challenge | A specialist Amber can call: *substitution decision* (what an alternate changes, which project constraint it hits, how many project weeks it can recover). It is not one of the listed specialists; it uses the lead-time and delivery-risk idea at the project milestone. |
-| Division | **[Students / Professionals]**: students-only teams enter Students; a team with any working professional enters Professionals |
-| Code repository | https://github.com/kittu181707/pharos |
-| README | `README.md` |
-| Demo video (≤ 5 min) | [Play the captioned recording (3 min 26 s)](https://cdn.jsdelivr.net/gh/kittu181707/pharos@928a2bea7a294c334bca7af984bb3d56e2b7c614/docs/media/pharos-demo.mp4) · [repository copy](https://github.com/kittu181707/pharos/blob/main/docs/media/pharos-demo.mp4). The pinned playback link was tested signed out on November 30; the GitHub blob page itself only offered a download. Confirm the actual Devpost form accepts the host. The recording predates the optional financial scenarios and per-run telemetry; the executable demo in the README shows both. |
-| Pitch deck (8 to 10 slides) | `docs/Pharos-pitch-deck.pptx` (10 slides). Slide 1 has a team placeholder to fill. |
-| Team names and affiliations | **[names, college or company, for each of 2 to 4 members]** |
-| Models used | **None on the default path.** Extraction is deterministic rules; arithmetic and decisions are code. An optional model gap-filler exists (`PHAROS_LLM_PROVIDER`, `PHAROS_LLM_MODEL`); it is implemented and unit-tested but **not benchmarked, so no accuracy, speed or cost is claimed for any model**. |
-| Cost and response time per run | **$0 model API fees** on the default path; local compute still has a cost. Historical sample benchmark: median **0.06 s** per tool call (max 0.12 s), 27 calls on a 4-CPU Linux container, including parsing and database writes. This is not a timing guarantee for new documents. |
-| Data | Synthetic sample/evaluation packages. Separately downloadable public specifications for extraction checks. Provenance: `docs/DATA.md` and `data/public_docs_manifest.json`. No confidential client data. |
-| IP terms | On November 30 the [official rules](https://kaya-ai-grand-challenge.devpost.com/rules) still said terms would be shared before launch. Confirm current terms with the organizer before submission. |
+| Track and challenge | Track 03 Vertical Agents. Sourced equipment substitutions and schedule recovery. |
+| Division | Students |
+| Repository | [github.com/kittu181707/pharos](https://github.com/kittu181707/pharos) |
+| Setup and replay | [README](../README.md#try-the-buying-decision) |
+| Demo video | [Captioned workbench walkthrough, 1:32](media/pharos-judge-demo.mp4). Upload the MP4 to YouTube or Vimeo with judge-accessible playback, then paste that URL into Devpost. [Devpost video instructions](https://help.devpost.com/article/85-uploading-a-demo-video) |
+| Pitch deck | [Ten-slide PowerPoint](Pharos-judge-deck.pptx) · [PDF preview](Pharos-judge-deck.pdf). Add the team names on slide 1 before exporting the submission copy. |
+| Team names and affiliations | Add the names and college affiliations for the confirmed team on Devpost and slide 1. |
+| Accuracy and data | [Evaluation](BLIND_EVAL.md) · [Data provenance](DATA.md) |
+| Deadline | December 6, 2026 at 11:45 p.m. IST. [Official rules](https://kaya-ai-grand-challenge.devpost.com/rules) |
 
-## Short description (for the project tagline)
+To replay directly through Amber's protocol:
 
-When a vendor offers a faster alternate, Pharos tells the buyer how many of those weeks the project can actually use, what the substitute breaks, and what has to be true to get the time.
+```sh
+uv sync --locked
+uv run --locked python examples/mcp_client_demo.py samples/buyer/target-tradeoff 2
+uv run --locked python examples/mcp_client_demo.py samples/buyer/target-tradeoff 4
+```
 
-## Description
-
-Data-center electrical equipment can take 52 to 160 weeks to arrive, so buyers accept substitutes every week. Document checkers flag the deviation ("5.00 % impedance instead of 5.75 %") but not what it does to the project. Pharos is a vertical agent: five specialists Amber can call independently over MCP, plus a recovery brief.
-
-`check_submittal` tests a supplier submittal against the specification requirement by requirement (complies, deviates, missing, unreadable, conflicting) with both sides quoted from their pages. `find_alternatives` searches a library the buyer supplies and returns models that could meet the spec, or none; it never invents a product. `screen_consequences` links each documented change to a project constraint (freight elevator, floor loading, door, overhead clearance, cooling) and labels it conclusive, cleared (that one constraint only), needs engineer, not stated or could not read. `assess_delivery_risk` and `estimate_arrival` are deterministic calculators over sourced week numbers: they find the weeks the project can really recover across every PO line needed at the handoff, and an on-site range from a quoted production interval. `recovery_brief` assembles them into options, a ranking, a recommendation and drafted vendor and engineer questions. A revised vendor document updates the same decision and returns a diff.
-
-The headline case: an alternate transformer ships 52 weeks earlier, but switchgear still controls energization, so the project can recover 2 weeks, not the 4 the buyer needs. Switchgear must be ready by week 78. The elevator limit blocks the route, so even the 2 weeks is potential recovery, not a promise.
-
-It is a pre-screen. It never approves engineering, issues no electrical clearance or arc-flash numbers, invents no costs, and says "could not read" rather than guessing.
-
-## How it meets the shared requirements
-
-| Requirement | Where |
-| --- | --- |
-| Structured output (JSON) | all tools; schemas in `schemas/` |
-| Callable by another agent (MCP) | `python -m pharos.server` (stdio or `--http`); `examples/mcp_client_demo.py` |
-| Shows sources for every answer | document, revision, page and verbatim quote on every value; click through to the page in the workbench |
-| Confidence and human hand-off | confidence per finding; open items become drafted questions for the vendor or the engineer of record |
-| Never makes things up | quotes verified against the page text; costs only from a cited quote; missing values requested, not assumed; no electrical clearance |
-| Easy to run | `./run.sh`; README; fresh-clone tested |
-| Models, cost, response time | table above |
-| Long-running plans and memory | immutable document revisions and numbered decision versions in SQLite; a revised document updates the same case |
-| Document understanding | text-based PDFs: units in table headers, imperial and SI, per-unit, letter-labelled dimensions, scanned pages flagged |
-| Linking records | the same equipment matched across spec, original and alternate; project constraints matched to findings |
-
-## Honest limits to state if asked
-
-* Evaluated on synthetic documents written by the same people who wrote the extractor. First-run results were poor on unfamiliar layouts (milestone findings 2/11; final fields 125/144, findings 7/16); the exposed gaps were fixed and are regression tests. Full record: `docs/EVAL.md`.
-* No practising power-systems engineer has reviewed any case. The electrical output is a review request by design.
-* Round 1 covers text-based transformer documents (generator sets are exercised in the samples). No OCR.
-* The optional model path is not benchmarked.
-
-## Repository
-
-Use the Pharos repository above and the locked setup in its README. No copying from a backup repository is required.
-
-## Final checklist
-
-- [ ] Fill the **[brackets]** above and on deck slide 1.
-- [ ] Verify the demo link plays in the submission form.
-- [ ] Confirm the division with every team member's status.
-- [ ] Verify judges can access the repository, deck and recording without signing in.
-- [ ] Fresh-clone test: `./run.sh`, then `pytest` and `python examples/mcp_client_demo.py`.
-- [ ] Submit early; Round 1 closes Sunday Dec 6, 2026 (11:45 p.m. IST per the organisers' dates).
+For practitioner review, give the buyer the synthetic case and the two targets before sharing the recommendation. Ask which option they would pursue, who they would call, and which evidence they would require before committing.

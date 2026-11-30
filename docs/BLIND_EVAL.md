@@ -66,3 +66,16 @@ On Nov 27 the regression rerun on Windows reproduced **21/27 scenarios and 127/1
 3. Freeze the commit and keep labels outside the tool's retrieval paths. On the default no-model path, run **once**: `uv run --locked python -m pharos.blind_eval --dataset /path/to/sealed-packages --label independent-round1`. The result in `eval/results/` records the package+label content digest, code fingerprint, item and package counts, and failures; it refuses to overwrite an existing report. Crashes count as failed items. Check the recorded code state is clean. Any later tune-and-rerun is a regression run, not a new blind score.
 
 No independent score is claimed until that separately authored set exists and has been scored. The public `blind/` directory is now a regression set.
+
+The [submission release regression](../eval/results/blind-competition-release-regression.json) reproduced **21/27 scenarios and 127/135 labeled items**, with the same six misses recorded above.
+
+## Public guide specification probe
+
+[UFGS 26 11 16 Secondary Unit Substations](https://www.wbdg.org/FFC/DOD/UFGS/UFGS%2026%2011%2016.pdf) leaves project-specific power, voltage and impedance blank on pages 23 and 27. Its page 22 editor notes give a voltage example. The probe checks four fields for the absence of a binding project value. The comparison uses a synthetic supplier submittal.
+
+| Run | Result | What happened |
+| --- | --- | --- |
+| [First run on the frozen buyer branch](../eval/results/public-template-first.json) | 2/4 | Pharos mistakenly returned 4,160 V and 480 V from the editor example. |
+| [Regression after the fix](../eval/results/public-template-regression.json) | 4/4 | Pharos withheld all four ratings and cited the actual unfilled fields. Substitution requires a human review of the issued spec. |
+
+Download the linked PDF and run `uv run --locked python eval/public_template_probe.py /path/to/ufgs-26-11-16.pdf`. The probe verifies the source hash. It covers one real template and supports no general accuracy claim. The first run and retest are preserved.
