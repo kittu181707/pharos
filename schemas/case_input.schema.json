@@ -147,6 +147,20 @@
       "default": null,
       "title": "Recovery Target Weeks"
     },
+    "expected_version": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Latest saved brief version the update is based on.",
+      "title": "Expected Version"
+    },
     "library_dir": {
       "anyOf": [
         {

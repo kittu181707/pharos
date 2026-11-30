@@ -16,6 +16,8 @@ In the synthetic demo, the two-week target selects the **$15,000** transformer s
 
 When suppliers offer several expedite dates for the same order, the planner compares them as alternatives. It includes premiums only for lines that must move to meet the plan's cutoff. Ranges, missing prices, differing currencies and unresolved conditions remain visible. A buyer can reopen the saved case, recalculate against a new target, or download a versioned brief with the quote sources and next call.
 
+An expedite offer can carry its quoted last valid day. Pharos compares it to the supplied decision date and keeps expired evidence visible while asking for a refreshed offer when it could affect the target. History shows the before-and-after buyer decision and can export either version. Stale edits and invalid revisions leave the last saved brief intact.
+
 **How it works**
 
 Amber connects to the MCP server over stdio or Streamable HTTP. Five specialist tools check submittals, find supported alternatives in a supplied library, screen project consequences, assess the joint-handoff schedule and estimate arrival. `recovery_brief` composes the decision. The workbench, MCP server and API call the same Python code. Typical results include source pages and quotes, an evidence score, the proposed actions and any human review needed.
@@ -29,6 +31,7 @@ Across 20 fresh cases from the bundled text and schedule package, measured tool 
 - The historical independent first run was **5/27 scenarios**. The tuned regression is **21/27** and the six misses remain published.
 - A new public guide specification test found two false project voltage values from drafting notes. The first run is **2/4**. The repaired regression is **4/4** and requests the issued specification instead of filling the blanks.
 - In the **50 seeded planner comparisons**, the least-cost target plan matched exhaustive enumeration. A separate 144-offer stress case across 24 PO lines checks bounded, deterministic planning.
+- Case integrity checks cover 12 overlapping revisions, transactional rollback, restart and stale writes. In a separate live check, 10 REST/MCP races against the same SQLite file each committed one update and rejected the stale peer. The mobile workbench displayed the changed price and downloaded the earlier brief.
 - The supplied buying packages are synthetic. The public PDF is pinned by URL and hash, and is downloaded from the original publisher. A fresh independently labeled buying set and practitioner review remain unverified.
 
 The project performs a procurement pre-screen. The buyer owns commercial approval and the engineer of record owns technical approval. Schedule modeling covers a single joint handoff. Image-only pages request a readable copy.

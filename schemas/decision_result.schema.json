@@ -1,5 +1,118 @@
 {
   "$defs": {
+    "BuyerPrice": {
+      "properties": {
+        "amount": {
+          "title": "Amount",
+          "type": "number"
+        },
+        "currency": {
+          "title": "Currency",
+          "type": "string"
+        },
+        "sources": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Sources",
+          "type": "array"
+        }
+      },
+      "required": [
+        "amount",
+        "currency",
+        "sources"
+      ],
+      "title": "BuyerPrice",
+      "type": "object"
+    },
+    "BuyerSnapshot": {
+      "properties": {
+        "target_weeks": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Weeks"
+        },
+        "action": {
+          "title": "Action",
+          "type": "string"
+        },
+        "option": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Option"
+        },
+        "price": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BuyerPrice"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "handoff_week_best": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Handoff Week Best"
+        },
+        "handoff_week_conservative": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Handoff Week Conservative"
+        },
+        "next_call": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Next Call"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "title": "BuyerSnapshot",
+      "type": "object"
+    },
     "CostItem": {
       "properties": {
         "item": {
@@ -134,6 +247,28 @@
           ],
           "default": null,
           "title": "Max Recoverable After"
+        },
+        "buyer_before": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BuyerSnapshot"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "buyer_after": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BuyerSnapshot"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [

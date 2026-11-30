@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 from dataclasses import dataclass
-from typing import TypedDict
+from typing import Literal, TypedDict
 
 from .schedule import ReadyDate
 
@@ -13,6 +13,13 @@ class QuotePrice(TypedDict):
     source: str
 
 
+class QuoteValidity(TypedDict):
+    valid_until: str
+    decision_as_of: str | None
+    source: str
+    status: Literal["current", "expired", "needs_as_of"]
+
+
 @dataclass(frozen=True)
 class ExpediteQuote:
     id: str
@@ -21,6 +28,7 @@ class ExpediteQuote:
     best: ReadyDate
     conservative: ReadyDate
     price: QuotePrice | None
+    validity: QuoteValidity | None = None
 
 
 def _choose(groups: list[list[ExpediteQuote]], base_prices: list[QuotePrice | None]) -> list[tuple[ExpediteQuote, ...]]:

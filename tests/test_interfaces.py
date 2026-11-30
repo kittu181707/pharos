@@ -72,6 +72,29 @@ def test_api_upload_flow(client):
     assert bad.status_code == 400
 
 
+def test_sample_revision_keeps_the_current_target_and_edited_documents(client):
+    sample = "dev/dev-01-oakridge"
+    case = "edited-sample"
+    first = client.post("/api/cases/from-sample", data={"sample_id": sample, "case_id": case}).json()
+    edited = client.post("/api/tools/decide", json={
+        "case_id": case,
+        "recovery_target_weeks": 2,
+        "expected_version": first["version"],
+        "revised_documents": [{"role": "logistics", "name": "site-reply.txt", "text": "Freight elevator capacity: 3,600 kg."}],
+    }).json()
+    revision = {"sample_id": sample, "label": "B"}
+    stale = client.post(f"/api/cases/{case}/apply-sample-revision", data={**revision, "expected_version": first["version"]})
+    assert stale.status_code == 409 and "version 2" in stale.json()["detail"]
+    applied = client.post(f"/api/cases/{case}/apply-sample-revision", data={**revision, "expected_version": edited["version"]})
+    assert applied.status_code == 200
+    last = applied.json()
+    assert last["version"] == 3 and last["target_weeks"] == 2
+    docs = {d["role"]: d for d in last["documents"]}
+    assert docs["logistics"]["name"] == "site-reply.txt"
+    assert docs["alternate"]["revision"] == "B"
+    assert client.get(f"/api/cases/{case}/versions/1").json()["target_weeks"] == first["target_weeks"]
+
+
 def test_buyer_sample_revises_only_the_target_and_preserves_quote_trace(client):
     first = client.post("/api/cases/from-sample", data={"sample_id": "buyer/target-tradeoff", "case_id": "buyer"}).json()
     second = client.post("/api/tools/decide", json={"case_id": "buyer", "recovery_target_weeks": 4}).json()

@@ -44,6 +44,15 @@ export interface Requirement {
   must_be_ready_by_week: number;
   owner?: string | null;
 }
+export interface BuyerSnapshot {
+  target_weeks?: number | null;
+  action: string;
+  option?: string | null;
+  price?: { amount: number; currency: string; sources: string[] } | null;
+  handoff_week_best?: number | null;
+  handoff_week_conservative?: number | null;
+  next_call?: { party: string; why: string } | null;
+}
 export interface Diff {
   from_version: number;
   to_version: number;
@@ -58,6 +67,8 @@ export interface Diff {
   answer_after?: string | null;
   max_recoverable_before?: number | null;
   max_recoverable_after?: number | null;
+  buyer_before?: BuyerSnapshot | null;
+  buyer_after?: BuyerSnapshot | null;
 }
 export interface DocRef {
   role: string;

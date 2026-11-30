@@ -55,7 +55,7 @@ def _guard(inp: CaseInput) -> CaseInput:
 
 
 def _err(exc: Exception) -> HTTPException:
-    return HTTPException(400, str(exc))
+    return HTTPException(409 if isinstance(exc, core.CaseVersionConflict) else 400, str(exc))
 
 
 def _project_facts(raw: Optional[str]) -> dict | None:
@@ -149,7 +149,8 @@ def from_sample(sample_id: str = Form(...), case_id: Optional[str] = Form(None),
 
 
 @app.post("/api/cases/{case_id}/apply-sample-revision")
-def apply_sample_revision(case_id: str, sample_id: str = Form(...), label: str = Form(...)) -> Any:
+def apply_sample_revision(case_id: str, sample_id: str = Form(...), label: str = Form(...),
+                          expected_version: Optional[int] = Form(None, ge=0)) -> Any:
     pkg = (SAMPLES / sample_id).resolve()
     if not _inside(pkg, SAMPLES) or not (pkg / "manifest.json").exists():
         raise HTTPException(404, "unknown sample package")
@@ -157,9 +158,12 @@ def apply_sample_revision(case_id: str, sample_id: str = Form(...), label: str =
     rev = next((r for r in manifest.get("revisions", []) if r["label"] == label), None)
     if rev is None:
         raise HTTPException(404, "unknown revision")
-    docs = [DocumentInput(**d) for d in rev["documents"]]
+    if not core.get_store().case_exists(case_id):
+        raise HTTPException(404, "unknown case")
+    docs = [DocumentInput(**{**d, "path": str(pkg / d["path"])}) for d in rev["documents"]]
     try:
-        return core.decide_and_ask(CaseInput(case_id=case_id, package_dir=str(pkg), revised_documents=docs)).model_dump(mode="json")
+        inp = CaseInput(case_id=case_id, revised_documents=docs, expected_version=expected_version)
+        return core.decide_and_ask(_guard(inp)).model_dump(mode="json")
     except (ValueError, FileNotFoundError) as exc:
         raise _err(exc)
 
@@ -192,13 +196,15 @@ async def upload(
 
 
 @app.post("/api/cases/{case_id}/revise")
-async def revise(case_id: str, file: UploadFile = File(...), role: str = Form("alternate"), revision: Optional[str] = Form(None)) -> Any:
+async def revise(case_id: str, file: UploadFile = File(...), role: str = Form("alternate"),
+                 revision: Optional[str] = Form(None), expected_version: Optional[int] = Form(None, ge=0)) -> Any:
     if role not in {"spec", "original", "alternate", "logistics", "schedule"}:
         raise HTTPException(400, f"unknown role '{role}'")
     data = await file.read()
     doc = DocumentInput(role=role, content_base64=base64.b64encode(data).decode("ascii"), name=file.filename, revision=revision)  # type: ignore[arg-type]
     try:
-        return core.decide_and_ask(CaseInput(case_id=case_id, revised_documents=[doc])).model_dump(mode="json")
+        inp = CaseInput(case_id=case_id, revised_documents=[doc], expected_version=expected_version)
+        return core.decide_and_ask(inp).model_dump(mode="json")
     except (ValueError, FileNotFoundError) as exc:
         raise _err(exc)
 
@@ -211,11 +217,13 @@ def list_cases() -> Any:
 @app.get("/api/cases/{case_id}")
 def get_case(case_id: str) -> Any:
     st = core.get_store()
-    latest = st.latest_decision(case_id)
-    if latest is None:
-        raise HTTPException(404, "no decision for this case yet")
-    latest["history"] = st.history(case_id)
-    return {"decision": latest, "history": st.history(case_id), "document_revisions": st.document_revisions(case_id)}
+    with st.transaction(write=False):
+        latest = st.latest_decision(case_id)
+        if latest is None:
+            raise HTTPException(404, "no decision for this case yet")
+        history = st.history(case_id)
+        latest["history"] = history
+        return {"decision": latest, "history": history, "document_revisions": st.document_revisions(case_id)}
 
 
 class ClarificationUpdate(BaseModel):

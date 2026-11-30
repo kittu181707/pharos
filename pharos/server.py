@@ -47,6 +47,7 @@ def _input(
     recovery_target_weeks: Optional[float],
     library_dir: Optional[str] = None,
     offered_model: Optional[str] = None,
+    expected_version: Optional[int] = None,
 ) -> CaseInput:
     return CaseInput(
         case_id=case_id,
@@ -57,6 +58,7 @@ def _input(
         recovery_target_weeks=recovery_target_weeks,
         library_dir=library_dir,
         offered_model=offered_model,
+        expected_version=expected_version,
     )
 
 
@@ -111,8 +113,11 @@ def recovery_brief(
     revised_documents: Optional[list[dict[str, Any]]] = None,
     project_facts: Optional[dict[str, Any]] = None,
     recovery_target_weeks: Optional[float] = None,
+    expected_version: Optional[int] = None,
 ) -> dict[str, Any]:
-    res = core.decide_and_ask(_input(case_id, package_dir, documents, revised_documents, project_facts, recovery_target_weeks))
+    inp = _input(case_id, package_dir, documents, revised_documents, project_facts, recovery_target_weeks,
+                 expected_version=expected_version)
+    res = core.decide_and_ask(inp)
     return res.model_dump(mode="json")
 
 

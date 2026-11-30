@@ -64,28 +64,46 @@ class Store:
         if self.path != ":memory:":
             Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
+        self._transaction = threading.local()
         self._mem: Optional[sqlite3.Connection] = None
         with self._conn() as c:
             c.executescript(SCHEMA)
 
     @contextmanager
     def _conn(self) -> Iterator[sqlite3.Connection]:
+        active = getattr(self._transaction, "connection", None)
+        if active is not None:
+            yield active
+            return
         with self._lock:
             if self.path == ":memory:":
                 if self._mem is None:
                     self._mem = sqlite3.connect(":memory:", check_same_thread=False)
                     self._mem.row_factory = sqlite3.Row
                 conn = self._mem
-                yield conn
-                conn.commit()
-                return
-            conn = sqlite3.connect(self.path)
-            conn.row_factory = sqlite3.Row
+            else:
+                conn = sqlite3.connect(self.path, timeout=30)
+                conn.row_factory = sqlite3.Row
             try:
                 yield conn
                 conn.commit()
+            except BaseException:
+                conn.rollback()
+                raise
             finally:
-                conn.close()
+                if self.path != ":memory:":
+                    conn.close()
+
+    @contextmanager
+    def transaction(self, *, write: bool = True) -> Iterator[None]:
+        """Group store operations on one connection, including across app processes."""
+        with self._conn() as conn:
+            conn.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+            self._transaction.connection = conn
+            try:
+                yield
+            finally:
+                del self._transaction.connection
 
     # ------------------------------------------------------------------ cases
     def ensure_case(self, case_id: str, title: Optional[str] = None) -> None:
@@ -122,7 +140,8 @@ class Store:
                 "SELECT c.id, c.created, c.title, c.target, "
                 "(SELECT MAX(version) FROM decisions d WHERE d.case_id=c.id) AS version, "
                 "(SELECT answer FROM decisions d WHERE d.case_id=c.id ORDER BY version DESC LIMIT 1) AS answer "
-                "FROM cases c ORDER BY c.created DESC"
+                "FROM cases c ORDER BY (SELECT MAX(rowid) FROM decisions d WHERE d.case_id=c.id) DESC,"
+                " c.created DESC, c.rowid DESC"
             ).fetchall()
         return [dict(r) for r in rows]
 
@@ -144,7 +163,8 @@ class Store:
     def add_document(self, case_id: str, doc: ParsedDocument) -> bool:
         """Insert a new immutable revision unless it is identical to the active one. True if new."""
         active = self.active_documents(case_id).get(self.storage_role(doc))
-        if active is not None and active.sha256 == doc.sha256 and active.revision == doc.revision:
+        if (active is not None and active.sha256 == doc.sha256
+                and active.effective_revision == doc.effective_revision and active.name == doc.name):
             return False
         with self._conn() as c:
             c.execute(
@@ -210,18 +230,6 @@ class Store:
                 "SELECT output_json FROM decisions WHERE case_id=? AND version=?", (case_id, version)
             ).fetchone()
         return json.loads(row["output_json"]) if row else None
-
-    def latest_hash(self, case_id: str) -> Optional[str]:
-        with self._conn() as c:
-            row = c.execute(
-                "SELECT inputs_hash FROM decisions WHERE case_id=? ORDER BY version DESC LIMIT 1", (case_id,)
-            ).fetchone()
-        return row["inputs_hash"] if row else None
-
-    def next_version(self, case_id: str) -> int:
-        with self._conn() as c:
-            row = c.execute("SELECT COALESCE(MAX(version),0)+1 AS v FROM decisions WHERE case_id=?", (case_id,)).fetchone()
-        return int(row["v"])
 
     def save_decision(self, case_id: str, version: int, inputs_hash: str, answer: str, max_rec: Optional[float], output: dict[str, Any]) -> None:
         with self._conn() as c:

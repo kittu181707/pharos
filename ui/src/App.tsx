@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "./api";
-import type { SubmittalCheck, CompareResult, Decision, Evidence, FieldValue, Finding, Label, PageText, Sample, SavedCase } from "./types";
+import type { BuyerSnapshot, SubmittalCheck, CompareResult, Decision, Evidence, FieldValue, Finding, Label, PageText, Sample, SavedCase } from "./types";
 
 const LABELS: Record<Label, { text: string; icon: string; hint: string }> = {
   conclusive: { text: "Conclusive", icon: "●", hint: "A documented value breaks a documented project constraint" },
@@ -428,6 +428,32 @@ function Queue({ d }: { d: Decision }) {
   );
 }
 
+function BuyerChanges({ before, after }: { before: BuyerSnapshot; after: BuyerSnapshot }) {
+  const price = (snapshot: BuyerSnapshot) => snapshot.price
+    ? `${snapshot.price.amount.toLocaleString()} ${snapshot.price.currency}` : "—";
+  const call = (snapshot: BuyerSnapshot) => snapshot.next_call
+    ? `${snapshot.next_call.party}. ${snapshot.next_call.why}` : "—";
+  const handoff = (snapshot: BuyerSnapshot) => snapshot.handoff_week_best == null
+    ? "—" : `${snapshot.handoff_week_best} / ${snapshot.handoff_week_conservative ?? "—"}`;
+  const rows = [
+    ["Recovery target (weeks)", before.target_weeks, after.target_weeks],
+    ["Buyer action", before.action.replace(/_/g, " "), after.action.replace(/_/g, " ")],
+    ["Selected plan", before.option, after.option],
+    ["Handoff week (best / conservative)", handoff(before), handoff(after)],
+    ["Incremental cost", price(before), price(after)],
+    ["Price sources", before.price?.sources.join(" / "), after.price?.sources.join(" / ")],
+    ["Next call", call(before), call(after)],
+  ].filter(([, old, current]) => old !== current);
+  return rows.length > 0 && <div className="tablewrap">
+    <table aria-label="Buyer decision changes">
+      <thead><tr><th>Decision</th><th>Before</th><th>After</th></tr></thead>
+      <tbody>{rows.map(([label, old, current]) => <tr key={label}>
+        <th scope="row">{label}</th><td>{old ?? "—"}</td><td>{current ?? "—"}</td>
+      </tr>)}</tbody>
+    </table>
+  </div>;
+}
+
 function History({ d, sampleId, onDecision, onError }: { d: Decision; sampleId: string | null; onDecision: (d: Decision) => void; onError: (m: string) => void }) {
   const [role, setRole] = useState("alternate");
   const [rev, setRev] = useState("");
@@ -448,10 +474,10 @@ function History({ d, sampleId, onDecision, onError }: { d: Decision; sampleId: 
             {["alternate", "spec", "original", "logistics", "schedule"].map((r) => <option key={r}>{r}</option>)}
           </select>
           <input placeholder="revision (optional)" value={rev} onChange={(e) => setRev(e.target.value)} aria-label="Revision label" />
-          <input type="file" aria-label="Revised document" onChange={(e) => e.target.files?.[0] && run(api.revise(d.case_id, e.target.files[0], role, rev))} />
+          <input type="file" aria-label="Revised document" onChange={(e) => e.target.files?.[0] && run(api.revise(d.case_id, e.target.files[0], role, rev, d.version))} />
         </div>
         {sample?.revisions.map((label) => (
-          <button key={label} onClick={() => run(api.applySampleRevision(d.case_id, sample.id, label))}>Apply the sample's revision "{label}"</button>
+          <button key={label} onClick={() => run(api.applySampleRevision(d.case_id, sample.id, label, d.version))}>Apply the sample's revision "{label}"</button>
         ))}
       </div>
       {diff && (
@@ -460,6 +486,7 @@ function History({ d, sampleId, onDecision, onError }: { d: Decision; sampleId: 
           <p>
             Answer: <strong>{ANSWERS[diff.answer_before as Decision["answer"]] ?? diff.answer_before}</strong> → <strong>{ANSWERS[diff.answer_after as Decision["answer"]] ?? diff.answer_after}</strong>. Milestone {diff.milestone_moved ? "moved" : "did not move"} (most recoverable {diff.max_recoverable_before} → {diff.max_recoverable_after} weeks).
           </p>
+          {diff.buyer_before && diff.buyer_after && <BuyerChanges before={diff.buyer_before} after={diff.buyer_after} />}
           {diff.changed.map((c) => <p key={c.key}><strong>{c.title}</strong>: {c.from.replace("_", " ")} → {c.to.replace("_", " ")}</p>)}
           {diff.updated.map((u) => <p key={u.key}><strong>{u.title}</strong>: still {u.label.replace("_", " ")}, but its details changed</p>)}
           {diff.removed.length > 0 && <p>No longer raised: {diff.removed.map(title).join("; ")}</p>}
@@ -470,14 +497,18 @@ function History({ d, sampleId, onDecision, onError }: { d: Decision; sampleId: 
       )}
       <div className="card">
         <h3>Decision history</h3>
-        <table>
-          <thead><tr><th>Version</th><th>When</th><th>Answer</th><th>Most recoverable (weeks)</th></tr></thead>
+        <div className="tablewrap"><table>
+          <thead><tr><th>Version</th><th>When</th><th>Answer</th><th>Most recoverable (weeks)</th><th>Brief</th></tr></thead>
           <tbody>
             {[...d.history].reverse().map((h) => (
-              <tr key={h.version}><td>v{h.version}</td><td>{h.created.replace("T", " ").replace("+00:00", " UTC")}</td><td>{ANSWERS[h.answer as Decision["answer"]] ?? h.answer}</td><td>{h.max_recoverable ?? "—"}</td></tr>
+              <tr key={h.version}><td>v{h.version}</td><td>{h.created.replace("T", " ").replace("+00:00", " UTC")}</td><td>{ANSWERS[h.answer as Decision["answer"]] ?? h.answer}</td><td>{h.max_recoverable ?? "—"}</td>
+                <td><button type="button" aria-label={`Download brief v${h.version}`} onClick={() =>
+                  api.version(d.case_id, h.version).then(downloadBrief).catch((e) => onError(e.message))
+                }>Download</button></td>
+              </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         <h4>Documents in this case</h4>
         <ul>{d.documents.map((x, i) => <li key={i}>{x.role}: {x.name}{x.revision ? ` (rev ${x.revision})` : ""} · {x.pages} page(s){x.unreadable_pages.length ? ` · unreadable: ${x.unreadable_pages.join(", ")}` : ""}</li>)}</ul>
       </div>
@@ -567,7 +598,8 @@ function downloadBrief(decision: Decision) {
         : option.cost_note || "Complete price unavailable.";
       const range = `${option.recovery_weeks_conservative ?? "?"}–${option.recovery_weeks_best ?? "?"}`;
       lines.push("", `- ${option.description}: ${range} weeks recovered. ${cost}`);
-      if (option.eligible_for_recommendation === false) lines.push("  - Compliance hold.");
+      if (option.target_status === "quote_expired") lines.push(`  - ${option.next_action ?? "Quote expired."}`);
+      else if (option.eligible_for_recommendation === false) lines.push("  - Compliance hold.");
       for (const condition of option.conditions) lines.push(`  - ${condition}`);
     }
   }
@@ -633,7 +665,7 @@ export default function App() {
                   </button>
                 ))}
               </nav>
-              {tab === "overview" && <Overview d={d} onTarget={(n) => api.setTarget(d.case_id, n).then((x) => onDecision(x)).catch((e) => setErr(e.message))} />}
+              {tab === "overview" && <Overview d={d} onTarget={(n) => api.setTarget(d.case_id, n, d.version).then((x) => onDecision(x)).catch((e) => setErr(e.message))} />}
               {tab === "findings" && (
                 <section>
                   <p className="muted">Settled: {d.settled.length} · Open: {d.open.length}. Open a finding to see the requirement beside the supplier's support.</p>
