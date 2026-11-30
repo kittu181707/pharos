@@ -174,6 +174,12 @@ function Overview({ d, onTarget }: { d: Decision; onTarget: (n: number) => Promi
   const m = d.milestone;
   const [t, setT] = useState(d.target_weeks != null ? String(d.target_weeks) : "");
   const [calculating, setCalculating] = useState(false);
+  const [showAllOptions, setShowAllOptions] = useState(false);
+  const allOptions = d.options ?? [];
+  const visibleOptions = allOptions.length <= 6 || showAllOptions ? allOptions : [...allOptions]
+    .sort((a, b) => Number(b.id === d.recommended_option_id) - Number(a.id === d.recommended_option_id)
+      || Number(!!b.meets_target) - Number(!!a.meets_target))
+    .slice(0, 6);
   const recalculate = async () => {
     setCalculating(true);
     try { await onTarget(Number(t)); }
@@ -201,9 +207,9 @@ function Overview({ d, onTarget }: { d: Decision; onTarget: (n: number) => Promi
           </p>
         )}
       </div>
-      {d.options?.some(o => o.delay_exposure) && <div className="card">
+      {visibleOptions.some(o => o.delay_exposure) && <div className="card">
         <h3>What the recovery is worth at the contractual milestone</h3>
-        {d.options.map(o => {
+        {visibleOptions.map(o => {
           const e = o.delay_exposure;
           if (!e) return null;
           if (!e.best || !e.conservative || !e.term) return <p key={o.id}>{o.description}: {e.reason}</p>;
@@ -242,12 +248,12 @@ function Overview({ d, onTarget }: { d: Decision; onTarget: (n: number) => Promi
           </ul>
         </div>
       )}
-      {d.options && d.options.length > 0 && (
+      {allOptions.length > 0 && (
         <div className="card">
           <h3>Recovery options at the same milestone</h3>
           <div className="tablewrap"><table>
             <thead><tr><th>Option</th><th>Handoff week (best / conservative)</th><th>Weeks recovered (best / conservative)</th><th>Target</th><th>Cost</th></tr></thead>
-            <tbody>{d.options.map((o) => (
+            <tbody>{visibleOptions.map((o) => (
               <tr key={o.id} className={d.recommended_option_id === o.id ? "preferred-option" : undefined}>
                 <td>{o.description}{o.owner ? <span className="muted"> · {o.owner}</span> : null}
                   {d.recommended_option_id === o.id && <strong className="option-label"> {d.buyer_action === "ask" ? " · Investigate first" : " · Selected for buyer review"}</strong>}
@@ -262,6 +268,9 @@ function Overview({ d, onTarget }: { d: Decision; onTarget: (n: number) => Promi
                   : (o.cost_note || "Total unknown")}</td>
               </tr>))}</tbody>
           </table></div>
+          {allOptions.length > 6 && <button type="button" onClick={() => setShowAllOptions(value => !value)}>
+            {showAllOptions ? "Show fewer options" : `Show all ${allOptions.length} options`}
+          </button>}
         </div>
       )}
       {d.ranking && d.ranking.length > 0 && (
