@@ -258,7 +258,24 @@ function Overview({ d, onTarget }: { d: Decision; onTarget: (n: number) => Promi
                 <td>{o.description}{o.owner ? <span className="muted"> · {o.owner}</span> : null}
                   {d.recommended_option_id === o.id && <strong className="option-label"> {d.buyer_action === "ask" ? " · Investigate first" : " · Selected for buyer review"}</strong>}
                   {o.conditions.length > 0 && <ul>{o.conditions.map((c, i) => <li key={i}>{c}</li>)}</ul>}
-                  {o.next_action && <p className="muted">{o.next_action}</p>}</td>
+                  {o.next_action && <p className="muted">{o.next_action}</p>}
+                  {o.scope_reviews?.length ? <details>
+                    <summary>Scope and price sources</summary>
+                    {o.scope_reviews.map(review => <div key={review.quote_id}>
+                      <strong>{review.quote_id}</strong>
+                      <p>{review.base_price ? `Quoted ${review.base_price.amount.toLocaleString()} ${review.base_price.currency}` : "Quoted price pending"}
+                        {" · "}{review.incremental_cost != null ? `Leveled ${review.incremental_cost.toLocaleString()} ${review.currency}` : "Comparable cost pending"}</p>
+                      <ul>{review.findings.map(row => <li key={row.requirement.id}>
+                        <strong>{row.requirement.item}</strong> · {row.status.replace(/_/g, " ")}
+                        {row.issue && <div>{row.issue}</div>}
+                        <div className="muted small">{row.requirement.source}</div>
+                        {row.offer && <div className="muted small">{row.offer.source}</div>}
+                        {row.status === "priced_add_on" && row.offer?.add_on && <div className="muted small">
+                          {row.offer.add_on.price.amount.toLocaleString()} {row.offer.add_on.price.currency} · {row.offer.add_on.price.source}
+                        </div>}
+                      </li>)}</ul>
+                    </div>)}
+                  </details> : null}</td>
                 <td>{o.handoff_week_best ?? "—"} / {o.handoff_week_conservative ?? "—"}</td>
                 <td>{o.recovery_weeks_best ?? "—"} / {o.recovery_weeks_conservative ?? "—"}</td>
                 <td>{(o.target_status ?? "").replace(/_/g, " ")}</td>
@@ -601,6 +618,12 @@ function downloadBrief(decision: Decision) {
       if (option.target_status === "quote_expired") lines.push(`  - ${option.next_action ?? "Quote expired."}`);
       else if (option.eligible_for_recommendation === false) lines.push("  - Compliance hold.");
       for (const condition of option.conditions) lines.push(`  - ${condition}`);
+      for (const review of option.scope_reviews ?? []) {
+        for (const row of review.findings) {
+          const refs = [row.requirement.source, row.offer?.source, row.status === "priced_add_on" ? row.offer?.add_on?.price.source : null];
+          lines.push(`  - ${review.quote_id}, ${row.requirement.item} — ${row.status.replace(/_/g, " ")}. ${refs.filter(Boolean).join(" / ")}`);
+        }
+      }
     }
   }
   lines.push("", "## Case documents");

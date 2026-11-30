@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 
-def test_mcp_exposes_exactly_three_tools_and_returns_structured_output():
+def test_mcp_lists_tools_and_returns_structured_output():
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
 
@@ -24,10 +24,15 @@ def test_mcp_exposes_exactly_three_tools_and_returns_structured_output():
                 dec = await s.call_tool("recovery_brief", {"package_dir": "samples/dev/dev-01-oakridge", "case_id": "mcp1"})
                 cmp_ = await s.call_tool("compare_substitution", {"case_id": "mcp1"})
                 scr = await s.call_tool("screen_consequences", {"case_id": "mcp1"})
+                quote = await s.call_tool("level_recovery_quote", {
+                    "requirements": [{"id": "freight", "item": "Delivery", "source": "Buyer scope 1"}], "offers": [],
+                })
+                assert quote.structuredContent["findings"][0]["status"] == "silent"
+                assert quote.structuredContent["needs_human"] is True
                 return names, json.loads(dec.content[0].text), json.loads(cmp_.content[0].text), json.loads(scr.content[0].text)
 
     names, dec, cmp_, scr = asyncio.run(go())
-    assert names == sorted(["assess_delivery_risk", "check_elevator_load", "check_submittal", "compare_substitution", "estimate_arrival", "find_alternatives", "recovery_brief", "screen_consequences"])
+    assert names == sorted(["assess_delivery_risk", "check_elevator_load", "check_submittal", "compare_substitution", "estimate_arrival", "find_alternatives", "level_recovery_quote", "recovery_brief", "screen_consequences"])
     assert dec["answer"] == "no_not_alone" and dec["milestone"]["max_recoverable_weeks"] == 2
     for out in (dec, cmp_, scr):
         assert out["meta"]["latency_ms"] > 0 and out["meta"]["cost_usd"] == 0
@@ -70,6 +75,20 @@ def test_api_upload_flow(client):
     assert r.status_code == 200 and r.json()["answer"] == "yes"
     bad = client.post("/api/upload", files=files, data={"roles": "spec,original"})
     assert bad.status_code == 400
+
+
+def test_scope_leveler_and_package_are_available_from_the_http_api(client):
+    response = client.post("/api/tools/level-recovery-quote", json={
+        "requirements": [{"id": "freight", "item": "Delivery", "source": "Buyer scope 1"}],
+        "offers": [{"id": "freight", "status": "included", "source": "Quote 1"}],
+        "base_price": {"amount": 5, "currency": "USD", "source": "Quote 1"},
+    })
+    assert response.status_code == 200 and response.json()["incremental_cost"] == 5
+    demo = client.post("/api/cases/from-sample", data={"sample_id": "buyer/scope-tradeoff"})
+    assert demo.status_code == 200
+    result = demo.json()
+    choice = next(option for option in result["options"] if option["id"] == result["recommended_option_id"])
+    assert choice["incremental_cost"]["amount"] == 42000
 
 
 def test_sample_revision_keeps_the_current_target_and_edited_documents(client):

@@ -13,12 +13,14 @@ import hashlib
 import json
 import math
 from datetime import date
+from decimal import Decimal
 
 from .checks import ComparableObservation, ProductionRange, WeekFact, estimate_arrival
 from .context import CaseContext
 from .exposure import add_delay_exposure
 from .recovery_options import ExpediteQuote, QuotePrice, QuoteValidity, plan_quote_sets
 from .schedule import OpenCondition, PurchaseOrderLine, ReadyDate, assess_delivery_risk
+from .scope import LeveledScope, ScopeRequest, level_recovery_quote
 from .schemas import (
     SubmittalCheck,
     CostItem,
@@ -436,22 +438,64 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         known = [p for p in parts if p is not None]
         total = None
         if known and len(known) == len(parts) and len({p['currency'] for p in known}) == 1:
-            total = {"amount": sum(p['amount'] for p in known), "currency": known[0]['currency'],
+            amount = float(sum(Decimal(str(p["amount"])) for p in known))
+            if not math.isfinite(amount):
+                raise ValueError("Incremental plan cost is out of range.")
+            total = {"amount": amount, "currency": known[0]['currency'],
                      "sources": [p['source'] for p in known]}
         note = "Sum of documented quotes." if total else "Total unknown; request a quote on a common currency basis. No price is assumed."
         if known and total is None:
             note += " Known: " + "; ".join(f"{p['amount']:,.2f} {p['currency']} ({p['source']})" for p in known) + "."
         return {"incremental_cost": total, "known_cost_components": known, "cost_note": note}
 
-    sub_parts = [priced_part(sched.get("substitution_cost"))]
+    required = sched.get("scope_requirements", {})
+    if not isinstance(required, dict):
+        raise ValueError("scope_requirements must map PO line IDs to required scope items.")
+    scope_reviews: dict[str, LeveledScope] = {}
+
+    def scoped_price(quote_id: str, line: str, price: QuotePrice | None, scope: Any) -> QuotePrice | None:
+        if line not in required:
+            if scope is not None:
+                raise ValueError(f"Define scope_requirements for PO line {line!r} before supplying its offered scope.")
+            return price
+        request = ScopeRequest(requirements=required[line], offers=[] if scope is None else scope, base_price=price)
+        review = level_recovery_quote(request.requirements, request.offers, request.base_price)
+        scope_reviews[quote_id] = review
+        if review.incremental_cost is None or review.currency is None:
+            return None
+        return {"amount": review.incremental_cost, "currency": review.currency, "source": " + ".join(review.price_sources)}
+
+    def scope_conditions(quote_id: str) -> list[OpenCondition]:
+        review = scope_reviews.get(quote_id)
+        if not review:
+            return []
+        conditions = [
+            OpenCondition(description=f"{row.requirement.item}: {row.issue}",
+                          source=row.offer.source if row.offer else row.requirement.source)
+            for row in review.findings if row.issue
+        ]
+        return conditions
+
+    def attach_scope(option: dict, quote_ids: list[str]) -> None:
+        checks = [{"quote_id": qid, **scope_reviews[qid].model_dump(mode="json", exclude={"meta"})}
+                  for qid in quote_ids if qid in scope_reviews]
+        if checks:
+            option["scope_reviews"] = checks
+
+    sub_parts = [scoped_price("substitute", sub_line_id, priced_part(sched.get("substitution_cost")),
+                              sched.get("substitution_scope"))]
     sub_parts.extend(priced_part(r.get("cost")) for r in sched.get("remediation") or [])
     if unresolved and not sched.get("remediation"):
         sub_parts.append(None)  # The cost of addressing an uncovered blocker is unknown.
 
-    sub_conditions = [c.description for c in conds]
+    sub_scope_open = scope_conditions("substitute")
+    sub_conditions = [c.description for c in conds + sub_scope_open]
     sub_next = (unresolved[0].follow_up.question if unresolved and unresolved[0].follow_up.question else
                 (open_findings[0].follow_up.question if open_findings and open_findings[0].follow_up.question else None))
     option_follow_ups: dict[str, dict[str, str]] = {}
+    if sub_scope_open and not sub_next:
+        sub_next = f"{sub_scope_open[0].description} ({sub_scope_open[0].source})"
+        option_follow_ups["substitute"] = {"party": f"{sub_name} vendor", "why": sub_next}
     options: list[dict[str, Any]] = [{
         "id": "substitute", "type": "substitute", "description": f"Take the alternate {sub_name}", "line": sub_line_id,
         "ready_week": alt_ready_best, "recovery_weeks_best": max_rec, "recovery_weeks_conservative": cons_rec,
@@ -460,6 +504,7 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         **cost_of(sub_parts),
         "owner": f"{sub_name} vendor", "next_action": sub_next,
     }]
+    attach_scope(options[0], ["substitute"])
     baseline = {line.line_id: line.baseline.week for line in base_lines}
     expedites: list[ExpediteQuote] = []
     ids = {"substitute", "substitute+expedite"}
@@ -481,6 +526,8 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         open_items = [OpenCondition(description=str(c.get("description") or "Confirm quote condition"),
                                     source=str(c.get("source") or source))
                       for c in (raw.get("conditions") or []) if isinstance(c, dict)]
+        price = scoped_price(option_id, line_id, priced_part(raw.get("premium")), raw.get("scope"))
+        open_items += scope_conditions(option_id)
         validity: QuoteValidity | None = None
         if raw.get("valid_until") is not None:
             until = _calendar_date(raw["valid_until"], f"Expedite quote {option_id!r} valid_until")
@@ -495,7 +542,7 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
             id=option_id, line=line_id, description=str(raw.get("description") or f"Expedite {names[line_id]}"),
             best=ReadyDate(week=_ceil(low), source=source, open_conditions=open_items),
             conservative=ReadyDate(week=_ceil(high), source=source, open_conditions=open_items),
-            price=priced_part(raw.get("premium")),
+            price=price,
             validity=validity,
         ))
 
@@ -515,6 +562,8 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
             next_action += ". Request the expedite premium"
         if not (substitute and sub_conditions):
             option_follow_ups[option_id] = {"party": owner, "why": next_action}
+        elif "substitute" in option_follow_ups:
+            option_follow_ups[option_id] = option_follow_ups["substitute"]
         conditions = (sub_conditions if substitute else []) + [c.description for q in bundle for c in q.best.open_conditions]
         options.append({
             "id": option_id, "type": "combined" if substitute else "expedite", "description": description,
@@ -528,6 +577,7 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
             **pricing, "owner": "several parties" if substitute or len(bundle) > 1 else owner,
             "next_action": sub_next if substitute and sub_conditions else next_action,
         })
+        attach_scope(options[-1], (["substitute"] if substitute else []) + [q.id for q in bundle])
 
     for quote in expedites:
         append_plan((quote,), False, quote.id, quote.description)

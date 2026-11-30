@@ -1,0 +1,307 @@
+{
+  "$defs": {
+    "OfferedScope": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "included",
+            "excluded",
+            "qualified"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "source": {
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "add_on": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScopeAdder"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "source"
+      ],
+      "title": "OfferedScope",
+      "type": "object"
+    },
+    "RequiredScope": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "item": {
+          "minLength": 1,
+          "title": "Item",
+          "type": "string"
+        },
+        "source": {
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "item",
+        "source"
+      ],
+      "title": "RequiredScope",
+      "type": "object"
+    },
+    "RunMeta": {
+      "properties": {
+        "latency_ms": {
+          "default": 0.0,
+          "title": "Latency Ms",
+          "type": "number"
+        },
+        "models_used": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Models Used",
+          "type": "array"
+        },
+        "model_calls": {
+          "default": 0,
+          "title": "Model Calls",
+          "type": "integer"
+        },
+        "tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0,
+          "title": "Tokens"
+        },
+        "cost_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0.0,
+          "title": "Cost Usd"
+        }
+      },
+      "title": "RunMeta",
+      "type": "object"
+    },
+    "ScopeAdder": {
+      "additionalProperties": false,
+      "properties": {
+        "price": {
+          "$ref": "#/$defs/ScopePrice"
+        },
+        "ready_by_quoted_date": {
+          "default": false,
+          "title": "Ready By Quoted Date",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "price"
+      ],
+      "title": "ScopeAdder",
+      "type": "object"
+    },
+    "ScopeFinding": {
+      "properties": {
+        "requirement": {
+          "$ref": "#/$defs/RequiredScope"
+        },
+        "offer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OfferedScope"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "status": {
+          "enum": [
+            "included",
+            "priced_add_on",
+            "excluded",
+            "qualified",
+            "silent"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "issue": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Issue"
+        }
+      },
+      "required": [
+        "requirement",
+        "status"
+      ],
+      "title": "ScopeFinding",
+      "type": "object"
+    },
+    "ScopePrice": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "title": "Amount",
+          "type": "number"
+        },
+        "currency": {
+          "pattern": "^[A-Za-z]{3}$",
+          "title": "Currency",
+          "type": "string"
+        },
+        "source": {
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "amount",
+        "currency",
+        "source"
+      ],
+      "title": "ScopePrice",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "meta": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RunMeta"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "base_price": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ScopePrice"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "incremental_cost": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Incremental Cost"
+    },
+    "currency": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Currency"
+    },
+    "price_sources": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Price Sources",
+      "type": "array"
+    },
+    "findings": {
+      "items": {
+        "$ref": "#/$defs/ScopeFinding"
+      },
+      "title": "Findings",
+      "type": "array"
+    },
+    "coverage": {
+      "description": "Fraction of required scope included or closed by a sourced, on-time add-on.",
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Coverage",
+      "type": "number"
+    },
+    "confidence": {
+      "description": "Scope coverage when the base premium is documented, otherwise zero.",
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "needs_human": {
+      "title": "Needs Human",
+      "type": "boolean"
+    },
+    "issues": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Issues",
+      "type": "array"
+    }
+  },
+  "required": [
+    "base_price",
+    "findings",
+    "coverage",
+    "confidence",
+    "needs_human",
+    "issues"
+  ],
+  "title": "LeveledScope",
+  "type": "object"
+}

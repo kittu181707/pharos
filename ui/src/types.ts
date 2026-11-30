@@ -181,6 +181,18 @@ export interface RecoveryOption {
   cost_note?: string;
   owner?: string | null;
   next_action?: string;
+  scope_reviews?: {
+    quote_id: string;
+    base_price?: { amount: number; currency: string; source: string } | null;
+    incremental_cost?: number | null;
+    currency?: string | null;
+    findings: {
+      requirement: { id: string; item: string; source: string };
+      offer?: { source: string; add_on?: { price: { amount: number; currency: string; source: string } } | null } | null;
+      status: string;
+      issue?: string | null;
+    }[];
+  }[];
 }
 interface ExposureBound {
   gross_avoided: number; net_benefit: number | null; roi_percent: number | null;

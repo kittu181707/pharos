@@ -1,0 +1,12 @@
+{
+  "id": "scope-tradeoff",
+  "title": "Buyer demo: compare three expedite offers on delivered scope",
+  "recovery_target_weeks": 4,
+  "documents": [
+    {"role": "spec", "path": "../target-tradeoff/spec.txt"},
+    {"role": "original", "path": "../target-tradeoff/original.txt"},
+    {"role": "alternate", "path": "../target-tradeoff/alternate.txt"},
+    {"role": "logistics", "path": "../target-tradeoff/logistics.txt"},
+    {"role": "schedule", "path": "schedule.json"}
+  ]
+}
