@@ -246,6 +246,10 @@ def requirement_checks(fields: list[str], spec_f: dict, cand_f: dict, cand_doc) 
             continue
         sp, al = get(spec_f, name), get(cand_f, name)
         label = FIELD_LABELS.get(name, name)
+        if (sp.detail or {}).get("unfilled_requirement"):
+            reqs.append(RequirementCheck(field=name, label=label, basis="unfilled project rating", verdict="needs_review",
+                                         requirement_evidence=sp.evidence, notes=sp.notes))
+            continue
         if sp.status == "conflicting":
             reqs.append(RequirementCheck(field=name, label=label, basis="the specification states conflicting values", verdict="conflicting",
                                          requirement_evidence=sp.evidence, notes=["the buyer's own specification is ambiguous; resolve it first"]))

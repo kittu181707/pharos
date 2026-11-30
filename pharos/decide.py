@@ -87,12 +87,18 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
     open_keys = [f.key for f in findings if f.label not in {"conclusive", "cleared"}]
     vendor_q, eng_q, copy_q = _collect_questions(findings)
     checks = compliance.requirements if compliance else []
+    unfilled = [r.label for r in checks if r.basis == "unfilled project rating"]
     compliance_holds = [f"{r.label}: {r.verdict} (required: {r.basis}; offered: {r.submittal_value})"
-                        for r in checks if r.verdict != "complies"]
+                        for r in checks if r.verdict != "complies" and r.basis != "unfilled project rating"]
     if not checks:
         compliance_holds.append("No supported buyer requirements were verified against the offer")
     for hold in compliance_holds:
         vendor_q.append(f"Please resolve before substitution: {hold}.")
+    spec_request = None
+    if unfilled:
+        spec_request = "Request the issued project specification with these ratings filled in: " + ", ".join(unfilled)
+        copy_q.append(spec_request)
+        compliance_holds.append(spec_request)
     missing = list(screen_res.missing_project_facts)
     sched = ctx.schedule
     target = ctx.target
@@ -526,7 +532,9 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
 
     if compliance_holds:
         conditions.extend(compliance_holds)
-        if not viable and next_call is None:
+        if not viable and spec_request:
+            next_call = {"party": "Project specification owner", "why": spec_request}
+        elif not viable and next_call is None:
             next_call = {"party": f"{sub_name} vendor", "why": compliance_holds[0]}
         if answer == "yes":
             answer = "only_if"

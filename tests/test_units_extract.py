@@ -20,6 +20,32 @@ def field(text: str, name: str, role: str = "alternate"):
     return X.extract_document(d)[name]
 
 
+def test_guide_spec_editor_examples_and_reference_ratings_cannot_fill_a_project_blank():
+    from pharos import core
+    from pharos.schemas import CaseInput, DocumentInput
+    from pharos.store import Store
+
+    spec = (
+        "Reference: Distribution Transformers, 15 to 500 kVA.\n"
+        "****************************************\n"
+        'NOTE: For example, use "4160 V - 480Y / 277 V."\n'
+        "****************************************\n"
+        "Rated Kilovolt Amperes: [_____] kVA\n"
+        "Voltage Rating: [_____] V - [_____] V\n"
+        "Minimum tested impedance must not be less than [_____] percent.\n"
+    )
+    alternate = "Rated power: 500 kVA\nVoltage ratio: 4160 V - 480Y/277 V\nImpedance: 5.00 %"
+    result = core.check_submittal(CaseInput(documents=[
+        DocumentInput(role="spec", name="guide.txt", text=spec),
+        DocumentInput(role="alternate", name="offer.txt", text=alternate),
+    ]), Store(":memory:"))
+    requirements = {r.field: r for r in result.requirements}
+    for key in ("rated_kva", "primary_voltage_v", "secondary_voltage_v", "impedance_pct"):
+        check = requirements[key]
+        assert check.verdict == "needs_review"
+        assert check.requirement_evidence[0].verified and "[_____]" in check.requirement_evidence[0].quote
+
+
 def test_number_parsing():
     assert U.parse_number("4,100") == 4100
     assert U.parse_number("5.75") == 5.75
