@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "./api";
-import type { SubmittalCheck, CompareResult, Decision, Evidence, FieldValue, Finding, Label, PageText, Sample } from "./types";
+import type { SubmittalCheck, CompareResult, Decision, Evidence, FieldValue, Finding, Label, PageText, Sample, SavedCase } from "./types";
 
 const LABELS: Record<Label, { text: string; icon: string; hint: string }> = {
   conclusive: { text: "Conclusive", icon: "●", hint: "A documented value breaks a documented project constraint" },
@@ -170,9 +170,15 @@ function FindingCard({ f, caseId, onOpen }: { f: Finding; caseId: string; onOpen
   );
 }
 
-function Overview({ d, onTarget }: { d: Decision; onTarget: (n: number) => void }) {
+function Overview({ d, onTarget }: { d: Decision; onTarget: (n: number) => Promise<void> }) {
   const m = d.milestone;
   const [t, setT] = useState(d.target_weeks != null ? String(d.target_weeks) : "");
+  const [calculating, setCalculating] = useState(false);
+  const recalculate = async () => {
+    setCalculating(true);
+    try { await onTarget(Number(t)); }
+    finally { setCalculating(false); }
+  };
   useEffect(() => setT(d.target_weeks != null ? String(d.target_weeks) : ""), [d.target_weeks, d.version]);
   return (
     <section aria-label="Decision">
@@ -182,7 +188,9 @@ function Overview({ d, onTarget }: { d: Decision; onTarget: (n: number) => void 
           <label className="target">
             Weeks we need to recover
             <input type="number" min={0} value={t} onChange={(e) => setT(e.target.value)} />
-            <button onClick={() => t !== "" && onTarget(Number(t))}>Recalculate</button>
+            <button type="button" disabled={calculating || t === "" || Number(t) < 0} onClick={recalculate}>
+              {calculating ? "Recalculating…" : "Recalculate"}
+            </button>
           </label>
         </div>
         <p className="headline">{d.recommendation || d.headline}</p>
@@ -238,14 +246,14 @@ function Overview({ d, onTarget }: { d: Decision; onTarget: (n: number) => void 
         <div className="card">
           <h3>Recovery options at the same milestone</h3>
           <div className="tablewrap"><table>
-            <thead><tr><th>Option</th><th>Ready week</th><th>Weeks recovered (best / conservative)</th><th>Target</th><th>Cost</th></tr></thead>
+            <thead><tr><th>Option</th><th>Handoff week (best / conservative)</th><th>Weeks recovered (best / conservative)</th><th>Target</th><th>Cost</th></tr></thead>
             <tbody>{d.options.map((o) => (
               <tr key={o.id} className={d.recommended_option_id === o.id ? "preferred-option" : undefined}>
                 <td>{o.description}{o.owner ? <span className="muted"> · {o.owner}</span> : null}
                   {d.recommended_option_id === o.id && <strong className="option-label"> {d.buyer_action === "ask" ? " · Investigate first" : " · Selected for buyer review"}</strong>}
                   {o.conditions.length > 0 && <ul>{o.conditions.map((c, i) => <li key={i}>{c}</li>)}</ul>}
                   {o.next_action && <p className="muted">{o.next_action}</p>}</td>
-                <td>{o.ready_week ?? "—"}</td>
+                <td>{o.handoff_week_best ?? "—"} / {o.handoff_week_conservative ?? "—"}</td>
                 <td>{o.recovery_weeks_best ?? "—"} / {o.recovery_weeks_conservative ?? "—"}</td>
                 <td>{(o.target_status ?? "").replace(/_/g, " ")}</td>
                 <td>{o.incremental_cost != null
@@ -468,7 +476,12 @@ function History({ d, sampleId, onDecision, onError }: { d: Decision; sampleId: 
   );
 }
 
-function Start({ onDecision, onError, samples }: { onDecision: (d: Decision, sampleId: string | null) => void; onError: (m: string) => void; samples: Sample[] }) {
+function Start({ onDecision, onError, samples, recent }: {
+  onDecision: (d: Decision, sampleId: string | null) => void;
+  onError: (m: string) => void;
+  samples: Sample[];
+  recent: SavedCase[];
+}) {
   const roles = ["spec", "original", "alternate", "logistics", "schedule"];
   const [files, setFiles] = useState<Record<string, File | undefined>>({});
   const [target, setTarget] = useState("");
@@ -493,6 +506,14 @@ function Start({ onDecision, onError, samples }: { onDecision: (d: Decision, sam
       <h2>Start a case</h2>
       <label className="filerow">Weeks to recover (optional)<input type="number" min={0} value={target} onChange={(e) => setTarget(e.target.value)} /></label>
       <label className="filerow">Project facts for this run (optional JSON)<textarea rows={3} value={facts} onChange={(e) => setFacts(e.target.value)} placeholder='{"elevator_capacity_kg": 3600}' /></label>
+      {recent.length > 0 && <details className="saved-cases">
+        <summary>Open a saved case</summary>
+        {recent.map(({ id, title, version }) => <button key={id} className="sample" disabled={busy}
+          onClick={() => go(api.openCase(id).then(record => record.decision), null)}>
+          <strong>{title || id}</strong>
+          <span>Version {version}</span>
+        </button>)}
+      </details>}
       <h3>Sample packages</h3>
       <p className="muted small">Synthetic documents; fictional vendors.</p>
       {Object.entries(bySet).map(([set, list]) => (
@@ -519,21 +540,65 @@ function Start({ onDecision, onError, samples }: { onDecision: (d: Decision, sam
   );
 }
 
+function downloadBrief(decision: Decision) {
+  const lines = [
+    "# Pharos recovery brief",
+    `Case ${decision.case_id}, version ${decision.version}`,
+    decision.target_weeks == null ? "Recovery target unspecified" : `Recovery target: ${decision.target_weeks} weeks`,
+    "",
+    decision.recommendation || decision.headline,
+  ];
+  if (decision.recommendation) lines.push("", decision.headline);
+  if (decision.next_call) lines.push("", `**Next call** — ${decision.next_call.party}. ${decision.next_call.why}`);
+  if (decision.options?.length) {
+    lines.push("", "## Recovery options");
+    for (const option of decision.options) {
+      const price = option.incremental_cost;
+      const cost = price ? `${price.amount.toLocaleString()} ${price.currency}. Sources: ${price.sources.join(" / ")}`
+        : option.cost_note || "Complete price unavailable.";
+      const range = `${option.recovery_weeks_conservative ?? "?"}–${option.recovery_weeks_best ?? "?"}`;
+      lines.push("", `- ${option.description}: ${range} weeks recovered. ${cost}`);
+      if (option.eligible_for_recommendation === false) lines.push("  - Compliance hold.");
+      for (const condition of option.conditions) lines.push(`  - ${condition}`);
+    }
+  }
+  lines.push("", "## Case documents");
+  for (const doc of decision.documents) {
+    lines.push(`- ${doc.role}: ${doc.name}${doc.revision ? ` (rev ${doc.revision})` : ""}`);
+  }
+  lines.push("", decision.notice, "");
+  const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `pharos-${decision.case_id.replace(/[^a-z0-9_-]/gi, "-").slice(0, 80)}-v${decision.version}.md`;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export default function App() {
   const [samples, setSamples] = useState<Sample[]>([]);
+  const [recent, setRecent] = useState<SavedCase[]>([]);
   const [d, setD] = useState<Decision | null>(null);
   const [sampleId, setSampleId] = useState<string | null>(null);
   const [tab, setTab] = useState<"overview" | "findings" | "submittal" | "compare" | "queue" | "history">("overview");
   const [err, setErr] = useState("");
   const [viewer, setViewer] = useState<Evidence | null>(null);
+  const refreshCases = useCallback(() => {
+    api.cases().then(cases => setRecent(cases.filter(c => c.version != null).slice(0, 6))).catch(() => setRecent([]));
+  }, []);
   useEffect(() => {
     api.samples().then(setSamples).catch((e) => setErr(e.message));
-  }, []);
+    refreshCases();
+  }, [refreshCases]);
   const onDecision = useCallback((x: Decision, sid?: string | null) => {
     setD(x);
-    if (sid !== undefined) setSampleId(sid);
+    if (sid !== undefined) {
+      setSampleId(sid);
+      setViewer(null);
+    }
     setErr("");
-  }, []);
+    refreshCases();
+  }, [refreshCases]);
   const tabs: [typeof tab, string][] = [["overview", "Overview"], ["findings", "Findings"], ["submittal", "Submittal check"], ["compare", "Compare"], ["queue", "Clarification queue"], ["history", "History"]];
   const counts = d ? { questions: d.vendor_questions.length + d.engineer_questions.length + d.readable_copy_requests.length } : null;
   return (
@@ -544,12 +609,14 @@ export default function App() {
       </header>
       {err && <div className="error" role="alert">{err}</div>}
       <div className="layout">
-        <Start samples={samples} onDecision={(x, sid) => { onDecision(x, sid); setTab("overview"); }} onError={setErr} />
+        <Start samples={samples} recent={recent} onDecision={(x, sid) => { onDecision(x, sid); setTab("overview"); }} onError={setErr} />
         <main>
           {!d && <div className="card empty"><h2>Pick a sample package or upload your documents</h2><p>Pharos compares the alternate with the specification and the original equipment, links each change to your project's constraints, and tells you how many weeks it can recover. It pre-screens only; it never approves engineering.</p></div>}
           {d && (
             <>
-              <div className="caseline"><strong>{d.case_id}</strong> · version {d.version} · evidence score {d.confidence.toFixed(2)}</div>
+              <div className="caseline"><span><strong>{d.case_id}</strong> · version {d.version} · evidence score {d.confidence.toFixed(2)}</span>
+                <button type="button" onClick={() => downloadBrief(d)}>Download brief</button>
+              </div>
               <nav className="tabs" role="tablist">
                 {tabs.map(([k, label]) => (
                   <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "active" : undefined} onClick={() => setTab(k)}>

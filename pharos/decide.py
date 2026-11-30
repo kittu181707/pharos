@@ -9,11 +9,14 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
+import hashlib
+import json
 import math
 
 from .checks import ComparableObservation, ProductionRange, WeekFact, estimate_arrival
 from .context import CaseContext
 from .exposure import add_delay_exposure
+from .recovery_options import ExpediteQuote, QuotePrice, plan_quote_sets
 from .schedule import OpenCondition, PurchaseOrderLine, ReadyDate, assess_delivery_risk
 from .schemas import (
     SubmittalCheck,
@@ -289,11 +292,11 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
     if start is None:
         conds.append(OpenCondition(description="Confirm whether the quote starts at order release or drawing approval", source=lt_src))
 
-    def run_engine(week: int, lines_override: Optional[dict[str, ReadyDate]] = None):
+    def run_engine(week: int | None, lines_override: Optional[dict[str, ReadyDate]] = None):
         lines = []
         for ln in base_lines:
             prop = None
-            if ln.line_id == sub_line_id:
+            if ln.line_id == sub_line_id and week is not None:
                 prop = ReadyDate(week=week, source=lt_src, open_conditions=conds)
             elif lines_override and ln.line_id in lines_override:
                 prop = lines_override[ln.line_id]
@@ -407,7 +410,7 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         st = res.recovery_target_status
         return None if st is None else (True if st in {"met_on_stated_dates", "conditional_on_open_items"} else False if st == "not_met" else None)
 
-    def priced_part(part: Any) -> Optional[dict]:
+    def priced_part(part: Any) -> QuotePrice | None:
         if not isinstance(part, dict):
             return None
         amount = _num(part.get("amount"))
@@ -418,7 +421,7 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
             return None
         return {"amount": amount, "currency": currency.strip().upper(), "source": source.strip()}
 
-    def cost_of(parts: list[Optional[dict]]) -> dict:
+    def cost_of(parts: list[QuotePrice | None]) -> dict:
         known = [p for p in parts if p is not None]
         total = None
         if known and len(known) == len(parts) and len({p['currency'] for p in known}) == 1:
@@ -441,59 +444,87 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
     options: list[dict[str, Any]] = [{
         "id": "substitute", "type": "substitute", "description": f"Take the alternate {sub_name}", "line": sub_line_id,
         "ready_week": alt_ready_best, "recovery_weeks_best": max_rec, "recovery_weeks_conservative": cons_rec,
+        "handoff_week_best": alt_ms_best, "handoff_week_conservative": alt_ms_cons,
         "target_status": eng_best.recovery_target_status, "meets_target": meets(eng_best), "conditions": sub_conditions,
         **cost_of(sub_parts),
         "owner": f"{sub_name} vendor", "next_action": sub_next,
     }]
-    expedites = [o for o in (sched.get("options") or []) if isinstance(o, dict) and o.get("type") == "expedite" and str(o.get("line")) in names and _num(o.get("new_week")) is not None]
+    baseline = {line.line_id: line.baseline.week for line in base_lines}
+    expedites: list[ExpediteQuote] = []
+    ids = {"substitute", "substitute+expedite"}
+    for raw in sched.get("options") or []:
+        if not isinstance(raw, dict) or raw.get("type") != "expedite" or str(raw.get("line")) not in baseline:
+            continue
+        line_id = str(raw["line"])
+        option_id = str(raw.get("id") or f"expedite-{line_id}")
+        if option_id in ids or option_id.startswith(("combined:", "expedites:")):
+            raise ValueError(f"Each expedite quote needs a unique option ID. Check {option_id!r}.")
+        ids.add(option_id)
+        low = _num(raw.get("new_week"))
+        high = _num(raw.get("new_week_conservative", low))
+        if low is None or high is None or not (math.isfinite(low) and math.isfinite(high) and 0 <= low <= high):
+            raise ValueError(f"Expedite quote {option_id!r} needs a valid readiness week or date range.")
+        source = str(raw.get("source") or f"{sched_src}, option {option_id}")
+        open_items = [OpenCondition(description=str(c.get("description") or "Confirm quote condition"),
+                                    source=str(c.get("source") or source))
+                      for c in (raw.get("conditions") or []) if isinstance(c, dict)]
+        expedites.append(ExpediteQuote(
+            id=option_id, line=line_id, description=str(raw.get("description") or f"Expedite {names[line_id]}"),
+            best=ReadyDate(week=_ceil(low), source=source, open_conditions=open_items),
+            conservative=ReadyDate(week=_ceil(high), source=source, open_conditions=open_items),
+            price=priced_part(raw.get("premium")),
+        ))
 
-    def ready_for(o: dict) -> ReadyDate:
-        return ReadyDate(
-            week=_ceil(o["new_week"]), source=str(o.get("source") or f"{sched_src}, option {o.get('id')}"),
-            open_conditions=[OpenCondition(description=str(c.get("description", "condition")), source=str(c.get("source") or "option")) for c in (o.get("conditions") or []) if isinstance(c, dict)],
-        )
-
-    for o in expedites:
-        line_id = str(o["line"])
-        option_id = str(o.get("id") or f"expedite-{line_id}")
-        ready = ready_for(o)
-        eng = assess_delivery_risk([PurchaseOrderLine(line_id=l.line_id, baseline=l.baseline, proposed=ready if l.line_id == line_id else None) for l in base_lines], post, recovery_target_weeks=tgt)
-        pricing = cost_of([priced_part(o.get("premium"))])
-        owner = vendors.get(line_id) or names[line_id]
-        next_action = f"Confirm {names[line_id]} on site in week {ready.week} ({ready.source})"
-        if ready.open_conditions:
-            next_action += ". Resolve " + "; ".join(f"{c.description} ({c.source})" for c in ready.open_conditions)
-        if pricing["incremental_cost"] is None:
+    def append_plan(bundle: tuple[ExpediteQuote, ...], substitute: bool, option_id: str, description: str) -> None:
+        best_dates = {q.line: q.best for q in bundle}
+        conservative_dates = {q.line: q.conservative for q in bundle}
+        eb = run_engine(alt_ready_best if substitute else None, best_dates)
+        ec = run_engine(alt_ready_cons if substitute else None, conservative_dates)
+        pricing = cost_of((sub_parts if substitute else []) + [q.price for q in bundle])
+        first = min(bundle, key=lambda q: (not q.best.open_conditions, -q.conservative.week, q.id))
+        owner = vendors.get(first.line) or names[first.line]
+        ready_range = str(first.best.week) if first.best.week == first.conservative.week else f"{first.best.week} to {first.conservative.week}"
+        next_action = f"Confirm {names[first.line]} on site in week {ready_range} ({first.best.source})"
+        if first.best.open_conditions:
+            next_action += ". Resolve " + "; ".join(f"{c.description} ({c.source})" for c in first.best.open_conditions)
+        if first.price is None:
             next_action += ". Request the expedite premium"
-        option_follow_ups[option_id] = {"party": owner, "why": next_action}
+        if not (substitute and sub_conditions):
+            option_follow_ups[option_id] = {"party": owner, "why": next_action}
+        conditions = (sub_conditions if substitute else []) + [c.description for q in bundle for c in q.best.open_conditions]
         options.append({
-            "id": option_id, "type": "expedite", "description": str(o.get("description") or f"Expedite {names[line_id]}"),
-            "line": line_id, "ready_week": ready.week, "recovery_weeks_best": float(eng.potential_recovery_weeks), "recovery_weeks_conservative": float(eng.potential_recovery_weeks),
-            "target_status": eng.recovery_target_status, "meets_target": meets(eng), "conditions": [c.description for c in ready.open_conditions],
-            **pricing, "owner": owner, "next_action": next_action,
+            "id": option_id, "type": "combined" if substitute else "expedite", "description": description,
+            "line": sub_line_id if substitute else first.line, "ready_week": alt_ready_best if substitute else first.best.week,
+            "quote_ids": [q.id for q in bundle],
+            "quote_dates": [{"id": q.id, "line_id": q.line, "best": q.best.model_dump(),
+                             "conservative": q.conservative.model_dump()} for q in bundle],
+            "handoff_week_best": eb.proposed.handoff_week, "handoff_week_conservative": ec.proposed.handoff_week,
+            "recovery_weeks_best": float(eb.potential_recovery_weeks), "recovery_weeks_conservative": float(ec.potential_recovery_weeks),
+            "target_status": eb.recovery_target_status, "meets_target": meets(eb), "conditions": conditions,
+            **pricing, "owner": "several parties" if substitute or len(bundle) > 1 else owner,
+            "next_action": sub_next if substitute and sub_conditions else next_action,
         })
-    # A quote to expedite the original cannot also expedite its replacement.
-    # Multiple mutually exclusive quotes for the same line cannot be summed.
-    compatible = [o for o in expedites if str(o["line"]) != sub_line_id]
-    if compatible and len({str(o['line']) for o in compatible}) == len(compatible):
-        over = {str(o["line"]): ready_for(o) for o in compatible}
-        eb, ec = run_engine(alt_ready_best, over), run_engine(alt_ready_cons, over)
-        pricing = cost_of(sub_parts + [priced_part(o.get("premium")) for o in compatible])
-        # When the substitution has no open conditions, route a combined plan's
-        # follow-up to its first conditional supplier, latest quoted week first.
-        combined_call = None
-        if not sub_conditions:
-            ordered = sorted(compatible, key=lambda o: (
-                not over[str(o["line"])].open_conditions, -over[str(o["line"])].week, str(o["line"])))
-            first = ordered[0]
-            combined_call = option_follow_ups[str(first.get("id") or f"expedite-{first['line']}")]
-            option_follow_ups["substitute+expedite"] = combined_call
-        options.append({
-            "id": "substitute+expedite", "type": "combined", "description": f"Take the alternate {sub_name} and expedite " + ", ".join(names[k] for k in over),
-            "line": sub_line_id, "ready_week": alt_ready_best, "recovery_weeks_best": float(eb.potential_recovery_weeks), "recovery_weeks_conservative": float(ec.potential_recovery_weeks),
-            "target_status": eb.recovery_target_status, "meets_target": meets(eb), "conditions": sub_conditions + [c.description for ex in over.values() for c in ex.open_conditions],
-            **pricing, "owner": "several parties", "next_action": combined_call["why"] if combined_call else sub_next,
-        })
+
+    for quote in expedites:
+        append_plan((quote,), False, quote.id, quote.description)
+    cutoff = baseline_ms - tgt.value if tgt else None
+    remaining = {line: week for line, week in baseline.items() if line != sub_line_id}
+    compatible = [quote for quote in expedites if quote.line != sub_line_id]
+    for use_sub, plans in (
+        (False, plan_quote_sets(baseline, expedites, cutoff)),
+        (True, plan_quote_sets(remaining, compatible, cutoff, fixed_ready=(alt_ready_best, alt_ready_cons), base_prices=sub_parts)),
+    ):
+        for bundle in plans:
+            if not use_sub and len(bundle) == 1:
+                continue  # Shown above with its original quote ID.
+            digest = hashlib.sha256(json.dumps([q.id for q in bundle]).encode()).hexdigest()[:12]
+            option_id = f"combined:{digest}" if use_sub else f"expedites:{digest}"
+            if use_sub and len(compatible) == 1:
+                option_id = "substitute+expedite"  # Preserve the existing one-quote contract.
+            prefix = f"Take the alternate {sub_name} and expedite " if use_sub else "Expedite "
+            multiple = len({q.line for q in expedites}) < len(expedites)
+            scope = ", ".join(f"{names[q.line]} ({q.id})" if multiple else names[q.line] for q in bundle)
+            append_plan(bundle, use_sub, option_id, prefix + scope)
     for option in options:
         if option["type"] in {"substitute", "combined"} and compliance_holds:
             option["conditions"].extend(compliance_holds)
@@ -567,22 +598,24 @@ def _select_recovery_option(viable: list[dict], target: int) -> tuple[dict | Non
         -o["recovery_weeks_conservative"], -o["recovery_weeks_best"], o["id"],
     ))
     price = best["incremental_cost"]
-    tradeoffs = []
-    for option in viable:
-        extra_weeks = option["recovery_weeks_best"] - best["recovery_weeks_best"]
-        if extra_weeks <= 0:
-            continue
-        other = option["incremental_cost"]
-        if not price or not other or other["currency"] != price["currency"]:
-            cost_change = "The incremental price difference needs comparable quotes."
-        else:
-            delta = other["amount"] - price["amount"]
-            cost_change = (f"Documented price difference: {delta:+,.2f} {price['currency']}."
-                           if delta else "Documented incremental costs are equal.")
-        conditions = len(option["conditions"])
-        qualifier = f", with {conditions} open condition(s)" if conditions else ""
-        tradeoffs.append(f"The faster option ({option['description'].lower()}) could recover up to {_g(extra_weeks)} more weeks{qualifier}. {cost_change}")
-    return best, " ".join(tradeoffs)
+    faster = [o for o in viable if o["recovery_weeks_best"] > best["recovery_weeks_best"]]
+    if not faster:
+        return best, ""
+    stretch = min(faster, key=lambda o: (
+        -o["recovery_weeks_best"], -o["recovery_weeks_conservative"], len(o["conditions"]), o["id"],
+    ))
+    other = stretch["incremental_cost"]
+    if not price or not other or other["currency"] != price["currency"]:
+        cost_change = "The incremental price difference needs comparable quotes."
+    else:
+        delta = other["amount"] - price["amount"]
+        cost_change = (f"Documented price difference: {delta:+,.2f} {price['currency']}."
+                       if delta else "Documented incremental costs are equal.")
+    extra_weeks = stretch["recovery_weeks_best"] - best["recovery_weeks_best"]
+    conditions = len(stretch["conditions"])
+    qualifier = f", with {conditions} open condition(s)" if conditions else ""
+    tradeoff = f"The faster option ({stretch['description']}) could recover up to {_g(extra_weeks)} more weeks{qualifier}. {cost_change}"
+    return best, tradeoff
 
 
 def _recommend_recovery_option(best: dict, target: float, comparison: str) -> tuple[str, str]:

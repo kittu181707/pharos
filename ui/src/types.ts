@@ -98,6 +98,12 @@ export interface Decision {
   history: { version: number; created: string; answer: string; max_recoverable?: number | null }[];
   notice: string;
 }
+
+export interface SavedCase {
+  id: string;
+  title?: string | null;
+  version: number | null;
+}
 export interface FieldValue {
   field: string;
   status: "documented" | "not_stated" | "could_not_read" | "conflicting";
@@ -153,6 +159,8 @@ export interface RecoveryOption {
   description: string;
   line?: string;
   ready_week?: number | null;
+  handoff_week_best?: number | null;
+  handoff_week_conservative?: number | null;
   recovery_weeks_best?: number | null;
   recovery_weeks_conservative?: number | null;
   target_status?: string;
