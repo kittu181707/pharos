@@ -66,6 +66,7 @@ class CaseInput(BaseModel):
     revised_documents: list[DocumentInput] = Field(default_factory=list)
     project_facts: Optional[dict[str, Any]] = None
     recovery_target_weeks: Optional[float] = None
+    expected_version: Optional[int] = Field(default=None, ge=0, description="Latest saved brief version the update is based on.")
     library_dir: Optional[str] = None  # folder of datasheets (PDF/txt) and CSV catalogues searched by find_alternatives
     offered_model: Optional[str] = None  # selects the offered model's column in multi-model tables
     equipment_type: Optional[Literal["transformer", "generator", "switchgear"]] = None
@@ -229,6 +230,22 @@ class CostItem(BaseModel):
     source: str
 
 
+class BuyerPrice(BaseModel):
+    amount: float
+    currency: str
+    sources: list[str]
+
+
+class BuyerSnapshot(BaseModel):
+    target_weeks: Optional[float] = None
+    action: str
+    option: Optional[str] = None
+    price: Optional[BuyerPrice] = None
+    handoff_week_best: Optional[float] = None
+    handoff_week_conservative: Optional[float] = None
+    next_call: Optional[dict[str, str]] = None
+
+
 class DecisionDiff(BaseModel):
     from_version: int
     to_version: int
@@ -243,6 +260,8 @@ class DecisionDiff(BaseModel):
     answer_after: Optional[str] = None
     max_recoverable_before: Optional[float] = None
     max_recoverable_after: Optional[float] = None
+    buyer_before: Optional[BuyerSnapshot] = None
+    buyer_after: Optional[BuyerSnapshot] = None
 
 
 class DecisionResult(ToolOutput):

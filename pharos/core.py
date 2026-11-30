@@ -3,8 +3,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
+import threading
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Iterator, Optional
 
 from .compare import check_submittal as _check_submittal
 from .compare import compare as _compare
@@ -15,6 +18,7 @@ from .ingest import ParsedDocument, load_document
 from .schemas import (
     CaseInput,
     CompareResult,
+    BuyerSnapshot,
     DecisionDiff,
     DecisionResult,
     DocumentInput,
@@ -25,20 +29,27 @@ from .store import Store
 from .telemetry import measured
 
 _DEFAULT_STORE: Optional[Store] = None
+_DEFAULT_STORE_LOCK = threading.Lock()
+
+
+class CaseVersionConflict(ValueError):
+    pass
 
 
 def get_store(store: Optional[Store] = None) -> Store:
     global _DEFAULT_STORE
     if store is not None:
         return store
-    if _DEFAULT_STORE is None:
-        _DEFAULT_STORE = Store()
-    return _DEFAULT_STORE
+    with _DEFAULT_STORE_LOCK:
+        if _DEFAULT_STORE is None:
+            _DEFAULT_STORE = Store()
+        return _DEFAULT_STORE
 
 
 def set_default_store(store: Optional[Store]) -> None:
     global _DEFAULT_STORE
-    _DEFAULT_STORE = store
+    with _DEFAULT_STORE_LOCK:
+        _DEFAULT_STORE = store
 
 
 def load_manifest(package_dir: str) -> tuple[dict[str, Any], Path]:
@@ -56,7 +67,8 @@ def _auto_case_id(docs: list[ParsedDocument]) -> str:
     return f"case-{h[:10]}"
 
 
-def prepare_case(inp: CaseInput, store: Store) -> CaseContext:
+@contextmanager
+def prepare_case(inp: CaseInput, store: Store, *, save_brief: bool = False) -> Iterator[CaseContext]:
     """Resolve inputs into a CaseContext, persisting immutable document revisions."""
     base: Optional[Path] = None
     docs_in = list(inp.documents)
@@ -76,8 +88,8 @@ def prepare_case(inp: CaseInput, store: Store) -> CaseContext:
             target = float(manifest["recovery_target_weeks"])
         if isinstance(manifest.get("project_facts"), dict):
             facts = {**manifest["project_facts"], **facts}
-    if target is not None and target < 0:
-        raise ValueError("recovery_target_weeks must not be negative")
+    if target is not None and (not math.isfinite(target) or target < 0):
+        raise ValueError("recovery_target_weeks must be finite and must not be negative")
     if inp.library_dir:
         lib = Path(inp.library_dir)
         for f in sorted(lib.rglob("*")):
@@ -91,47 +103,71 @@ def prepare_case(inp: CaseInput, store: Store) -> CaseContext:
         if not loaded:
             raise ValueError("provide case_id, package_dir or documents")
         case_id = _auto_case_id(loaded)
-    store.ensure_case(case_id, title)
-    for d in loaded + revised:
-        store.add_document(case_id, d)
-    active = store.active_documents(case_id)
-    if not active:
-        raise ValueError(f"case '{case_id}' has no documents; provide documents or package_dir")
-    saved_facts, saved_target = store.case_inputs(case_id)
-    merged_facts = {**saved_facts, **facts}
-    eff_target = target if target is not None else saved_target
-    store.set_case_inputs(case_id, facts or None, target)
-    return build_context(case_id, active, merged_facts, eff_target)
+    writes = bool(loaded or revised or facts or target is not None)
+    with store.transaction(write=writes or save_brief):
+        if inp.expected_version is not None:
+            last = store.latest_decision(case_id)
+            actual = last["version"] if last else 0
+            if actual != inp.expected_version:
+                raise CaseVersionConflict(f"Case is now at version {actual}. Reopen the saved case before applying your update.")
+        if writes:
+            store.ensure_case(case_id, title)
+            for d in loaded + revised:
+                store.add_document(case_id, d)
+            store.set_case_inputs(case_id, facts or None, target)
+        active = store.active_documents(case_id)
+        if not active:
+            raise ValueError(f"case '{case_id}' has no documents; provide documents or package_dir")
+        saved_facts, saved_target = store.case_inputs(case_id)
+        yield build_context(case_id, active, saved_facts, saved_target)
 
 
 @measured
 def check_submittal(inp: CaseInput, store: Optional[Store] = None):
     st = get_store(store)
-    return _check_submittal(prepare_case(inp, st))
+    with prepare_case(inp, st) as ctx:
+        return _check_submittal(ctx)
 
 
 @measured
 def find_alternatives(inp: CaseInput, store: Optional[Store] = None, max_candidates: int = 10):
     st = get_store(store)
-    return _find_alternatives(prepare_case(inp, st), max_candidates)
+    with prepare_case(inp, st) as ctx:
+        return _find_alternatives(ctx, max_candidates)
 
 
 @measured
 def compare_substitution(inp: CaseInput, store: Optional[Store] = None) -> CompareResult:
     st = get_store(store)
-    return _compare(prepare_case(inp, st))
+    with prepare_case(inp, st) as ctx:
+        return _compare(ctx)
 
 
 @measured
 def screen_consequences(inp: CaseInput, store: Optional[Store] = None) -> ScreenResult:
     st = get_store(store)
-    return _screen(prepare_case(inp, st))
+    with prepare_case(inp, st) as ctx:
+        return _screen(ctx)
 
 
 def _signature(f: dict[str, Any]) -> str:
     """What a finding rests on: its computed values and quoted evidence (not the revision letter in its prose)."""
     quotes = sorted(e["quote"] for e in (f.get("supplier_evidence") or []) + (f.get("requirement_evidence") or []))
     return json.dumps({"computed": f.get("computed") or {}, "quotes": quotes}, sort_keys=True, default=str)
+
+
+def _buyer_snapshot(brief: dict[str, Any]) -> BuyerSnapshot:
+    selected = brief.get("recommended_option_id")
+    option = next((o for o in brief.get("options", []) if o["id"] == selected), {})
+    return BuyerSnapshot(
+        target_weeks=brief.get("target_weeks"),
+        action=brief.get("buyer_action") or "ask",
+        option=option.get("description"),
+        price=option.get("incremental_cost"),
+        handoff_week_best=option.get("handoff_week_best"),
+        handoff_week_conservative=option.get("handoff_week_conservative"),
+        next_call=brief.get("next_call"),
+    )
 
 
 def _diff(prev: dict[str, Any], new: DecisionResult) -> DecisionDiff:
@@ -155,6 +191,9 @@ def _diff(prev: dict[str, Any], new: DecisionResult) -> DecisionDiff:
     moved = bool(nm) and (
         mp != mn or pm.get("baseline_week") != nm.baseline_week or pm.get("alternate_week_best") != nm.alternate_week_best
     ) or (not nm and bool(pm))
+    buyer_before = _buyer_snapshot(prev)
+    buyer_after = _buyer_snapshot(new.model_dump(mode="json", exclude={"history", "diff"}))
+    buyer_changed = buyer_before != buyer_after
     return DecisionDiff(
         from_version=prev["version"],
         to_version=new.version,
@@ -169,30 +208,28 @@ def _diff(prev: dict[str, Any], new: DecisionResult) -> DecisionDiff:
         answer_after=new.answer,
         max_recoverable_before=mp,
         max_recoverable_after=mn,
+        buyer_before=buyer_before if buyer_changed else None,
+        buyer_after=buyer_after if buyer_changed else None,
     )
 
 
 @measured
 def decide_and_ask(inp: CaseInput, store: Optional[Store] = None) -> DecisionResult:
     st = get_store(store)
-    ctx = prepare_case(inp, st)
-    prev_hash = st.latest_hash(ctx.case_id)
-    if prev_hash == ctx.inputs_hash:
-        latest = st.latest_decision(ctx.case_id)
-        if latest is not None:
-            res = DecisionResult.model_validate(latest)
+    with prepare_case(inp, st, save_brief=True) as ctx:
+        prev = st.latest_decision(ctx.case_id)
+        if prev is not None and prev["inputs_hash"] == ctx.inputs_hash:
+            res = DecisionResult.model_validate(prev)
             res.history = st.history(ctx.case_id)
             return res
-    compliance = _check_submittal(ctx) if ctx.has("spec") else None
-    scr = _screen(ctx)
-    res = _decide(ctx, scr, compliance)
-    res.version = st.next_version(ctx.case_id)
-    prev = st.latest_decision(ctx.case_id)
-    if prev is not None:
-        res.diff = _diff(prev, res)
-    st.save_decision(
-        ctx.case_id, res.version, ctx.inputs_hash, res.answer,
-        res.milestone.max_recoverable_weeks if res.milestone else None, json.loads(res.model_dump_json(exclude={"history"})),
-    )
-    res.history = st.history(ctx.case_id)
-    return res
+        compliance = _check_submittal(ctx) if ctx.has("spec") else None
+        res = _decide(ctx, _screen(ctx), compliance)
+        res.version = prev["version"] + 1 if prev else 1
+        if prev is not None:
+            res.diff = _diff(prev, res)
+        st.save_decision(
+            ctx.case_id, res.version, ctx.inputs_hash, res.answer,
+            res.milestone.max_recoverable_weeks if res.milestone else None, json.loads(res.model_dump_json(exclude={"history"})),
+        )
+        res.history = st.history(ctx.case_id)
+        return res

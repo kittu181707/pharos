@@ -12,11 +12,12 @@ from typing import Any, Optional
 import hashlib
 import json
 import math
+from datetime import date
 
 from .checks import ComparableObservation, ProductionRange, WeekFact, estimate_arrival
 from .context import CaseContext
 from .exposure import add_delay_exposure
-from .recovery_options import ExpediteQuote, QuotePrice, plan_quote_sets
+from .recovery_options import ExpediteQuote, QuotePrice, QuoteValidity, plan_quote_sets
 from .schedule import OpenCondition, PurchaseOrderLine, ReadyDate, assess_delivery_risk
 from .schemas import (
     SubmittalCheck,
@@ -45,6 +46,16 @@ def _uniq(seq: list[str]) -> list[str]:
 
 def _num(v: Any) -> Optional[float]:
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def _calendar_date(value: Any, field: str) -> date:
+    try:
+        parsed = date.fromisoformat(value)
+        if parsed.isoformat() == value:
+            return parsed
+    except (TypeError, ValueError):
+        pass
+    raise ValueError(f"{field} must be a calendar date in YYYY-MM-DD format.")
 
 
 def _ceil(x: Any) -> int:
@@ -452,6 +463,8 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
     baseline = {line.line_id: line.baseline.week for line in base_lines}
     expedites: list[ExpediteQuote] = []
     ids = {"substitute", "substitute+expedite"}
+    as_of_raw = ctx.facts.get("decision_as_of", sched.get("decision_as_of"))
+    as_of = _calendar_date(as_of_raw, "decision_as_of") if as_of_raw is not None else None
     for raw in sched.get("options") or []:
         if not isinstance(raw, dict) or raw.get("type") != "expedite" or str(raw.get("line")) not in baseline:
             continue
@@ -468,11 +481,22 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         open_items = [OpenCondition(description=str(c.get("description") or "Confirm quote condition"),
                                     source=str(c.get("source") or source))
                       for c in (raw.get("conditions") or []) if isinstance(c, dict)]
+        validity: QuoteValidity | None = None
+        if raw.get("valid_until") is not None:
+            until = _calendar_date(raw["valid_until"], f"Expedite quote {option_id!r} valid_until")
+            validity_source = str(raw.get("validity_source") or source)
+            status = "needs_as_of" if as_of is None else "expired" if as_of > until else "current"
+            validity = {"valid_until": until.isoformat(), "decision_as_of": as_of.isoformat() if as_of else None,
+                        "source": validity_source, "status": status}
+            if status == "needs_as_of":
+                open_items.append(OpenCondition(description=f"Confirm quote validity as of the decision date (valid through {until})",
+                                                source=validity_source))
         expedites.append(ExpediteQuote(
             id=option_id, line=line_id, description=str(raw.get("description") or f"Expedite {names[line_id]}"),
             best=ReadyDate(week=_ceil(low), source=source, open_conditions=open_items),
             conservative=ReadyDate(week=_ceil(high), source=source, open_conditions=open_items),
             price=priced_part(raw.get("premium")),
+            validity=validity,
         ))
 
     def append_plan(bundle: tuple[ExpediteQuote, ...], substitute: bool, option_id: str, description: str) -> None:
@@ -507,11 +531,14 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
 
     for quote in expedites:
         append_plan((quote,), False, quote.id, quote.description)
+    validity_by_id = {q.id: q.validity for q in expedites if q.validity}
+    expired = {q.id: q for q in expedites if q.validity and q.validity["status"] == "expired"}
+    live = [q for q in expedites if q.id not in expired]
     cutoff = baseline_ms - tgt.value if tgt else None
     remaining = {line: week for line, week in baseline.items() if line != sub_line_id}
-    compatible = [quote for quote in expedites if quote.line != sub_line_id]
+    compatible = [quote for quote in live if quote.line != sub_line_id]
     for use_sub, plans in (
-        (False, plan_quote_sets(baseline, expedites, cutoff)),
+        (False, plan_quote_sets(baseline, live, cutoff)),
         (True, plan_quote_sets(remaining, compatible, cutoff, fixed_ready=(alt_ready_best, alt_ready_cons), base_prices=sub_parts)),
     ):
         for bundle in plans:
@@ -526,6 +553,15 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
             scope = ", ".join(f"{names[q.line]} ({q.id})" if multiple else names[q.line] for q in bundle)
             append_plan(bundle, use_sub, option_id, prefix + scope)
     for option in options:
+        validity = [validity_by_id[qid] for qid in option.get("quote_ids", []) if qid in validity_by_id]
+        if validity:
+            option["quote_validity"] = validity
+        if option["id"] in expired:
+            term = validity_by_id[option["id"]]
+            option["target_status"] = "quote_expired"
+            option["eligible_for_recommendation"] = False
+            option["next_action"] = f"Request a refreshed quote. This offer expired after {term['valid_until']} ({term['source']})."
+            continue
         if option["type"] in {"substitute", "combined"} and compliance_holds:
             option["conditions"].extend(compliance_holds)
             option["next_action"] = "Hold substitution: " + "; ".join(compliance_holds)
@@ -537,7 +573,7 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
                 option["target_status"] = "compliance_hold"
             elif option["recovery_weeks_conservative"] < tgt.value:
                 option["target_status"] = "best_case_only"
-    add_delay_exposure(options, ctx.facts.get("delay_cost_per_week", sched.get("delay_cost_per_week")),
+    add_delay_exposure([o for o in options if o["id"] not in expired], ctx.facts.get("delay_cost_per_week", sched.get("delay_cost_per_week")),
                        ms_cfg.get("name"), eng_best.baseline.milestone_week, install_test is not None and install_test >= 0)
     viable = [o for o in options if o["meets_target"] and o["eligible_for_recommendation"]]
     recommendation: Optional[str] = None
@@ -559,7 +595,17 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
     elif compliance_holds:
         recommendation = "Hold the substitution pending compliance review: " + "; ".join(compliance_holds) + "."
     else:
-        recommendation = "No option on the table reaches the target. " + (f"Closest: {sorted(options, key=lambda o: -o['recovery_weeks_best'])[0]['description']} at {_g(sorted(options, key=lambda o: -o['recovery_weeks_best'])[0]['recovery_weeks_best'])} weeks." if options else "")
+        recommendation = "No option on the table reaches the target."
+        eligible = [o for o in options if o["eligible_for_recommendation"]]
+        if eligible:
+            closest = max(eligible, key=lambda o: o["recovery_weeks_best"])
+            recommendation += f" Closest: {closest['description']} at {_g(closest['recovery_weeks_best'])} weeks."
+        expired_help = [o for o in options if o["id"] in expired
+                        and baseline[expired[o["id"]].line] > cutoff >= expired[o["id"]].best.week]
+        if expired_help:
+            refresh = expired_help[0]
+            next_call = {"party": refresh["owner"], "why": refresh["next_action"]}
+            recommendation += " A quote on a line that needs to move has expired. Ask the supplier for refreshed terms."
 
     if compliance_holds:
         conditions.extend(compliance_holds)

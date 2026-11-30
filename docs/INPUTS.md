@@ -78,6 +78,8 @@ Add `options` entries for suppliers' proposed changes to an existing order. Give
 
 Omit `new_week_conservative` for a single quoted readiness week. Use both endpoints for ranges. The target cutoff is baseline handoff minus target weeks. A plan includes at most one quote per required line, only when the baseline line would miss the plan's cutoff. An expedite on the replaced line applies to the original order only. The brief compares plans at the requested target and the earliest modeled handoff under the supplied dates, with each quote and its source listed in `quote_dates`. Individual quotes still appear for reference. Duplicate option IDs and inverted or missing quoted dates return an input error.
 
+An expedite offer can specify `valid_until` and `validity_source`. Supply `decision_as_of` in the schedule or project facts to evaluate it. Both dates use `YYYY-MM-DD` in the project's calendar. The offer is current through its stated last valid day. Expired offers stay visible with their evidence and are excluded from new plans. A documented expiry with an unavailable decision date requires human confirmation. The tool uses the supplied date so someone replaying a brief later can reproduce the decision.
+
 ## `project_facts`
 
 ```json
@@ -96,3 +98,7 @@ Completion = handoff + documented installation/testing duration. Late weeks = ma
 ## Cases accumulate
 
 A `case_id` names one job. Documents, project facts and the recovery target given for it **accumulate**: a new document for a role is stored as a new revision and replaces the previous one for that role, but a role you do not resend keeps its last document, and facts and a target stay until overwritten. Use a new `case_id` for a different job, otherwise an old specification or schedule can silently apply. Nothing is ever overwritten in the store; every revision and every decision version is kept.
+
+For an update based on a saved brief, pass its version as `expected_version` to `recovery_brief` or `/api/tools/decide`. A mismatch rejects the update with HTTP 409 or an MCP tool error. Reopen the current case before retrying. A brief write commits the uploaded revisions, inputs and resulting decision together. The optional `diff.buyer_before` and `diff.buyer_after` fields show changes in the target, action, selected plan, quoted price and next call. History lets the buyer download each saved brief independently.
+
+SQLite serializes case writes within the same database, including across API and MCP processes. Document loading happens before the write transaction. Use the default offline extraction path when short write times are important.

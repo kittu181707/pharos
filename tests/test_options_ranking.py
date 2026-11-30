@@ -157,6 +157,34 @@ def test_duplicate_quote_ids_fail_before_choosing_a_plan():
         go(schedule=sched(options=[EXPEDITE, EXPEDITE]))
 
 
+@pytest.mark.parametrize("as_of, status, action", [
+    ("2026-12-05", "current", "switch_and_expedite"),
+    ("2026-12-06", "expired", "ask"),
+    (None, "needs_as_of", "ask"),
+])
+def test_validity_dates_gate_the_quote_without_using_the_host_clock(as_of, status, action):
+    quote = {**EXPEDITE, "conditions": [], "valid_until": "2026-12-05", "validity_source": "Q-9 p3"}
+    premium = {"amount": 15000, "currency": "USD", "source": "Alternate p3"}
+    res = go(schedule=sched(options=[quote], substitution_cost=premium, decision_as_of=as_of))
+    standalone = opt(res, "expedite-sg")
+    assert standalone["quote_validity"] == [{
+        "status": status, "valid_until": "2026-12-05", "decision_as_of": as_of, "source": "Q-9 p3",
+    }]
+    assert res.buyer_action == action
+    if status == "expired":
+        assert standalone["target_status"] == "quote_expired" and res.recommended_option_id is None
+        assert not any(o["type"] == "combined" for o in res.options)
+        assert res.next_call["party"] == "Switchgear vendor" and "Q-9 p3" in res.next_call["why"]
+    else:
+        assert res.recommended_option_id == "substitute+expedite"
+        assert bool(opt(res, "substitute+expedite")["conditions"]) == (status == "needs_as_of")
+
+
+def test_invalid_calendar_quote_dates_are_rejected():
+    with pytest.raises(ValueError, match="valid_until must be a calendar date"):
+        go(schedule=sched(options=[{**EXPEDITE, "valid_until": "2026-02-30"}]))
+
+
 def test_competing_unpriced_quote_prevents_a_firm_commercial_recommendation():
     price = {"amount": 15000, "currency": "USD", "source": "Alternate p3"}
     formal = {**EXPEDITE, "conditions": []}

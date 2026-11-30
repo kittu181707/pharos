@@ -20,6 +20,8 @@ The [synthetic case](samples/buyer/target-tradeoff/) contains the spec, both equ
 
 For competing expedite quotes, Pharos compares one offer per PO line and adds a premium only where the line would miss that plan's handoff cutoff. [Schedule inputs and quote ranges](docs/INPUTS.md#competing-expedite-quotes). Open a saved case to continue after a reload, or select **Download brief** to hand off the version, quotes and next call.
 
+History shows how a revision changed the buyer's action, cost, dates, or next call. Each saved brief can be downloaded on its own. Browser edits check the version you opened, and a failed update leaves the last saved brief and its source documents together. Set a decision date to check any documented expedite quote validity. [Saved cases and dates](docs/INPUTS.md#cases-accumulate)
+
 ```sh
 uv run --locked python examples/mcp_client_demo.py samples/buyer/target-tradeoff 2
 uv run --locked python examples/mcp_client_demo.py samples/buyer/target-tradeoff 4
