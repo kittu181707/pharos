@@ -37,6 +37,14 @@ def test_every_tool_publishes_confidence_and_a_human_handoff():
         assert "limitations" in fields, name
 
 
+def test_server_instructions_name_every_tool():
+    from pharos.server import INSTRUCTIONS
+
+    assert "14 tools" in INSTRUCTIONS
+    for name in TOOLS:
+        assert name in INSTRUCTIONS, name
+
+
 def test_every_output_schema_is_exported():
     from pathlib import Path
 

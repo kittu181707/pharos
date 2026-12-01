@@ -29,14 +29,18 @@ from .vendors import (PrequalificationRequest, PrequalificationRequirements, Ven
 from .schemas import CaseInput, DocumentInput
 
 INSTRUCTIONS = (
-    "Pharos is a recovery-plan pre-screen for equipment substitutions (transformers and switchgear first). Callable specialists: "
+    "Pharos is a recovery-plan pre-screen for equipment substitutions (transformers and switchgear first), with 14 tools across seven specialist jobs. Callable specialists: "
     "check_submittal (does a supplier submittal meet the buyer spec, requirement by requirement), "
+    "compare_substitution (which documented fields changed and what the supplier never supplied), "
     "find_alternatives (which models in a library the caller supplies could meet the spec), "
     "screen_consequences (what each documented change does to a project constraint), "
+    "check_elevator_load (does one lift clear its documented payload limit), "
     "assess_delivery_risk (how many project weeks a changed date really recovers, across every PO line needed together), "
-    "estimate_arrival (a sourced on-site week range from a quote, never a percentile). "
+    "estimate_arrival (a sourced on-site week range from a quote, never a percentile), "
+    "assess_stage_path (the sourced completion critical path after the equipment handoff), "
     "level_recovery_quote (compare a structured quote against sourced scope requirements), "
     "level_bids (compare itemized vendor bids, audit subtotals, and flag unresolved scope), "
+    "preview_expedite (show the exact readiness, price, validity and conditions in a pasted quote for review), "
     "discover_vendors (rank vendors from a sourced registry the caller supplies, never an open-market guess), "
     "prequalify_vendor (score a supplied vendor packet on licensing, insurance, safety, financial, legal and capacity evidence), "
     "recovery_brief runs the document path end to end and returns options, ranking, recommendation and drafted questions. "

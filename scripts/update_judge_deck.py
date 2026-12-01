@@ -160,7 +160,7 @@ for shape in s.shapes:
             if paragraph.text.startswith("•  Run locally with uv"):
                 for run in paragraph.runs[1:]:
                     run._r.getparent().remove(run._r)
-                paragraph.runs[0].text = "•  Run locally with uv. 266 passing tests, 4 skipped by design; the workbench and MCP use the same decision code."
+                paragraph.runs[0].text = "•  Run locally with uv. 267 passing tests, 4 skipped by design; the workbench and MCP use the same decision code."
 
 # ---- slide 11: vendor discovery and pre-qualification
 s = prs.slides.add_slide(BLANK)
