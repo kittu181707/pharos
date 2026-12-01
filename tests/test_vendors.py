@@ -121,6 +121,25 @@ def test_missing_or_expired_evidence_is_never_a_pass():
     assert any("expired" in item.casefold() for item in out.needs_human)
 
 
+def test_prequalification_status_precedence_is_fail_then_needs_data_then_flag():
+    request = prequal_request()
+    missing = copy.deepcopy(request.packet)
+    missing.certifications = []
+    out = prequalify_vendor(PrequalificationRequest(packet=missing, requirements=request.requirements))
+    assert out.status == "needs_data" and out.counts["needs_data"] == 1 and out.counts["flag"] == 1
+
+    failing = copy.deepcopy(missing)
+    failing.safety.emr = 1.4
+    out = prequalify_vendor(PrequalificationRequest(packet=failing, requirements=request.requirements))
+    assert out.status == "fail" and out.counts["fail"] == 1 and out.counts["needs_data"] == 1
+
+    clean = copy.deepcopy(request.packet)
+    clean.litigation.disclosures = []
+    out = prequalify_vendor(PrequalificationRequest(packet=clean, requirements=request.requirements))
+    assert out.status == "pass"
+    assert out.counts == {"pass": 11, "flag": 0, "fail": 0, "needs_data": 0}
+
+
 def test_a_valid_record_is_found_when_an_expired_duplicate_appears_first():
     request = prequal_request()
     packet = copy.deepcopy(request.packet)
