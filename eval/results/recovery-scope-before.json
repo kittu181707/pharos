@@ -1,0 +1,1606 @@
+{
+  "commit": "f1e9f6736a1e38f905670ca2486510e13cc5af84",
+  "seed": 20261201,
+  "input_and_label_sha256": "3f747650fadc7bac5501bef6a3323eda54c66917a91630036d5db3843e3caf3b",
+  "cases": 160,
+  "exact": 40,
+  "median_tool_ms": 16.419,
+  "model_calls": 0,
+  "model_api_cost_usd": 0,
+  "by_cohort": {
+    "price_reversal": {
+      "cases": 20,
+      "exact": 0
+    },
+    "silent_scope": {
+      "cases": 20,
+      "exact": 0
+    },
+    "qualified_scope": {
+      "cases": 20,
+      "exact": 0
+    },
+    "add_on_misses_date": {
+      "cases": 20,
+      "exact": 0
+    },
+    "mixed_currency_adder": {
+      "cases": 20,
+      "exact": 0
+    },
+    "only_incomplete_quote": {
+      "cases": 20,
+      "exact": 0
+    },
+    "legitimate_zero_adder": {
+      "cases": 20,
+      "exact": 20
+    },
+    "expired_factory_offer": {
+      "cases": 20,
+      "exact": 20
+    }
+  },
+  "failures": [
+    {
+      "case": "price_reversal-00",
+      "expected": {
+        "quote_id": "price_reversal-00-D",
+        "plan_cost": 36100,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "price_reversal-00-F",
+        "plan_cost": 19900.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "price_reversal-01",
+      "expected": {
+        "quote_id": "price_reversal-01-D",
+        "plan_cost": 33800,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "price_reversal-01-F",
+        "plan_cost": 20000.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "price_reversal-02",
+      "expected": {
+        "quote_id": "price_reversal-02-D",
+        "plan_cost": 33400,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "price_reversal-02-F",
+        "plan_cost": 21000.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "price_reversal-03",
+      "expected": {
+        "quote_id": "price_reversal-03-D",
+        "plan_cost": 43000,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "price_reversal-03-F",
+        "plan_cost": 20900.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "price_reversal-04",
+      "expected": {
+        "quote_id": "price_reversal-04-D",
+        "plan_cost": 38900,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "price_reversal-04-F",
+        "plan_cost": 21500.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "price_reversal-05",
+      "expected": {
+        "quote_id": "price_reversal-05-D",
+        "plan_cost": 38600,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "price_reversal-05-F",
+        "plan_cost": 22500.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "price_reversal-06",
+      "expected": {
+        "quote_id": "price_reversal-06-D",
+        "plan_cost": 35300,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "price_reversal-06-F",
+        "plan_cost": 24500.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "price_reversal-07",
+      "expected": {
+        "quote_id": "price_reversal-07-D",
+        "plan_cost": 37300,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "price_reversal-07-F",
+        "plan_cost": 22900.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "price_reversal-08",
+      "expected": {
+        "quote_id": "price_reversal-08-D",
+        "plan_cost": 34900,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "price_reversal-08-F",
+        "plan_cost": 19700.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "price_reversal-09",
+      "expected": {
+        "quote_id": "price_reversal-09-D",
+        "plan_cost": 41400,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "price_reversal-09-F",
+        "plan_cost": 23300.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "price_reversal-10",
+      "expected": {
+        "quote_id": "price_reversal-10-D",
+        "plan_cost": 35200,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "price_reversal-10-F",
+        "plan_cost": 22200.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "price_reversal-11",
+      "expected": {
+        "quote_id": "price_reversal-11-D",
+        "plan_cost": 38200,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "price_reversal-11-F",
+        "plan_cost": 24500.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "price_reversal-12",
+      "expected": {
+        "quote_id": "price_reversal-12-D",
+        "plan_cost": 38900,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "price_reversal-12-F",
+        "plan_cost": 24800.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "price_reversal-13",
+      "expected": {
+        "quote_id": "price_reversal-13-D",
+        "plan_cost": 40900,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "price_reversal-13-F",
+        "plan_cost": 19700.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "price_reversal-14",
+      "expected": {
+        "quote_id": "price_reversal-14-D",
+        "plan_cost": 34300,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "price_reversal-14-F",
+        "plan_cost": 21100.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "price_reversal-15",
+      "expected": {
+        "quote_id": "price_reversal-15-D",
+        "plan_cost": 36100,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "price_reversal-15-F",
+        "plan_cost": 21800.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "price_reversal-16",
+      "expected": {
+        "quote_id": "price_reversal-16-D",
+        "plan_cost": 41800,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "price_reversal-16-F",
+        "plan_cost": 23500.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "price_reversal-17",
+      "expected": {
+        "quote_id": "price_reversal-17-D",
+        "plan_cost": 35200,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "price_reversal-17-F",
+        "plan_cost": 19600.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "price_reversal-18",
+      "expected": {
+        "quote_id": "price_reversal-18-D",
+        "plan_cost": 33200,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "price_reversal-18-F",
+        "plan_cost": 22100.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "price_reversal-19",
+      "expected": {
+        "quote_id": "price_reversal-19-D",
+        "plan_cost": 33900,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "price_reversal-19-F",
+        "plan_cost": 23700.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "silent_scope-00",
+      "expected": {
+        "quote_id": "silent_scope-00-D",
+        "plan_cost": 37300,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "silent_scope-00-F",
+        "plan_cost": 23500.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "silent_scope-01",
+      "expected": {
+        "quote_id": "silent_scope-01-D",
+        "plan_cost": 42400,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "silent_scope-01-F",
+        "plan_cost": 21100.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "silent_scope-02",
+      "expected": {
+        "quote_id": "silent_scope-02-D",
+        "plan_cost": 34200,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "silent_scope-02-F",
+        "plan_cost": 24100.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "silent_scope-03",
+      "expected": {
+        "quote_id": "silent_scope-03-D",
+        "plan_cost": 39200,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "silent_scope-03-F",
+        "plan_cost": 22400.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "silent_scope-04",
+      "expected": {
+        "quote_id": "silent_scope-04-D",
+        "plan_cost": 41900,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "silent_scope-04-F",
+        "plan_cost": 23900.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "silent_scope-05",
+      "expected": {
+        "quote_id": "silent_scope-05-D",
+        "plan_cost": 38500,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "silent_scope-05-F",
+        "plan_cost": 19200.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "silent_scope-06",
+      "expected": {
+        "quote_id": "silent_scope-06-D",
+        "plan_cost": 42900,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "silent_scope-06-F",
+        "plan_cost": 20500.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "silent_scope-07",
+      "expected": {
+        "quote_id": "silent_scope-07-D",
+        "plan_cost": 39500,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "silent_scope-07-F",
+        "plan_cost": 24700.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "silent_scope-08",
+      "expected": {
+        "quote_id": "silent_scope-08-D",
+        "plan_cost": 34000,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "silent_scope-08-F",
+        "plan_cost": 20800.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "silent_scope-09",
+      "expected": {
+        "quote_id": "silent_scope-09-D",
+        "plan_cost": 33200,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "silent_scope-09-F",
+        "plan_cost": 20600.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "silent_scope-10",
+      "expected": {
+        "quote_id": "silent_scope-10-D",
+        "plan_cost": 37900,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "silent_scope-10-F",
+        "plan_cost": 21200.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "silent_scope-11",
+      "expected": {
+        "quote_id": "silent_scope-11-D",
+        "plan_cost": 33700,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "silent_scope-11-F",
+        "plan_cost": 22100.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "silent_scope-12",
+      "expected": {
+        "quote_id": "silent_scope-12-D",
+        "plan_cost": 43500,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "silent_scope-12-F",
+        "plan_cost": 19600.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "silent_scope-13",
+      "expected": {
+        "quote_id": "silent_scope-13-D",
+        "plan_cost": 39100,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "silent_scope-13-F",
+        "plan_cost": 24000.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "silent_scope-14",
+      "expected": {
+        "quote_id": "silent_scope-14-D",
+        "plan_cost": 38700,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "silent_scope-14-F",
+        "plan_cost": 21600.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "silent_scope-15",
+      "expected": {
+        "quote_id": "silent_scope-15-D",
+        "plan_cost": 38400,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "silent_scope-15-F",
+        "plan_cost": 24100.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "silent_scope-16",
+      "expected": {
+        "quote_id": "silent_scope-16-D",
+        "plan_cost": 34400,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "silent_scope-16-F",
+        "plan_cost": 19000.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "silent_scope-17",
+      "expected": {
+        "quote_id": "silent_scope-17-D",
+        "plan_cost": 41500,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "silent_scope-17-F",
+        "plan_cost": 22100.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "silent_scope-18",
+      "expected": {
+        "quote_id": "silent_scope-18-D",
+        "plan_cost": 35300,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "silent_scope-18-F",
+        "plan_cost": 22300.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "silent_scope-19",
+      "expected": {
+        "quote_id": "silent_scope-19-D",
+        "plan_cost": 37300,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "silent_scope-19-F",
+        "plan_cost": 24700.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "qualified_scope-00",
+      "expected": {
+        "quote_id": "qualified_scope-00-D",
+        "plan_cost": 37700,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "qualified_scope-00-F",
+        "plan_cost": 24300.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "qualified_scope-01",
+      "expected": {
+        "quote_id": "qualified_scope-01-D",
+        "plan_cost": 34200,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "qualified_scope-01-F",
+        "plan_cost": 19700.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "qualified_scope-02",
+      "expected": {
+        "quote_id": "qualified_scope-02-D",
+        "plan_cost": 37800,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "qualified_scope-02-F",
+        "plan_cost": 22800.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "qualified_scope-03",
+      "expected": {
+        "quote_id": "qualified_scope-03-D",
+        "plan_cost": 39900,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "qualified_scope-03-F",
+        "plan_cost": 24800.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "qualified_scope-04",
+      "expected": {
+        "quote_id": "qualified_scope-04-D",
+        "plan_cost": 37400,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "qualified_scope-04-F",
+        "plan_cost": 22400.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "qualified_scope-05",
+      "expected": {
+        "quote_id": "qualified_scope-05-D",
+        "plan_cost": 33500,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "qualified_scope-05-F",
+        "plan_cost": 24000.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "qualified_scope-06",
+      "expected": {
+        "quote_id": "qualified_scope-06-D",
+        "plan_cost": 35100,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "qualified_scope-06-F",
+        "plan_cost": 19700.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "qualified_scope-07",
+      "expected": {
+        "quote_id": "qualified_scope-07-D",
+        "plan_cost": 36900,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "qualified_scope-07-F",
+        "plan_cost": 20300.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "qualified_scope-08",
+      "expected": {
+        "quote_id": "qualified_scope-08-D",
+        "plan_cost": 34100,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "qualified_scope-08-F",
+        "plan_cost": 23400.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "qualified_scope-09",
+      "expected": {
+        "quote_id": "qualified_scope-09-D",
+        "plan_cost": 42400,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "qualified_scope-09-F",
+        "plan_cost": 22600.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "qualified_scope-10",
+      "expected": {
+        "quote_id": "qualified_scope-10-D",
+        "plan_cost": 33800,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "qualified_scope-10-F",
+        "plan_cost": 22800.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "qualified_scope-11",
+      "expected": {
+        "quote_id": "qualified_scope-11-D",
+        "plan_cost": 37100,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "qualified_scope-11-F",
+        "plan_cost": 20200.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "qualified_scope-12",
+      "expected": {
+        "quote_id": "qualified_scope-12-D",
+        "plan_cost": 36000,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "qualified_scope-12-F",
+        "plan_cost": 22700.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "qualified_scope-13",
+      "expected": {
+        "quote_id": "qualified_scope-13-D",
+        "plan_cost": 36500,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "qualified_scope-13-F",
+        "plan_cost": 20600.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "qualified_scope-14",
+      "expected": {
+        "quote_id": "qualified_scope-14-D",
+        "plan_cost": 40600,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "qualified_scope-14-F",
+        "plan_cost": 20700.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "qualified_scope-15",
+      "expected": {
+        "quote_id": "qualified_scope-15-D",
+        "plan_cost": 41700,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "qualified_scope-15-F",
+        "plan_cost": 19800.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "qualified_scope-16",
+      "expected": {
+        "quote_id": "qualified_scope-16-D",
+        "plan_cost": 34700,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "qualified_scope-16-F",
+        "plan_cost": 23300.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "qualified_scope-17",
+      "expected": {
+        "quote_id": "qualified_scope-17-D",
+        "plan_cost": 33000,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "qualified_scope-17-F",
+        "plan_cost": 20600.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "qualified_scope-18",
+      "expected": {
+        "quote_id": "qualified_scope-18-D",
+        "plan_cost": 43600,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "qualified_scope-18-F",
+        "plan_cost": 22400.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "qualified_scope-19",
+      "expected": {
+        "quote_id": "qualified_scope-19-D",
+        "plan_cost": 38700,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "qualified_scope-19-F",
+        "plan_cost": 24200.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "add_on_misses_date-00",
+      "expected": {
+        "quote_id": "add_on_misses_date-00-D",
+        "plan_cost": 38100,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "add_on_misses_date-00-F",
+        "plan_cost": 24500.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "add_on_misses_date-01",
+      "expected": {
+        "quote_id": "add_on_misses_date-01-D",
+        "plan_cost": 41700,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "add_on_misses_date-01-F",
+        "plan_cost": 19900.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "add_on_misses_date-02",
+      "expected": {
+        "quote_id": "add_on_misses_date-02-D",
+        "plan_cost": 37000,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "add_on_misses_date-02-F",
+        "plan_cost": 22800.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "add_on_misses_date-03",
+      "expected": {
+        "quote_id": "add_on_misses_date-03-D",
+        "plan_cost": 43700,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "add_on_misses_date-03-F",
+        "plan_cost": 22500.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "add_on_misses_date-04",
+      "expected": {
+        "quote_id": "add_on_misses_date-04-D",
+        "plan_cost": 38100,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "add_on_misses_date-04-F",
+        "plan_cost": 19700.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "add_on_misses_date-05",
+      "expected": {
+        "quote_id": "add_on_misses_date-05-D",
+        "plan_cost": 42400,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "add_on_misses_date-05-F",
+        "plan_cost": 20200.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "add_on_misses_date-06",
+      "expected": {
+        "quote_id": "add_on_misses_date-06-D",
+        "plan_cost": 43000,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "add_on_misses_date-06-F",
+        "plan_cost": 23400.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "add_on_misses_date-07",
+      "expected": {
+        "quote_id": "add_on_misses_date-07-D",
+        "plan_cost": 40600,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "add_on_misses_date-07-F",
+        "plan_cost": 24100.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "add_on_misses_date-08",
+      "expected": {
+        "quote_id": "add_on_misses_date-08-D",
+        "plan_cost": 40300,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "add_on_misses_date-08-F",
+        "plan_cost": 24600.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "add_on_misses_date-09",
+      "expected": {
+        "quote_id": "add_on_misses_date-09-D",
+        "plan_cost": 34600,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "add_on_misses_date-09-F",
+        "plan_cost": 24700.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "add_on_misses_date-10",
+      "expected": {
+        "quote_id": "add_on_misses_date-10-D",
+        "plan_cost": 40300,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "add_on_misses_date-10-F",
+        "plan_cost": 24300.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "add_on_misses_date-11",
+      "expected": {
+        "quote_id": "add_on_misses_date-11-D",
+        "plan_cost": 34300,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "add_on_misses_date-11-F",
+        "plan_cost": 21000.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "add_on_misses_date-12",
+      "expected": {
+        "quote_id": "add_on_misses_date-12-D",
+        "plan_cost": 43000,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "add_on_misses_date-12-F",
+        "plan_cost": 20100.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "add_on_misses_date-13",
+      "expected": {
+        "quote_id": "add_on_misses_date-13-D",
+        "plan_cost": 42700,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "add_on_misses_date-13-F",
+        "plan_cost": 21900.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "add_on_misses_date-14",
+      "expected": {
+        "quote_id": "add_on_misses_date-14-D",
+        "plan_cost": 39300,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "add_on_misses_date-14-F",
+        "plan_cost": 20600.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "add_on_misses_date-15",
+      "expected": {
+        "quote_id": "add_on_misses_date-15-D",
+        "plan_cost": 39000,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "add_on_misses_date-15-F",
+        "plan_cost": 19700.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "add_on_misses_date-16",
+      "expected": {
+        "quote_id": "add_on_misses_date-16-D",
+        "plan_cost": 33100,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "add_on_misses_date-16-F",
+        "plan_cost": 23800.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "add_on_misses_date-17",
+      "expected": {
+        "quote_id": "add_on_misses_date-17-D",
+        "plan_cost": 43200,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "add_on_misses_date-17-F",
+        "plan_cost": 21200.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "add_on_misses_date-18",
+      "expected": {
+        "quote_id": "add_on_misses_date-18-D",
+        "plan_cost": 43800,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "add_on_misses_date-18-F",
+        "plan_cost": 24700.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "add_on_misses_date-19",
+      "expected": {
+        "quote_id": "add_on_misses_date-19-D",
+        "plan_cost": 37900,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "add_on_misses_date-19-F",
+        "plan_cost": 23800.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "mixed_currency_adder-00",
+      "expected": {
+        "quote_id": "mixed_currency_adder-00-D",
+        "plan_cost": 43600,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "mixed_currency_adder-00-F",
+        "plan_cost": 22400.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "mixed_currency_adder-01",
+      "expected": {
+        "quote_id": "mixed_currency_adder-01-D",
+        "plan_cost": 42900,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "mixed_currency_adder-01-F",
+        "plan_cost": 24300.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "mixed_currency_adder-02",
+      "expected": {
+        "quote_id": "mixed_currency_adder-02-D",
+        "plan_cost": 37200,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "mixed_currency_adder-02-F",
+        "plan_cost": 24500.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "mixed_currency_adder-03",
+      "expected": {
+        "quote_id": "mixed_currency_adder-03-D",
+        "plan_cost": 42900,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "mixed_currency_adder-03-F",
+        "plan_cost": 23000.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "mixed_currency_adder-04",
+      "expected": {
+        "quote_id": "mixed_currency_adder-04-D",
+        "plan_cost": 37800,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "mixed_currency_adder-04-F",
+        "plan_cost": 23000.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "mixed_currency_adder-05",
+      "expected": {
+        "quote_id": "mixed_currency_adder-05-D",
+        "plan_cost": 40500,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "mixed_currency_adder-05-F",
+        "plan_cost": 22500.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "mixed_currency_adder-06",
+      "expected": {
+        "quote_id": "mixed_currency_adder-06-D",
+        "plan_cost": 39900,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "mixed_currency_adder-06-F",
+        "plan_cost": 23500.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "mixed_currency_adder-07",
+      "expected": {
+        "quote_id": "mixed_currency_adder-07-D",
+        "plan_cost": 33000,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "mixed_currency_adder-07-F",
+        "plan_cost": 24700.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "mixed_currency_adder-08",
+      "expected": {
+        "quote_id": "mixed_currency_adder-08-D",
+        "plan_cost": 38200,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "mixed_currency_adder-08-F",
+        "plan_cost": 21800.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "mixed_currency_adder-09",
+      "expected": {
+        "quote_id": "mixed_currency_adder-09-D",
+        "plan_cost": 34600,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "mixed_currency_adder-09-F",
+        "plan_cost": 21500.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "mixed_currency_adder-10",
+      "expected": {
+        "quote_id": "mixed_currency_adder-10-D",
+        "plan_cost": 40900,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "mixed_currency_adder-10-F",
+        "plan_cost": 19200.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "mixed_currency_adder-11",
+      "expected": {
+        "quote_id": "mixed_currency_adder-11-D",
+        "plan_cost": 38300,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "mixed_currency_adder-11-F",
+        "plan_cost": 19400.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "mixed_currency_adder-12",
+      "expected": {
+        "quote_id": "mixed_currency_adder-12-D",
+        "plan_cost": 33100,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "mixed_currency_adder-12-F",
+        "plan_cost": 24500.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "mixed_currency_adder-13",
+      "expected": {
+        "quote_id": "mixed_currency_adder-13-D",
+        "plan_cost": 39700,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "mixed_currency_adder-13-F",
+        "plan_cost": 24400.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "mixed_currency_adder-14",
+      "expected": {
+        "quote_id": "mixed_currency_adder-14-D",
+        "plan_cost": 42300,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "mixed_currency_adder-14-F",
+        "plan_cost": 19900.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "mixed_currency_adder-15",
+      "expected": {
+        "quote_id": "mixed_currency_adder-15-D",
+        "plan_cost": 36600,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "mixed_currency_adder-15-F",
+        "plan_cost": 20300.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "mixed_currency_adder-16",
+      "expected": {
+        "quote_id": "mixed_currency_adder-16-D",
+        "plan_cost": 38700,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "mixed_currency_adder-16-F",
+        "plan_cost": 22000.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "mixed_currency_adder-17",
+      "expected": {
+        "quote_id": "mixed_currency_adder-17-D",
+        "plan_cost": 34600,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "mixed_currency_adder-17-F",
+        "plan_cost": 24900.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "mixed_currency_adder-18",
+      "expected": {
+        "quote_id": "mixed_currency_adder-18-D",
+        "plan_cost": 40100,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "mixed_currency_adder-18-F",
+        "plan_cost": 23100.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "mixed_currency_adder-19",
+      "expected": {
+        "quote_id": "mixed_currency_adder-19-D",
+        "plan_cost": 41400,
+        "buyer_action": "switch_and_expedite"
+      },
+      "actual": {
+        "quote_id": "mixed_currency_adder-19-F",
+        "plan_cost": 20100.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "only_incomplete_quote-00",
+      "expected": {
+        "quote_id": "only_incomplete_quote-00-F",
+        "plan_cost": null,
+        "buyer_action": "ask"
+      },
+      "actual": {
+        "quote_id": "only_incomplete_quote-00-F",
+        "plan_cost": 19700.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "only_incomplete_quote-01",
+      "expected": {
+        "quote_id": "only_incomplete_quote-01-F",
+        "plan_cost": null,
+        "buyer_action": "ask"
+      },
+      "actual": {
+        "quote_id": "only_incomplete_quote-01-F",
+        "plan_cost": 20300.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "only_incomplete_quote-02",
+      "expected": {
+        "quote_id": "only_incomplete_quote-02-F",
+        "plan_cost": null,
+        "buyer_action": "ask"
+      },
+      "actual": {
+        "quote_id": "only_incomplete_quote-02-F",
+        "plan_cost": 19700.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "only_incomplete_quote-03",
+      "expected": {
+        "quote_id": "only_incomplete_quote-03-F",
+        "plan_cost": null,
+        "buyer_action": "ask"
+      },
+      "actual": {
+        "quote_id": "only_incomplete_quote-03-F",
+        "plan_cost": 20100.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "only_incomplete_quote-04",
+      "expected": {
+        "quote_id": "only_incomplete_quote-04-F",
+        "plan_cost": null,
+        "buyer_action": "ask"
+      },
+      "actual": {
+        "quote_id": "only_incomplete_quote-04-F",
+        "plan_cost": 22600.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "only_incomplete_quote-05",
+      "expected": {
+        "quote_id": "only_incomplete_quote-05-F",
+        "plan_cost": null,
+        "buyer_action": "ask"
+      },
+      "actual": {
+        "quote_id": "only_incomplete_quote-05-F",
+        "plan_cost": 23700.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "only_incomplete_quote-06",
+      "expected": {
+        "quote_id": "only_incomplete_quote-06-F",
+        "plan_cost": null,
+        "buyer_action": "ask"
+      },
+      "actual": {
+        "quote_id": "only_incomplete_quote-06-F",
+        "plan_cost": 22200.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "only_incomplete_quote-07",
+      "expected": {
+        "quote_id": "only_incomplete_quote-07-F",
+        "plan_cost": null,
+        "buyer_action": "ask"
+      },
+      "actual": {
+        "quote_id": "only_incomplete_quote-07-F",
+        "plan_cost": 21300.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "only_incomplete_quote-08",
+      "expected": {
+        "quote_id": "only_incomplete_quote-08-F",
+        "plan_cost": null,
+        "buyer_action": "ask"
+      },
+      "actual": {
+        "quote_id": "only_incomplete_quote-08-F",
+        "plan_cost": 23600.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "only_incomplete_quote-09",
+      "expected": {
+        "quote_id": "only_incomplete_quote-09-F",
+        "plan_cost": null,
+        "buyer_action": "ask"
+      },
+      "actual": {
+        "quote_id": "only_incomplete_quote-09-F",
+        "plan_cost": 20700.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "only_incomplete_quote-10",
+      "expected": {
+        "quote_id": "only_incomplete_quote-10-F",
+        "plan_cost": null,
+        "buyer_action": "ask"
+      },
+      "actual": {
+        "quote_id": "only_incomplete_quote-10-F",
+        "plan_cost": 22200.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "only_incomplete_quote-11",
+      "expected": {
+        "quote_id": "only_incomplete_quote-11-F",
+        "plan_cost": null,
+        "buyer_action": "ask"
+      },
+      "actual": {
+        "quote_id": "only_incomplete_quote-11-F",
+        "plan_cost": 20900.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "only_incomplete_quote-12",
+      "expected": {
+        "quote_id": "only_incomplete_quote-12-F",
+        "plan_cost": null,
+        "buyer_action": "ask"
+      },
+      "actual": {
+        "quote_id": "only_incomplete_quote-12-F",
+        "plan_cost": 20700.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "only_incomplete_quote-13",
+      "expected": {
+        "quote_id": "only_incomplete_quote-13-F",
+        "plan_cost": null,
+        "buyer_action": "ask"
+      },
+      "actual": {
+        "quote_id": "only_incomplete_quote-13-F",
+        "plan_cost": 23900.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "only_incomplete_quote-14",
+      "expected": {
+        "quote_id": "only_incomplete_quote-14-F",
+        "plan_cost": null,
+        "buyer_action": "ask"
+      },
+      "actual": {
+        "quote_id": "only_incomplete_quote-14-F",
+        "plan_cost": 24200.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "only_incomplete_quote-15",
+      "expected": {
+        "quote_id": "only_incomplete_quote-15-F",
+        "plan_cost": null,
+        "buyer_action": "ask"
+      },
+      "actual": {
+        "quote_id": "only_incomplete_quote-15-F",
+        "plan_cost": 22500.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "only_incomplete_quote-16",
+      "expected": {
+        "quote_id": "only_incomplete_quote-16-F",
+        "plan_cost": null,
+        "buyer_action": "ask"
+      },
+      "actual": {
+        "quote_id": "only_incomplete_quote-16-F",
+        "plan_cost": 21500.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "only_incomplete_quote-17",
+      "expected": {
+        "quote_id": "only_incomplete_quote-17-F",
+        "plan_cost": null,
+        "buyer_action": "ask"
+      },
+      "actual": {
+        "quote_id": "only_incomplete_quote-17-F",
+        "plan_cost": 23200.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "only_incomplete_quote-18",
+      "expected": {
+        "quote_id": "only_incomplete_quote-18-F",
+        "plan_cost": null,
+        "buyer_action": "ask"
+      },
+      "actual": {
+        "quote_id": "only_incomplete_quote-18-F",
+        "plan_cost": 22600.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    },
+    {
+      "case": "only_incomplete_quote-19",
+      "expected": {
+        "quote_id": "only_incomplete_quote-19-F",
+        "plan_cost": null,
+        "buyer_action": "ask"
+      },
+      "actual": {
+        "quote_id": "only_incomplete_quote-19-F",
+        "plan_cost": 21300.0,
+        "buyer_action": "switch_and_expedite"
+      }
+    }
+  ]
+}

@@ -17,6 +17,7 @@ from pydantic import BaseModel
 
 from . import core
 from .schemas import CaseInput, DocumentInput
+from .scope import LeveledScope, ScopeRequest, level_recovery_quote
 
 ROOT = Path(__file__).resolve().parent.parent
 SAMPLES = ROOT / "samples"
@@ -72,7 +73,15 @@ def _project_facts(raw: Optional[str]) -> dict | None:
 
 @app.get("/api/health")
 def health() -> dict[str, Any]:
-    return {"status": "ok", "tools": ["check_submittal", "find_alternatives", "screen_consequences", "assess_delivery_risk", "estimate_arrival", "recovery_brief"]}
+    return {"status": "ok", "tools": ["check_submittal", "find_alternatives", "screen_consequences", "assess_delivery_risk", "estimate_arrival", "level_recovery_quote", "recovery_brief"]}
+
+
+@app.post("/api/tools/level-recovery-quote")
+def tool_level_recovery_quote(inp: ScopeRequest) -> LeveledScope:
+    try:
+        return level_recovery_quote(inp.requirements, inp.offers, inp.base_price)
+    except ValueError as exc:
+        raise _err(exc)
 
 
 @app.get("/api/samples")

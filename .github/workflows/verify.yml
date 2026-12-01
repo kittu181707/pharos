@@ -21,7 +21,8 @@ jobs:
       - run: pipx install uv
       - run: uv sync --locked
       - run: uv run --locked pytest -q
-      - run: uv run --locked python examples/mcp_client_demo.py samples/buyer/target-tradeoff
+      - run: uv run --locked python eval/recovery_scope_check.py
+      - run: uv run --locked python examples/mcp_client_demo.py samples/buyer/scope-tradeoff
       - run: npm ci
         working-directory: ui
       - run: npm run build

@@ -1,8 +1,9 @@
-"""The Pharos MCP server: five independently callable specialists plus a recovery brief, on one server.
+"""The Pharos MCP server: independently callable specialists and a recovery brief.
 
 Document tools (check_submittal, find_alternatives, screen_consequences, compare_substitution, recovery_brief)
 read files and cite page and quote. Calculation tools (assess_delivery_risk, estimate_arrival, check_elevator_load)
-take sourced numbers and need no documents. All call the same core as the API and the workbench.
+take sourced numbers and need no documents. The quote leveler takes structured scope and prices.
+All call the same core as the API and the workbench.
 
 Run over stdio (default):   python -m pharos.server
 Run over HTTP:              python -m pharos.server --http --port 8808
@@ -18,15 +19,17 @@ from mcp.server.fastmcp import FastMCP
 from . import core
 from .checks import check_elevator_load, estimate_arrival
 from .schedule import assess_delivery_risk
+from .scope import level_recovery_quote
 from .schemas import CaseInput, DocumentInput
 
 INSTRUCTIONS = (
-    "Pharos is a recovery-plan pre-screen for equipment substitutions (transformers and switchgear first). Five specialists, each callable alone: "
+    "Pharos is a recovery-plan pre-screen for equipment substitutions (transformers and switchgear first). Callable specialists: "
     "check_submittal (does a supplier submittal meet the buyer spec, requirement by requirement), "
     "find_alternatives (which models in a library the caller supplies could meet the spec), "
     "screen_consequences (what each documented change does to a project constraint), "
     "assess_delivery_risk (how many project weeks a changed date really recovers, across every PO line needed together), "
     "estimate_arrival (a sourced on-site week range from a quote, never a percentile). "
+    "level_recovery_quote (compare a structured quote against sourced scope requirements). "
     "recovery_brief runs the document path end to end and returns options, ranking, recommendation and drafted questions. "
     "Every finding is labelled conclusive, cleared (that one constraint only), needs_engineer, not_stated or could_not_read with page and quote evidence. "
     "Pharos never approves engineering and never invents a vendor, a price or a date; open items become questions."
@@ -36,6 +39,7 @@ mcp = FastMCP("Pharos", instructions=INSTRUCTIONS)
 mcp.add_tool(assess_delivery_risk, structured_output=True)
 mcp.add_tool(estimate_arrival, structured_output=True)
 mcp.add_tool(check_elevator_load, structured_output=True)
+mcp.add_tool(level_recovery_quote, structured_output=True)
 
 
 def _input(

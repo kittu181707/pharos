@@ -18,9 +18,11 @@ When suppliers offer several expedite dates for the same order, the planner comp
 
 An expedite offer can carry its quoted last valid day. Pharos compares it to the supplied decision date and keeps expired evidence visible while asking for a refreshed offer when it could affect the target. History shows the before-and-after buyer decision and can export either version. Stale edits and invalid revisions leave the last saved brief intact.
 
+The delivered-scope demo gives the buyer three rush offers. An $8,000 expedite excludes freight and levels to $46,000 after a separately cited $38,000 add-on. At four weeks, the delivered $27,000 quote wins and the whole recovery plan costs $42,000 including the transformer. At six weeks, the $61,000 combined plan earns the extra week. A tentative offer with unresolved scope stays unpriced.
+
 **How it works**
 
-Amber connects to the MCP server over stdio or Streamable HTTP. Five specialist tools check submittals, find supported alternatives in a supplied library, screen project consequences, assess the joint-handoff schedule and estimate arrival. `recovery_brief` composes the decision. The workbench, MCP server and API call the same Python code. Typical results include source pages and quotes, an evidence score, the proposed actions and any human review needed.
+Amber connects to the MCP server over stdio or Streamable HTTP. Six specialist tools check submittals, find supported alternatives in a supplied library, screen project consequences, assess the joint-handoff schedule, estimate arrival, and level recovery quotes on delivered scope. `recovery_brief` composes the decision. The workbench, MCP server and API call the same Python code. Typical results include source pages and quotes, an evidence score, the proposed actions and any human review needed.
 
 The default demo uses deterministic parsing, unit conversions and schedule arithmetic. It requires zero model calls and has zero model API fees. An optional model can propose extractions when configured, subject to quote verification. Its accuracy, time and cost have no measured benchmark. Each successful tool call reports live latency, model calls, tokens and reported fees.
 
@@ -32,6 +34,7 @@ Across 20 fresh cases from the bundled text and schedule package, measured tool 
 - A new public guide specification test found two false project voltage values from drafting notes. The first run is **2/4**. The repaired regression is **4/4** and requests the issued specification instead of filling the blanks.
 - In the **50 seeded planner comparisons**, the least-cost target plan matched exhaustive enumeration. A separate 144-offer stress case across 24 PO lines checks bounded, deterministic planning.
 - Case integrity checks cover 12 overlapping revisions, transactional rollback, restart and stale writes. In a separate live check, 10 REST/MCP races against the same SQLite file each committed one update and rejected the stale peer. The mobile workbench displayed the changed price and downloaded the earlier brief.
+- On identical structured cases across eight team-authored synthetic cohorts, exact matches for supplier choice, plan cost and buyer action improved from **40/160** to **160/160**. A second seed matched **800/800** variants of those cohorts. The new release had **16.7 ms** median tool time and zero model fees on the paired workload. [Paired scope evaluation](RECOVERY_SCOPE_EVAL.md)
 - The supplied buying packages are synthetic. The public PDF is pinned by URL and hash, and is downloaded from the original publisher. A fresh independently labeled buying set and practitioner review remain unverified.
 
 The project performs a procurement pre-screen. The buyer owns commercial approval and the engineer of record owns technical approval. Schedule modeling covers a single joint handoff. Image-only pages request a readable copy.
@@ -44,7 +47,7 @@ The project performs a procurement pre-screen. The buyer owns commercial approva
 | Division | Students |
 | Repository | [github.com/kittu181707/pharos](https://github.com/kittu181707/pharos) |
 | Setup and replay | [README](../README.md#try-the-buying-decision) |
-| Demo video | [Captioned workbench walkthrough, 1:32](media/pharos-judge-demo.mp4). Upload the MP4 to YouTube or Vimeo with judge-accessible playback, then paste that URL into Devpost. [Devpost video instructions](https://help.devpost.com/article/85-uploading-a-demo-video) |
+| Demo video | [Captioned workbench walkthrough, 2:01](media/pharos-judge-demo.mp4). Upload the MP4 to YouTube or Vimeo with judge-accessible playback, then paste that URL into Devpost. [Devpost video instructions](https://help.devpost.com/article/85-uploading-a-demo-video) |
 | Pitch deck | [Ten-slide PowerPoint](Pharos-judge-deck.pptx) · [PDF preview](Pharos-judge-deck.pdf). Add the team names on slide 1 before exporting the submission copy. |
 | Team names and affiliations | Add the names and college affiliations for the confirmed team on Devpost and slide 1. |
 | Accuracy and data | [Evaluation](BLIND_EVAL.md) · [Data provenance](DATA.md) |
