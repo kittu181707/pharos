@@ -15,11 +15,18 @@ Pharos focuses on a specific decision after a delivery date slips. The buyer can
 
 ## Where the strongest entries lead
 
-- **Procurement coverage.** Amber Procurement Specialists has broader vendor discovery, prequalification and bid reconciliation. BidBench does full bid-scope normalization offline. Pharos levels recovery options at a known handoff.
-- **Schedule coverage.** Keystone and Pactline explicitly model multi-stage dependencies. Pharos can explain the decision at one joint handoff and should stay within that model until broader scheduling has validated project calendars and dependencies.
+- **Procurement coverage.** Amber Procurement Specialists has broader vendor discovery, prequalification and bid reconciliation. BidBench does full bid-scope normalization offline. Pharos now audits itemized commercial bids, prices review-only planning plugs, and carries independently sourced delivered premiums into recovery decisions.
+- **Schedule coverage.** Keystone and Pactline explicitly model multi-stage dependencies. Pharos now traces sourced post-handoff dependencies and float alongside the joint equipment handoff. Keystone and Pactline retain broader project-schedule simulation coverage.
 - **Accuracy evidence.** Keystone reports 15/16 on its first held-out chiller compliance run. BidBench publishes its sample-level misses and labeling basis. Pharos’s biggest remaining competitive gap is an independently authored, scored buyer-decision set with realistic new packages and explicit checks on source and reasoning quality. [Keystone evaluation](https://github.com/OmiChrome/Keystone/blob/main/eval/REPORT.md) · [Pharos evaluation](BLIND_EVAL.md)
 - **Workflow evidence.** Show the buying decision change on a supplier reply, an expired offer, and a stale edit. The software should either present a changed sourced decision or tell the buyer precisely why it needs an update. Keep the existing short demo and use the replay tests to support deeper questions.
 
 SiteMind and Amber Lens were also located. Their READMEs identify them as Track 01 and Track 02 respectively. Their event replay and evidence-scoring implementations are useful references for auditability. [SiteMind](https://github.com/madhavzanwar/sitemind) · [Amber Lens](https://github.com/shubhanshu2103/amber-lens)
 
 The delivered-scope release adds a separately callable leveler to the recovery workflow. It compares a buyer's required work against each structured expedite or substitution quote. It prices an explicit exclusion only from a separately cited same-currency offer with confirmed readiness, and keeps qualifications or silent terms open. The demo shows an $8,000 expedite rising to $46,000 after freight and losing to a $27,000 delivered offer. Bid benchmarks in other repositories cover different equipment, intake formats and decisions. [Scope exercise](RECOVERY_SCOPE_EVAL.md)
+
+
+## What changed in the accuracy review
+
+Pharos now demonstrates the bidding workflow in a five-vendor comparison. A current same-scope bid stays comparable, while a $7,000 subtotal discrepancy, an expired price and a freight exclusion remain visible for follow-up. A pasted supplier reply can then change a versioned recovery decision, with the original terms attached. The strongest judge demonstration is still the buying decision: a two-week target selects the $15,000 swap, a four-week target sends the buyer to the switchgear vendor about the $57,000 option, and a cheaper current offer changes the decision again.
+
+The public manufacturer checks were scored on 17 explicit fields or source-withholding decisions. That development probe improved from 13 to 17 after fixes. Different repositories' field counts, package scores, schedules and calibration cannot establish a shared leaderboard.

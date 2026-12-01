@@ -69,3 +69,30 @@ def test_post_handoff_dependencies_include_float_and_drive_exposure():
 def test_bad_stage_graphs_are_rejected(raw, error):
     with pytest.raises(ValueError, match=error):
         assess_stage_path([Stage.model_validate(s) for s in raw])
+
+
+def test_stage_paths_match_exhaustive_enumeration():
+    import random
+    from functools import cache
+
+    rng = random.Random(173)
+    for _ in range(250):
+        durations = [rng.randint(0, 12) for _ in range(rng.randint(1, 14))]
+        parents = [[j for j in range(i) if rng.random() < 0.35] for i in range(len(durations))]
+
+        @cache
+        def walk(node):
+            if not parents[node]:
+                return [((node,), durations[node])]
+            return [(path + (node,), length + durations[node])
+                    for parent in parents[node] for path, length in walk(parent)]
+
+        paths = [trace for index in range(len(durations)) for trace in walk(index)]
+        longest = max(length for _, length in paths)
+        critical = {str(i) for path, length in paths if length == longest for i in path}
+        order = list(range(len(durations)))
+        rng.shuffle(order)
+        stages = [Stage.model_validate(stage(str(i), durations[i], *map(str, parents[i]))) for i in order]
+        result = assess_stage_path(stages)
+        assert result.weeks_after_handoff == longest
+        assert set(result.critical_stage_ids) == critical
