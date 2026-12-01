@@ -16,8 +16,11 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import core
+from .bids import BidLevelRequest, LeveledBids, level_bids
+from .quote_intake import ExpediteImport, ExpediteIntake, QuotePreview, preview_expedite
 from .schemas import CaseInput, DocumentInput
 from .scope import LeveledScope, ScopeRequest, level_recovery_quote
+from .stages import Stage, StagePlan, assess_stage_path
 
 ROOT = Path(__file__).resolve().parent.parent
 SAMPLES = ROOT / "samples"
@@ -73,13 +76,47 @@ def _project_facts(raw: Optional[str]) -> dict | None:
 
 @app.get("/api/health")
 def health() -> dict[str, Any]:
-    return {"status": "ok", "tools": ["check_submittal", "find_alternatives", "screen_consequences", "assess_delivery_risk", "estimate_arrival", "level_recovery_quote", "recovery_brief"]}
+    return {"status": "ok", "tools": ["check_submittal", "find_alternatives", "screen_consequences", "assess_delivery_risk", "assess_stage_path", "estimate_arrival", "level_recovery_quote", "level_bids", "preview_expedite", "recovery_brief"]}
 
 
 @app.post("/api/tools/level-recovery-quote")
 def tool_level_recovery_quote(inp: ScopeRequest) -> LeveledScope:
     try:
         return level_recovery_quote(inp.requirements, inp.offers, inp.base_price)
+    except ValueError as exc:
+        raise _err(exc)
+
+
+@app.get("/api/samples/commercial-bids")
+def sample_commercial_bids() -> BidLevelRequest:
+    return BidLevelRequest.model_validate_json((SAMPLES / "buyer" / "commercial-bids.json").read_bytes())
+
+
+@app.post("/api/tools/assess-stage-path")
+def tool_assess_stage_path(stages: list[Stage]) -> StagePlan:
+    try:
+        return assess_stage_path(stages)
+    except ValueError as exc:
+        raise _err(exc)
+
+
+@app.post("/api/tools/level-bids")
+def tool_level_bids(inp: BidLevelRequest) -> LeveledBids:
+    try:
+        return level_bids(inp)
+    except ValueError as exc:
+        raise _err(exc)
+
+
+@app.post("/api/tools/preview-expedite")
+def tool_preview_expedite(inp: ExpediteIntake) -> QuotePreview:
+    return preview_expedite(inp)
+
+
+@app.post("/api/cases/{case_id}/expedites")
+def tool_import_expedite(case_id: str, inp: ExpediteImport):
+    try:
+        return core.import_expedite(case_id, inp)
     except ValueError as exc:
         raise _err(exc)
 

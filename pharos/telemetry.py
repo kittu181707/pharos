@@ -11,6 +11,7 @@ class RunMeta(BaseModel):
     latency_ms: float = 0.0
     models_used: list[str] = Field(default_factory=list)
     model_calls: int = 0
+    guardrail_log: dict[str, int] = Field(default_factory=dict)
     tokens: int | None = 0
     cost_usd: float | None = 0.0  # model API fees only; unknown if any call lacks a reported fee
 
@@ -64,3 +65,10 @@ def record_provider_usage(provider: str, model: str, usage: dict) -> None:
         meta.cost_usd += fee
     else:
         meta.cost_usd = None
+
+
+
+def record_guardrail(event: str) -> None:
+    meta = _run.get()
+    if meta is not None:
+        meta.guardrail_log[event] = meta.guardrail_log.get(event, 0) + 1

@@ -91,6 +91,13 @@
           "title": "Unreadable Pages",
           "type": "array"
         },
+        "ocr_review_pages": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Ocr Review Pages",
+          "type": "array"
+        },
         "kind": {
           "default": "pdf",
           "title": "Kind",
@@ -316,6 +323,13 @@
           "default": 0,
           "title": "Model Calls",
           "type": "integer"
+        },
+        "guardrail_log": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Guardrail Log",
+          "type": "object"
         },
         "tokens": {
           "anyOf": [

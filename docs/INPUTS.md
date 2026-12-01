@@ -110,3 +110,41 @@ A `case_id` names one job. Documents, project facts and the recovery target give
 For an update based on a saved brief, pass its version as `expected_version` to `recovery_brief` or `/api/tools/decide`. A mismatch rejects the update with HTTP 409 or an MCP tool error. Reopen the current case before retrying. A brief write commits the uploaded revisions, inputs and resulting decision together. The optional `diff.buyer_before` and `diff.buyer_after` fields show changes in the target, action, selected plan, quoted price and next call. History lets the buyer download each saved brief independently.
 
 SQLite serializes case writes within the same database, including across API and MCP processes. Document loading happens before the write transaction. Use the default offline extraction path when short write times are important.
+
+## Pasted supplier expedite quotes
+
+In an open case, select the required PO line and identify the source. Paste the vendor's text with these four explicit terms:
+
+```text
+On-site readiness: Weeks 77–79
+Expedite premium: USD 5,000.00
+Valid through: 2026-12-06
+Conditions: Factory slot subject to confirmation
+```
+
+Pharos reports the exact source lines, line numbers and SHA-256 of the pasted text. Shipment dates, implicit currencies, repeated terms and undated expiry stay on hold. To save the offer, enter the as-of date and confirm the full supplier quote, including any terms that fall outside these four lines. Mark an explicit absence of conditions as `Conditions: None`. The brief stores the evidence and creates a new version when the offer changes the inputs. Existing documents and imported offers stay attached across schedule revisions. Use the most recent case version before applying a new quote.
+
+## Commercial bid leveling
+
+Use **Bid leveling** in the workbench or call `level_bids` over MCP or `POST /api/tools/level-bids`. [The five-bid input](../samples/buyer/commercial-bids.json) is a worked example of buyer quantities, vendor line prices, page-and-quote transcriptions, subtotal and validity. Use one bid per vendor and one status per required item. These citations are supplied transcriptions, so compare them to the bidder's source before commercial approval.
+
+The subtotal audit adds extended prices for included base-scope lines. Quote currency, quantities, units, included scope and validity must agree to produce a comparable total. Common aliases such as `ea` and `each` normalize to the same unit. Quote carry, taxes and additional scope must be resolved in the submitted base lines. For excluded or silent scope, a median plug is available when at least two current, arithmetically consistent peers quote the required quantity in the same currency. The plug is a planning amount. Use a firm incremental, delivered-scope quote for recovery economics.
+
+## Post-handoff stages
+
+For a completion milestone with parallel or dependent work, supply `milestone.post_handoff_stages` instead of `install_test_weeks`:
+
+```json
+{
+  "name": "Energization",
+  "post_handoff_stages": [
+    {"id": "rigging", "duration": {"value": 2, "source": "Schedule rev C, activity 11"}},
+    {"id": "wiring", "duration": {"value": 3, "source": "Schedule rev C, activity 12"}},
+    {"id": "testing", "depends_on": ["rigging", "wiring"], "duration": {"value": 1, "source": "Schedule rev C, activity 13"}}
+  ]
+}
+```
+
+Each required activity starts after its predecessors. In this example wiring and testing drive completion four weeks after handoff. Rigging has one week of float. The stage path models finish-to-start dependencies after handoff. Pre-handoff equipment timing and remediation stay with their supplied PO lines.
+
+A milestone can also supply a sourced `required_handoff_week` as `{"value": 84, "source": "Master schedule, milestone E-04"}`. The buyer brief respects the stricter of that deadline and any explicit recovery target. A dated baseline with slack and no open conditions supports keeping the existing orders. Add `baseline_conditions` to a PO line when a readiness date depends on a stated approval or delivery condition.

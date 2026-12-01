@@ -1,0 +1,45 @@
+{
+  "commit": "3eb318e23efbf5ff6cc87122156d4e4e0aa6cc43",
+  "seed": 20261202,
+  "input_and_label_sha256": "5ecb0d8b95ed1bbb1b9b113e5123ef96d74a123166cf850b52a64eb9c6e09df0",
+  "cases": 800,
+  "exact": 800,
+  "median_tool_ms": 14.643,
+  "model_calls": 0,
+  "model_api_cost_usd": 0,
+  "by_cohort": {
+    "price_reversal": {
+      "cases": 100,
+      "exact": 100
+    },
+    "silent_scope": {
+      "cases": 100,
+      "exact": 100
+    },
+    "qualified_scope": {
+      "cases": 100,
+      "exact": 100
+    },
+    "add_on_misses_date": {
+      "cases": 100,
+      "exact": 100
+    },
+    "mixed_currency_adder": {
+      "cases": 100,
+      "exact": 100
+    },
+    "only_incomplete_quote": {
+      "cases": 100,
+      "exact": 100
+    },
+    "legitimate_zero_adder": {
+      "cases": 100,
+      "exact": 100
+    },
+    "expired_factory_offer": {
+      "cases": 100,
+      "exact": 100
+    }
+  },
+  "failures": []
+}

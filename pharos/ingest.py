@@ -1,7 +1,7 @@
 """Document ingestion: text extraction with per-page read status.
 
-Round 1 supports text-based PDFs, plain text/markdown and JSON. Pages with no usable text layer
-(for example scanned images) are marked unreadable instead of being guessed at.
+Text PDFs, plain text and JSON are authoritative inputs. An opt-in local OCR pass returns
+separate review text for scanned pages and leaves their extraction status unreadable.
 """
 from __future__ import annotations
 
@@ -9,7 +9,9 @@ import base64
 import hashlib
 import io
 import json
+import os
 import re
+import subprocess
 from pathlib import Path
 from typing import Any, Optional
 
@@ -19,6 +21,8 @@ from .schemas import DocumentInput, DocumentRef
 
 MIN_ALPHA_CHARS = 20
 MIN_READABLE_RATIO = 0.60
+MAX_OCR_PAGES = 6
+MAX_OCR_PIXELS = 2400
 
 
 class Page(BaseModel):
@@ -26,6 +30,8 @@ class Page(BaseModel):
     text: str
     status: str = "ok"  # ok | unreadable
     reason: Optional[str] = None
+    ocr_text: Optional[str] = None
+    aligned_cells: dict[str, str] = Field(default_factory=dict)
     raw_text: Optional[str] = None  # original text when `text` was rewritten by a model-column view
 
 
@@ -52,6 +58,7 @@ class ParsedDocument(BaseModel):
             sha256=self.sha256,
             pages=len(self.pages),
             unreadable_pages=[p.number for p in self.pages if p.status != "ok"],
+            ocr_review_pages=[p.number for p in self.pages if p.ocr_text],
             kind=self.kind,
         )
 
@@ -91,19 +98,75 @@ def _page_quality(text: str, has_images: bool) -> tuple[str, Optional[str]]:
     return "ok", None
 
 
+def _ocr_review_text(page: Any, executable: str) -> str | None:
+    """Recognize raster text locally with a bounded, page-only Tesseract invocation."""
+    largest_side = max(page.width, page.height)
+    if largest_side <= 0:
+        return None
+    resolution = min(216, (72 * MAX_OCR_PIXELS) / largest_side)
+    try:
+        image = page.to_image(resolution=resolution).original
+        buffer = io.BytesIO()
+        image.save(buffer, format="PNG")
+        result = subprocess.run([executable, "stdin", "stdout", "-l", "eng", "--psm", "3"],
+                                input=buffer.getvalue(), capture_output=True, check=True, timeout=10)
+        text = result.stdout.decode("utf-8", errors="replace").strip()[:12000]
+        return text if _page_quality(text, True)[0] == "ok" else None
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+        return None
+
+
+def _aligned_cells(page: Any) -> dict[str, str]:
+    """Find explicit label/value pairs stacked in the same PDF column."""
+    from operator import itemgetter
+
+    from pdfplumber.utils import cluster_objects
+
+    labels = {"primary voltage", "secondary voltage", "product weight"}
+    rows = cluster_objects(page.extract_words(), itemgetter("top"), 2.5)
+    cells: dict[str, list[str]] = {}
+    for row, below in zip(rows, rows[1:]):
+        row = sorted(row, key=itemgetter("x0"))
+        for i, word in enumerate(row[:-1]):
+            label = f"{word['text']} {row[i + 1]['text']}".casefold()
+            if label not in labels:
+                continue
+            left = word["x0"]
+            right = row[i + 2]["x0"] - 4 if i + 2 < len(row) else page.width
+            lane = sorted((w for w in below if left - 3 <= w["x0"] < right), key=itemgetter("x0"))
+            if not lane or abs(lane[0]["x0"] - left) > 3 or not 3 <= lane[0]["top"] - word["top"] <= 25:
+                continue
+            value = " ".join(w["text"] for w in lane)
+            cells.setdefault(label, []).append(value)
+    return {label: values[0] for label, values in cells.items() if len(values) == 1}
+
+
 def _parse_pdf(data: bytes) -> list[Page]:
     import pdfplumber
 
     pages: list[Page] = []
+    executable = os.getenv("PHAROS_OCR_EXECUTABLE")
+    remaining = MAX_OCR_PAGES
     with pdfplumber.open(io.BytesIO(data)) as pdf:
         for i, page in enumerate(pdf.pages, start=1):
             try:
                 text = page.extract_text() or ""
-            except Exception as exc:  # pragma: no cover - defensive
-                pages.append(Page(number=i, text="", status="unreadable", reason=f"extraction failed: {exc}"))
-                continue
-            status, reason = _page_quality(text, bool(page.images))
-            pages.append(Page(number=i, text=_CID.sub("\u2022", text), status=status, reason=reason))
+            except Exception as exc:  # malformed text stream
+                text, status, reason = "", "unreadable", f"extraction failed: {exc}"
+            else:
+                status, reason = _page_quality(text, bool(page.images))
+            review = None
+            if status == "unreadable" and executable and remaining:
+                remaining -= 1
+                review = _ocr_review_text(page, executable)
+            cells = {}
+            if status == "ok" and re.search(r"\b(primary voltage|secondary voltage|product weight)\b", text, re.I):
+                try:
+                    cells = _aligned_cells(page)
+                except (TypeError, ValueError):
+                    pass
+            pages.append(Page(number=i, text=_CID.sub("\u2022", text), status=status, reason=reason,
+                              ocr_text=review, aligned_cells=cells))
     return pages
 
 

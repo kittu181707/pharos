@@ -22,22 +22,24 @@ The delivered-scope demo gives the buyer three rush offers. An $8,000 expedite e
 
 **How it works**
 
-Amber connects to the MCP server over stdio or Streamable HTTP. Six specialist tools check submittals, find supported alternatives in a supplied library, screen project consequences, assess the joint-handoff schedule, estimate arrival, and level recovery quotes on delivered scope. `recovery_brief` composes the decision. The workbench, MCP server and API call the same Python code. Typical results include source pages and quotes, an evidence score, the proposed actions and any human review needed.
+Amber connects to the MCP server over stdio or Streamable HTTP. The suite checks submittals, finds supported alternatives in a supplied library, screens site constraints, audits competing commercial bids and calculates recovery against sourced dates and dependencies. `recovery_brief` composes the decision. The workbench, MCP server and API call the same Python code. Typical results include source pages and quotes, an evidence score, the proposed actions and any human review needed.
 
-The default demo uses deterministic parsing, unit conversions and schedule arithmetic. It requires zero model calls and has zero model API fees. An optional model can propose extractions when configured, subject to quote verification. Its accuracy, time and cost have no measured benchmark. Each successful tool call reports live latency, model calls, tokens and reported fees.
+The default demo uses deterministic parsing, unit conversions and schedule arithmetic. It requires zero model calls and has zero model API fees. The optional local model proposes evidence for human review. On three public vendor PDFs, rules and rules plus Qwen both scored 17/17. Median run time was 131 ms for rules and 10.7 seconds with Qwen on the benchmark laptop, with no paid API used. Each successful tool call reports live latency, model calls, tokens and reported fees.
 
 Across 20 fresh cases from the bundled text and schedule package, measured tool wall time was **15.6 ms median** and **23.8 ms p95** on a Windows laptop with an Intel Core i7-1355U, using an in-memory SQLite store. The measure includes parsing and decision writes and excludes MCP transport. It applies to that package. On the 50-page public guide, the probe took about **4.1 s** on the same machine.
 
 **Evidence and testing**
 
-- The historical independent first run was **5/27 scenarios**. The tuned regression is **21/27** and the six misses remain published.
+- The historical frozen blind run had **72 correct, 44 abstained, and 19 other mismatches** across 135 labeled items. No submittal compliance decision was a false positive. Five catalog candidates contradicted explicit labels. The **21/27** tuned scenario regression and its six misses remain published.
 - A new public guide specification test found two false project voltage values from drafting notes. The first run is **2/4**. The repaired regression is **4/4** and requests the issued specification instead of filling the blanks.
 - In the **50 seeded planner comparisons**, the least-cost target plan matched exhaustive enumeration. A separate 144-offer stress case across 24 PO lines checks bounded, deterministic planning.
 - Case integrity checks cover 12 overlapping revisions, transactional rollback, restart and stale writes. In a separate live check, 10 REST/MCP races against the same SQLite file each committed one update and rejected the stale peer. The mobile workbench displayed the changed price and downloaded the earlier brief.
 - On identical structured cases across eight team-authored synthetic cohorts, exact matches for supplier choice, plan cost and buyer action improved from **40/160** to **160/160**. A second seed matched **800/800** variants of those cohorts. The new release had **16.7 ms** median tool time and zero model fees on the paired workload. [Paired scope evaluation](RECOVERY_SCOPE_EVAL.md)
 - The supplied buying packages are synthetic. The public PDF is pinned by URL and hash, and is downloaded from the original publisher. A fresh independently labeled buying set and practitioner review remain unverified.
 
-The project performs a procurement pre-screen. The buyer owns commercial approval and the engineer of record owns technical approval. Schedule modeling covers a single joint handoff. Image-only pages request a readable copy.
+The project performs a procurement pre-screen. The buyer owns commercial approval and the engineer of record owns technical approval. The executable schedule uses one joint equipment handoff and supports a sourced dependency graph for completion after it. Scanned PDFs can provide local OCR text for human review while unreadable fields stay on hold.
+
+When the alternate has no confirmed date, existing-order offers still run through the same schedule, commercial and validity gates. The buyer can preview an expedite email, save a verified quote against the current case version, and copy a clarification email draft. The five-bid example catches an excluded freight item and a $7,000 subtotal mismatch. [Release evidence and scope](REVIEW_EVIDENCE.md).
 
 ## Submission files
 

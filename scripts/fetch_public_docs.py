@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -19,6 +20,8 @@ ROOT = Path(__file__).resolve().parent.parent
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dest", default=str(ROOT / ".cache" / "public_docs"))
+    ap.add_argument("--allow-blocked", action="append", default=[], metavar="FILE",
+                    help="Allow a named publisher PDF to be unavailable only on HTTP 403.")
     args = ap.parse_args()
     dest = Path(args.dest)
     dest.mkdir(parents=True, exist_ok=True)
@@ -29,6 +32,13 @@ def main() -> int:
             try:
                 req = urllib.request.Request(m["url"], headers={"User-Agent": "Mozilla/5.0 (pharos regression fetch)"})
                 target.write_bytes(urllib.request.urlopen(req, timeout=60).read())
+            except urllib.error.HTTPError as exc:
+                if exc.code == 403 and m["file"] in args.allow_blocked:
+                    print(f"BLOCKED {m['file']}: publisher returned HTTP 403 on this runner")
+                    continue
+                print(f"FAILED  {m['file']}: {exc}")
+                bad += 1
+                continue
             except Exception as exc:
                 print(f"FAILED  {m['file']}: {exc}")
                 bad += 1

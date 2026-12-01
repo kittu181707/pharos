@@ -20,8 +20,18 @@ jobs:
           cache-dependency-path: ui/package-lock.json
       - run: pipx install uv
       - run: uv sync --locked
+      - uses: actions/cache@v4
+        with:
+          path: .cache/public_docs
+          key: pharos-public-docs-v1-${{ hashFiles('data/public_docs_manifest.json') }}
+      - run: uv run --locked python scripts/fetch_public_docs.py --allow-blocked schneider-470r480.pdf
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-eng fonts-dejavu-core
       - run: uv run --locked pytest -q
+      - run: uv run --locked python eval/audit_blind.py
+      - run: uv run --locked python eval/vendor_pdf_probe.py --expect-all --allow-missing schneider-470r480.pdf
+      - run: uv run --locked python scripts/export_schemas.py && git diff --exit-code -- schemas
       - run: uv run --locked python eval/recovery_scope_check.py
+      - run: uv run --locked python examples/judge_replay.py
       - run: uv run --locked python examples/mcp_client_demo.py samples/buyer/scope-tradeoff
       - run: npm ci
         working-directory: ui

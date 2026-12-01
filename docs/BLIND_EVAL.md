@@ -62,7 +62,7 @@ On Nov 27 the regression rerun on Windows reproduced **21/27 scenarios and 127/1
 ## Next independent buying-decision evaluation (not yet run)
 
 1. A teammate who did not implement or tune the decision rules prepares new packages and expected outcomes **before seeing predictions**. Group by equipment family, source layout and package rather than renaming old files. Aim for 10–15 packages if they can be labeled carefully. Record the labeler's name/role, the signed-off input revision and the reasoning/source pages for each expected buying action separately from any model inputs. No confidential files. Do not send a label file as a tool document.
-2. In a separate directory, put each scenario in its own subfolder with `labels.json` and inputs. Use the existing `blind/` formats for `check_submittal`, `find_alternatives` and `decide`; a `decide` scenario also supports `expected.buyer_action` (`ask`, `switch`, `expedite`, `switch_and_expedite`), `recommended_option_id`, `next_call_party` and `line_actions` keyed by PO-line ID. For triage without an alternate, use `kind: "assess_delivery_risk"`, a `request.json` of the tool's actual arguments, and `expected.line_actions`. Include keep-with-slack, binding expedite, valid switch, unknown approval, unreadable evidence and a cost that exceeds the contractual benefit. These are case categories, not expected answers for specific files.
+2. In a separate directory, put each scenario in its own subfolder with `labels.json` and inputs. Use the existing `blind/` formats for `check_submittal`, `find_alternatives` and `decide`; a `decide` scenario also supports `expected.buyer_action` (`ask`, `keep`, `switch`, `expedite`, `switch_and_expedite`), `recommended_option_id`, `next_call_party` and `line_actions` keyed by PO-line ID. For triage without an alternate, use `kind: "assess_delivery_risk"`, a `request.json` of the tool's actual arguments, and `expected.line_actions`. Include keep-with-slack, binding expedite, valid switch, unknown approval, unreadable evidence and a cost that exceeds the contractual benefit. These are case categories, not expected answers for specific files.
 3. Freeze the commit and keep labels outside the tool's retrieval paths. On the default no-model path, run **once**: `uv run --locked python -m pharos.blind_eval --dataset /path/to/sealed-packages --label independent-round1`. The result in `eval/results/` records the package+label content digest, code fingerprint, item and package counts, and failures; it refuses to overwrite an existing report. Crashes count as failed items. Check the recorded code state is clean. Any later tune-and-rerun is a regression run, not a new blind score.
 
 No independent score is claimed until that separately authored set exists and has been scored. The public `blind/` directory is now a regression set.
@@ -79,3 +79,16 @@ The [submission release regression](../eval/results/blind-competition-release-re
 | [Regression after the fix](../eval/results/public-template-regression.json) | 4/4 | Pharos withheld all four ratings and cited the actual unfilled fields. Substitution requires a human review of the issued spec. |
 
 Download the linked PDF and run `uv run --locked python eval/public_template_probe.py /path/to/ufgs-26-11-16.pdf`. The probe verifies the source hash. It covers one real template and supports no general accuracy claim. The first run and retest are preserved.
+
+## Historical item audit
+
+Run `uv run --locked python eval/audit_blind.py` on the preserved first report. Correct items take precedence. A mismatched submittal field with no returned verdict or a missing, unreadable or conflicting verdict is an abstention for this audit. All other mismatches stay in the final column. The archive has no per-item confidence probabilities.
+
+| Tool | Correct | Abstained | Other mismatches |
+| --- | ---: | ---: | ---: |
+| Submittal check | 47 | 44 | 4 |
+| Recovery decision | 10 | 0 | 6 |
+| Catalog alternatives | 15 | 0 | 9 |
+| **Total** | **72** | **44** | **19** |
+
+All four wrong submittal verdicts were false alarms. There were zero false submittal approvals and zero incorrect unconditional `yes` date answers. Catalog recommendations had a separate failure in `garrow-02`: four returned candidates were labeled as falling short and one needed confirmation. See the script output and original archived result for model names. These counts describe the frozen historical run.

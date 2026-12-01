@@ -1,0 +1,12 @@
+**
+!pyproject.toml
+!uv.lock
+!README.md
+!LICENSE
+!pharos/
+!pharos/*.py
+!samples/
+!samples/**
+!ui/
+!ui/dist/
+!ui/dist/**

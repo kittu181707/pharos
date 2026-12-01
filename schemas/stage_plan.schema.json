@@ -1,0 +1,137 @@
+{
+  "$defs": {
+    "RunMeta": {
+      "properties": {
+        "latency_ms": {
+          "default": 0.0,
+          "title": "Latency Ms",
+          "type": "number"
+        },
+        "models_used": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Models Used",
+          "type": "array"
+        },
+        "model_calls": {
+          "default": 0,
+          "title": "Model Calls",
+          "type": "integer"
+        },
+        "guardrail_log": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Guardrail Log",
+          "type": "object"
+        },
+        "tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0,
+          "title": "Tokens"
+        },
+        "cost_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0.0,
+          "title": "Cost Usd"
+        }
+      },
+      "title": "RunMeta",
+      "type": "object"
+    },
+    "StageForecast": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "start_offset_weeks": {
+          "title": "Start Offset Weeks",
+          "type": "integer"
+        },
+        "finish_offset_weeks": {
+          "title": "Finish Offset Weeks",
+          "type": "integer"
+        },
+        "float_weeks": {
+          "title": "Float Weeks",
+          "type": "integer"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "start_offset_weeks",
+        "finish_offset_weeks",
+        "float_weeks",
+        "source"
+      ],
+      "title": "StageForecast",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "meta": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RunMeta"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "weeks_after_handoff": {
+      "title": "Weeks After Handoff",
+      "type": "integer"
+    },
+    "completion_driver_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Completion Driver Ids",
+      "type": "array"
+    },
+    "critical_stage_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Critical Stage Ids",
+      "type": "array"
+    },
+    "stages": {
+      "items": {
+        "$ref": "#/$defs/StageForecast"
+      },
+      "title": "Stages",
+      "type": "array"
+    }
+  },
+  "required": [
+    "weeks_after_handoff",
+    "completion_driver_ids",
+    "critical_stage_ids",
+    "stages"
+  ],
+  "title": "StagePlan",
+  "type": "object"
+}

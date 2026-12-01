@@ -1,0 +1,44 @@
+# Review evidence
+
+## Buying decisions
+
+The original report reproduced on the previous release. With no documented alternate lead time, the recovery brief returned early and missed an existing-order expedite. The current release evaluates the original order independently of the substitute. The integration test imports a current **$5,000** quote and selects it for **two weeks** of recovery while leaving the substitution on hold. Another test keeps expired and conditional quotes out of firm recommendations. The existing $15,000 and $57,000 buying decisions still replay through MCP. New tests cover a sourced handoff deadline, a keep recommendation with verified slack, and an open baseline condition that sends the buyer to the supplier. An exhaustive-path oracle agreed with the stage planner on 250 generated graphs.
+
+The separate five-bid sample identifies a freight exclusion, a **$7,500** median planning plug and a **$7,000** subtotal discrepancy. The estimate and incorrect subtotal never enter the award comparison. Tests also cover a wrong quantity, alternate scope, expired terms and mixed currencies. The bid inputs are structured transcriptions with page citations. Confirm them against the original bid documents.
+
+## Public manufacturer PDFs
+
+The development labels cover ratings, units, cited pages, and deliberate withholding where a sheet gives packaging weight or omits heaviest transport weight. Two Eaton sheets and one Schneider sheet are pinned by hash. The first run had **13/17** correct checks. It missed two voltage columns and a weight in the vertically aligned Eaton table, plus an explicitly labeled VA rating on the Schneider transformer. The development retest scored **17/17** after the parser fixes. [Expected values and publisher links](../data/public_docs_manifest.json) · [First run](../eval/results/vendor-pdf-first.json).
+
+The same three PDFs were paired on one Windows laptop. Timing below is median wall time per PDF and excludes transport. The local model was Qwen2.5 0.5B served by Ollama.
+
+| Mode | Correct determinate checks | New verified proposals | Median per PDF | Model calls / tokens across the set | Third-party model API fees |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Rules | 17/17 | — | 131 ms | 0 / 0 | $0 |
+| Rules plus model review | 17/17 | 0 | 10.74 s | 3 / 2,075 | $0 via local inference |
+
+The provider returned no charge field, so the per-run API field is `null` for these local model calls. Compute and electricity were not measured. The sample is small and the labels and fixes came from the same development pass. The score does not measure generalization, score calibration, or model performance on the historical blind set. [Raw paired runs](../eval/results/vendor-pdf-hybrid.json).
+
+```sh
+uv run --locked python scripts/fetch_public_docs.py
+uv run --locked python eval/vendor_pdf_probe.py --expect-all
+uv run --locked python eval/audit_blind.py
+```
+
+The optional model proposes review leads. Exact quote and numeric-unit checks reject fabricated evidence and number substrings. A real text line about the wrong part can still be misleading, so matching model proposals need human confirmation and cannot clear an engineering or buying gate. Provider errors, rejected evidence and review leads are counted by request in `meta.guardrail_log`. The model review adapter also supports explicit primary and secondary voltages, named dimensions, winding group and lead-time anchors. Named values are checked against the cited line. Scan transcription uses its own source type and a capped evidence score. Its proposed fields are review leads and the source page stays unreadable for the engineering decision.
+
+## Independent review protocol
+
+The [sealed-package procedure](BLIND_EVAL.md#next-independent-buying-decision-evaluation-not-yet-run) accepts independent labels for buyer action, selected option, governing PO lines, conservative recovery and next call. Freeze and score before using the outcomes to tune. No new independent score is available.
+
+Use the [practitioner packet](PRACTITIONER_REVIEW.md) to prepare the raw quote package and ask the reviewer to choose an action, owner and missing evidence before showing the brief. Record the package version, role of the reviewer, and concrete disagreements. Ask permission before publishing names or quotes. Practitioner feedback is pending.
+
+After adding named dimensions, winding groups and lead-time anchors, a local Qwen retest still scored 17/17 with zero new verified proposals. The adapter rejected 18 invalid proposals and three evidence mismatches. The review workload took 27.8 seconds median per PDF on the same laptop during concurrent testing, compared with 988 ms for rules in that run. The three model calls used 2,932 tokens. [Expanded model run](../eval/results/vendor-pdf-expanded-model.json)
+
+| Rules evidence group | Correct / checked |
+| --- | ---: |
+| Documented, evidence score below 0.85 | 12/12 |
+| Documented, evidence score at least 0.85 | 1/1 |
+| Unresolved, correctly withheld | 4/4 |
+
+These small groups report observed outcomes. They are insufficient to estimate reliability by score or to calibrate delivery probabilities.

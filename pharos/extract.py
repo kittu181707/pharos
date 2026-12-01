@@ -207,6 +207,9 @@ _FORCED = re.compile(r"\b(ONAF|KNAF|OFAF|ODAF|FA|AF|forced|fan[- ]cooled|fans?)\
 _SELF = re.compile(r"\b(ONAN|KNAN|OA|AA|self[- ]cooled|natural)\b", re.I)
 
 
+_EXPLICIT_VA = re.compile(rf"^\s*(?:power|volt[- ]ampere) rating\s*[:=]?\s*({NUM})\s*VA\s*$", re.I)
+
+
 def scan_rated_kva(doc: ParsedDocument) -> list[Cand]:
     out: list[Cand] = []
     for page, line in _lines(doc):
@@ -228,7 +231,11 @@ def scan_rated_kva(doc: ParsedDocument) -> list[Cand]:
                 if first is not None:
                     mv = U.kva_from(first, m2.group(1))
         if mv is None:
-            continue
+            small_rating = _EXPLICIT_VA.fullmatch(s)
+            raw_value = U.parse_number(small_rating[1]) if small_rating else None
+            if raw_value is None:
+                continue
+            mv = raw_value / 1000
         if _FORCED.search(s) and not _SELF.search(s):
             continue  # forced-cooled rating is not the base rating
         out.append(Cand(mv, page, line, "kVA", qualifier=_qualifier(line)))
@@ -312,6 +319,15 @@ def scan_voltages(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
         if pr:
             pri.append(Cand(pr[0], page, line, "V"))
             sec.append(Cand(pr[1], page, line, "V"))
+    if doc.role != "spec" and not doc.table_notes:
+        for page in doc.pages:
+            for label, target in (("primary voltage", pri), ("secondary voltage", sec)):
+                value = page.aligned_cells.get(label, "")
+                parsed = _volt_tokens(value) if _VOLT_TOKEN.fullmatch(value) else []
+                if parsed:
+                    quote = f"{label} | {value}"
+                    if _evidence(doc, page.number, quote).verified:
+                        target.append(Cand(parsed[0], page.number, quote, "V", note="PDF label aligned with value"))
     return pri, sec
 
 
@@ -627,6 +643,15 @@ def scan_weights(doc: ParsedDocument) -> dict[str, list[Cand]]:
         elif has_weight_word and re.match(r"^\s*(?:approx\.?\s*)?(?:unit\s+)?(?:weight|mass)\b", low):
             res["total"].append(Cand(kg, page, line, "kg", explicit_unit=True,
                                      note="unqualified 'weight' read as total weight"))
+    if doc.role != "spec" and not doc.table_notes:
+        for page in doc.pages:
+            value = page.aligned_cells.get("product weight", "")
+            match = _W_RE.fullmatch(value)
+            amount = U.parse_number(match[1]) if match else None
+            kg = U.weight_to_kg(amount, match[2]) if match and amount is not None else None
+            quote = f"Product Weight | {value}"
+            if kg is not None and _evidence(doc, page.number, quote).verified:
+                res["total"].append(Cand(kg, page.number, quote, "kg", note="PDF label aligned with product weight"))
     res["_ambiguous"] = [Cand(None, p, q, None) for p, q in ambiguous_notes]  # type: ignore[assignment]
     return res
 
@@ -1441,6 +1466,31 @@ def extract_document(doc: ParsedDocument, offered_model: Optional[str] = None) -
             _flag_unfilled_spec_ratings(view, fields)
         return fields
     return {}
+
+
+def ocr_review_candidates(doc: ParsedDocument, page_number: int) -> list[dict[str, Any]]:
+    """Read one OCR transcription in isolation. Its matches are human review leads."""
+    from .ingest import Page
+
+    original = next((p for p in doc.pages if p.number == page_number and p.ocr_text), None)
+    if original is None:
+        return []
+    review = doc.model_copy(update={
+        "pages": [Page(number=page_number, text=original.ocr_text)],
+        "quote_map": {},
+        "table_notes": [],
+        "ambiguous_rows": [],
+    })
+    candidates = []
+    for name, field in extract_document(review).items():
+        quotes = [e.quote for e in field.evidence if e.verified and verify_quote(original.ocr_text, e.quote)]
+        if field.status == "documented" and quotes:
+            candidates.append({
+                "field": name, "label": FIELD_LABELS.get(name, name), "value": field.value, "unit": field.unit,
+                "status": "needs_review", "source_type": "ocr", "page": page_number,
+                "sha256": doc.sha256, "quotes": quotes, "evidence_score": min(field.confidence, 0.5),
+            })
+    return candidates
 
 
 def detect_equipment_type(docs: list[ParsedDocument]) -> str:

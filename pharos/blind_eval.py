@@ -60,8 +60,9 @@ def _expected_checks(lab: dict) -> dict:
         return {key: exp.get(key, []) for key in ('supported', 'falls_short', 'needs_confirmation')} | {'none_supported': exp['none_supported']}
     checks = {f'action:{line}': action for line, action in exp.get('line_actions', {}).items()}
     if kind == 'decide':
-        checks.update({key: exp[key] for key in ('answer', 'recommended_option_id', 'next_call_party', 'buyer_action') if key in exp})
-        checks['max_recoverable_weeks'] = exp.get('max_recoverable_weeks')
+        checks.update({key: exp[key] for key in ('answer', 'recommended_option_id', 'next_call_party', 'buyer_action', 'selected_recovery_weeks', 'controlling_lines') if key in exp})
+        if 'max_recoverable_weeks' in exp:
+            checks['max_recoverable_weeks'] = exp['max_recoverable_weeks']
     return checks
 
 
@@ -74,30 +75,36 @@ def run_scenario(d: Path, lab: dict[str, Any]) -> dict[str, Any]:
         want = exp["verdicts"]
         checks = {f: {"expected": v, "got": got.get(f), "ok": got.get(f) == v} for f, v in want.items()}
         extra = sorted(set(got) - set(want))
-        return {"checks": checks, "unlabeled_fields_reported": extra}
+        return {"checks": checks, "unlabeled_fields_reported": extra, "meta": res.meta.model_dump()}
     if kind == "decide":
         res = core.decide_and_ask(CaseInput(package_dir=str(d)), st)
         mx = res.milestone.max_recoverable_weeks if res.milestone else None
         want_mx = exp.get("max_recoverable_weeks")
         mx_ok = (mx is None and want_mx is None) or (mx is not None and want_mx is not None and abs(float(mx) - float(want_mx)) < 0.51)
-        checks = {"answer": {"expected": exp["answer"], "got": res.answer, "ok": res.answer == exp["answer"]},
-                  "max_recoverable_weeks": {"expected": want_mx, "got": mx, "ok": mx_ok}}
+        checks = ({"max_recoverable_weeks": {"expected": want_mx, "got": mx, "ok": mx_ok}}
+                  if "max_recoverable_weeks" in exp else {})
+        selected = next((o for o in res.options if o["id"] == res.recommended_option_id), {})
+        if "answer" in exp:
+            checks["answer"] = {"expected": exp["answer"], "got": res.answer, "ok": res.answer == exp["answer"]}
         observed = {"buyer_action": res.buyer_action, "recommended_option_id": res.recommended_option_id,
-                    "next_call_party": (res.next_call or {}).get("party")}
+                    "next_call_party": (res.next_call or {}).get("party"),
+                    "selected_recovery_weeks": selected.get("recovery_weeks_conservative"),
+                    "controlling_lines": sorted(selected.get("controlling_lines_conservative", []))}
         for key, got in observed.items():
             if key in exp:
-                checks[key] = {"expected": exp[key], "got": got, "ok": got == exp[key]}
+                want = sorted(exp[key]) if key == "controlling_lines" else exp[key]
+                checks[key] = {"expected": want, "got": got, "ok": got == want}
         actions = {row["line_id"]: row["action"] for row in res.ranking}
         for line, want in exp.get("line_actions", {}).items():
             checks[f"action:{line}"] = {"expected": want, "got": actions.get(line), "ok": actions.get(line) == want}
-        return {"checks": checks}
+        return {"checks": checks, "meta": res.meta.model_dump()}
     if kind == "assess_delivery_risk":
         request = json.loads((d / "request.json").read_text(encoding="utf-8"))
         lines = [PurchaseOrderLine.model_validate(line) for line in request.pop("po_lines")]
         result = assess_delivery_risk(lines, **{key: WeekFact.model_validate(value) for key, value in request.items() if value is not None})
         scenario = result.proposed or result.baseline
         actions = {row.line_id: row.action for row in scenario.lines_by_urgency}
-        return {"checks": {f"action:{line}": {"expected": want, "got": actions.get(line), "ok": actions.get(line) == want}
+        return {"meta": result.meta.model_dump(), "checks": {f"action:{line}": {"expected": want, "got": actions.get(line), "ok": actions.get(line) == want}
                            for line, want in exp["line_actions"].items()}}
     if kind == "find_alternatives":
         res = core.find_alternatives(CaseInput(documents=_docs(d)), st)
@@ -106,7 +113,7 @@ def run_scenario(d: Path, lab: dict[str, Any]) -> dict[str, Any]:
             by[c.verdict].add((c.model or "").strip())
         checks = {k: {"expected": sorted(exp.get(k, [])), "got": sorted(by[k]), "ok": set(exp.get(k, [])) == by[k]} for k in by}
         checks["none_supported"] = {"expected": exp.get("none_supported"), "got": res.none_supported, "ok": res.none_supported == exp.get("none_supported")}
-        return {"checks": checks}
+        return {"checks": checks, "meta": res.meta.model_dump()}
     raise ValueError(f"unknown kind {kind}")
 
 

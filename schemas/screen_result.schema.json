@@ -212,6 +212,13 @@
           "title": "Model Calls",
           "type": "integer"
         },
+        "guardrail_log": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Guardrail Log",
+          "type": "object"
+        },
         "tokens": {
           "anyOf": [
             {
