@@ -47,6 +47,7 @@ When the alternate has no confirmed date, existing-order offers still run throug
 
 | Field | Entry |
 | --- | --- |
+| Devpost copy | [Paste-ready fields, video text and final checklist](DEVPOST_COPY.md) |
 | Track and challenge | Track 03 Vertical Agents. Sourced equipment substitutions and schedule recovery. |
 | Division | Students |
 | Repository | [github.com/kittu181707/pharos](https://github.com/kittu181707/pharos) |
