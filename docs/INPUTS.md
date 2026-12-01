@@ -151,7 +151,7 @@ Vendor discovery reads a registry the caller supplies. It never searches the ope
 }
 ```
 
-An entry without a source or retrieval date, with a missing capability, or outside the requested location is excluded with its reason. If nothing matches, the result is `none_found` and states that no open-market search occurred. See [the discovery sample](../samples/vendor/discovery-request.json).
+An entry without a source or retrieval date, with a missing capability, or outside the requested location is excluded with its reason. If nothing matches, the result is `none_found` and states that no open-market search occurred. See [the discovery sample](../samples/vendor/discovery-request.json). The same object is the MCP tool argument for `discover_vendors`; `python examples/vendor_mcp_demo.py` runs both vendor tools over MCP.
 
 Vendor pre-qualification reads an evidence packet. Each legal, license, insurance, safety, financial, litigation, certification and capacity record carries a `document`, optional `page` and a verbatim `quote`. Requirements name the licenses, insurance coverages and limits, maximum EMR/TRIR, minimum revenue or bonding, required certifications and capacity. Missing evidence returns `needs_data`; an expired certificate returns `fail`; an unexplained disclosure returns `flag`. A named buyer still approves or rejects the vendor. See [the packet sample](../samples/vendor/prequalification-request.json).
 

@@ -41,7 +41,7 @@ In a recovery brief, **Add a supplier expedite quote** previews the exact readin
 
 Open **Vendor desk**. Discovery ranks only the registry you supply: every shortlisted vendor needs a source URL, a retrieval date and a quoted capability or certification match. A vendor without a source, the required capability or the right location is excluded with the reason. If nothing qualifies, the result is `none_found` and Pharos states that it did not search the open market.
 
-Pre-qualification scores a supplied evidence packet against your requirements. Each criterion is `pass`, `flag`, `fail` or `needs_data`, with a verbatim quote and page reference. A missing insurance certificate is a request to the vendor, not a pass: the result carries `pass_with_flags`, `fail` or `needs_data` at the packet level and names every item a human must resolve.
+Pre-qualification scores a supplied evidence packet against your requirements. Each criterion is `pass`, `flag`, `fail` or `needs_data`, with a verbatim quote and page reference. A missing insurance certificate is a request to the vendor, not a pass: the result carries `pass_with_flags`, `fail` or `needs_data` at the packet level and names every item a human must resolve. Run `uv run --locked python examples/vendor_mcp_demo.py` to call both vendor tools over MCP and print their shortlists, exclusions, counts and fees.
 
 ## Procurement tools on one MCP server
 

@@ -65,6 +65,7 @@ To replay directly through Amber's protocol:
 uv sync --locked
 uv run --locked python examples/mcp_client_demo.py samples/buyer/target-tradeoff 2
 uv run --locked python examples/mcp_client_demo.py samples/buyer/target-tradeoff 4
+uv run --locked python examples/vendor_mcp_demo.py
 ```
 
 For practitioner review, give the buyer the synthetic case and the two targets before sharing the recommendation. Ask which option they would pursue, who they would call, and which evidence they would require before committing.

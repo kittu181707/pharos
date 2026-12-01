@@ -23,7 +23,9 @@ from .quote_intake import preview_expedite
 from .schedule import assess_delivery_risk
 from .scope import level_recovery_quote
 from .stages import assess_stage_path
-from .vendors import discover_vendors, prequalify_vendor
+from .vendors import (PrequalificationRequest, PrequalificationRequirements, VendorDiscoveryRequest,
+                      VendorDiscoveryResult, VendorPacket, VendorPrequalification, VendorRegistryEntry,
+                      discover_vendors, prequalify_vendor)
 from .schemas import CaseInput, DocumentInput
 
 INSTRUCTIONS = (
@@ -43,6 +45,35 @@ INSTRUCTIONS = (
 )
 
 mcp = FastMCP("Pharos", instructions=INSTRUCTIONS)
+
+
+def discover_vendors_tool(
+    category: str,
+    capabilities: list[str] | None = None,
+    certifications: list[str] | None = None,
+    location: str | None = None,
+    max_candidates: int = 10,
+    registry: list[VendorRegistryEntry] | None = None,
+) -> VendorDiscoveryResult:
+    """Rank only vendors in a registry the caller supplies. Each shortlist claim needs a source URL, a retrieval date and a quote. Never searches the open market."""
+    return discover_vendors(VendorDiscoveryRequest(
+        category=category,
+        capabilities=capabilities or [],
+        certifications=certifications or [],
+        location=location,
+        max_candidates=max_candidates,
+        registry=registry or [],
+    ))
+
+
+def prequalify_vendor_tool(
+    packet: VendorPacket,
+    requirements: PrequalificationRequirements,
+) -> VendorPrequalification:
+    """Score a supplied vendor packet on legal, licensing, insurance, safety, financial, litigation and capacity evidence. Missing evidence is needs_data, never a pass."""
+    return prequalify_vendor(PrequalificationRequest(packet=packet, requirements=requirements))
+
+
 mcp.add_tool(assess_delivery_risk, structured_output=True)
 mcp.add_tool(assess_stage_path, structured_output=True)
 mcp.add_tool(estimate_arrival, structured_output=True)
@@ -50,8 +81,8 @@ mcp.add_tool(check_elevator_load, structured_output=True)
 mcp.add_tool(level_recovery_quote, structured_output=True)
 mcp.add_tool(level_bids, structured_output=True)
 mcp.add_tool(preview_expedite, structured_output=True)
-mcp.add_tool(discover_vendors, structured_output=True)
-mcp.add_tool(prequalify_vendor, structured_output=True)
+mcp.add_tool(discover_vendors_tool, name="discover_vendors", structured_output=True)
+mcp.add_tool(prequalify_vendor_tool, name="prequalify_vendor", structured_output=True)
 
 
 def _input(
