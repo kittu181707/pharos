@@ -42,3 +42,16 @@ After adding named dimensions, winding groups and lead-time anchors, a local Qwe
 | Unresolved, correctly withheld | 4/4 |
 
 These small groups report observed outcomes. They are insufficient to estimate reliability by score or to calibrate delivery probabilities.
+
+## Paired replay of the historical labels
+
+Both runs used the same 27 packages, input and label hash, 135 expected checks and the same 135 graded outputs. The rules run used a clean worktree with the source and input stability check on. The model run used the previous evaluator, which recorded the source fingerprint at the end. The intervening source changes added evaluation provenance and changed deadline wording for cases outside this historical set. These are regression scores on the published package set.
+
+| Mode | Complete scenarios | Correct labeled checks | Median / p95 per scenario | Model calls / tokens |
+| --- | ---: | ---: | ---: | ---: |
+| Rules | 21/27 | 127/135 | 80 ms / 212 ms | 0 / 0 |
+| Rules plus local Qwen2.5 0.5B review | 21/27 | 127/135 | 21.5 s / 57.3 s | 56 / 27,840 |
+
+The review adapter recorded 154 invalid proposals and eight cited-evidence mismatches. The 56 calls used local Ollama and incurred no third-party model API charge. The model provider omitted an explicit fee, so the per-call charge field remains unknown. Tool timings exclude transport.
+
+[Stable rules replay](../eval/results/blind-clean-sealed-rehearsal.json) · [Local model replay](../eval/results/blind-review-legacy-hybrid.json)

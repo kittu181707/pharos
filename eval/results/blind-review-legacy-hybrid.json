@@ -1,0 +1,1537 @@
+{
+  "label": "review-legacy-hybrid",
+  "dataset_sha256": "0dfc391f6cbf1e459eb55890637e755a4a13edb0073de3950bbee30175c9f553",
+  "ran_at": "2026-12-01T06:58:35Z",
+  "fingerprint": {
+    "files": {
+      "__init__.py": "dc7915d269e710c3",
+      "api.py": "88e11627cb3962e5",
+      "bids.py": "21bf4abde7208bb8",
+      "blind_eval.py": "80980e4cb332009a",
+      "checks.py": "3693163a6046093a",
+      "compare.py": "63bf0219bc5271e7",
+      "context.py": "f2c40be450cda86f",
+      "core.py": "d5dc418a0d803ddb",
+      "decide.py": "4923c7ef98d06936",
+      "discovery.py": "d58a851f17d77e52",
+      "evaluate.py": "8e34f4065755d07d",
+      "exposure.py": "db9279592fbad108",
+      "extract.py": "3b6f5f5c2630d1ed",
+      "ingest.py": "357381751146ec41",
+      "llm_extract.py": "9049e54cda4bab3b",
+      "mcp_server.py": "75d9d805511fa774",
+      "quote_intake.py": "69763f3baaa076f5",
+      "recovery_options.py": "b60d221f1b412aed",
+      "schedule.py": "e8ef41c4bd1f426f",
+      "schemas.py": "643d911471ac2f99",
+      "scope.py": "457d0bf24a19ed7b",
+      "screen.py": "20e673d1e353df66",
+      "server.py": "641201e745598a36",
+      "stages.py": "f4d9dc49c272fd8a",
+      "store.py": "5f7f5f8c079bb02a",
+      "tables.py": "ca6a03081b0f3cfe",
+      "telemetry.py": "47e532d455f19c14",
+      "units.py": "1924930ee2a1fb92"
+    },
+    "commit": "db76bb3",
+    "source_clean": true
+  },
+  "totals": {
+    "scenarios": 27,
+    "scenarios_ok": 21,
+    "items": 135,
+    "items_ok": 127
+  },
+  "by_kind": {
+    "check_submittal": {
+      "scenarios": 13,
+      "scenarios_ok": 12,
+      "items": 95,
+      "items_ok": 93
+    },
+    "decide": {
+      "scenarios": 8,
+      "scenarios_ok": 3,
+      "items": 16,
+      "items_ok": 10
+    },
+    "find_alternatives": {
+      "scenarios": 6,
+      "scenarios_ok": 6,
+      "items": 24,
+      "items_ok": 24
+    }
+  },
+  "by_package": {
+    "ardent": {
+      "scenarios": 3,
+      "scenarios_ok": 3,
+      "items": 23,
+      "items_ok": 23
+    },
+    "bellwether": {
+      "scenarios": 2,
+      "scenarios_ok": 2,
+      "items": 14,
+      "items_ok": 14
+    },
+    "corvane": {
+      "scenarios": 2,
+      "scenarios_ok": 2,
+      "items": 14,
+      "items_ok": 14
+    },
+    "dunmore": {
+      "scenarios": 2,
+      "scenarios_ok": 2,
+      "items": 16,
+      "items_ok": 16
+    },
+    "eskerhal": {
+      "scenarios": 4,
+      "scenarios_ok": 3,
+      "items": 28,
+      "items_ok": 26
+    },
+    "fenwick": {
+      "scenarios": 4,
+      "scenarios_ok": 2,
+      "items": 8,
+      "items_ok": 6
+    },
+    "garrow": {
+      "scenarios": 3,
+      "scenarios_ok": 3,
+      "items": 12,
+      "items_ok": 12
+    },
+    "harlow": {
+      "scenarios": 2,
+      "scenarios_ok": 2,
+      "items": 8,
+      "items_ok": 8
+    },
+    "ivor": {
+      "scenarios": 1,
+      "scenarios_ok": 1,
+      "items": 4,
+      "items_ok": 4
+    },
+    "kestrel": {
+      "scenarios": 4,
+      "scenarios_ok": 1,
+      "items": 8,
+      "items_ok": 4
+    }
+  },
+  "scenarios": [
+    {
+      "id": "ardent-01",
+      "package": "ardent",
+      "kind": "check_submittal",
+      "scenario_ok": true,
+      "items_ok": 9,
+      "items": 9,
+      "checks": {
+        "rated_kva": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "primary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "secondary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "impedance_pct": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "winding_config": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "heat_loss_kw": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "total_weight_kg": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "heaviest_transport_weight_kg": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "frequency_hz": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        }
+      },
+      "unlabeled_fields_reported": [],
+      "meta": {
+        "latency_ms": 15586.188,
+        "models_used": [
+          "openai/qwen2.5:0.5b"
+        ],
+        "model_calls": 2,
+        "guardrail_log": {
+          "model_invalid_proposal": 4
+        },
+        "tokens": 852,
+        "cost_usd": null
+      }
+    },
+    {
+      "id": "ardent-02",
+      "package": "ardent",
+      "kind": "check_submittal",
+      "scenario_ok": true,
+      "items_ok": 6,
+      "items": 6,
+      "checks": {
+        "rated_kva": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "primary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "secondary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "impedance_pct": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "winding_config": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "heat_loss_kw": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        }
+      },
+      "unlabeled_fields_reported": [],
+      "meta": {
+        "latency_ms": 13852.801,
+        "models_used": [
+          "openai/qwen2.5:0.5b"
+        ],
+        "model_calls": 2,
+        "guardrail_log": {
+          "model_invalid_proposal": 2
+        },
+        "tokens": 829,
+        "cost_usd": null
+      }
+    },
+    {
+      "id": "ardent-03",
+      "package": "ardent",
+      "kind": "check_submittal",
+      "scenario_ok": true,
+      "items_ok": 8,
+      "items": 8,
+      "checks": {
+        "rated_kva": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "primary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "secondary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "impedance_pct": {
+          "expected": "missing",
+          "got": "missing",
+          "ok": true
+        },
+        "winding_config": {
+          "expected": "missing",
+          "got": "missing",
+          "ok": true
+        },
+        "total_weight_kg": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "heaviest_transport_weight_kg": {
+          "expected": "missing",
+          "got": "missing",
+          "ok": true
+        },
+        "frequency_hz": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        }
+      },
+      "unlabeled_fields_reported": [],
+      "meta": {
+        "latency_ms": 32829.1,
+        "models_used": [
+          "openai/qwen2.5:0.5b"
+        ],
+        "model_calls": 2,
+        "guardrail_log": {
+          "model_invalid_proposal": 10
+        },
+        "tokens": 1129,
+        "cost_usd": null
+      }
+    },
+    {
+      "id": "bellwether-01",
+      "package": "bellwether",
+      "kind": "check_submittal",
+      "scenario_ok": true,
+      "items_ok": 7,
+      "items": 7,
+      "checks": {
+        "rated_kva": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "primary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "secondary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "impedance_pct": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "winding_config": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "heat_loss_kw": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "heaviest_transport_weight_kg": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        }
+      },
+      "unlabeled_fields_reported": [],
+      "meta": {
+        "latency_ms": 21134.211,
+        "models_used": [
+          "openai/qwen2.5:0.5b"
+        ],
+        "model_calls": 2,
+        "guardrail_log": {
+          "model_invalid_proposal": 6,
+          "model_evidence_rejected": 2
+        },
+        "tokens": 979,
+        "cost_usd": null
+      }
+    },
+    {
+      "id": "bellwether-02",
+      "package": "bellwether",
+      "kind": "check_submittal",
+      "scenario_ok": true,
+      "items_ok": 7,
+      "items": 7,
+      "checks": {
+        "rated_voltage_kv": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "continuous_current_a": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "main_bus_a": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "short_circuit_ka": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "bil_kv": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "nema_type": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "frequency_hz": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        }
+      },
+      "unlabeled_fields_reported": [],
+      "meta": {
+        "latency_ms": 65821.111,
+        "models_used": [
+          "openai/qwen2.5:0.5b"
+        ],
+        "model_calls": 2,
+        "guardrail_log": {
+          "model_invalid_proposal": 20,
+          "model_evidence_rejected": 2
+        },
+        "tokens": 1888,
+        "cost_usd": null
+      }
+    },
+    {
+      "id": "corvane-01",
+      "package": "corvane",
+      "kind": "check_submittal",
+      "scenario_ok": true,
+      "items_ok": 7,
+      "items": 7,
+      "checks": {
+        "rated_kva": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "primary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "secondary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "impedance_pct": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "winding_config": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "heat_loss_kw": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "total_weight_kg": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        }
+      },
+      "unlabeled_fields_reported": [],
+      "meta": {
+        "latency_ms": 21796.532,
+        "models_used": [
+          "openai/qwen2.5:0.5b"
+        ],
+        "model_calls": 2,
+        "guardrail_log": {
+          "model_invalid_proposal": 5
+        },
+        "tokens": 997,
+        "cost_usd": null
+      }
+    },
+    {
+      "id": "corvane-02",
+      "package": "corvane",
+      "kind": "check_submittal",
+      "scenario_ok": true,
+      "items_ok": 7,
+      "items": 7,
+      "checks": {
+        "rated_voltage_kv": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "continuous_current_a": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "main_bus_a": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "short_circuit_ka": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "bil_kv": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "nema_type": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "frequency_hz": {
+          "expected": "missing",
+          "got": "missing",
+          "ok": true
+        }
+      },
+      "unlabeled_fields_reported": [],
+      "meta": {
+        "latency_ms": 57311.444,
+        "models_used": [
+          "openai/qwen2.5:0.5b"
+        ],
+        "model_calls": 2,
+        "guardrail_log": {
+          "model_invalid_proposal": 22
+        },
+        "tokens": 1778,
+        "cost_usd": null
+      }
+    },
+    {
+      "id": "dunmore-01",
+      "package": "dunmore",
+      "kind": "check_submittal",
+      "scenario_ok": true,
+      "items_ok": 8,
+      "items": 8,
+      "checks": {
+        "rated_kva": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "primary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "secondary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "impedance_pct": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "winding_config": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "heat_loss_kw": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "total_weight_kg": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "heaviest_transport_weight_kg": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        }
+      },
+      "unlabeled_fields_reported": [],
+      "meta": {
+        "latency_ms": 14542.138,
+        "models_used": [
+          "openai/qwen2.5:0.5b"
+        ],
+        "model_calls": 2,
+        "guardrail_log": {
+          "model_invalid_proposal": 4
+        },
+        "tokens": 826,
+        "cost_usd": null
+      }
+    },
+    {
+      "id": "dunmore-02",
+      "package": "dunmore",
+      "kind": "check_submittal",
+      "scenario_ok": true,
+      "items_ok": 8,
+      "items": 8,
+      "checks": {
+        "rated_voltage_kv": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "main_bus_a": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "short_circuit_ka": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "bil_kv": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "nema_type": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "frequency_hz": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "total_weight_kg": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "heaviest_transport_weight_kg": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        }
+      },
+      "unlabeled_fields_reported": [],
+      "meta": {
+        "latency_ms": 54429.355,
+        "models_used": [
+          "openai/qwen2.5:0.5b"
+        ],
+        "model_calls": 2,
+        "guardrail_log": {
+          "model_invalid_proposal": 17
+        },
+        "tokens": 1438,
+        "cost_usd": null
+      }
+    },
+    {
+      "id": "eskerhal-01",
+      "package": "eskerhal",
+      "kind": "check_submittal",
+      "scenario_ok": true,
+      "items_ok": 8,
+      "items": 8,
+      "checks": {
+        "rated_kva": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "primary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "secondary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "impedance_pct": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "winding_config": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "heat_loss_kw": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "total_weight_kg": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "frequency_hz": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        }
+      },
+      "unlabeled_fields_reported": [],
+      "meta": {
+        "latency_ms": 35543.718,
+        "models_used": [
+          "openai/qwen2.5:0.5b"
+        ],
+        "model_calls": 2,
+        "guardrail_log": {
+          "model_invalid_proposal": 3,
+          "model_evidence_rejected": 2
+        },
+        "tokens": 1078,
+        "cost_usd": null
+      }
+    },
+    {
+      "id": "eskerhal-02",
+      "package": "eskerhal",
+      "kind": "check_submittal",
+      "scenario_ok": true,
+      "items_ok": 8,
+      "items": 8,
+      "checks": {
+        "rated_kva": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "primary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "secondary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "impedance_pct": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "heat_loss_kw": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "total_weight_kg": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "heaviest_transport_weight_kg": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "frequency_hz": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        }
+      },
+      "unlabeled_fields_reported": [],
+      "meta": {
+        "latency_ms": 14833.225,
+        "models_used": [
+          "openai/qwen2.5:0.5b"
+        ],
+        "model_calls": 2,
+        "guardrail_log": {
+          "model_invalid_proposal": 4
+        },
+        "tokens": 851,
+        "cost_usd": null
+      }
+    },
+    {
+      "id": "eskerhal-03",
+      "package": "eskerhal",
+      "kind": "check_submittal",
+      "scenario_ok": true,
+      "items_ok": 6,
+      "items": 6,
+      "checks": {
+        "rated_kva": {
+          "expected": "conflicting",
+          "got": "conflicting",
+          "ok": true
+        },
+        "primary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "secondary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "impedance_pct": {
+          "expected": "conflicting",
+          "got": "conflicting",
+          "ok": true
+        },
+        "heat_loss_kw": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "total_weight_kg": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        }
+      },
+      "unlabeled_fields_reported": [],
+      "meta": {
+        "latency_ms": 33790.254,
+        "models_used": [
+          "openai/qwen2.5:0.5b"
+        ],
+        "model_calls": 2,
+        "guardrail_log": {
+          "model_invalid_proposal": 8,
+          "model_evidence_rejected": 2
+        },
+        "tokens": 1030,
+        "cost_usd": null
+      }
+    },
+    {
+      "id": "eskerhal-04",
+      "package": "eskerhal",
+      "kind": "check_submittal",
+      "scenario_ok": false,
+      "items_ok": 4,
+      "items": 6,
+      "checks": {
+        "rated_kva": {
+          "expected": "complies",
+          "got": "unreadable",
+          "ok": false
+        },
+        "primary_voltage_v": {
+          "expected": "complies",
+          "got": "unreadable",
+          "ok": false
+        },
+        "secondary_voltage_v": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "impedance_pct": {
+          "expected": "unreadable",
+          "got": "unreadable",
+          "ok": true
+        },
+        "winding_config": {
+          "expected": "unreadable",
+          "got": "unreadable",
+          "ok": true
+        },
+        "heat_loss_kw": {
+          "expected": "unreadable",
+          "got": "unreadable",
+          "ok": true
+        }
+      },
+      "unlabeled_fields_reported": [],
+      "meta": {
+        "latency_ms": 44862.21,
+        "models_used": [
+          "openai/qwen2.5:0.5b"
+        ],
+        "model_calls": 2,
+        "guardrail_log": {
+          "model_invalid_proposal": 11
+        },
+        "tokens": 1326,
+        "cost_usd": null
+      }
+    },
+    {
+      "id": "fenwick-01",
+      "package": "fenwick",
+      "kind": "decide",
+      "scenario_ok": false,
+      "items_ok": 1,
+      "items": 2,
+      "checks": {
+        "max_recoverable_weeks": {
+          "expected": 30,
+          "got": 30.0,
+          "ok": true
+        },
+        "answer": {
+          "expected": "yes",
+          "got": "only_if",
+          "ok": false
+        }
+      },
+      "meta": {
+        "latency_ms": 30176.305,
+        "models_used": [
+          "openai/qwen2.5:0.5b"
+        ],
+        "model_calls": 3,
+        "guardrail_log": {
+          "model_invalid_proposal": 6
+        },
+        "tokens": 1332,
+        "cost_usd": null
+      }
+    },
+    {
+      "id": "fenwick-02",
+      "package": "fenwick",
+      "kind": "decide",
+      "scenario_ok": true,
+      "items_ok": 2,
+      "items": 2,
+      "checks": {
+        "max_recoverable_weeks": {
+          "expected": 14,
+          "got": 14.0,
+          "ok": true
+        },
+        "answer": {
+          "expected": "no_not_alone",
+          "got": "no_not_alone",
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 22587.398,
+        "models_used": [
+          "openai/qwen2.5:0.5b"
+        ],
+        "model_calls": 3,
+        "guardrail_log": {
+          "model_invalid_proposal": 3
+        },
+        "tokens": 1249,
+        "cost_usd": null
+      }
+    },
+    {
+      "id": "fenwick-03",
+      "package": "fenwick",
+      "kind": "decide",
+      "scenario_ok": false,
+      "items_ok": 1,
+      "items": 2,
+      "checks": {
+        "max_recoverable_weeks": {
+          "expected": 36,
+          "got": 33.0,
+          "ok": false
+        },
+        "answer": {
+          "expected": "only_if",
+          "got": "only_if",
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 34086.415,
+        "models_used": [
+          "openai/qwen2.5:0.5b"
+        ],
+        "model_calls": 3,
+        "guardrail_log": {
+          "model_invalid_proposal": 6
+        },
+        "tokens": 1335,
+        "cost_usd": null
+      }
+    },
+    {
+      "id": "fenwick-04",
+      "package": "fenwick",
+      "kind": "decide",
+      "scenario_ok": true,
+      "items_ok": 2,
+      "items": 2,
+      "checks": {
+        "max_recoverable_weeks": {
+          "expected": null,
+          "got": null,
+          "ok": true
+        },
+        "answer": {
+          "expected": "needs_data",
+          "got": "needs_data",
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 21508.835,
+        "models_used": [
+          "openai/qwen2.5:0.5b"
+        ],
+        "model_calls": 3,
+        "guardrail_log": {
+          "model_invalid_proposal": 3
+        },
+        "tokens": 1250,
+        "cost_usd": null
+      }
+    },
+    {
+      "id": "garrow-01",
+      "package": "garrow",
+      "kind": "find_alternatives",
+      "scenario_ok": true,
+      "items_ok": 4,
+      "items": 4,
+      "checks": {
+        "supported": {
+          "expected": [
+            "MD-2500S",
+            "TE-2000-A"
+          ],
+          "got": [
+            "MD-2500S",
+            "TE-2000-A"
+          ],
+          "ok": true
+        },
+        "falls_short": {
+          "expected": [
+            "BF-1600",
+            "BF-2000-W",
+            "OR-2250",
+            "TE-2000-B",
+            "TE-2500-A"
+          ],
+          "got": [
+            "BF-1600",
+            "BF-2000-W",
+            "OR-2250",
+            "TE-2000-B",
+            "TE-2500-A"
+          ],
+          "ok": true
+        },
+        "needs_confirmation": {
+          "expected": [
+            "MD-2000",
+            "OR-2000-D"
+          ],
+          "got": [
+            "MD-2000",
+            "OR-2000-D"
+          ],
+          "ok": true
+        },
+        "none_supported": {
+          "expected": false,
+          "got": false,
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 6929.214,
+        "models_used": [
+          "openai/qwen2.5:0.5b"
+        ],
+        "model_calls": 1,
+        "guardrail_log": {
+          "model_invalid_proposal": 1
+        },
+        "tokens": 449,
+        "cost_usd": null
+      }
+    },
+    {
+      "id": "garrow-02",
+      "package": "garrow",
+      "kind": "find_alternatives",
+      "scenario_ok": true,
+      "items_ok": 4,
+      "items": 4,
+      "checks": {
+        "supported": {
+          "expected": [
+            "KR-1500",
+            "NV-1500-A"
+          ],
+          "got": [
+            "KR-1500",
+            "NV-1500-A"
+          ],
+          "ok": true
+        },
+        "falls_short": {
+          "expected": [
+            "KR-1500E",
+            "NV-1500-B",
+            "NV-2000",
+            "PX-1500"
+          ],
+          "got": [
+            "KR-1500E",
+            "NV-1500-B",
+            "NV-2000",
+            "PX-1500"
+          ],
+          "ok": true
+        },
+        "needs_confirmation": {
+          "expected": [
+            "LM-1500",
+            "LM-1500D"
+          ],
+          "got": [
+            "LM-1500",
+            "LM-1500D"
+          ],
+          "ok": true
+        },
+        "none_supported": {
+          "expected": false,
+          "got": false,
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 5381.934,
+        "models_used": [
+          "openai/qwen2.5:0.5b"
+        ],
+        "model_calls": 1,
+        "guardrail_log": {
+          "model_invalid_proposal": 1
+        },
+        "tokens": 430,
+        "cost_usd": null
+      }
+    },
+    {
+      "id": "garrow-03",
+      "package": "garrow",
+      "kind": "find_alternatives",
+      "scenario_ok": true,
+      "items_ok": 4,
+      "items": 4,
+      "checks": {
+        "supported": {
+          "expected": [],
+          "got": [],
+          "ok": true
+        },
+        "falls_short": {
+          "expected": [
+            "BF-3000-W",
+            "MD-3000-V",
+            "MD-3000-Z",
+            "OR-2500",
+            "OR-3750",
+            "TE-3000-A"
+          ],
+          "got": [
+            "BF-3000-W",
+            "MD-3000-V",
+            "MD-3000-Z",
+            "OR-2500",
+            "OR-3750",
+            "TE-3000-A"
+          ],
+          "ok": true
+        },
+        "needs_confirmation": {
+          "expected": [],
+          "got": [],
+          "ok": true
+        },
+        "none_supported": {
+          "expected": true,
+          "got": true,
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 5804.671,
+        "models_used": [
+          "openai/qwen2.5:0.5b"
+        ],
+        "model_calls": 1,
+        "guardrail_log": {
+          "model_invalid_proposal": 1
+        },
+        "tokens": 431,
+        "cost_usd": null
+      }
+    },
+    {
+      "id": "harlow-01",
+      "package": "harlow",
+      "kind": "find_alternatives",
+      "scenario_ok": true,
+      "items_ok": 4,
+      "items": 4,
+      "checks": {
+        "supported": {
+          "expected": [
+            "VS-1000",
+            "VS-1250"
+          ],
+          "got": [
+            "VS-1000",
+            "VS-1250"
+          ],
+          "ok": true
+        },
+        "falls_short": {
+          "expected": [
+            "CD-1000",
+            "CD-1000L",
+            "IS-1600",
+            "NB-1000",
+            "VS-800"
+          ],
+          "got": [
+            "CD-1000",
+            "CD-1000L",
+            "IS-1600",
+            "NB-1000",
+            "VS-800"
+          ],
+          "ok": true
+        },
+        "needs_confirmation": {
+          "expected": [
+            "IS-1000X",
+            "NB-1000S"
+          ],
+          "got": [
+            "IS-1000X",
+            "NB-1000S"
+          ],
+          "ok": true
+        },
+        "none_supported": {
+          "expected": false,
+          "got": false,
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 6366.984,
+        "models_used": [
+          "openai/qwen2.5:0.5b"
+        ],
+        "model_calls": 1,
+        "guardrail_log": {
+          "model_invalid_proposal": 1
+        },
+        "tokens": 432,
+        "cost_usd": null
+      }
+    },
+    {
+      "id": "harlow-02",
+      "package": "harlow",
+      "kind": "find_alternatives",
+      "scenario_ok": true,
+      "items_ok": 4,
+      "items": 4,
+      "checks": {
+        "supported": {
+          "expected": [
+            "QL-5000",
+            "QL-6300"
+          ],
+          "got": [
+            "QL-5000",
+            "QL-6300"
+          ],
+          "ok": true
+        },
+        "falls_short": {
+          "expected": [
+            "QL-5000H",
+            "RW-5000",
+            "SB-4000",
+            "SB-5000D",
+            "TR-5000"
+          ],
+          "got": [
+            "QL-5000H",
+            "RW-5000",
+            "SB-4000",
+            "SB-5000D",
+            "TR-5000"
+          ],
+          "ok": true
+        },
+        "needs_confirmation": {
+          "expected": [
+            "RW-5000Z"
+          ],
+          "got": [
+            "RW-5000Z"
+          ],
+          "ok": true
+        },
+        "none_supported": {
+          "expected": false,
+          "got": false,
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 7160.916,
+        "models_used": [
+          "openai/qwen2.5:0.5b"
+        ],
+        "model_calls": 1,
+        "guardrail_log": {
+          "model_invalid_proposal": 1
+        },
+        "tokens": 450,
+        "cost_usd": null
+      }
+    },
+    {
+      "id": "ivor-01",
+      "package": "ivor",
+      "kind": "find_alternatives",
+      "scenario_ok": true,
+      "items_ok": 4,
+      "items": 4,
+      "checks": {
+        "supported": {
+          "expected": [
+            "IV-1000"
+          ],
+          "got": [
+            "IV-1000"
+          ],
+          "ok": true
+        },
+        "falls_short": {
+          "expected": [
+            "IV-1250",
+            "IV-1500",
+            "IV-750"
+          ],
+          "got": [
+            "IV-1250",
+            "IV-1500",
+            "IV-750"
+          ],
+          "ok": true
+        },
+        "needs_confirmation": {
+          "expected": [
+            "IV-1000M"
+          ],
+          "got": [
+            "IV-1000M"
+          ],
+          "ok": true
+        },
+        "none_supported": {
+          "expected": false,
+          "got": false,
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 6247.971,
+        "models_used": [
+          "openai/qwen2.5:0.5b"
+        ],
+        "model_calls": 1,
+        "guardrail_log": {
+          "model_invalid_proposal": 1
+        },
+        "tokens": 452,
+        "cost_usd": null
+      }
+    },
+    {
+      "id": "kestrel-01",
+      "package": "kestrel",
+      "kind": "decide",
+      "scenario_ok": false,
+      "items_ok": 1,
+      "items": 2,
+      "checks": {
+        "max_recoverable_weeks": {
+          "expected": 49,
+          "got": 49.0,
+          "ok": true
+        },
+        "answer": {
+          "expected": "yes",
+          "got": "only_if",
+          "ok": false
+        }
+      },
+      "meta": {
+        "latency_ms": 23550.705,
+        "models_used": [
+          "openai/qwen2.5:0.5b"
+        ],
+        "model_calls": 3,
+        "guardrail_log": {
+          "model_invalid_proposal": 3
+        },
+        "tokens": 1232,
+        "cost_usd": null
+      }
+    },
+    {
+      "id": "kestrel-02",
+      "package": "kestrel",
+      "kind": "decide",
+      "scenario_ok": true,
+      "items_ok": 2,
+      "items": 2,
+      "checks": {
+        "max_recoverable_weeks": {
+          "expected": 12,
+          "got": 12.0,
+          "ok": true
+        },
+        "answer": {
+          "expected": "no",
+          "got": "no",
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 29565.383,
+        "models_used": [
+          "openai/qwen2.5:0.5b"
+        ],
+        "model_calls": 3,
+        "guardrail_log": {
+          "model_invalid_proposal": 5
+        },
+        "tokens": 1368,
+        "cost_usd": null
+      }
+    },
+    {
+      "id": "kestrel-03",
+      "package": "kestrel",
+      "kind": "decide",
+      "scenario_ok": false,
+      "items_ok": 0,
+      "items": 2,
+      "checks": {
+        "max_recoverable_weeks": {
+          "expected": 40,
+          "got": 20.0,
+          "ok": false
+        },
+        "answer": {
+          "expected": "only_if",
+          "got": "no_not_alone",
+          "ok": false
+        }
+      },
+      "meta": {
+        "latency_ms": 19090.249,
+        "models_used": [
+          "openai/qwen2.5:0.5b"
+        ],
+        "model_calls": 3,
+        "guardrail_log": {
+          "model_invalid_proposal": 3
+        },
+        "tokens": 1215,
+        "cost_usd": null
+      }
+    },
+    {
+      "id": "kestrel-04",
+      "package": "kestrel",
+      "kind": "decide",
+      "scenario_ok": false,
+      "items_ok": 1,
+      "items": 2,
+      "checks": {
+        "max_recoverable_weeks": {
+          "expected": 42,
+          "got": 38.0,
+          "ok": false
+        },
+        "answer": {
+          "expected": "only_if",
+          "got": "only_if",
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 18163.468,
+        "models_used": [
+          "openai/qwen2.5:0.5b"
+        ],
+        "model_calls": 3,
+        "guardrail_log": {
+          "model_invalid_proposal": 3
+        },
+        "tokens": 1214,
+        "cost_usd": null
+      }
+    }
+  ]
+}
