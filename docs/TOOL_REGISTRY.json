@@ -87,7 +87,7 @@
       "http": ["POST /api/tools/discover-vendors", "GET /api/samples/vendor-discovery"],
       "input_schema": "schemas/vendor_discovery_input.schema.json",
       "output_schema": "schemas/vendor_discovery_result.schema.json",
-      "evidence": "Every shortlisted capability and certification is a quoted claim with a source URL and retrieval date; every exclusion states its reason.",
+      "evidence": "Every shortlisted capability and certification is a quoted claim with a source URL and retrieval date, and the quote must contain the matched terms; every exclusion states its reason.",
       "human_handoff": "Contact each candidate to confirm availability, capacity, price, lead time and current certification.",
       "does_not": ["scrape the open market", "generate a company", "shortlist an uncited registry entry"]
     },

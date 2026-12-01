@@ -38,3 +38,22 @@ jobs:
       - run: npm run build
         working-directory: ui
       - run: git diff --exit-code -- ui/dist
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t pharos:ci .
+      - run: |
+          docker run -d --name pharos-ci -p 8000:8000 pharos:ci
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/api/health > /tmp/pharos-health.json; then
+              cat /tmp/pharos-health.json
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs pharos-ci
+          exit 1
+      - if: always()
+        run: docker rm -f pharos-ci || true

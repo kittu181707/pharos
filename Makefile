@@ -1,21 +1,19 @@
 .PHONY: setup run mcp test eval-dev eval-milestone ui samples schemas
-PY=.venv/bin/python
-
 setup:
-	python3 -m venv .venv && .venv/bin/pip install -q -e ".[dev]"
+	uv sync --locked
 run:
-	./run.sh
+	uv run --locked pharos-api
 mcp:
-	$(PY) -m pharos.mcp_server
+	uv run --locked python -m pharos.server
 test:
-	$(PY) -m pytest -q
+	uv run --locked python -m pytest -q
 eval-dev:
-	$(PY) -m pharos.evaluate --set dev
+	uv run --locked python -m pharos.evaluate --set dev
 eval-milestone:
-	$(PY) -m pharos.evaluate --set milestone
+	uv run --locked python -m pharos.evaluate --set milestone
 ui:
-	cd ui && npm install --no-audit --no-fund && npm run build
+	cd ui && npm ci && npm run build
 schemas:
-	$(PY) scripts/export_schemas.py
+	uv run --locked python scripts/export_schemas.py
 samples:
-	$(PY) scripts/make_samples.py && $(PY) scripts/make_samples_milestone.py
+	uv run --locked python scripts/make_samples.py && uv run --locked python scripts/make_samples_milestone.py

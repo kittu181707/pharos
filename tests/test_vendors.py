@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+from datetime import date
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -57,6 +58,39 @@ def test_discovery_requires_a_registry_and_says_so():
     assert any("registry" in item.casefold() for item in result.needs_human)
 
 
+def test_discovery_rejects_a_claim_whose_quote_does_not_evidence_it():
+    sample = discovery_request()
+    northline = next(entry for entry in sample.registry if entry.legal_name.startswith("Northline"))
+    northline.capabilities[0].quote = "We sell a wide range of industrial products."
+    result = discover_vendors(sample)
+    assert result.status == "none_found"
+    reasons = {entry.legal_name: entry.reason for entry in result.excluded}
+    assert "does not evidence" in reasons["Northline Power Systems (synthetic)"]
+
+
+def test_discovery_normalizes_decimal_units_in_quotes():
+    sample = discovery_request()
+    northline = next(entry for entry in sample.registry if entry.legal_name.startswith("Northline"))
+    northline.capabilities[0].quote = "Dry-type transformer line rated from 500 kVA to 5.0 MVA."
+    result = discover_vendors(sample)
+    assert [candidate.legal_name for candidate in result.candidates] == ["Northline Power Systems (synthetic)"]
+
+
+def test_discovery_orders_by_freshness_and_discloses_truncation():
+    sample = discovery_request()
+    northline = next(entry for entry in sample.registry if entry.legal_name.startswith("Northline"))
+    newer = northline.model_copy(deep=True)
+    newer.legal_name = "Aardvark Power (synthetic)"
+    newer.retrieved_at = date(2027, 1, 1)
+    sample.registry.append(newer)
+    sample.max_candidates = 1
+    result = discover_vendors(sample)
+    assert [candidate.legal_name for candidate in result.candidates] == ["Aardvark Power (synthetic)"]
+    assert result.summary.startswith("1 of 2")
+    assert any("omitted by max_candidates=1" in limitation for limitation in result.limitations)
+    assert any("omitted match" in item for item in result.needs_human)
+
+
 def test_prequalification_scores_each_criterion_with_evidence():
     result = prequalify_vendor(prequal_request())
     assert result.status == "pass_with_flags"
@@ -85,6 +119,29 @@ def test_missing_or_expired_evidence_is_never_a_pass():
     assert out.status == "fail"
     assert out.counts["fail"] == 2 and out.counts["needs_data"] == 1
     assert any("expired" in item.casefold() for item in out.needs_human)
+
+
+def test_a_valid_record_is_found_when_an_expired_duplicate_appears_first():
+    request = prequal_request()
+    packet = copy.deepcopy(request.packet)
+    expired_license = packet.licenses[0].model_copy(deep=True)
+    expired_license.number = "TX-EL-000000"
+    expired_license.expires_on = packet.as_of.replace(year=packet.as_of.year - 1)
+    packet.licenses.insert(0, expired_license)
+    expired_insurance = packet.insurance[0].model_copy(deep=True)
+    expired_insurance.carrier = "Earlier Carrier (synthetic)"
+    expired_insurance.expires_on = packet.as_of.replace(year=packet.as_of.year - 1)
+    packet.insurance.insert(0, expired_insurance)
+    expired_certificate = packet.certifications[0].model_copy(deep=True)
+    expired_certificate.expires_on = packet.as_of.replace(year=packet.as_of.year - 1)
+    packet.certifications.insert(0, expired_certificate)
+    out = prequalify_vendor(PrequalificationRequest(packet=packet, requirements=request.requirements))
+    statuses = {criterion.key: criterion.status for criterion in out.criteria}
+    assert statuses["license:Texas"] == "pass"
+    assert statuses["insurance:general_liability"] == "pass"
+    assert statuses["certification:ISO 9001"] == "pass"
+    assert out.counts["fail"] == 0
+    assert "TX-EL-771204" in next(c.finding for c in out.criteria if c.key == "license:Texas")
 
 
 def test_vendor_tools_are_exposed_over_the_api_with_the_shared_review_block():

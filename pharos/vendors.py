@@ -23,9 +23,9 @@ VendorStatus = Literal["pass", "flag", "fail", "needs_data"]
 
 def _tokens(value: str) -> set[str]:
     words = set()
-    for token in re.findall(r"[a-z0-9]+(?:\.[0-9]+)?", value.casefold()):
+    for token in re.findall(r"[a-z0-9]+(?:\.[0-9]+)?", value.replace(",", "").casefold()):
         if token.replace(".", "", 1).isdigit():
-            words.add(token)
+            words.add(token.rstrip("0").rstrip(".") if "." in token else token)
         elif len(token) > 1:
             words.add(token[:-1] if len(token) > 3 and token.endswith("s") and not token.endswith("ss") else token)
     return words
@@ -34,6 +34,22 @@ def _tokens(value: str) -> set[str]:
 def _matches(required: str, offered: str) -> bool:
     required_tokens = _tokens(required)
     return bool(required_tokens) and required_tokens <= _tokens(offered)
+
+
+def _quote_supports(required: str, quote: str) -> bool:
+    """True only when the quoted sentence itself names the required terms."""
+    return _matches(required, quote)
+
+
+def _find_claim(required: str, claims: list[VendorClaim]) -> tuple[VendorClaim | None, str]:
+    """Return (claim, status), where status is supported, unsupported or missing."""
+    matching = [claim for claim in claims if _matches(required, claim.value)]
+    if not matching:
+        return None, "missing"
+    for claim in matching:
+        if _quote_supports(required, claim.quote):
+            return claim, "supported"
+    return None, "unsupported"
 
 
 class VendorClaim(BaseModel, extra="forbid"):
@@ -140,22 +156,28 @@ def discover_vendors(request: VendorDiscoveryRequest) -> VendorDiscoveryResult:
             ))
             continue
 
-        matched_capabilities, missing_capabilities = [], []
+        matched_capabilities, missing_capabilities, unsupported_capabilities = [], [], []
         for required in request.capabilities:
-            claim = next((c for c in entry.capabilities if _matches(required, c.value)), None)
+            claim, claim_status = _find_claim(required, entry.capabilities)
             if claim is None:
-                missing_capabilities.append(required)
+                if claim_status == "unsupported":
+                    unsupported_capabilities.append(required)
+                else:
+                    missing_capabilities.append(required)
             else:
                 matched_capabilities.append(MatchedClaim(
                     value=claim.value, quote=claim.quote,
                     source_url=claim.source_url or entry.source_url,
                     retrieved_at=claim.retrieved_at or entry.retrieved_at,
                 ))
-        matched_certifications, missing_certifications = [], []
+        matched_certifications, missing_certifications, unsupported_certifications = [], [], []
         for required in request.certifications:
-            claim = next((c for c in entry.certifications if _matches(required, c.value)), None)
+            claim, claim_status = _find_claim(required, entry.certifications)
             if claim is None:
-                missing_certifications.append(required)
+                if claim_status == "unsupported":
+                    unsupported_certifications.append(required)
+                else:
+                    missing_certifications.append(required)
             else:
                 matched_certifications.append(MatchedClaim(
                     value=claim.value, quote=claim.quote,
@@ -164,22 +186,21 @@ def discover_vendors(request: VendorDiscoveryRequest) -> VendorDiscoveryResult:
                 ))
 
         location_match = request.location is None or _matches(request.location, entry.location)
+        reasons = []
         if missing_capabilities:
-            excluded.append(ExcludedVendor(
-                legal_name=entry.legal_name, source_url=entry.source_url,
-                reason="No cited claim for: " + "; ".join(missing_capabilities) + ".",
-            ))
-            continue
+            reasons.append("No cited claim for: " + "; ".join(missing_capabilities) + ".")
+        if unsupported_capabilities:
+            reasons.append("The quoted capability text does not evidence: " + "; ".join(unsupported_capabilities) + ".")
         if missing_certifications:
-            excluded.append(ExcludedVendor(
-                legal_name=entry.legal_name, source_url=entry.source_url,
-                reason="No cited certification for: " + "; ".join(missing_certifications) + ".",
-            ))
-            continue
+            reasons.append("No cited certification for: " + "; ".join(missing_certifications) + ".")
+        if unsupported_certifications:
+            reasons.append("The quoted certification text does not evidence: " + "; ".join(unsupported_certifications) + ".")
         if not location_match:
+            reasons.append(f"Location {entry.location!r} does not match the required {request.location!r}.")
+        if reasons:
             excluded.append(ExcludedVendor(
                 legal_name=entry.legal_name, source_url=entry.source_url,
-                reason=f"Location {entry.location!r} does not match the required {request.location!r}.",
+                reason=" ".join(reasons),
             ))
             continue
 
@@ -206,8 +227,10 @@ def discover_vendors(request: VendorDiscoveryRequest) -> VendorDiscoveryResult:
             needs_human=needs_human,
         ))
 
-    candidates.sort(key=lambda c: (-c.score, c.legal_name.casefold()))
+    candidates.sort(key=lambda c: (-(c.retrieved_at.toordinal() if c.retrieved_at else 0), c.legal_name.casefold()))
+    total_matches = len(candidates)
     candidates = candidates[: request.max_candidates]
+    omitted = total_matches - len(candidates)
     if not candidates:
         return VendorDiscoveryResult(
             status="none_found", request=request, candidates=[], excluded=excluded, none_found=True,
@@ -223,23 +246,33 @@ def discover_vendors(request: VendorDiscoveryRequest) -> VendorDiscoveryResult:
                 "No vendor is proposed when the registry cannot evidence every requirement.",
             ],
         )
+    limitations = [
+        "Discovery is limited to the buyer-supplied registry; no open-market search is performed.",
+        "A registry match does not confirm availability, capacity, price, lead time or certification status.",
+        "Vendor financial, safety and legal standing are not assessed here; run vendor pre-qualification next.",
+    ]
+    needs_human = sorted({item for candidate in candidates for item in candidate.needs_human})
+    if omitted:
+        limitations.insert(0, f"{omitted} additional matching entr{'y was' if omitted == 1 else 'ies were'} omitted by "
+                               f"max_candidates={request.max_candidates}; no judgement was made that they rank lower.")
+        needs_human.append(f"Review the {omitted} omitted match{'es' if omitted != 1 else ''} by raising max_candidates.")
+    summary = (
+        f"{len(candidates)} of {total_matches} matching supplied registry entr"
+        f"{'y is' if total_matches == 1 else 'ies are'} shown for {request.category!r}."
+        if omitted else
+        f"{len(candidates)} supplied registry entr{'y' if len(candidates) == 1 else 'ies'} matched every required "
+        f"criterion for {request.category!r}."
+    )
     return VendorDiscoveryResult(
         status="candidates_found", request=request, candidates=candidates, excluded=excluded, none_found=False,
-        summary=(
-            f"{len(candidates)} supplied registry entr{'y' if len(candidates) == 1 else 'ies'} matched every required "
-            f"criterion for {request.category!r}."
-        ),
+        summary=summary,
         confidence=round(sum(c.confidence for c in candidates) / len(candidates), 3),
         confidence_basis=(
             f"{len(candidates)} of {len(request.registry)} registry entries matched all required criteria with cited claims; "
             "the registry is buyer-supplied and not independently verified."
         ),
-        needs_human=sorted({item for candidate in candidates for item in candidate.needs_human}),
-        limitations=[
-            "Discovery is limited to the buyer-supplied registry; no open-market search is performed.",
-            "A registry match does not confirm availability, capacity, price, lead time or certification status.",
-            "Vendor financial, safety and legal standing are not assessed here; run vendor pre-qualification next.",
-        ],
+        needs_human=needs_human,
+        limitations=limitations,
     )
 
 
@@ -402,38 +435,57 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
                                    f"{legal.legal_name} is recorded active in {legal.jurisdiction}.", [legal.evidence]))
 
     for jurisdiction in req.license_jurisdictions:
-        held = next((license for license in packet.licenses if _matches(jurisdiction, license.jurisdiction)), None)
-        if held is None:
+        held_records = [license for license in packet.licenses if _matches(jurisdiction, license.jurisdiction)]
+        if not held_records:
             criteria.append(_criterion(f"license:{jurisdiction}", f"License · {jurisdiction}", "needs_data",
                                        f"No license record for {jurisdiction} was supplied."))
-        elif held.expires_on < packet.as_of:
-            criteria.append(_criterion(f"license:{jurisdiction}", f"License · {jurisdiction}", "fail",
-                                       f"License {held.number} expired on {held.expires_on.isoformat()}.", [held.evidence]))
-        else:
+            continue
+        valid = [license for license in held_records if license.expires_on >= packet.as_of]
+        if valid:
+            held = max(valid, key=lambda license: license.expires_on)
             criteria.append(_criterion(f"license:{jurisdiction}", f"License · {jurisdiction}", "pass",
                                        f"License {held.number} is valid through {held.expires_on.isoformat()}.", [held.evidence]))
+        else:
+            held = max(held_records, key=lambda license: license.expires_on)
+            criteria.append(_criterion(f"license:{jurisdiction}", f"License · {jurisdiction}", "fail",
+                                       f"License {held.number} expired on {held.expires_on.isoformat()}.", [held.evidence]))
 
     for wanted in req.insurance:
-        held = next((record for record in packet.insurance if record.coverage == wanted.coverage), None)
+        held_records = [record for record in packet.insurance if record.coverage == wanted.coverage]
         label = f"Insurance · {wanted.coverage.replace('_', ' ')}"
-        if held is None:
+        if not held_records:
             criteria.append(_criterion(f"insurance:{wanted.coverage}", label, "needs_data",
                                        f"No {wanted.coverage.replace('_', ' ')} certificate was supplied."))
-        elif held.expires_on < packet.as_of:
+            continue
+        passing = [
+            record for record in held_records
+            if record.expires_on >= packet.as_of
+            and record.currency == wanted.currency
+            and record.limit >= wanted.minimum_limit
+        ]
+        if passing:
+            held = max(passing, key=lambda record: (record.limit, record.expires_on))
+            criteria.append(_criterion(f"insurance:{wanted.coverage}", label, "pass",
+                                       f"Limit {held.limit:,.0f} {held.currency} is valid through {held.expires_on.isoformat()}.",
+                                       [held.evidence]))
+            continue
+        unexpired = [record for record in held_records if record.expires_on >= packet.as_of]
+        if not unexpired:
+            held = max(held_records, key=lambda record: record.expires_on)
             criteria.append(_criterion(f"insurance:{wanted.coverage}", label, "fail",
                                        f"The certificate expired on {held.expires_on.isoformat()}.", [held.evidence]))
-        elif held.currency != wanted.currency:
-            criteria.append(_criterion(f"insurance:{wanted.coverage}", label, "needs_data",
-                                       f"The certificate is in {held.currency}; the requirement is in {wanted.currency}. "
-                                       "Supply a same-currency limit.", [held.evidence]))
-        elif held.limit < wanted.minimum_limit:
+            continue
+        same_currency = [record for record in unexpired if record.currency == wanted.currency]
+        if same_currency:
+            held = max(same_currency, key=lambda record: record.limit)
             criteria.append(_criterion(f"insurance:{wanted.coverage}", label, "fail",
                                        f"The stated limit {held.limit:,.0f} {held.currency} is below the required "
                                        f"{wanted.minimum_limit:,.0f} {wanted.currency}.", [held.evidence]))
         else:
-            criteria.append(_criterion(f"insurance:{wanted.coverage}", label, "pass",
-                                       f"Limit {held.limit:,.0f} {held.currency} is valid through {held.expires_on.isoformat()}.",
-                                       [held.evidence]))
+            held = unexpired[0]
+            criteria.append(_criterion(f"insurance:{wanted.coverage}", label, "needs_data",
+                                       f"The certificate is in {held.currency}; the requirement is in {wanted.currency}. "
+                                       "Supply a same-currency limit.", [held.evidence]))
 
     if req.max_emr is not None:
         if packet.safety is None or packet.safety.emr is None:
@@ -499,37 +551,50 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
                                        "The packet states no litigation or disclosure matters.", [packet.litigation.evidence]))
 
     for required in req.required_certifications:
-        held = next((record for record in packet.certifications if _matches(required, record.name)), None)
-        if held is None:
+        held_records = [record for record in packet.certifications if _matches(required, record.name)]
+        if not held_records:
             criteria.append(_criterion(f"certification:{required}", f"Certification · {required}", "needs_data",
                                        f"No {required} certificate was supplied."))
-        elif held.expires_on is not None and held.expires_on < packet.as_of:
-            criteria.append(_criterion(f"certification:{required}", f"Certification · {required}", "fail",
-                                       f"The certificate expired on {held.expires_on.isoformat()}.", [held.evidence]))
-        else:
+            continue
+        valid = [record for record in held_records if record.expires_on is None or record.expires_on >= packet.as_of]
+        if valid:
+            held = max(valid, key=lambda record: record.expires_on or date.max)
             expires = f" through {held.expires_on.isoformat()}" if held.expires_on else ""
             criteria.append(_criterion(f"certification:{required}", f"Certification · {required}", "pass",
                                        f"Certificate supplied{expires}.", [held.evidence]))
+        else:
+            held = max(held_records, key=lambda record: record.expires_on or date.min)
+            criteria.append(_criterion(f"certification:{required}", f"Certification · {required}", "fail",
+                                       f"The certificate expired on {held.expires_on.isoformat()}.", [held.evidence]))
 
     if req.required_category is not None or req.min_largest_unit is not None:
-        held = next((record for record in packet.capacity
-                     if req.required_category is None or _matches(req.required_category, record.category)), None)
+        held_records = [record for record in packet.capacity
+                        if req.required_category is None or _matches(req.required_category, record.category)]
         label = "Capacity · " + (req.required_category or "largest unit")
-        if held is None:
+        if not held_records:
             criteria.append(_criterion("capacity", label, "needs_data",
                                        f"No capacity record for {req.required_category or 'the required category'} was supplied."))
-        elif req.capacity_unit is not None and _matches(req.capacity_unit, held.unit) is False:
-            criteria.append(_criterion("capacity", label, "needs_data",
-                                       f"The capacity record is in {held.unit}; the requirement is in {req.capacity_unit}. "
-                                       "Supply a comparable unit.", [held.evidence]))
-        elif req.min_largest_unit is not None and held.largest_unit < req.min_largest_unit:
-            criteria.append(_criterion("capacity", label, "fail",
-                                       f"Largest documented unit {held.largest_unit:g} {held.unit} is below the required "
-                                       f"{req.min_largest_unit:g}.", [held.evidence]))
         else:
-            criteria.append(_criterion("capacity", label, "pass",
-                                       f"Largest documented unit {held.largest_unit:g} {held.unit} meets the requirement.",
-                                       [held.evidence]))
+            compatible = [record for record in held_records
+                          if req.capacity_unit is None or _matches(req.capacity_unit, record.unit)]
+            if not compatible:
+                held = held_records[0]
+                criteria.append(_criterion("capacity", label, "needs_data",
+                                           f"The capacity record is in {held.unit}; the requirement is in {req.capacity_unit}. "
+                                           "Supply a comparable unit.", [held.evidence]))
+            else:
+                meeting = [record for record in compatible
+                           if req.min_largest_unit is None or record.largest_unit >= req.min_largest_unit]
+                if meeting:
+                    held = max(meeting, key=lambda record: record.largest_unit)
+                    criteria.append(_criterion("capacity", label, "pass",
+                                               f"Largest documented unit {held.largest_unit:g} {held.unit} meets the requirement.",
+                                               [held.evidence]))
+                else:
+                    held = max(compatible, key=lambda record: record.largest_unit)
+                    criteria.append(_criterion("capacity", label, "fail",
+                                               f"Largest documented unit {held.largest_unit:g} {held.unit} is below the required "
+                                               f"{req.min_largest_unit:g}.", [held.evidence]))
 
     counts = {status: sum(criterion.status == status for criterion in criteria)
               for status in ("pass", "flag", "fail", "needs_data")}

@@ -57,7 +57,8 @@ Answers: which vendors in a registry **the buyer supplies** have a sourced capab
 
 - **Inputs:** category, required capabilities, required certifications, optional location, and a registry where every entry may carry a source URL, retrieval date and quoted claims.
 - **Outputs:** shortlisted candidates with matched claims, missing requirements, score and per-candidate confidence; excluded entries with the exact reason; `none_found` when nothing qualifies.
-- **Ranking:** capability 0.65, certifications 0.25, location 0.10, only for requested dimensions. An entry must match **every** requested capability and certification before it is shortlisted.
+- **Ranking:** match score 0.65 capability + 0.25 certifications + 0.10 location, only for requested dimensions. An entry must match **every** requested capability and certification before it is shortlisted, so a shortlisted entry normally scores 1.0. Ordering is newest registry retrieval date first, then legal name; omitted matches are disclosed when `max_candidates` truncates the list.
+- **Quote check:** a claim value is not enough. The quoted sentence must itself contain the required terms; otherwise the entry is excluded as unsupported.
 - **Confidence:** 0.6 base, +0.3 when certifications were requested and matched, +0.1 when location was requested and matched. The registry is buyer-supplied and is not independently verified.
 - **Handoff:** contact each candidate to confirm availability, capacity, price, lead time and current certification.
 - **Refuses to:** scrape the open market, generate a company, or shortlist an entry with no source URL or retrieval date.
@@ -157,6 +158,7 @@ Answers: does this vendor's supplied evidence packet meet the buyer's pre-qualif
 - **Inputs:** a packet with legal registration, licenses, insurance, safety, financial, litigation, certification and capacity records, each carrying document, optional page and verbatim quote; plus buyer requirements.
 - **Outputs:** one criterion per requirement with `pass`, `flag`, `fail` or `needs_data`, evidence, finding and confidence; counts; packet hash; and an overall `pass`, `pass_with_flags`, `fail` or `needs_data`.
 - **Status precedence:** any `fail` makes the packet `fail`; otherwise any `needs_data` makes it `needs_data`; otherwise any `flag` makes it `pass_with_flags`; only an all-pass packet is `pass`.
+- **Duplicates:** if the packet contains several records for the same license, coverage or certificate, a valid record is accepted; an expired duplicate does not override it.
 - **Confidence:** criteria with supplied evidence divided by all criteria. It is evidence completeness, not a probability of performance.
 - **Handoff:** every flag, fail and missing item is named with its finding.
 - **Refuses to:** treat a missing certificate as a pass, verify a signature or issuer database, compare different currencies without a basis, or award a contract.
