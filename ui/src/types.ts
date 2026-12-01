@@ -77,9 +77,10 @@ export interface DocRef {
   sha256: string;
   pages: number;
   unreadable_pages: number[];
+  ocr_review_pages?: number[];
 }
 export interface Decision {
-  meta?: { latency_ms: number; model_calls: number; models_used: string[]; tokens: number | null; cost_usd: number | null } | null;
+  meta?: { latency_ms: number; model_calls: number; models_used: string[]; tokens: number | null; cost_usd: number | null; guardrail_log?: Record<string, number> } | null;
   case_id: string;
   version: number;
   target_weeks?: number | null;
@@ -105,6 +106,9 @@ export interface Decision {
   ranking?: RankedLine[];
   recommendation?: string | null;
   recommended_option_id?: string | null;
+  stage_path?: { weeks_after_handoff: number; critical_stage_ids: string[]; stages: {
+    id: string; start_offset_weeks: number; finish_offset_weeks: number; float_weeks: number; source: string;
+  }[] } | null;
   buyer_action?: string | null;
   history: { version: number; created: string; answer: string; max_recoverable?: number | null }[];
   notice: string;
@@ -156,6 +160,7 @@ export interface PageText {
   status: string;
   reason?: string | null;
   text: string;
+  ocr_text?: string | null;
 }
 
 export interface RecoveryOption {

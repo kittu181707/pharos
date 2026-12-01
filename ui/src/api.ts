@@ -14,7 +14,37 @@ async function check(r: Response) {
   return r.json();
 }
 
+export type BidEvidence = { document: string; page: number; quote: string };
+export type BidReview = {
+  bid: { vendor: string; currency: string; quoted_subtotal: string; subtotal_evidence: BidEvidence };
+  rows: Record<string, { status: string; line?: { evidence: BidEvidence } | null; planning_plug?: string | null; plug_sources: BidEvidence[] }>;
+  repriced_subtotal: string | null;
+  planning_total: string | null;
+  comparable_subtotal: string | null;
+  holds: string[];
+};
+export type BidResult = { requirements: { id: string; item: string; evidence: BidEvidence }[]; reviews: BidReview[] };
+
+export type PastedQuote = { source: string; line_id: string; text: string };
+export type QuotePreview = {
+  status: "ready_for_review" | "needs_data";
+  citations: Record<string, { document: string; line: number; quote: string; sha256: string }>;
+  issues: Record<string, string>;
+};
+
 export const api = {
+  bidSample: (): Promise<unknown> => fetch("/api/samples/commercial-bids").then(check),
+  levelBids: (data: unknown): Promise<BidResult> => fetch("/api/tools/level-bids", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data),
+  }).then(check),
+  previewExpedite: (quote: PastedQuote): Promise<QuotePreview> => fetch("/api/tools/preview-expedite", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(quote),
+  }).then(check),
+  importExpedite: (id: string, quote: PastedQuote, version: number, asOf: string): Promise<Decision> =>
+    fetch(`/api/cases/${encodeURIComponent(id)}/expedites`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...quote, expected_version: version, decision_as_of: asOf, reviewed_full_quote: true }),
+    }).then(check),
   samples: (): Promise<Sample[]> => fetch("/api/samples").then(check),
   cases: (): Promise<SavedCase[]> => fetch("/api/cases").then(check),
   openCase: (id: string): Promise<{ decision: Decision }> => fetch(`/api/cases/${encodeURIComponent(id)}`).then(check),

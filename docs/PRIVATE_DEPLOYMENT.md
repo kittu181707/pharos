@@ -1,0 +1,17 @@
+# Private deployment
+
+Run `docker compose up --build`. Open the workbench at `http://127.0.0.1:8000`, or connect Amber through Streamable HTTP at `http://127.0.0.1:8808/mcp`. Both services use the same named SQLite volume. The image bundles the workbench, sample packages and Tesseract. The port bindings are loopback-only. Set `PHAROS_HTTP_PORT` or `PHAROS_MCP_PORT` to choose vacant host ports.
+
+With an existing image, use `docker compose up -d --no-build` for repeat starts. The default rules-only and local OCR paths make no external calls during inference. Image and dependency downloads are needed for the initial build.
+
+To add local Qwen review assistance:
+
+```sh
+docker compose -f compose.yaml -f compose.model.yaml up -d ollama
+docker compose -f compose.yaml -f compose.model.yaml exec ollama ollama pull qwen2.5:0.5b
+docker compose -f compose.yaml -f compose.model.yaml up -d --build
+```
+
+Ollama keeps the downloaded model in a second named volume and does not publish a host port. The two Pharos services send their optional requests to that local service. On a native install, set `PHAROS_OCR_EXECUTABLE` to an installed Tesseract executable with English language data to make scan text available. OCR text is a transcription for review and cannot satisfy a procurement gate.
+
+Reports use `null` for model fees when the provider omits a charge field. A local model run has no third-party model API fee. Use [the public PDF benchmark](REVIEW_EVIDENCE.md) to decide whether the extra runtime merits enabling it.

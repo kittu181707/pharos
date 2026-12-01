@@ -1,0 +1,453 @@
+{
+  "$defs": {
+    "BidEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "document": {
+          "minLength": 1,
+          "title": "Document",
+          "type": "string"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "quote": {
+          "minLength": 1,
+          "title": "Quote",
+          "type": "string"
+        }
+      },
+      "required": [
+        "document",
+        "page",
+        "quote"
+      ],
+      "title": "BidEvidence",
+      "type": "object"
+    },
+    "BidLine": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "included",
+            "excluded",
+            "qualified",
+            "alternate"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "quantity": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Quantity"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        },
+        "extended_price": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Extended Price"
+        },
+        "evidence": {
+          "$ref": "#/$defs/BidEvidence"
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "evidence"
+      ],
+      "title": "BidLine",
+      "type": "object"
+    },
+    "BidRequirement": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "item": {
+          "minLength": 1,
+          "title": "Item",
+          "type": "string"
+        },
+        "quantity": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Quantity"
+        },
+        "unit": {
+          "minLength": 1,
+          "title": "Unit",
+          "type": "string"
+        },
+        "evidence": {
+          "$ref": "#/$defs/BidEvidence"
+        }
+      },
+      "required": [
+        "id",
+        "item",
+        "quantity",
+        "unit",
+        "evidence"
+      ],
+      "title": "BidRequirement",
+      "type": "object"
+    },
+    "BidReview": {
+      "properties": {
+        "bid": {
+          "$ref": "#/$defs/CommercialBid"
+        },
+        "rows": {
+          "additionalProperties": {
+            "$ref": "#/$defs/MatrixCell"
+          },
+          "title": "Rows",
+          "type": "object"
+        },
+        "repriced_subtotal": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Repriced Subtotal"
+        },
+        "subtotal_difference": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Subtotal Difference"
+        },
+        "planning_total": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Planning Total"
+        },
+        "comparable_subtotal": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comparable Subtotal"
+        },
+        "holds": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Holds",
+          "type": "array"
+        }
+      },
+      "required": [
+        "bid",
+        "rows",
+        "repriced_subtotal",
+        "subtotal_difference",
+        "holds"
+      ],
+      "title": "BidReview",
+      "type": "object"
+    },
+    "CommercialBid": {
+      "additionalProperties": false,
+      "properties": {
+        "vendor": {
+          "minLength": 1,
+          "title": "Vendor",
+          "type": "string"
+        },
+        "currency": {
+          "pattern": "^[A-Za-z]{3}$",
+          "title": "Currency",
+          "type": "string"
+        },
+        "quoted_subtotal": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Quoted Subtotal"
+        },
+        "subtotal_evidence": {
+          "$ref": "#/$defs/BidEvidence"
+        },
+        "valid_through": {
+          "format": "date",
+          "title": "Valid Through",
+          "type": "string"
+        },
+        "validity_evidence": {
+          "$ref": "#/$defs/BidEvidence"
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/BidLine"
+          },
+          "maxItems": 250,
+          "title": "Lines",
+          "type": "array"
+        }
+      },
+      "required": [
+        "vendor",
+        "currency",
+        "quoted_subtotal",
+        "subtotal_evidence",
+        "valid_through",
+        "validity_evidence",
+        "lines"
+      ],
+      "title": "CommercialBid",
+      "type": "object"
+    },
+    "MatrixCell": {
+      "properties": {
+        "status": {
+          "enum": [
+            "included",
+            "excluded",
+            "qualified",
+            "alternate",
+            "silent"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "line": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BidLine"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "matches_quantity_and_unit": {
+          "default": false,
+          "title": "Matches Quantity And Unit",
+          "type": "boolean"
+        },
+        "planning_plug": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Planning Plug"
+        },
+        "plug_sources": {
+          "items": {
+            "$ref": "#/$defs/BidEvidence"
+          },
+          "title": "Plug Sources",
+          "type": "array"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "MatrixCell",
+      "type": "object"
+    },
+    "RunMeta": {
+      "properties": {
+        "latency_ms": {
+          "default": 0.0,
+          "title": "Latency Ms",
+          "type": "number"
+        },
+        "models_used": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Models Used",
+          "type": "array"
+        },
+        "model_calls": {
+          "default": 0,
+          "title": "Model Calls",
+          "type": "integer"
+        },
+        "guardrail_log": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Guardrail Log",
+          "type": "object"
+        },
+        "tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0,
+          "title": "Tokens"
+        },
+        "cost_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0.0,
+          "title": "Cost Usd"
+        }
+      },
+      "title": "RunMeta",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "meta": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RunMeta"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "requirements": {
+      "items": {
+        "$ref": "#/$defs/BidRequirement"
+      },
+      "title": "Requirements",
+      "type": "array"
+    },
+    "reviews": {
+      "items": {
+        "$ref": "#/$defs/BidReview"
+      },
+      "title": "Reviews",
+      "type": "array"
+    },
+    "comparable_vendors_by_price": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Comparable Vendors By Price",
+      "type": "array"
+    },
+    "notice": {
+      "default": "Transcribed bid evidence. Planning plugs require confirmation and cannot qualify a bid for award.",
+      "title": "Notice",
+      "type": "string"
+    }
+  },
+  "required": [
+    "requirements",
+    "reviews",
+    "comparable_vendors_by_price"
+  ],
+  "title": "LeveledBids",
+  "type": "object"
+}

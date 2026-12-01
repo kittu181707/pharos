@@ -17,9 +17,12 @@ from typing import Any, Optional
 from mcp.server.fastmcp import FastMCP
 
 from . import core
+from .bids import level_bids
 from .checks import check_elevator_load, estimate_arrival
+from .quote_intake import preview_expedite
 from .schedule import assess_delivery_risk
 from .scope import level_recovery_quote
+from .stages import assess_stage_path
 from .schemas import CaseInput, DocumentInput
 
 INSTRUCTIONS = (
@@ -29,7 +32,8 @@ INSTRUCTIONS = (
     "screen_consequences (what each documented change does to a project constraint), "
     "assess_delivery_risk (how many project weeks a changed date really recovers, across every PO line needed together), "
     "estimate_arrival (a sourced on-site week range from a quote, never a percentile). "
-    "level_recovery_quote (compare a structured quote against sourced scope requirements). "
+    "level_recovery_quote (compare a structured quote against sourced scope requirements), "
+    "level_bids (compare itemized vendor bids, audit subtotals, and flag unresolved scope). "
     "recovery_brief runs the document path end to end and returns options, ranking, recommendation and drafted questions. "
     "Every finding is labelled conclusive, cleared (that one constraint only), needs_engineer, not_stated or could_not_read with page and quote evidence. "
     "Pharos never approves engineering and never invents a vendor, a price or a date; open items become questions."
@@ -37,9 +41,12 @@ INSTRUCTIONS = (
 
 mcp = FastMCP("Pharos", instructions=INSTRUCTIONS)
 mcp.add_tool(assess_delivery_risk, structured_output=True)
+mcp.add_tool(assess_stage_path, structured_output=True)
 mcp.add_tool(estimate_arrival, structured_output=True)
 mcp.add_tool(check_elevator_load, structured_output=True)
 mcp.add_tool(level_recovery_quote, structured_output=True)
+mcp.add_tool(level_bids, structured_output=True)
+mcp.add_tool(preview_expedite, structured_output=True)
 
 
 def _input(

@@ -1,11 +1,8 @@
 # Pharos
 
-**A recovery-plan pre-screen for equipment substitutions.** When a vendor offers a faster transformer or switchgear lineup, the buyer needs to know four things:
-does the submittal actually meet the spec, what else could replace it, what does the swap break on this site, and how many project weeks can really be recovered once
-*every* line needed at the handoff is counted. Pharos answers each as its own MCP tool, with page and quote evidence, and then assembles a recovery brief.
+**Spend only what the recovery target requires.** Pharos helps equipment buyers compare delivered bid scope, check a substitute against the project requirements, and decide which recovery option to pursue. The workbench and Amber MCP share the same evidence and decision engine.
 
-It is a pre-screen. It never approves engineering, issues no electrical clearance or arc-flash figure, invents no vendor, price or date, and says "could not read"
-rather than guess. The default path calls no model and needs no network or API key, so it can be deployed privately.
+Run the workbench with `uv run --locked pharos-api` or start the private API and MCP together with `docker compose up --build`. The default decision path uses no model or API key.
 
 ## Try the buying decision
 
@@ -23,8 +20,7 @@ For competing expedite quotes, Pharos compares one offer per PO line and adds a 
 History shows how a revision changed the buyer's action, cost, dates, or next call. Each saved brief can be downloaded on its own. Browser edits check the version you opened, and a failed update leaves the last saved brief and its source documents together. Set a decision date to check any documented expedite quote validity. [Saved cases and dates](docs/INPUTS.md#cases-accumulate)
 
 ```sh
-uv run --locked python examples/mcp_client_demo.py samples/buyer/target-tradeoff 2
-uv run --locked python examples/mcp_client_demo.py samples/buyer/target-tradeoff 4
+uv run --locked python examples/judge_replay.py
 ```
 
 [Round 1 submission materials](docs/SUBMISSION.md) · [Evaluation and published misses](docs/BLIND_EVAL.md) · [Competitive review](docs/COMPETITIVE_REVIEW.md)
@@ -35,7 +31,13 @@ Open **Buyer demo: compare three expedite offers on delivered scope**. The $8,00
 
 Open **Scope and price sources** in the options table to see each buyer requirement, supplier term and separately sourced adder. Eight targeted synthetic cohorts moved from 40/160 exact matches on the previous release to 160/160 on the same inputs. [Paired evaluation and limitations](docs/RECOVERY_SCOPE_EVAL.md)
 
-## Six specialists on one MCP server
+### Level five bids, then track confirmed recovery offers
+
+Choose **Bid leveling** and run the five-bid sample. Aster excludes freight and gets a **$7,500 planning plug** from two comparable peers. Dover's lines total **$111,000** against its **$104,000** stated subtotal. The matrix keeps those bids out of the comparable price list.
+
+In a recovery brief, **Add a supplier expedite quote** previews the exact readiness, price, expiry and condition lines. Confirm the full quote and the PO line before saving. Pharos still evaluates a valid existing-order expedite if the substitute has no usable arrival date. [Quote format, bids and stage inputs](docs/INPUTS.md).
+
+## Procurement tools on one MCP server
 
 | Tool | Answers | Needs |
 |---|---|---|
@@ -44,6 +46,9 @@ Open **Scope and price sources** in the options table to see each buyer requirem
 | `screen_consequences` | What each documented change does to a project constraint (elevator, floor, door, clearance, cooling): conclusive / cleared (that one constraint only) / needs_engineer / not_stated / could_not_read | documents + logistics |
 | `assess_delivery_risk` | Weeks recovered at the shared handoff across all PO lines, who controls, float and margin, what must be ready by when | sourced week numbers |
 | `estimate_arrival` | An on-site week range from a quoted production interval plus transit (quote bounds, never percentiles) | sourced week numbers |
+| `level_bids` | Scope matrix, arithmetic re-addition, current same-currency bids, separately flagged median planning plugs | cited structured bids and buyer scope |
+| `preview_expedite` | Reviewable expedite terms with exact source lines and text hash | labeled vendor text and intended PO line |
+| `assess_stage_path` | Sourced post-handoff critical path and activity float | stage durations and dependencies |
 | `level_recovery_quote` | Compare a recovery premium on required delivered scope and identify gaps | buyer scope, quoted inclusions and exclusions, cited prices and timing |
 
 `recovery_brief` runs the document path end to end: options (substitute / expedite / combined) compared at the same milestone with sourced costs only,
@@ -62,6 +67,8 @@ uv run --locked python -m pharos.server            # MCP over stdio
 uv run --locked python -m pharos.server --http --port 8808
 uv run --locked pharos-api                          # web workbench + API on :8000
 ```
+
+Private containers expose the workbench on `127.0.0.1:8000` and Streamable HTTP MCP on `127.0.0.1:8808/mcp`. A named volume stores both interfaces' cases. The container includes local Tesseract for scanned-page review. [Private deployment and local model setup](docs/PRIVATE_DEPLOYMENT.md).
 
 MCP client configuration (replace the directory):
 
@@ -85,11 +92,10 @@ Successful specialist and recovery calls return `meta`: elapsed tool wall time i
 
 - Every value carries document, revision, page and a verbatim quote that is checked against the page. A page that cannot be read is never reported as "not stated".
 - Multi-model catalogue tables use the offered model's column or are withheld; a number is never taken from a neighbouring row.
-- **Blind evaluation** (`docs/BLIND_EVAL.md`): 27 scenarios written by an independent author who never saw the code. **First run, frozen code: 5/27 scenarios, 72/135 items.**
-  After fixing the layout and unit gaps it exposed: 21/27, 127/135, but that second score is **not** blind because the fixes were tuned on the same set. The six remaining
-  failures are explained there, one by one. First-run result files are kept.
-- Earlier synthetic dev, milestone and final sets and their label corrections: `docs/EVAL.md`.
-- The [public-document manifest](data/public_docs_manifest.json) pins six publicly downloadable UFGS specification PDFs by URL, access date and SHA-256. Run `uv run --locked python scripts/fetch_public_docs.py` before the optional real-document tests. They check extraction invariants, not real-world accuracy. PDF files are not redistributed.
+- The historical frozen blind run scored 5/27 full scenarios. The 135 item labels split into **72 correct, 44 abstentions, and 19 other mismatches**. Zero submittal items produced false compliance, and five catalog candidates contradicted explicit labels. [Audit method and original results](docs/BLIND_EVAL.md#historical-item-audit).
+- The tuned regression remains **21/27 scenarios and 127/135 items**. [Published misses](docs/BLIND_EVAL.md#failures-that-remain-and-why-we-did-not-fix-them).
+- Three hash-pinned vendor PDFs exposed four misses in 17 field checks. The development retest scored **17/17** after two layout fixes. A local Qwen2.5 run yielded the same score and no verified additional proposals. [Per-file scores and latency](docs/REVIEW_EVIDENCE.md).
+- The [manifest](data/public_docs_manifest.json) pins six UFGS specs and three manufacturer PDFs. CI downloads and verifies their hashes. The PDFs stay with their publishers.
 - A first run on [UFGS 26 11 16](docs/BLIND_EVAL.md#public-guide-specification-probe) exposed project voltage examples in editor notes. Pharos now treats explicit blank project ratings as human-review holds.
 - Documents in the samples are synthetic with fictional vendors. No confidential data.
 

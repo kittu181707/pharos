@@ -207,6 +207,9 @@ _FORCED = re.compile(r"\b(ONAF|KNAF|OFAF|ODAF|FA|AF|forced|fan[- ]cooled|fans?)\
 _SELF = re.compile(r"\b(ONAN|KNAN|OA|AA|self[- ]cooled|natural)\b", re.I)
 
 
+_EXPLICIT_VA = re.compile(rf"^\s*(?:power|volt[- ]ampere) rating\s*[:=]?\s*({NUM})\s*VA\s*$", re.I)
+
+
 def scan_rated_kva(doc: ParsedDocument) -> list[Cand]:
     out: list[Cand] = []
     for page, line in _lines(doc):
@@ -228,7 +231,11 @@ def scan_rated_kva(doc: ParsedDocument) -> list[Cand]:
                 if first is not None:
                     mv = U.kva_from(first, m2.group(1))
         if mv is None:
-            continue
+            small_rating = _EXPLICIT_VA.fullmatch(s)
+            raw_value = U.parse_number(small_rating[1]) if small_rating else None
+            if raw_value is None:
+                continue
+            mv = raw_value / 1000
         if _FORCED.search(s) and not _SELF.search(s):
             continue  # forced-cooled rating is not the base rating
         out.append(Cand(mv, page, line, "kVA", qualifier=_qualifier(line)))
@@ -312,6 +319,15 @@ def scan_voltages(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
         if pr:
             pri.append(Cand(pr[0], page, line, "V"))
             sec.append(Cand(pr[1], page, line, "V"))
+    if doc.role != "spec" and not doc.table_notes:
+        for page in doc.pages:
+            for label, target in (("primary voltage", pri), ("secondary voltage", sec)):
+                value = page.aligned_cells.get(label, "")
+                parsed = _volt_tokens(value) if _VOLT_TOKEN.fullmatch(value) else []
+                if parsed:
+                    quote = f"{label} | {value}"
+                    if _evidence(doc, page.number, quote).verified:
+                        target.append(Cand(parsed[0], page.number, quote, "V", note="PDF label aligned with value"))
     return pri, sec
 
 
@@ -627,6 +643,15 @@ def scan_weights(doc: ParsedDocument) -> dict[str, list[Cand]]:
         elif has_weight_word and re.match(r"^\s*(?:approx\.?\s*)?(?:unit\s+)?(?:weight|mass)\b", low):
             res["total"].append(Cand(kg, page, line, "kg", explicit_unit=True,
                                      note="unqualified 'weight' read as total weight"))
+    if doc.role != "spec" and not doc.table_notes:
+        for page in doc.pages:
+            value = page.aligned_cells.get("product weight", "")
+            match = _W_RE.fullmatch(value)
+            amount = U.parse_number(match[1]) if match else None
+            kg = U.weight_to_kg(amount, match[2]) if match and amount is not None else None
+            quote = f"Product Weight | {value}"
+            if kg is not None and _evidence(doc, page.number, quote).verified:
+                res["total"].append(Cand(kg, page.number, quote, "kg", note="PDF label aligned with product weight"))
     res["_ambiguous"] = [Cand(None, p, q, None) for p, q in ambiguous_notes]  # type: ignore[assignment]
     return res
 

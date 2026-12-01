@@ -60,8 +60,9 @@ def _expected_checks(lab: dict) -> dict:
         return {key: exp.get(key, []) for key in ('supported', 'falls_short', 'needs_confirmation')} | {'none_supported': exp['none_supported']}
     checks = {f'action:{line}': action for line, action in exp.get('line_actions', {}).items()}
     if kind == 'decide':
-        checks.update({key: exp[key] for key in ('answer', 'recommended_option_id', 'next_call_party', 'buyer_action') if key in exp})
-        checks['max_recoverable_weeks'] = exp.get('max_recoverable_weeks')
+        checks.update({key: exp[key] for key in ('answer', 'recommended_option_id', 'next_call_party', 'buyer_action', 'selected_recovery_weeks', 'controlling_lines') if key in exp})
+        if 'max_recoverable_weeks' in exp:
+            checks['max_recoverable_weeks'] = exp['max_recoverable_weeks']
     return checks
 
 
@@ -80,13 +81,19 @@ def run_scenario(d: Path, lab: dict[str, Any]) -> dict[str, Any]:
         mx = res.milestone.max_recoverable_weeks if res.milestone else None
         want_mx = exp.get("max_recoverable_weeks")
         mx_ok = (mx is None and want_mx is None) or (mx is not None and want_mx is not None and abs(float(mx) - float(want_mx)) < 0.51)
-        checks = {"answer": {"expected": exp["answer"], "got": res.answer, "ok": res.answer == exp["answer"]},
-                  "max_recoverable_weeks": {"expected": want_mx, "got": mx, "ok": mx_ok}}
+        checks = ({"max_recoverable_weeks": {"expected": want_mx, "got": mx, "ok": mx_ok}}
+                  if "max_recoverable_weeks" in exp else {})
+        selected = next((o for o in res.options if o["id"] == res.recommended_option_id), {})
+        if "answer" in exp:
+            checks["answer"] = {"expected": exp["answer"], "got": res.answer, "ok": res.answer == exp["answer"]}
         observed = {"buyer_action": res.buyer_action, "recommended_option_id": res.recommended_option_id,
-                    "next_call_party": (res.next_call or {}).get("party")}
+                    "next_call_party": (res.next_call or {}).get("party"),
+                    "selected_recovery_weeks": selected.get("recovery_weeks_conservative"),
+                    "controlling_lines": sorted(selected.get("controlling_lines_conservative", []))}
         for key, got in observed.items():
             if key in exp:
-                checks[key] = {"expected": exp[key], "got": got, "ok": got == exp[key]}
+                want = sorted(exp[key]) if key == "controlling_lines" else exp[key]
+                checks[key] = {"expected": want, "got": got, "ok": got == want}
         actions = {row["line_id"]: row["action"] for row in res.ranking}
         for line, want in exp.get("line_actions", {}).items():
             checks[f"action:{line}"] = {"expected": want, "got": actions.get(line), "ok": actions.get(line) == want}

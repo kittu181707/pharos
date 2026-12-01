@@ -95,6 +95,16 @@ def _merge_constraint(name: str, doc_fv: Optional[FieldValue], fact_fv: Optional
     return fact_fv if fact_fv.status == "documented" else doc_fv
 
 
+def resolve_schedule(docs: dict[str, ParsedDocument], facts: dict[str, Any]) -> dict[str, Any] | None:
+    schedule_doc = docs.get("schedule")
+    schedule = dict(schedule_doc.data) if schedule_doc and isinstance(schedule_doc.data, dict) else None
+    if isinstance(facts.get("schedule"), dict):
+        schedule = {**(schedule or {}), **facts["schedule"]}
+    if schedule is not None and facts.get("imported_expedites"):
+        schedule["options"] = [*(schedule.get("options") or []), *facts["imported_expedites"]]
+    return schedule
+
+
 def build_context(
     case_id: str,
     docs: dict[str, ParsedDocument],
@@ -113,12 +123,7 @@ def build_context(
     fact_constraints = _facts_to_constraints(facts)
     constraints = {n: _merge_constraint(n, doc_constraints.get(n), fact_constraints.get(n)) for n in X.CONSTRAINT_FIELDS}
 
-    schedule: Optional[dict[str, Any]] = None
-    sched_doc = docs.get("schedule")
-    if sched_doc is not None and isinstance(sched_doc.data, dict):
-        schedule = dict(sched_doc.data)
-    if isinstance(facts.get("schedule"), dict):
-        schedule = {**(schedule or {}), **facts["schedule"]}
+    schedule = resolve_schedule(docs, facts)
     eff_target = target
     if eff_target is None and schedule and isinstance(schedule.get("recovery_target_weeks"), (int, float)):
         eff_target = float(schedule["recovery_target_weeks"])
@@ -129,10 +134,15 @@ def build_context(
     eq_type = facts.get("equipment_type") if facts.get("equipment_type") in {"transformer", "generator", "switchgear"} else X.detect_equipment_type(eq_docs)
 
     # Recalculate cached briefs when the recovery decision policy changes.
-    h = hashlib.sha256(b"pharos-recovery-v8\0")
+    h = hashlib.sha256(b"pharos-recovery-v9\0")
     h.update(json.dumps({r: [d.sha256, d.name, d.effective_revision] for r, d in docs.items()}, sort_keys=True).encode())
     h.update(json.dumps(facts, sort_keys=True).encode())
     h.update(json.dumps(eff_target).encode())
+    ocr = {r: {p.number: p.ocr_text for p in d.pages if p.ocr_text} for r, d in docs.items()}
+    h.update(json.dumps(ocr, sort_keys=True).encode())
+    candidates = {r: {n: f.detail["review_candidate"] for n, f in fs.items()
+                      if isinstance(f.detail, dict) and "review_candidate" in f.detail} for r, fs in fields.items()}
+    h.update(json.dumps(candidates, sort_keys=True).encode())
     return CaseContext(
         case_id=case_id,
         docs=docs,

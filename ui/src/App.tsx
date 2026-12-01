@@ -1,3 +1,4 @@
+import type { BidEvidence, BidResult, PastedQuote, QuotePreview } from "./api";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "./api";
 import type { BuyerSnapshot, SubmittalCheck, CompareResult, Decision, Evidence, FieldValue, Finding, Label, PageText, Sample, SavedCase } from "./types";
@@ -97,9 +98,10 @@ function PageViewer({ caseId, ev, onClose }: { caseId: string; ev: Evidence; onC
           </button>
         </div>
         {err && <p className="warn">{err}</p>}
+        {page?.ocr_text && <p className="warn">OCR transcription for manual review. Confirm ratings against the original scanned PDF.</p>}
         {page && (
           <pre className="page-text">
-            {page.text.split("\n").map((line, i) => {
+            {(page.ocr_text ?? page.text).split("\n").map((line, i) => {
               const n = norm(line);
               const hit = n.length > 3 && (q.includes(n) || n.includes(q));
               return (
@@ -168,6 +170,130 @@ function FindingCard({ f, caseId, onOpen }: { f: Finding; caseId: string; onOpen
       )}
     </article>
   );
+}
+
+function BidDesk() {
+  const [data, setData] = useState("");
+  const [result, setResult] = useState<BidResult | null>(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const run = async (sample: boolean) => {
+    setBusy(true);
+    setErr("");
+    setResult(null);
+    try {
+      const payload = sample ? await api.bidSample() : JSON.parse(data);
+      if (sample) setData(JSON.stringify(payload, null, 2));
+      setResult(await api.levelBids(payload));
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Could not evaluate bids.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const citation = (ev: BidEvidence) => <span className="muted">{ev.document}, p. {ev.page}. <q>{ev.quote}</q></span>;
+  const money = (amount: string | null, currency: string) =>
+    amount == null ? "—" : `${Number(amount).toLocaleString(undefined, { maximumFractionDigits: 3 })} ${currency}`;
+  return <section aria-label="Commercial bid leveling">
+    <div className="card">
+      <h2>Commercial bid leveling</h2>
+      <p>Compare itemized bids against one buyer scope. Review exclusions, subtotal differences and current terms before choosing a vendor.</p>
+      <button type="button" disabled={busy} onClick={() => void run(true)}>Run five-bid sample</button>
+      <details>
+        <summary>Use your own structured bids</summary>
+        <label className="field">Bid request JSON
+          <textarea rows={9} value={data} onChange={e => setData(e.target.value)} disabled={busy} />
+        </label>
+        <button type="button" disabled={busy || !data.trim()} onClick={() => void run(false)}>Level bids</button>
+      </details>
+      {err && <p className="warn" role="alert">{err}</p>}
+    </div>
+    {result && <div className="card table-scroll">
+      <h3>Compare required scope</h3>
+      <table className="data-table">
+        <thead><tr><th>Requirement</th>{result.reviews.map(r => <th key={r.bid.vendor}>{r.bid.vendor}</th>)}</tr></thead>
+        <tbody>
+          {result.requirements.map(item => <tr key={item.id}>
+            <th scope="row"><details><summary>{item.item}</summary>{citation(item.evidence)}</details></th>
+            {result.reviews.map(r => {
+              const cell = r.rows[item.id];
+              return <td key={r.bid.vendor}>
+                <details><summary>{cell.status}</summary>
+                  {cell.line ? citation(cell.line.evidence) : "Ask the supplier to confirm whether this is included."}
+                  {cell.planning_plug != null && <p>Planning plug {money(cell.planning_plug, r.bid.currency)}
+                    {cell.plug_sources.map((ev, index) => <span key={index}><br />{citation(ev)}</span>)}</p>}
+                </details>
+              </td>;
+            })}
+          </tr>)}
+          <tr><th scope="row">Quoted subtotal</th>{result.reviews.map(r => <td key={r.bid.vendor}>
+            <details><summary>{money(r.bid.quoted_subtotal, r.bid.currency)}</summary>{citation(r.bid.subtotal_evidence)}</details>
+          </td>)}</tr>
+          <tr><th scope="row">Re-added subtotal</th>{result.reviews.map(r => <td key={r.bid.vendor}>{money(r.repriced_subtotal, r.bid.currency)}</td>)}</tr>
+          <tr><th scope="row">Comparable subtotal</th>{result.reviews.map(r => <td key={r.bid.vendor}>{money(r.comparable_subtotal, r.bid.currency)}</td>)}</tr>
+          <tr><th scope="row">Planning total with plugs</th>{result.reviews.map(r => <td key={r.bid.vendor}>{money(r.planning_total, r.bid.currency)}</td>)}</tr>
+          <tr><th scope="row">Buyer follow-up</th>{result.reviews.map(r => <td key={r.bid.vendor}>
+            {r.holds.length > 0 ? <details><summary>{r.holds.length} to resolve</summary><ul>{r.holds.map(hold => <li key={hold}>{hold}</li>)}</ul></details> : "Scope and price comparable"}
+          </td>)}</tr>
+        </tbody>
+      </table>
+    </div>}
+  </section>;
+}
+
+function QuoteIntake({ d, onDecision }: { d: Decision; onDecision: (d: Decision) => void }) {
+  const [quote, setQuote] = useState<PastedQuote>({ source: "", line_id: "", text: "" });
+  const [preview, setPreview] = useState<QuotePreview | null>(null);
+  const [asOf, setAsOf] = useState("");
+  const [reviewed, setReviewed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  if (!d.ranking?.length) return null;
+  const update = (field: keyof PastedQuote, value: string) => {
+    setQuote({ ...quote, [field]: value });
+    setPreview(null);
+    setReviewed(false);
+  };
+  const run = async (apply: boolean) => {
+    setBusy(true);
+    setErr("");
+    try {
+      if (apply) onDecision(await api.importExpedite(d.case_id, quote, d.version, asOf));
+      else setPreview(await api.previewExpedite(quote));
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Could not process the quote.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <details className="card">
+    <summary>Add a supplier expedite quote</summary>
+    <form onSubmit={(e) => { e.preventDefault(); void run(false); }}>
+      <p className="muted">Paste the supplier’s labeled terms. Pharos shows the exact lines for review before it adds a new offer.</p>
+      <label className="field">PO line
+        <select required value={quote.line_id} disabled={busy} onChange={e => update("line_id", e.target.value)}>
+          <option value="">Select a line</option>
+          {d.ranking.map(row => <option key={row.line_id} value={row.line_id}>{row.name} ({row.line_id})</option>)}
+        </select>
+      </label>
+      <label className="field">Source name<input required maxLength={200} value={quote.source} disabled={busy} onChange={e => update("source", e.target.value)} /></label>
+      <label className="field">Quote text<textarea required rows={6} maxLength={20000} value={quote.text} disabled={busy}
+        placeholder={"On-site readiness: Week 77\nExpedite premium: USD 5,000.00\nValid through: 2026-12-06\nConditions: None"}
+        onChange={e => update("text", e.target.value)} /></label>
+      <button disabled={busy} type="submit">Preview terms</button>
+    </form>
+    {err && <p className="warn" role="alert">{err}</p>}
+    {preview && <div aria-live="polite">
+      <ul>{Object.entries(preview.citations).map(([key, e]) => <li key={key}>Line {e.line} · <q>{e.quote}</q></li>)}</ul>
+      {Object.entries(preview.issues).map(([key, issue]) => <p className="warn" key={key}>{issue}</p>)}
+      {preview.status === "ready_for_review" && <>
+        <label className="field">Decision date<input type="date" value={asOf} onChange={e => setAsOf(e.target.value)} disabled={busy} /></label>
+        <p><label><input type="checkbox" checked={reviewed} onChange={e => setReviewed(e.target.checked)} disabled={busy} />
+          {" "}I checked the full supplier quote, PO line, scope and all delivery conditions.</label></p>
+        <button type="button" disabled={busy || !reviewed || !asOf} onClick={() => void run(true)}>Add quote and recalculate</button>
+      </>}
+    </div>}
+  </details>;
 }
 
 function Overview({ d, onTarget }: { d: Decision; onTarget: (n: number) => Promise<void> }) {
@@ -414,7 +540,15 @@ function Queue({ d }: { d: Decision }) {
   useEffect(() => {
     api.clarifications(d.case_id).then(setItems).catch((e) => setErr(e.message));
   }, [d.case_id, d.version]);
-  const copy = (t: string) => navigator.clipboard?.writeText(t).catch(() => undefined);
+  const [copied, setCopied] = useState("");
+  const copy = async (text: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(label);
+    } catch {
+      setErr("Clipboard unavailable. Select and copy the question text.");
+    }
+  };
   const toggle = (it: (typeof items)[number], sent: boolean) => {
     setItems(items.map((x) => (x.qkey === it.qkey ? { ...x, sent } : x)));
     api.setClarification(d.case_id, it.question, it.party, sent).catch((e) => setErr(e.message));
@@ -424,18 +558,22 @@ function Queue({ d }: { d: Decision }) {
     <section>
       <p className="muted">Questions drafted from the open findings. Ticking one saves that it was sent; the state is kept with the case across versions.</p>
       {err && <p className="warn">{err}</p>}
+      {copied && <p role="status">{copied}</p>}
       {parties.map((party) => {
         const qs = items.filter((i) => i.party === party);
         return (
           <div className="card" key={party}>
             <h3>{party === "Readable copy" ? "Readable copy requests" : party}</h3>
+            {qs.some(q => !q.sent) && <button type="button" onClick={() => void copy(
+              `Subject: Outstanding procurement clarifications for ${d.case_id}\n\nHello,\n\nCould you please confirm the following?\n\n${qs.filter(q => !q.sent).map(q => `- ${q.question}`).join("\n")}\n\nThank you.`, `${party} draft copied.`
+            )}>Copy email draft</button>}
             {qs.length === 0 && <p className="muted">No open questions.</p>}
             {qs.map((it) => (
               <div className="question" key={it.qkey}>
                 <label>
                   <input type="checkbox" checked={it.sent} onChange={(e) => toggle(it, e.target.checked)} /> <span className={it.sent ? "done" : undefined}>{it.question}</span>
                 </label>
-                <button className="link" onClick={() => copy(it.question)}>copy</button>
+                <button className="link" onClick={() => void copy(it.question, "Question copied.")}>copy</button>
               </div>
             ))}
           </div>
@@ -640,6 +778,7 @@ function downloadBrief(decision: Decision) {
 }
 
 export default function App() {
+  const [mode, setMode] = useState<"recovery" | "bids">("recovery");
   const [samples, setSamples] = useState<Sample[]>([]);
   const [recent, setRecent] = useState<SavedCase[]>([]);
   const [d, setD] = useState<Decision | null>(null);
@@ -671,8 +810,12 @@ export default function App() {
         <h1>Pharos</h1>
         <span className="muted">What does this substitute change, and how many weeks can the project really recover?</span>
       </header>
+      <nav className="tabs" aria-label="Procurement workflow">
+        <button className={mode === "recovery" ? "active" : undefined} aria-pressed={mode === "recovery"} onClick={() => setMode("recovery")}>Recovery brief</button>
+        <button className={mode === "bids" ? "active" : undefined} aria-pressed={mode === "bids"} onClick={() => setMode("bids")}>Bid leveling</button>
+      </nav>
       {err && <div className="error" role="alert">{err}</div>}
-      <div className="layout">
+      {mode === "bids" ? <main><BidDesk /></main> : <div className="layout">
         <Start samples={samples} recent={recent} onDecision={(x, sid) => { onDecision(x, sid); setTab("overview"); }} onError={setErr} />
         <main>
           {!d && <div className="card empty"><h2>Pick a sample package or upload your documents</h2><p>Pharos compares the alternate with the specification and the original equipment, links each change to your project's constraints, and tells you how many weeks it can recover. It pre-screens only; it never approves engineering.</p></div>}
@@ -688,7 +831,25 @@ export default function App() {
                   </button>
                 ))}
               </nav>
-              {tab === "overview" && <Overview d={d} onTarget={(n) => api.setTarget(d.case_id, n, d.version).then((x) => onDecision(x)).catch((e) => setErr(e.message))} />}
+              {tab === "overview" && <>
+                <Overview d={d} onTarget={(n) => api.setTarget(d.case_id, n, d.version).then((x) => onDecision(x)).catch((e) => setErr(e.message))} />
+                {d.stage_path && <details className="card">
+                  <summary>Completion critical path · {d.stage_path.weeks_after_handoff} weeks after handoff</summary>
+                  <ul>{d.stage_path.stages.map(stage => <li key={stage.id}>
+                    {stage.id} · weeks {stage.start_offset_weeks}–{stage.finish_offset_weeks} after handoff · {stage.float_weeks === 0 ? "critical" : `${stage.float_weeks} weeks float`} · {stage.source}
+                  </li>)}</ul>
+                </details>}
+                {d.documents.some(doc => doc.ocr_review_pages?.length) && <details className="card">
+                  <summary>Review scanned pages</summary>
+                  <p className="muted">OCR can help locate terms. These pages still require confirmation from the original PDF.</p>
+                  {d.documents.flatMap(doc => (doc.ocr_review_pages ?? []).map(page => (
+                    <p key={`${doc.sha256}-${page}`}><button type="button" className="link" onClick={() =>
+                      setViewer({ document: doc.name, role: doc.role, sha256: doc.sha256, page, quote: "", verified: false })
+                    }>{doc.name} · page {page}</button></p>
+                  )))}
+                </details>}
+                <QuoteIntake key={`${d.case_id}-${d.version}`} d={d} onDecision={onDecision} />
+              </>}
               {tab === "findings" && (
                 <section>
                   <p className="muted">Settled: {d.settled.length} · Open: {d.open.length}. Open a finding to see the requirement beside the supplier's support.</p>
@@ -701,12 +862,16 @@ export default function App() {
               {tab === "queue" && <Queue d={d} />}
               {tab === "history" && <History d={d} sampleId={sampleId} onDecision={(x) => onDecision(x)} onError={setErr} />}
               {d.meta && <footer className="muted small">Recovery brief: {d.meta.latency_ms.toLocaleString()} ms · {d.meta.model_calls} model calls
-                {d.meta.models_used.length > 0 && ` (${d.meta.models_used.join(", ")})`} · {d.meta.tokens ?? "unknown"} tokens · model API fees: {d.meta.cost_usd == null ? "not reported" : `$${d.meta.cost_usd} USD`}</footer>}
+                {d.meta.models_used.length > 0 && ` (${d.meta.models_used.join(", ")})`} · {d.meta.tokens ?? "unknown"} tokens · model API fees: {d.meta.cost_usd == null ? "not reported" : `$${d.meta.cost_usd} USD`}
+                {Object.entries(d.meta.guardrail_log ?? {}).map(([key, count]) => (
+                  <span key={key}> · {key.replace(/_/g, " ")} {count}</span>
+                ))}
+              </footer>}
             </>
           )}
         </main>
-      </div>
-      {viewer && d && <PageViewer caseId={d.case_id} ev={viewer} onClose={() => setViewer(null)} />}
+      </div>}
+      {viewer && d && mode === "recovery" && <PageViewer caseId={d.case_id} ev={viewer} onClose={() => setViewer(null)} />}
     </div>
   );
 }

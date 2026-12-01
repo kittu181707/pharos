@@ -6,15 +6,17 @@ import json
 import math
 import threading
 from contextlib import contextmanager
+from datetime import date
 from pathlib import Path
 from typing import Any, Iterator, Optional
 
 from .compare import check_submittal as _check_submittal
 from .compare import compare as _compare
-from .context import CaseContext, build_context
+from .context import CaseContext, build_context, resolve_schedule
 from .decide import decide as _decide
 from .discovery import find_alternatives as _find_alternatives
 from .ingest import ParsedDocument, load_document
+from .quote_intake import ExpediteImport, preview_expedite
 from .schemas import (
     CaseInput,
     CompareResult,
@@ -233,3 +235,29 @@ def decide_and_ask(inp: CaseInput, store: Optional[Store] = None) -> DecisionRes
         )
         res.history = st.history(ctx.case_id)
         return res
+
+
+def import_expedite(case_id: str, request: ExpediteImport, store: Optional[Store] = None) -> DecisionResult:
+    """Append one verified draft; optimistic versioning guards the full read/compute/write."""
+    option = preview_expedite(request).option
+    if option is None:
+        raise ValueError("Resolve the quote preview issues before importing.")
+    as_of = date.fromisoformat(request.decision_as_of).isoformat()
+    st = get_store(store)
+    with st.transaction(write=False):
+        last = st.latest_decision(case_id)
+        if last is None:
+            raise ValueError("Open an existing case before importing a quote.")
+        if last["version"] != request.expected_version:
+            raise CaseVersionConflict(f"Case is now at version {last['version']}. Reopen it before importing.")
+        docs = st.active_documents(case_id)
+        facts, _ = st.case_inputs(case_id)
+        schedule = resolve_schedule(docs, facts) or {}
+        if not any(item.get("id") == request.line_id and item.get("requires") is not False
+                   for item in schedule.get("items", [])):
+            raise ValueError("Select an existing PO line required for the milestone.")
+        imported = list(facts.get("imported_expedites") or [])
+        if not any(row.get("id") == option["id"] for row in imported):
+            imported.append(option)
+    return decide_and_ask(CaseInput(case_id=case_id, expected_version=request.expected_version,
+                                   project_facts={"decision_as_of": as_of, "imported_expedites": imported}), st)

@@ -164,7 +164,9 @@ class Store:
         """Insert a new immutable revision unless it is identical to the active one. True if new."""
         active = self.active_documents(case_id).get(self.storage_role(doc))
         if (active is not None and active.sha256 == doc.sha256
-                and active.effective_revision == doc.effective_revision and active.name == doc.name):
+                and active.effective_revision == doc.effective_revision and active.name == doc.name
+                and ([p.ocr_text for p in active.pages] == [p.ocr_text for p in doc.pages]
+                     or not any(p.ocr_text for p in doc.pages))):
             return False
         with self._conn() as c:
             c.execute(
@@ -191,7 +193,7 @@ class Store:
         doc = ParsedDocument.model_validate_json(row["doc_json"])
         for p in doc.pages:
             if p.number == page:
-                return {"document": doc.name, "role": doc.role, "page": p.number, "status": p.status, "reason": p.reason, "text": p.text}
+                return {"document": doc.name, "role": doc.role, "page": p.number, "status": p.status, "reason": p.reason, "text": p.raw_text or p.text, "ocr_text": p.ocr_text}
         return None
 
     # ---------------------------------------------------------- clarifications

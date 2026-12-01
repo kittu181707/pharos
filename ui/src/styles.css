@@ -78,3 +78,8 @@ th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: lef
 .page-text { white-space: pre-wrap; font-size: 13px; background: var(--bg); padding: 10px; border-radius: 6px; } .hit { background: var(--hit); }
 .empty { padding: 28px; }
 .diff { border-left: 5px solid var(--blue); }
+.field { display: grid; gap: 5px; margin: 12px 0; font-weight: 600; }
+.field textarea, .field select, .field input { width: 100%; max-width: 48rem; }
+.table-scroll { overflow-x: auto; }
+.data-table td, .data-table th { min-width: 135px; }
+.data-table details { max-width: 240px; }

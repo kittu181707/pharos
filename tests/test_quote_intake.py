@@ -1,0 +1,71 @@
+from __future__ import annotations
+
+from copy import deepcopy
+
+import pytest
+from fastapi.testclient import TestClient
+
+from helpers import BASE_ALT, SCHEDULE, run
+from pharos import api, core
+from pharos.quote_intake import ExpediteImport, ExpediteIntake, preview_expedite
+from pharos.schemas import CaseInput
+
+QUOTE = """From: switchgear@example.test
+On-site readiness: Week 77
+Expedite premium: USD 5,000.00
+Valid through: 2026-12-06
+Conditions: None"""
+
+
+def test_workbench_can_review_and_add_a_quote_after_an_alternate_is_held(monkeypatch):
+    _, store = run(alt=BASE_ALT.replace("Lead time: 30 weeks ARO", ""),
+                   original=BASE_ALT, schedule=deepcopy(SCHEDULE), target=2, case_id="intake")
+    monkeypatch.setattr(core, "_DEFAULT_STORE", store)
+    client = TestClient(api.app)
+    quote = {"source": "Transformer vendor email", "line_id": "T1", "text": QUOTE}
+    draft = client.post("/api/tools/preview-expedite", json=quote)
+    assert draft.status_code == 200 and draft.json()["citations"]["premium"]["line"] == 3
+    assert store.latest_decision("intake")["version"] == 1
+    body = quote | {"expected_version": 1, "decision_as_of": "2026-12-06", "reviewed_full_quote": True}
+    applied = client.post("/api/cases/intake/expedites", json=body)
+    assert applied.status_code == 200, applied.text
+    brief = applied.json()
+    assert brief["answer"] == "needs_data" and brief["buyer_action"] == "expedite"
+    assert brief["next_call"]["party"] == "Transformer T1"
+    selected = next(o for o in brief["options"] if o["id"] == brief["recommended_option_id"])
+    assert selected["incremental_cost"]["amount"] == 5000 and selected["recovery_weeks_conservative"] == 2
+    assert selected["quote_intake_evidence"][selected["id"]]["premium"]["quote"] == "Expedite premium: USD 5,000.00"
+    assert client.post("/api/cases/intake/expedites", json=body).status_code == 409
+    body["expected_version"] = 2
+    reopened = client.post("/api/cases/intake/expedites", json=body)
+    assert reopened.status_code == 200 and reopened.json()["version"] == 2
+
+
+@pytest.mark.parametrize(("before", "after", "issue"), [
+    ("On-site readiness", "Estimated ship date", "readiness"),
+    ("Week 77", "Weeks 79–77", "readiness"),
+    ("USD 5,000.00", "USD 5.000,00", "premium"),
+    ("USD 5,000.00", "USD 5,000.00 + taxes", "premium"),
+    ("2026-12-06", "2026-02-29", "validity"),
+    ("None", "", "conditions"),
+    ("Week 77", "Week 77\nOn-site readiness: Week 76", "readiness"),
+])
+def test_ambiguous_quote_terms_are_withheld(before, after, issue):
+    result = preview_expedite(ExpediteIntake(source="E1", line_id="T1", text=QUOTE.replace(before, after)))
+    assert result.status == "needs_data" and result.option is None and issue in result.issues
+
+
+def test_expired_and_conditional_imports_cannot_become_firm_purchase_advice():
+    brief, store = run(alt=BASE_ALT.replace("Lead time: 30 weeks ARO", ""), target=2)
+    base = {"source": "Q-1", "line_id": "T1", "reviewed_full_quote": True}
+    expired = core.import_expedite(brief.case_id, ExpediteImport(
+        **base, expected_version=1, decision_as_of="2026-12-07", text=QUOTE), store)
+    assert expired.buyer_action == "ask"
+    assert next(o for o in expired.options if o["type"] == "expedite")["target_status"] == "quote_expired"
+    conditional = core.import_expedite(brief.case_id, ExpediteImport(
+        **base, expected_version=2, decision_as_of="2026-12-07",
+        text=QUOTE.replace("2026-12-06", "2026-12-10").replace("None", "Factory slot subject to confirmation")), store)
+    assert conditional.buyer_action == "ask" and conditional.recommended_option_id is not None
+    assert "Factory slot" in conditional.next_call["why"]
+    rerun = core.decide_and_ask(CaseInput(case_id=brief.case_id, expected_version=3, recovery_target_weeks=4), store)
+    assert rerun.recommended_option_id is None

@@ -1,0 +1,246 @@
+{
+  "$defs": {
+    "BidEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "document": {
+          "minLength": 1,
+          "title": "Document",
+          "type": "string"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "quote": {
+          "minLength": 1,
+          "title": "Quote",
+          "type": "string"
+        }
+      },
+      "required": [
+        "document",
+        "page",
+        "quote"
+      ],
+      "title": "BidEvidence",
+      "type": "object"
+    },
+    "BidLine": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "included",
+            "excluded",
+            "qualified",
+            "alternate"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "quantity": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Quantity"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        },
+        "extended_price": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Extended Price"
+        },
+        "evidence": {
+          "$ref": "#/$defs/BidEvidence"
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "evidence"
+      ],
+      "title": "BidLine",
+      "type": "object"
+    },
+    "BidRequirement": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "item": {
+          "minLength": 1,
+          "title": "Item",
+          "type": "string"
+        },
+        "quantity": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Quantity"
+        },
+        "unit": {
+          "minLength": 1,
+          "title": "Unit",
+          "type": "string"
+        },
+        "evidence": {
+          "$ref": "#/$defs/BidEvidence"
+        }
+      },
+      "required": [
+        "id",
+        "item",
+        "quantity",
+        "unit",
+        "evidence"
+      ],
+      "title": "BidRequirement",
+      "type": "object"
+    },
+    "CommercialBid": {
+      "additionalProperties": false,
+      "properties": {
+        "vendor": {
+          "minLength": 1,
+          "title": "Vendor",
+          "type": "string"
+        },
+        "currency": {
+          "pattern": "^[A-Za-z]{3}$",
+          "title": "Currency",
+          "type": "string"
+        },
+        "quoted_subtotal": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Quoted Subtotal"
+        },
+        "subtotal_evidence": {
+          "$ref": "#/$defs/BidEvidence"
+        },
+        "valid_through": {
+          "format": "date",
+          "title": "Valid Through",
+          "type": "string"
+        },
+        "validity_evidence": {
+          "$ref": "#/$defs/BidEvidence"
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/BidLine"
+          },
+          "maxItems": 250,
+          "title": "Lines",
+          "type": "array"
+        }
+      },
+      "required": [
+        "vendor",
+        "currency",
+        "quoted_subtotal",
+        "subtotal_evidence",
+        "valid_through",
+        "validity_evidence",
+        "lines"
+      ],
+      "title": "CommercialBid",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "requirements": {
+      "items": {
+        "$ref": "#/$defs/BidRequirement"
+      },
+      "maxItems": 250,
+      "minItems": 1,
+      "title": "Requirements",
+      "type": "array"
+    },
+    "bids": {
+      "items": {
+        "$ref": "#/$defs/CommercialBid"
+      },
+      "maxItems": 20,
+      "minItems": 2,
+      "title": "Bids",
+      "type": "array"
+    },
+    "decision_as_of": {
+      "format": "date",
+      "title": "Decision As Of",
+      "type": "string"
+    },
+    "currency": {
+      "pattern": "^[A-Za-z]{3}$",
+      "title": "Currency",
+      "type": "string"
+    }
+  },
+  "required": [
+    "requirements",
+    "bids",
+    "decision_as_of",
+    "currency"
+  ],
+  "title": "BidLevelRequest",
+  "type": "object"
+}

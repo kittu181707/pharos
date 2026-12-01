@@ -6,6 +6,7 @@ from typing import Any, Literal, Optional
 from pydantic import BaseModel, Field
 
 from .telemetry import ToolOutput
+from .stages import StagePlan
 
 Role = Literal["spec", "original", "alternate", "logistics", "schedule", "library"]
 FieldStatus = Literal["documented", "not_stated", "could_not_read", "conflicting"]
@@ -45,6 +46,7 @@ class DocumentRef(BaseModel):
     sha256: str
     pages: int
     unreadable_pages: list[int] = Field(default_factory=list)
+    ocr_review_pages: list[int] = Field(default_factory=list)
     kind: str = "pdf"
 
 
@@ -292,6 +294,7 @@ class DecisionResult(ToolOutput):
     recommended_option_id: Optional[str] = None  # preferred for schedule review, not authorization to buy
     buyer_action: Literal["ask", "switch", "expedite", "switch_and_expedite"] = "ask"
     arrival: Optional[dict[str, Any]] = None
+    stage_path: StagePlan | None = None
     documents: list[DocumentRef] = Field(default_factory=list)
     diff: Optional[DecisionDiff] = None
     history: list[dict[str, Any]] = Field(default_factory=list)

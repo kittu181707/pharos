@@ -79,3 +79,16 @@ The [submission release regression](../eval/results/blind-competition-release-re
 | [Regression after the fix](../eval/results/public-template-regression.json) | 4/4 | Pharos withheld all four ratings and cited the actual unfilled fields. Substitution requires a human review of the issued spec. |
 
 Download the linked PDF and run `uv run --locked python eval/public_template_probe.py /path/to/ufgs-26-11-16.pdf`. The probe verifies the source hash. It covers one real template and supports no general accuracy claim. The first run and retest are preserved.
+
+## Historical item audit
+
+Run `uv run --locked python eval/audit_blind.py` on the preserved first report. Correct items take precedence. A mismatched submittal field with no returned verdict or a missing, unreadable or conflicting verdict is an abstention for this audit. All other mismatches stay in the final column. The archive has no per-item confidence probabilities.
+
+| Tool | Correct | Abstained | Other mismatches |
+| --- | ---: | ---: | ---: |
+| Submittal check | 47 | 44 | 4 |
+| Recovery decision | 10 | 0 | 6 |
+| Catalog alternatives | 15 | 0 | 9 |
+| **Total** | **72** | **44** | **19** |
+
+All four wrong submittal verdicts were false alarms. There were zero false submittal approvals and zero incorrect unconditional `yes` date answers. Catalog recommendations had a separate failure in `garrow-02`: four returned candidates were labeled as falling short and one needed confirmation. See the script output and original archived result for model names. These counts describe the frozen historical run.
