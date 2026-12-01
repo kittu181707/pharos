@@ -45,7 +45,7 @@ These small groups report observed outcomes. They are insufficient to estimate r
 
 ## Paired replay of the historical labels
 
-Both runs used the same 27 packages, input and label hash, 135 expected checks and the same 135 graded outputs. The rules run used a clean worktree with the source and input stability check on. The model run used the previous evaluator, which recorded the source fingerprint at the end. The intervening source changes added evaluation provenance and changed deadline wording for cases outside this historical set. These are regression scores on the published package set.
+Both runs used the same 27 scenarios across 10 packages, input and label hash, 135 expected checks and the same 135 graded outputs. The rules run used a clean worktree with the source and input stability check on. The model run used the previous evaluator, which recorded the source fingerprint at the end. The intervening source changes added evaluation provenance and changed deadline wording for cases outside this historical set. These are regression scores on the published package set.
 
 | Mode | Complete scenarios | Correct labeled checks | Median / p95 per scenario | Model calls / tokens |
 | --- | ---: | ---: | ---: | ---: |
