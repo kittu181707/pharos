@@ -149,6 +149,17 @@ def find_alternatives(ctx: CaseContext, max_candidates: int = 10) -> Alternative
         case_id=ctx.case_id, equipment_type=ctx.equipment_type, requirements_used=used, library_documents=[d.name for d in lib],
         confidence=max((c.confidence for c in cands if c.verdict == "supported"), default=0.0),
         confidence_basis="Best supported candidate's weakest requirement evidence; applies only to this library and the evaluated fields.",
+        needs_human=[
+            f"{c.manufacturer or 'Candidate'} {c.model or ''}: "
+            + ("request a submittal for the exact configuration." if c.verdict == "supported"
+               else "; ".join(c.open_points or c.shortfalls) or "confirm the unstated requirement.")
+            for c in shown
+        ][:20],
+        limitations=[
+            "Searches only the library supplied by the caller; it is not an open-market search.",
+            "A library listing is not stock, an offer, a price or a certified equivalent.",
+            "Every proposal needs a supplier submittal checked with check_submittal.",
+        ],
         manufacturers_considered=mans, candidates=shown, none_supported=n_s == 0,
         summary=(f"{len(cands)} model(s) found in {len(lib)} library document(s): {n_s} supported, {n_c} need confirmation, {n_f} fall short."
                  if lib else "No library was supplied, so no candidate can be proposed."),

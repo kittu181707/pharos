@@ -30,11 +30,75 @@ export type QuotePreview = {
   status: "ready_for_review" | "needs_data";
   citations: Record<string, { document: string; line: number; quote: string; sha256: string }>;
   issues: Record<string, string>;
+  confidence: number;
+  confidence_basis: string;
+  needs_human: string[];
+  limitations: string[];
+};
+
+export type VendorClaim = { value: string; quote: string; source_url?: string | null; retrieved_at?: string | null };
+export type VendorCandidate = {
+  legal_name: string;
+  website?: string | null;
+  location: string;
+  source_url?: string | null;
+  retrieved_at?: string | null;
+  matched_capabilities: VendorClaim[];
+  matched_certifications: VendorClaim[];
+  location_match: boolean;
+  score: number;
+  confidence: number;
+  confidence_basis: string;
+  needs_human: string[];
+};
+export type VendorDiscoveryResult = {
+  status: "candidates_found" | "none_found" | "needs_data";
+  request: { category: string };
+  candidates: VendorCandidate[];
+  excluded: { legal_name?: string | null; source_url?: string | null; reason: string }[];
+  none_found: boolean;
+  summary: string;
+  confidence: number;
+  confidence_basis: string;
+  needs_human: string[];
+  limitations: string[];
+  notice: string;
+};
+export type VendorCriterion = {
+  key: string;
+  label: string;
+  status: "pass" | "flag" | "fail" | "needs_data";
+  finding: string;
+  evidence: { document: string; page?: number | null; quote: string }[];
+  confidence: number;
+};
+export type VendorPrequalification = {
+  vendor: string;
+  packet_source: string;
+  packet_sha256: string;
+  as_of: string;
+  status: "pass" | "pass_with_flags" | "fail" | "needs_data";
+  criteria: VendorCriterion[];
+  counts: Record<string, number>;
+  summary: string;
+  confidence: number;
+  confidence_basis: string;
+  needs_human: string[];
+  limitations: string[];
+  notice: string;
 };
 
 export const api = {
   bidSample: (): Promise<unknown> => fetch("/api/samples/commercial-bids").then(check),
   levelBids: (data: unknown): Promise<BidResult> => fetch("/api/tools/level-bids", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data),
+  }).then(check),
+  vendorDiscoverySample: (): Promise<unknown> => fetch("/api/samples/vendor-discovery").then(check),
+  discoverVendors: (data: unknown): Promise<VendorDiscoveryResult> => fetch("/api/tools/discover-vendors", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data),
+  }).then(check),
+  vendorPrequalificationSample: (): Promise<unknown> => fetch("/api/samples/vendor-prequalification").then(check),
+  prequalifyVendor: (data: unknown): Promise<VendorPrequalification> => fetch("/api/tools/prequalify-vendor", {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data),
   }).then(check),
   previewExpedite: (quote: PastedQuote): Promise<QuotePreview> => fetch("/api/tools/preview-expedite", {

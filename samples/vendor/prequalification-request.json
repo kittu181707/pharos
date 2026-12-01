@@ -1,0 +1,138 @@
+{
+  "packet": {
+    "legal_name": "Northline Power Systems (synthetic)",
+    "packet_source": "Synthetic vendor pre-qualification packet, assembled for the Pharos demo",
+    "as_of": "2026-12-01",
+    "legal": {
+      "legal_name": "Northline Power Systems LLC (synthetic)",
+      "registration_id": "TX-2021-448190",
+      "jurisdiction": "Texas",
+      "status": "active",
+      "evidence": {
+        "document": "Texas franchise tax registration (synthetic)",
+        "page": 1,
+        "quote": "Northline Power Systems LLC · Status: Active · Texas"
+      }
+    },
+    "licenses": [
+      {
+        "number": "TX-EL-771204",
+        "jurisdiction": "Texas",
+        "expires_on": "2027-03-31",
+        "evidence": {
+          "document": "Texas electrical contractor license (synthetic)",
+          "page": 1,
+          "quote": "License TX-EL-771204 · Texas · Expires 03/31/2027"
+        }
+      }
+    ],
+    "insurance": [
+      {
+        "coverage": "general_liability",
+        "carrier": "Redwood Mutual (synthetic)",
+        "limit": 2000000,
+        "currency": "USD",
+        "expires_on": "2027-06-30",
+        "evidence": {
+          "document": "Certificate of insurance, GL (synthetic)",
+          "page": 1,
+          "quote": "General liability · Each occurrence USD 2,000,000 · Expires 06/30/2027"
+        }
+      },
+      {
+        "coverage": "products_liability",
+        "carrier": "Redwood Mutual (synthetic)",
+        "limit": 5000000,
+        "currency": "USD",
+        "expires_on": "2027-06-30",
+        "evidence": {
+          "document": "Certificate of insurance, products (synthetic)",
+          "page": 1,
+          "quote": "Products liability · USD 5,000,000 · Expires 06/30/2027"
+        }
+      }
+    ],
+    "safety": {
+      "emr": 0.82,
+      "trir": 1.4,
+      "recordable_incidents": 3,
+      "evidence": {
+        "document": "2025 safety statistics (synthetic)",
+        "page": 2,
+        "quote": "EMR 0.82 · TRIR 1.4 · 3 recordable incidents"
+      }
+    },
+    "financial": {
+      "annual_revenue": 48000000,
+      "bonding_capacity": 18000000,
+      "currency": "USD",
+      "fiscal_year": 2025,
+      "evidence": {
+        "document": "Audited financial summary FY2025 (synthetic)",
+        "page": 1,
+        "quote": "Annual revenue USD 48,000,000 · Bonding capacity USD 18,000,000"
+      }
+    },
+    "litigation": {
+      "disclosures": [
+        "A 2024 subcontractor payment dispute was closed without judgment."
+      ],
+      "evidence": {
+        "document": "Supplier disclosure statement (synthetic)",
+        "page": 1,
+        "quote": "2024 subcontractor payment dispute, closed without judgment."
+      }
+    },
+    "certifications": [
+      {
+        "name": "ISO 9001",
+        "expires_on": "2027-05-30",
+        "evidence": {
+          "document": "ISO 9001 certificate (synthetic)",
+          "page": 1,
+          "quote": "ISO 9001:2015 · Certificate 24-1187 · Expires 2027-05-30"
+        }
+      }
+    ],
+    "capacity": [
+      {
+        "category": "Medium-voltage dry-type transformer",
+        "largest_unit": 5,
+        "unit": "MVA",
+        "evidence": {
+          "document": "Manufacturing capability statement (synthetic)",
+          "page": 1,
+          "quote": "Largest dry-type unit manufactured: 5 MVA"
+        }
+      }
+    ],
+    "documents": [
+      "Texas franchise tax registration (synthetic)",
+      "Texas electrical contractor license (synthetic)",
+      "Certificate of insurance, GL (synthetic)",
+      "Certificate of insurance, products (synthetic)",
+      "2025 safety statistics (synthetic)",
+      "Audited financial summary FY2025 (synthetic)",
+      "Supplier disclosure statement (synthetic)",
+      "ISO 9001 certificate (synthetic)",
+      "Manufacturing capability statement (synthetic)"
+    ]
+  },
+  "requirements": {
+    "license_jurisdictions": ["Texas"],
+    "insurance": [
+      {"coverage": "general_liability", "minimum_limit": 2000000, "currency": "USD"},
+      {"coverage": "products_liability", "minimum_limit": 5000000, "currency": "USD"}
+    ],
+    "max_emr": 1.0,
+    "max_trir": 2.0,
+    "min_annual_revenue": 25000000,
+    "min_bonding_capacity": 10000000,
+    "currency": "USD",
+    "required_certifications": ["ISO 9001"],
+    "required_category": "Medium-voltage dry-type transformer",
+    "min_largest_unit": 5,
+    "capacity_unit": "MVA",
+    "require_litigation_disclosure": true
+  }
+}

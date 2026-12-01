@@ -23,6 +23,7 @@ from .quote_intake import preview_expedite
 from .schedule import assess_delivery_risk
 from .scope import level_recovery_quote
 from .stages import assess_stage_path
+from .vendors import discover_vendors, prequalify_vendor
 from .schemas import CaseInput, DocumentInput
 
 INSTRUCTIONS = (
@@ -33,7 +34,9 @@ INSTRUCTIONS = (
     "assess_delivery_risk (how many project weeks a changed date really recovers, across every PO line needed together), "
     "estimate_arrival (a sourced on-site week range from a quote, never a percentile). "
     "level_recovery_quote (compare a structured quote against sourced scope requirements), "
-    "level_bids (compare itemized vendor bids, audit subtotals, and flag unresolved scope). "
+    "level_bids (compare itemized vendor bids, audit subtotals, and flag unresolved scope), "
+    "discover_vendors (rank vendors from a sourced registry the caller supplies, never an open-market guess), "
+    "prequalify_vendor (score a supplied vendor packet on licensing, insurance, safety, financial, legal and capacity evidence), "
     "recovery_brief runs the document path end to end and returns options, ranking, recommendation and drafted questions. "
     "Every finding is labelled conclusive, cleared (that one constraint only), needs_engineer, not_stated or could_not_read with page and quote evidence. "
     "Pharos never approves engineering and never invents a vendor, a price or a date; open items become questions."
@@ -47,6 +50,8 @@ mcp.add_tool(check_elevator_load, structured_output=True)
 mcp.add_tool(level_recovery_quote, structured_output=True)
 mcp.add_tool(level_bids, structured_output=True)
 mcp.add_tool(preview_expedite, structured_output=True)
+mcp.add_tool(discover_vendors, structured_output=True)
+mcp.add_tool(prequalify_vendor, structured_output=True)
 
 
 def _input(

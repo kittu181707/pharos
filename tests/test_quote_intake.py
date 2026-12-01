@@ -25,6 +25,8 @@ def test_workbench_can_review_and_add_a_quote_after_an_alternate_is_held(monkeyp
     quote = {"source": "Transformer vendor email", "line_id": "T1", "text": QUOTE}
     draft = client.post("/api/tools/preview-expedite", json=quote)
     assert draft.status_code == 200 and draft.json()["citations"]["premium"]["line"] == 3
+    assert draft.json()["confidence"] == 1.0 and draft.json()["needs_human"] == []
+    assert draft.json()["limitations"]
     assert store.latest_decision("intake")["version"] == 1
     body = quote | {"expected_version": 1, "decision_as_of": "2026-12-06", "reviewed_full_quote": True}
     applied = client.post("/api/cases/intake/expedites", json=body)
@@ -53,6 +55,8 @@ def test_workbench_can_review_and_add_a_quote_after_an_alternate_is_held(monkeyp
 def test_ambiguous_quote_terms_are_withheld(before, after, issue):
     result = preview_expedite(ExpediteIntake(source="E1", line_id="T1", text=QUOTE.replace(before, after)))
     assert result.status == "needs_data" and result.option is None and issue in result.issues
+    assert result.confidence < 1.0
+    assert result.needs_human
 
 
 def test_expired_and_conditional_imports_cannot_become_firm_purchase_advice():

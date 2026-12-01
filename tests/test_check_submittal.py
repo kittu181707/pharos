@@ -139,6 +139,30 @@ def test_recovery_brief_cannot_recommend_a_noncompliant_switchgear():
     assert "electrical:impedance" not in {f.key for f in res.findings}
 
 
+def test_compliance_hold_routes_to_the_alternate_vendor_not_the_schedule_controller():
+    from helpers import run
+    # The alternate transformer fails impedance, while switchgear controls the
+    # remaining handoff. The next call must resolve the failed submittal, not
+    # ask the schedule controller for an earlier date.
+    spec = "Rated power (ONAN): not less than 2,500 kVA\nImpedance 5.75 % (tolerance +/-7.5 %)\n"
+    alt = "Manufacturer: Test Vendor (synthetic)\nModel: TV-1\nRated capacity: 2,500 kVA\nImpedance (%Z): 5.00 %\nLead time: 30 weeks ARO\n"
+    schedule = {
+        "order_release_week": 0,
+        "substituted_item": "T1",
+        "substituted_item_label": "transformer",
+        "items": [
+            {"id": "T1", "name": "Transformer T1", "baseline_arrival_week": 82},
+            {"id": "SG", "name": "Switchgear", "arrival_week": 80, "vendor": "Switchgear vendor"},
+        ],
+    }
+    res, _ = run(alt=alt, spec=spec, schedule=schedule, target=4)
+    assert res.recommendation.startswith("Hold the substitution")
+    assert res.next_call is not None
+    assert res.next_call["party"] == "transformer vendor"
+    assert "Switchgear" not in res.next_call["party"]
+    assert "Impedance" in res.next_call["why"]
+
+
 def test_a_maximum_is_a_ceiling_not_an_exact_value():
     spec = "Total losses: 15.0 kW maximum\nRated power (ONAN): not less than 2,500 kVA\n"
     lower = by(check(spec, SUB_TX.replace("16.2 kW", "14.0 kW")))["heat_loss_kw"]

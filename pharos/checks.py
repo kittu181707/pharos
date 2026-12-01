@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
-from .telemetry import ToolOutput, measured
+from .telemetry import ReviewedOutput, measured
 
 
 class CitedFact(BaseModel, extra="forbid"):
@@ -18,7 +18,7 @@ class MassFact(CitedFact):
     value: Decimal = Field(ge=0, max_digits=12, decimal_places=3, description="Kilograms per lift.")
 
 
-class WeightResult(ToolOutput):
+class WeightResult(ReviewedOutput):
     status: Literal["exceeds_limit", "within_weight_limit", "needs_data", "needs_review"]
     gross_kg: Decimal | None
     reason: str
@@ -52,6 +52,10 @@ def check_elevator_load(
             return WeightResult(
                 status="needs_review", gross_kg=None, sources=sources,
                 reason="Reconcile the documented gross weight with the section and payload records.",
+                confidence=0.5,
+                confidence_basis="The documented gross load and the component masses conflict; the arithmetic cannot be trusted until reconciled.",
+                needs_human=["Reconcile the documented gross weight with the section and additional payload records."],
+                limitations=["Checks one lift against one payload limit; it does not assess rigging, route, floor or door constraints."],
             )
         gross = declared
 
@@ -67,7 +71,17 @@ def check_elevator_load(
     else:
         status = "within_weight_limit"
         reason = "The gross transported load is at or below the limit for this weight check only."
-    return WeightResult(status=status, gross_kg=gross, reason=reason, sources=sources)
+    return WeightResult(
+        status=status, gross_kg=gross, reason=reason, sources=sources,
+        confidence=1.0 if status in {"within_weight_limit", "exceeds_limit"} else 0.0,
+        confidence_basis=(
+            "All masses needed for this weight check are supplied with sources; delivery handling is unmeasured."
+            if status in {"within_weight_limit", "exceeds_limit"}
+            else "A complete gross load was not supplied; no pass or fail is issued."
+        ),
+        needs_human=[reason] if status == "needs_data" else [],
+        limitations=["Checks one lift against one payload limit; it does not assess rigging, route, floor or door constraints."],
+    )
 
 
 WholeWeeks = Annotated[int, Field(strict=True, ge=0)]
@@ -107,7 +121,7 @@ class ReferenceRange(BaseModel):
     basis: str
 
 
-class ArrivalResult(ToolOutput):
+class ArrivalResult(ReviewedOutput):
     status: Literal["conditional_on_quoted_terms", "needs_approval_date", "needs_order_date"]
     weeks_after_approval: tuple[int, int] | None  # set when the quote starts at drawing approval
     onsite_week_range: tuple[int, int] | None
@@ -173,6 +187,11 @@ def estimate_arrival(
             status=status_needed, weeks_after_approval=after_approval, onsite_week_range=None,
             confidence=0.0, confidence_basis="No sourced start week; only elapsed durations can be calculated.",
             reason=f"Request the {what} week to place this interval on the project schedule.", sources=sources, **common,
+            needs_human=[f"Supply the {what} week with a source to place this interval on the project calendar."],
+            limitations=[
+                "Calculates a conditional quote range; it does not predict supplier reliability.",
+                "Calendar time assumes one project week equals one week of production and transit.",
+            ],
         )
     sources[anchor_name] = anchor.source
     base = anchor.value
@@ -183,4 +202,10 @@ def estimate_arrival(
         confidence=1.0, confidence_basis="All inputs for the conditional calendar calculation were supplied with references; delivery reliability is unmeasured.",
         reason=f"{'Approval' if start == 'approval' else 'Order'} week plus quoted production duration plus transit; no other delays included.",
         sources=sources, reference_onsite_week_range=ref_window, **common,
+        needs_human=[note] if note else [],
+        limitations=[
+            "Calculates a conditional quote range; it does not predict supplier reliability.",
+            "Calendar time assumes one project week equals one week of production and transit.",
+            "Reference ranges, when shown, are the observed spread of comparable orders, not a percentile forecast.",
+        ],
     )

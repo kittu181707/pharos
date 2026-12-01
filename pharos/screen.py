@@ -578,4 +578,18 @@ def screen(ctx: CaseContext) -> ScreenResult:
     cleared = sum(f.label == "cleared" for f in findings)
     open_n = len(findings) - conclusive - cleared
     summary = f"{conclusive} conclusive, {cleared} cleared (each for its own constraint only), {open_n} open."
-    return ScreenResult(case_id=ctx.case_id, findings=findings, missing_project_facts=missing, summary=summary)
+    confidences = [f.confidence for f in findings]
+    return ScreenResult(
+        case_id=ctx.case_id, findings=findings, missing_project_facts=missing, summary=summary,
+        confidence=round(sum(confidences) / len(confidences), 3) if confidences else 0.0,
+        confidence_basis=(
+            f"Mean evidence score across {len(findings)} findings; findings at zero lack a documented value on one side."
+            if findings else "No constraint finding could be evaluated from the supplied documents and facts."
+        ),
+        needs_human=[f"{f.title}: {f.follow_up.question}" for f in findings if f.follow_up.question] + missing,
+        limitations=[
+            "Checks only the named physical and electrical constraints; it does not approve a design.",
+            "A cleared finding clears that one constraint only, not the substitution.",
+            "Electrical changes return a question for the engineer of record; no arc-flash or coordination number is issued.",
+        ],
+    )

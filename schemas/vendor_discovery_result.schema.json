@@ -1,0 +1,538 @@
+{
+  "$defs": {
+    "ExcludedVendor": {
+      "properties": {
+        "legal_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Legal Name"
+        },
+        "source_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Url"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason"
+      ],
+      "title": "ExcludedVendor",
+      "type": "object"
+    },
+    "MatchedClaim": {
+      "properties": {
+        "value": {
+          "title": "Value",
+          "type": "string"
+        },
+        "quote": {
+          "title": "Quote",
+          "type": "string"
+        },
+        "source_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Url"
+        },
+        "retrieved_at": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retrieved At"
+        }
+      },
+      "required": [
+        "value",
+        "quote"
+      ],
+      "title": "MatchedClaim",
+      "type": "object"
+    },
+    "RunMeta": {
+      "properties": {
+        "latency_ms": {
+          "default": 0.0,
+          "title": "Latency Ms",
+          "type": "number"
+        },
+        "models_used": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Models Used",
+          "type": "array"
+        },
+        "model_calls": {
+          "default": 0,
+          "title": "Model Calls",
+          "type": "integer"
+        },
+        "guardrail_log": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Guardrail Log",
+          "type": "object"
+        },
+        "tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0,
+          "title": "Tokens"
+        },
+        "cost_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0.0,
+          "title": "Cost Usd"
+        }
+      },
+      "title": "RunMeta",
+      "type": "object"
+    },
+    "VendorCandidate": {
+      "properties": {
+        "legal_name": {
+          "title": "Legal Name",
+          "type": "string"
+        },
+        "website": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Website"
+        },
+        "location": {
+          "title": "Location",
+          "type": "string"
+        },
+        "source_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Url"
+        },
+        "retrieved_at": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retrieved At"
+        },
+        "matched_capabilities": {
+          "items": {
+            "$ref": "#/$defs/MatchedClaim"
+          },
+          "title": "Matched Capabilities",
+          "type": "array"
+        },
+        "missing_capabilities": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Missing Capabilities",
+          "type": "array"
+        },
+        "matched_certifications": {
+          "items": {
+            "$ref": "#/$defs/MatchedClaim"
+          },
+          "title": "Matched Certifications",
+          "type": "array"
+        },
+        "missing_certifications": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Missing Certifications",
+          "type": "array"
+        },
+        "location_match": {
+          "title": "Location Match",
+          "type": "boolean"
+        },
+        "score": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Score",
+          "type": "number"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "confidence_basis": {
+          "title": "Confidence Basis",
+          "type": "string"
+        },
+        "needs_human": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Needs Human",
+          "type": "array"
+        }
+      },
+      "required": [
+        "legal_name",
+        "location",
+        "matched_capabilities",
+        "missing_capabilities",
+        "matched_certifications",
+        "missing_certifications",
+        "location_match",
+        "score",
+        "confidence",
+        "confidence_basis"
+      ],
+      "title": "VendorCandidate",
+      "type": "object"
+    },
+    "VendorClaim": {
+      "additionalProperties": false,
+      "description": "One capability or certification assertion with its own citation.",
+      "properties": {
+        "value": {
+          "minLength": 1,
+          "title": "Value",
+          "type": "string"
+        },
+        "quote": {
+          "minLength": 1,
+          "title": "Quote",
+          "type": "string"
+        },
+        "source_url": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "pattern": "^https?://[^\\s]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Url"
+        },
+        "retrieved_at": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retrieved At"
+        }
+      },
+      "required": [
+        "value",
+        "quote"
+      ],
+      "title": "VendorClaim",
+      "type": "object"
+    },
+    "VendorDiscoveryRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "minLength": 1,
+          "title": "Category",
+          "type": "string"
+        },
+        "capabilities": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Capabilities",
+          "type": "array"
+        },
+        "certifications": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Certifications",
+          "type": "array"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Location"
+        },
+        "max_candidates": {
+          "default": 10,
+          "maximum": 50,
+          "minimum": 1,
+          "title": "Max Candidates",
+          "type": "integer"
+        },
+        "registry": {
+          "items": {
+            "$ref": "#/$defs/VendorRegistryEntry"
+          },
+          "title": "Registry",
+          "type": "array"
+        }
+      },
+      "required": [
+        "category"
+      ],
+      "title": "VendorDiscoveryRequest",
+      "type": "object"
+    },
+    "VendorRegistryEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "legal_name": {
+          "minLength": 1,
+          "title": "Legal Name",
+          "type": "string"
+        },
+        "website": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "pattern": "^https?://[^\\s]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Website"
+        },
+        "location": {
+          "minLength": 1,
+          "title": "Location",
+          "type": "string"
+        },
+        "categories": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Categories",
+          "type": "array"
+        },
+        "capabilities": {
+          "items": {
+            "$ref": "#/$defs/VendorClaim"
+          },
+          "title": "Capabilities",
+          "type": "array"
+        },
+        "certifications": {
+          "items": {
+            "$ref": "#/$defs/VendorClaim"
+          },
+          "title": "Certifications",
+          "type": "array"
+        },
+        "source_url": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "pattern": "^https?://[^\\s]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Url"
+        },
+        "retrieved_at": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retrieved At"
+        }
+      },
+      "required": [
+        "legal_name",
+        "location"
+      ],
+      "title": "VendorRegistryEntry",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "meta": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RunMeta"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "confidence": {
+      "default": 0.0,
+      "description": "Completeness of the supplied evidence for this calculation, not a probability of a business outcome.",
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "confidence_basis": {
+      "default": "No evidence was evaluated.",
+      "title": "Confidence Basis",
+      "type": "string"
+    },
+    "needs_human": {
+      "description": "Items a named human must resolve before relying on this output.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Needs Human",
+      "type": "array"
+    },
+    "limitations": {
+      "description": "What this output does not assess.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Limitations",
+      "type": "array"
+    },
+    "status": {
+      "enum": [
+        "candidates_found",
+        "none_found",
+        "needs_data"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "request": {
+      "$ref": "#/$defs/VendorDiscoveryRequest"
+    },
+    "candidates": {
+      "items": {
+        "$ref": "#/$defs/VendorCandidate"
+      },
+      "title": "Candidates",
+      "type": "array"
+    },
+    "excluded": {
+      "items": {
+        "$ref": "#/$defs/ExcludedVendor"
+      },
+      "title": "Excluded",
+      "type": "array"
+    },
+    "none_found": {
+      "title": "None Found",
+      "type": "boolean"
+    },
+    "summary": {
+      "title": "Summary",
+      "type": "string"
+    },
+    "notice": {
+      "default": "A shortlist is not an offer, stock, certification verification or approval. Every candidate is a registry record to contact and verify.",
+      "title": "Notice",
+      "type": "string"
+    }
+  },
+  "required": [
+    "status",
+    "request",
+    "candidates",
+    "excluded",
+    "none_found",
+    "summary"
+  ],
+  "title": "VendorDiscoveryResult",
+  "type": "object"
+}

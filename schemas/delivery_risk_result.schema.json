@@ -1,0 +1,401 @@
+{
+  "$defs": {
+    "LineRisk": {
+      "properties": {
+        "line_id": {
+          "title": "Line Id",
+          "type": "string"
+        },
+        "ready": {
+          "$ref": "#/$defs/ReadyDate"
+        },
+        "change_from_baseline_weeks": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Change From Baseline Weeks"
+        },
+        "float_to_handoff_weeks": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Float To Handoff Weeks"
+        },
+        "margin_to_deadline_weeks": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Margin To Deadline Weeks"
+        },
+        "action": {
+          "enum": [
+            "request_ready_date",
+            "resolve_condition",
+            "seek_earlier_date",
+            "confirm_date",
+            "keep_order"
+          ],
+          "title": "Action",
+          "type": "string"
+        }
+      },
+      "required": [
+        "line_id",
+        "ready",
+        "change_from_baseline_weeks",
+        "float_to_handoff_weeks",
+        "margin_to_deadline_weeks",
+        "action"
+      ],
+      "title": "LineRisk",
+      "type": "object"
+    },
+    "OpenCondition": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "description": "Reference to the originating document revision and page, or record and row.",
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "description"
+      ],
+      "title": "OpenCondition",
+      "type": "object"
+    },
+    "ReadyDate": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "description": "Reference to the originating document revision and page, or record and row.",
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "week": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Ready for handoff in this project week; null if undated.",
+          "title": "Week"
+        },
+        "open_conditions": {
+          "items": {
+            "$ref": "#/$defs/OpenCondition"
+          },
+          "title": "Open Conditions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "source",
+        "week"
+      ],
+      "title": "ReadyDate",
+      "type": "object"
+    },
+    "RunMeta": {
+      "properties": {
+        "latency_ms": {
+          "default": 0.0,
+          "title": "Latency Ms",
+          "type": "number"
+        },
+        "models_used": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Models Used",
+          "type": "array"
+        },
+        "model_calls": {
+          "default": 0,
+          "title": "Model Calls",
+          "type": "integer"
+        },
+        "guardrail_log": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Guardrail Log",
+          "type": "object"
+        },
+        "tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0,
+          "title": "Tokens"
+        },
+        "cost_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0.0,
+          "title": "Cost Usd"
+        }
+      },
+      "title": "RunMeta",
+      "type": "object"
+    },
+    "Scenario": {
+      "properties": {
+        "status": {
+          "enum": [
+            "needs_dates",
+            "conditional_on_open_items",
+            "on_stated_dates"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "handoff_week": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Handoff Week"
+        },
+        "milestone_week": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Milestone Week"
+        },
+        "controlling_line_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Controlling Line Ids",
+          "type": "array"
+        },
+        "lines_by_urgency": {
+          "items": {
+            "$ref": "#/$defs/LineRisk"
+          },
+          "title": "Lines By Urgency",
+          "type": "array"
+        }
+      },
+      "required": [
+        "status",
+        "handoff_week",
+        "milestone_week",
+        "controlling_line_ids",
+        "lines_by_urgency"
+      ],
+      "title": "Scenario",
+      "type": "object"
+    },
+    "WeekFact": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "description": "Reference to the originating document revision and page, or record and row.",
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "value": {
+          "minimum": 0,
+          "title": "Value",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source",
+        "value"
+      ],
+      "title": "WeekFact",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "meta": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RunMeta"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "baseline": {
+      "$ref": "#/$defs/Scenario"
+    },
+    "proposed": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Scenario"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "potential_recovery_weeks": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Potential Recovery Weeks"
+    },
+    "recovery_target_status": {
+      "anyOf": [
+        {
+          "enum": [
+            "needs_data",
+            "not_met",
+            "conditional_on_open_items",
+            "met_on_stated_dates"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Recovery Target Status"
+    },
+    "latest_handoff_week_for_recovery": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Latest Handoff Week For Recovery"
+    },
+    "action_deadline_week": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Action Deadline Week"
+    },
+    "post_handoff_weeks": {
+      "$ref": "#/$defs/WeekFact"
+    },
+    "required_handoff_week": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/WeekFact"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "recovery_target_weeks": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/WeekFact"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "confidence": {
+      "description": "Fraction of required readiness facts that are dated and have no open conditions.",
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "confidence_basis": {
+      "title": "Confidence Basis",
+      "type": "string"
+    },
+    "needs_human": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Needs Human",
+      "type": "array"
+    },
+    "limitations": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Limitations",
+      "type": "array"
+    }
+  },
+  "required": [
+    "baseline",
+    "proposed",
+    "potential_recovery_weeks",
+    "recovery_target_status",
+    "latest_handoff_week_for_recovery",
+    "action_deadline_week",
+    "post_handoff_weeks",
+    "required_handoff_week",
+    "recovery_target_weeks",
+    "confidence",
+    "confidence_basis"
+  ],
+  "title": "DeliveryRiskResult",
+  "type": "object"
+}

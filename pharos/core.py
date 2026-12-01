@@ -215,6 +215,28 @@ def _diff(prev: dict[str, Any], new: DecisionResult) -> DecisionDiff:
     )
 
 
+def _with_review(res: DecisionResult) -> DecisionResult:
+    """Add the common human-handoff block without changing any decision field."""
+    items: list[str] = []
+    if res.next_call:
+        items.append(f"{res.next_call.get('party')}: {res.next_call.get('why')}")
+    for check in res.requirement_checks:
+        if check.verdict != "complies":
+            items.append(f"{check.label}: {check.verdict} ({check.basis})")
+    items.extend(res.open)
+    items.extend(res.missing_project_facts)
+    res.needs_human = list(dict.fromkeys(items))[:30]
+    res.confidence_basis = res.evidence_score_basis or (
+        "Minimum evidence score across assessed findings; not a probability that a vendor delivers on time."
+    )
+    res.limitations = [
+        "Pre-screen only; Pharos never approves engineering or awards a contract.",
+        "Dates and costs are the supplied, cited records; supplier reliability is not forecast.",
+        "Open conditions and missing evidence are questions for the named vendor or engineer, not assumptions.",
+    ]
+    return res
+
+
 @measured
 def decide_and_ask(inp: CaseInput, store: Optional[Store] = None) -> DecisionResult:
     st = get_store(store)
@@ -223,9 +245,9 @@ def decide_and_ask(inp: CaseInput, store: Optional[Store] = None) -> DecisionRes
         if prev is not None and prev["inputs_hash"] == ctx.inputs_hash:
             res = DecisionResult.model_validate(prev)
             res.history = st.history(ctx.case_id)
-            return res
+            return _with_review(res)
         compliance = _check_submittal(ctx) if ctx.has("spec") else None
-        res = _decide(ctx, _screen(ctx), compliance)
+        res = _with_review(_decide(ctx, _screen(ctx), compliance))
         res.version = prev["version"] + 1 if prev else 1
         if prev is not None:
             res.diff = _diff(prev, res)

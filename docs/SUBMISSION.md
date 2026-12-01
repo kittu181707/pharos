@@ -20,9 +20,11 @@ An expedite offer can carry its quoted last valid day. Pharos compares it to the
 
 The delivered-scope demo gives the buyer three rush offers. An $8,000 expedite excludes freight and levels to $46,000 after a separately cited $38,000 add-on. At four weeks, the delivered $27,000 quote wins and the whole recovery plan costs $42,000 including the transformer. At six weeks, the $61,000 combined plan earns the extra week. A tentative offer with unresolved scope stays unpriced.
 
+The vendor desk keeps discovery and pre-qualification honest. Discovery ranks only a registry the buyer supplies: every shortlisted vendor needs a source URL, a retrieval date and a quoted capability or certification match; an entry with no source or a missing requirement is excluded with the reason, and an empty result says Pharos did not search the open market. Pre-qualification scores a supplied evidence packet on legal registration, licensing, insurance, safety, financial standing, litigation and capacity. Each criterion is `pass`, `flag`, `fail` or `needs_data` with a verbatim quote; a missing certificate becomes a request, never a pass.
+
 **How it works**
 
-Amber connects to the MCP server over stdio or Streamable HTTP. The suite checks submittals, finds supported alternatives in a supplied library, screens site constraints, audits competing commercial bids and calculates recovery against sourced dates and dependencies. `recovery_brief` composes the decision. The workbench, MCP server and API call the same Python code. Typical results include source pages and quotes, an evidence score, the proposed actions and any human review needed.
+Amber connects to the MCP server over stdio or Streamable HTTP. The product is **seven specialist jobs and 14 callable tools**: compliance review, discovery, change impact, delivery risk, commercial leveling, vendor pre-qualification and the recovery decision. The suite checks submittals, compares substitutions, finds supported alternatives in a supplied library, discovers vendors in a supplied registry, screens site constraints, audits competing commercial bids and calculates recovery against sourced dates and dependencies. `recovery_brief` composes the decision. The workbench, MCP server and API call the same Python code. Every result includes source pages and quotes, a confidence score with its basis, the proposed actions, named human-review items and limitations. Missing, unreadable, conflicting or unsourced evidence becomes `needs_data` or a question, never a pass.
 
 The default demo uses deterministic parsing, unit conversions and schedule arithmetic. It requires zero model calls and has zero model API fees. The optional local model proposes evidence for human review. On three public vendor PDFs, rules and rules plus Qwen both scored 17/17. Median run time was 131 ms for rules and 10.7 seconds with Qwen on the benchmark laptop, with no paid API used. Each successful tool call reports live latency, model calls, tokens and reported fees.
 
@@ -49,10 +51,11 @@ When the alternate has no confirmed date, existing-order offers still run throug
 | Division | Students |
 | Repository | [github.com/kittu181707/pharos](https://github.com/kittu181707/pharos) |
 | Setup and replay | [README](../README.md#try-the-buying-decision) |
-| Demo video | [Captioned workbench walkthrough, 2:01](media/pharos-judge-demo.mp4). Upload the MP4 to YouTube or Vimeo with judge-accessible playback, then paste that URL into Devpost. [Devpost video instructions](https://help.devpost.com/article/85-uploading-a-demo-video) |
-| Pitch deck | [Ten-slide PowerPoint](Pharos-judge-deck.pptx) · [PDF preview](Pharos-judge-deck.pdf). Add the team names on slide 1 before exporting the submission copy. |
+| Demo video | [Captioned judge cut, 2:01](media/pharos-judge-demo.mp4): the two-week answer, the four-week trade-off, contract economics and delivered scope. The [five-minute live script](DEMO_SCRIPT.md) adds evidence pages, bid leveling and the Vendor desk. Upload the MP4 to YouTube or Vimeo with judge-accessible playback, then paste that URL into Devpost. [Devpost video instructions](https://help.devpost.com/article/85-uploading-a-demo-video) |
+| Pitch deck | [Eleven-slide PowerPoint](Pharos-judge-deck.pptx) · [PDF preview](Pharos-judge-deck.pdf). Add the team names on slide 1 before exporting the submission copy. |
 | Team names and affiliations | Add the names and college affiliations for the confirmed team on Devpost and slide 1. |
 | Accuracy and data | [Evaluation](BLIND_EVAL.md) · [Data provenance](DATA.md) |
+| Specialist reference | [Seven jobs and 14 tools](SPECIALISTS.md) · [machine-readable registry](TOOL_REGISTRY.json) |
 | Deadline | December 6, 2026 at 11:45 p.m. IST. [Official rules](https://kaya-ai-grand-challenge.devpost.com/rules) |
 
 To replay directly through Amber's protocol:

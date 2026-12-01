@@ -208,6 +208,16 @@ def compare(ctx: CaseContext) -> CompareResult:
         differences=diffs,
         supplier_gaps=gaps,
         summary=summary,
+        confidence=round(n_doc / len(comps), 3) if comps else 0.0,
+        confidence_basis=(
+            f"{n_doc}/{len(comps)} compared fields are documented in the alternate submittal; "
+            "this is evidence coverage, not engineering acceptance."
+        ),
+        needs_human=[f"{gap.label}: {gap.reason}" for gap in gaps],
+        limitations=[
+            "Only parser-recognized transformer and generator fields are compared.",
+            "A documented difference is a question for the engineer of record, not an approval or rejection.",
+        ],
     )
 
 
@@ -282,9 +292,22 @@ def check_submittal(ctx: CaseContext) -> "SubmittalCheck":
     reqs = requirement_checks(applicable_fields(ctx), ctx.fields.get("spec", {}), ctx.fields.get("alternate", {}), ctx.docs["alternate"])
     counts = {v: sum(1 for r in reqs if r.verdict == v) for v in ("complies", "deviates", "missing", "unreadable", "conflicting", "needs_review")}
     warnings = sorted({n for role in ("spec", "original", "alternate") for fv in ctx.fields.get(role, {}).values() for n in fv.notes if "table lists" in n})
+    assessed = counts["complies"] + counts["deviates"]
+    review = [f"{r.label}: {r.verdict} ({r.basis})" for r in reqs if r.verdict != "complies"]
     return SubmittalCheck(
         case_id=ctx.case_id, equipment_type=ctx.equipment_type, offered_model=ctx.facts.get("offered_model"),
         documents=[d.ref() for d in ctx.docs.values() if d.role != "library"], requirements=reqs, counts=counts, table_warnings=warnings,
         summary=(f"{len(reqs)} requirements: " + ", ".join(f"{n} {k}" for k, n in counts.items() if n) + "."
                  if reqs else "No supported requirements could be evaluated; request a readable specification or human review."),
+        confidence=round(assessed / len(reqs), 3) if reqs else 0.0,
+        confidence_basis=(
+            f"{assessed}/{len(reqs)} requirements have a readable buyer value and a readable alternate value; "
+            "missing, unreadable, conflicting and needs-review items lower coverage."
+        ) if reqs else "No requirement pairs could be evaluated.",
+        needs_human=review,
+        limitations=[
+            "Checks only requirements the parser recognized in the supplied specification; confirm the scope is complete.",
+            "A complies result is a document comparison, not an engineering approval or a certified equivalent.",
+            "Table values stay withheld when the offered model column cannot be identified.",
+        ],
     )

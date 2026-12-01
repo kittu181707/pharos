@@ -37,7 +37,7 @@ def test_mcp_lists_tools_and_returns_structured_output():
                 return names, json.loads(dec.content[0].text), json.loads(cmp_.content[0].text), json.loads(scr.content[0].text)
 
     names, dec, cmp_, scr = asyncio.run(go())
-    assert names == sorted(["assess_delivery_risk", "assess_stage_path", "check_elevator_load", "check_submittal", "compare_substitution", "estimate_arrival", "find_alternatives", "level_bids", "level_recovery_quote", "preview_expedite", "recovery_brief", "screen_consequences"])
+    assert names == sorted(["assess_delivery_risk", "assess_stage_path", "check_elevator_load", "check_submittal", "compare_substitution", "discover_vendors", "estimate_arrival", "find_alternatives", "level_bids", "level_recovery_quote", "prequalify_vendor", "preview_expedite", "recovery_brief", "screen_consequences"])
     assert dec["answer"] == "no_not_alone" and dec["milestone"]["max_recoverable_weeks"] == 2
     for out in (dec, cmp_, scr):
         assert out["meta"]["latency_ms"] > 0 and out["meta"]["cost_usd"] == 0

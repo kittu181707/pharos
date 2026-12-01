@@ -130,6 +130,31 @@ Use **Bid leveling** in the workbench or call `level_bids` over MCP or `POST /ap
 
 The subtotal audit adds extended prices for included base-scope lines. Quote currency, quantities, units, included scope and validity must agree to produce a comparable total. Common aliases such as `ea` and `each` normalize to the same unit. Quote carry, taxes and additional scope must be resolved in the submitted base lines. For excluded or silent scope, a median plug is available when at least two current, arithmetically consistent peers quote the required quantity in the same currency. The plug is a planning amount. Use a firm incremental, delivered-scope quote for recovery economics.
 
+## Vendor registry and evidence packet
+
+Vendor discovery reads a registry the caller supplies. It never searches the open market and never generates a company. Every shortlisted entry needs a registry-level `source_url` and `retrieved_at`, plus a quoted claim for each requested capability and certification:
+
+```json
+{
+  "category": "Medium-voltage dry-type transformer",
+  "capabilities": ["5 MVA dry-type transformers", "UL listed"],
+  "certifications": ["ISO 9001"],
+  "location": "Texas, US",
+  "registry": [{
+    "legal_name": "Northline Power Systems (synthetic)",
+    "location": "Dallas, Texas, US",
+    "categories": ["Dry-type transformers"],
+    "source_url": "https://example.com/vendors/northline",
+    "retrieved_at": "2026-11-30",
+    "capabilities": [{"value": "5 MVA dry-type transformers", "quote": "Dry-type transformer line rated from 500 kVA to 5 MVA.", "source_url": "https://example.com/vendors/northline", "retrieved_at": "2026-11-30"}]
+  }]
+}
+```
+
+An entry without a source or retrieval date, with a missing capability, or outside the requested location is excluded with its reason. If nothing matches, the result is `none_found` and states that no open-market search occurred. See [the discovery sample](../samples/vendor/discovery-request.json).
+
+Vendor pre-qualification reads an evidence packet. Each legal, license, insurance, safety, financial, litigation, certification and capacity record carries a `document`, optional `page` and a verbatim `quote`. Requirements name the licenses, insurance coverages and limits, maximum EMR/TRIR, minimum revenue or bonding, required certifications and capacity. Missing evidence returns `needs_data`; an expired certificate returns `fail`; an unexplained disclosure returns `flag`. A named buyer still approves or rejects the vendor. See [the packet sample](../samples/vendor/prequalification-request.json).
+
 ## Post-handoff stages
 
 For a completion milestone with parallel or dependent work, supply `milestone.post_handoff_stages` instead of `install_test_weeks`:

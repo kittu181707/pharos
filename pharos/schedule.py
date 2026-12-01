@@ -60,6 +60,8 @@ class DeliveryRiskResult(ToolOutput):
     recovery_target_weeks: WeekFact | None
     confidence: float = Field(ge=0, le=1, description="Fraction of required readiness facts that are dated and have no open conditions.")
     confidence_basis: str
+    needs_human: list[str] = Field(default_factory=list)
+    limitations: list[str] = Field(default_factory=list)
 
 
 def _joint_handoff(dates: dict[str, ReadyDate]) -> int | None:
@@ -165,6 +167,17 @@ def assess_delivery_risk(
                 target_status = "met_on_stated_dates"
     assessed_dates = list(original.values()) + [line.proposed for line in po_lines if line.proposed is not None]
     settled = sum(date.week is not None and not date.open_conditions for date in assessed_dates)
+    review: list[str] = []
+    for label, scenario in (("baseline", baseline), ("proposed", proposed)):
+        if scenario is None:
+            continue
+        for line in scenario.lines_by_urgency:
+            if line.action == "request_ready_date":
+                review.append(f"{label} {line.line_id}: request a sourced ready-for-handoff week.")
+            elif line.action == "resolve_condition":
+                review.append(f"{label} {line.line_id}: resolve the open condition(s) on the readiness date.")
+    if recovery_target_weeks is not None and target_status == "needs_data":
+        review.append("Supply dated, condition-free readiness records before judging the recovery target.")
     return DeliveryRiskResult(
         confidence=round(settled / len(assessed_dates), 3),
         confidence_basis=f"{settled}/{len(assessed_dates)} supplied readiness records are dated with no open conditions; not a forecast probability.",
@@ -172,4 +185,10 @@ def assess_delivery_risk(
         recovery_target_status=target_status, latest_handoff_week_for_recovery=latest_for_target,
         action_deadline_week=deadline, post_handoff_weeks=post_handoff_weeks,
         required_handoff_week=required_handoff_week, recovery_target_weeks=recovery_target_weeks,
+        needs_human=review,
+        limitations=[
+            "Compares the supplied dates at one joint handoff; it does not forecast supplier delivery.",
+            "All PO lines required at the handoff must be supplied; an omitted line is not modeled.",
+            "Calendar weeks assume one project week equals one week of production, transit and installation.",
+        ],
     )

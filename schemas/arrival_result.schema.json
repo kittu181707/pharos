@@ -1,0 +1,295 @@
+{
+  "$defs": {
+    "ReferenceRange": {
+      "properties": {
+        "observations": {
+          "title": "Observations",
+          "type": "integer"
+        },
+        "slip_ratio_min": {
+          "title": "Slip Ratio Min",
+          "type": "number"
+        },
+        "slip_ratio_median": {
+          "title": "Slip Ratio Median",
+          "type": "number"
+        },
+        "slip_ratio_max": {
+          "title": "Slip Ratio Max",
+          "type": "number"
+        },
+        "weeks_after_start": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Weeks After Start",
+          "type": "array"
+        },
+        "basis": {
+          "title": "Basis",
+          "type": "string"
+        }
+      },
+      "required": [
+        "observations",
+        "slip_ratio_min",
+        "slip_ratio_median",
+        "slip_ratio_max",
+        "weeks_after_start",
+        "basis"
+      ],
+      "title": "ReferenceRange",
+      "type": "object"
+    },
+    "RunMeta": {
+      "properties": {
+        "latency_ms": {
+          "default": 0.0,
+          "title": "Latency Ms",
+          "type": "number"
+        },
+        "models_used": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Models Used",
+          "type": "array"
+        },
+        "model_calls": {
+          "default": 0,
+          "title": "Model Calls",
+          "type": "integer"
+        },
+        "guardrail_log": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Guardrail Log",
+          "type": "object"
+        },
+        "tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0,
+          "title": "Tokens"
+        },
+        "cost_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0.0,
+          "title": "Cost Usd"
+        }
+      },
+      "title": "RunMeta",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "meta": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RunMeta"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "confidence": {
+      "description": "Completeness of the dated quote calculation, not probability of delivery.",
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "confidence_basis": {
+      "title": "Confidence Basis",
+      "type": "string"
+    },
+    "needs_human": {
+      "description": "Items a named human must resolve before relying on this output.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Needs Human",
+      "type": "array"
+    },
+    "limitations": {
+      "description": "What this output does not assess.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Limitations",
+      "type": "array"
+    },
+    "status": {
+      "enum": [
+        "conditional_on_quoted_terms",
+        "needs_approval_date",
+        "needs_order_date"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "weeks_after_approval": {
+      "anyOf": [
+        {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Weeks After Approval"
+    },
+    "onsite_week_range": {
+      "anyOf": [
+        {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Onsite Week Range"
+    },
+    "reason": {
+      "title": "Reason",
+      "type": "string"
+    },
+    "sources": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Sources",
+      "type": "object"
+    },
+    "start": {
+      "default": "approval",
+      "enum": [
+        "approval",
+        "order"
+      ],
+      "title": "Start",
+      "type": "string"
+    },
+    "weeks_after_start": {
+      "anyOf": [
+        {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Weeks After Start"
+    },
+    "reference": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ReferenceRange"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "reference_onsite_week_range": {
+      "anyOf": [
+        {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reference Onsite Week Range"
+    },
+    "reference_note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reference Note"
+    }
+  },
+  "required": [
+    "confidence",
+    "confidence_basis",
+    "status",
+    "weeks_after_approval",
+    "onsite_week_range",
+    "reason",
+    "sources"
+  ],
+  "title": "ArrivalResult",
+  "type": "object"
+}

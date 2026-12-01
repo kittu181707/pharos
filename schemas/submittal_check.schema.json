@@ -273,6 +273,35 @@
       ],
       "default": null
     },
+    "confidence": {
+      "default": 0.0,
+      "description": "Completeness of the supplied evidence for this calculation, not a probability of a business outcome.",
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "confidence_basis": {
+      "default": "No evidence was evaluated.",
+      "title": "Confidence Basis",
+      "type": "string"
+    },
+    "needs_human": {
+      "description": "Items a named human must resolve before relying on this output.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Needs Human",
+      "type": "array"
+    },
+    "limitations": {
+      "description": "What this output does not assess.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Limitations",
+      "type": "array"
+    },
     "case_id": {
       "anyOf": [
         {

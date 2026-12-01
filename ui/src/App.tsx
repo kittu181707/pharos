@@ -1,4 +1,4 @@
-import type { BidEvidence, BidResult, PastedQuote, QuotePreview } from "./api";
+import type { BidEvidence, BidResult, PastedQuote, QuotePreview, VendorCandidate, VendorDiscoveryResult, VendorPrequalification } from "./api";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "./api";
 import type { BuyerSnapshot, SubmittalCheck, CompareResult, Decision, Evidence, FieldValue, Finding, Label, PageText, Sample, SavedCase } from "./types";
@@ -244,6 +244,117 @@ function BidDesk() {
         </tbody>
       </table>
     </div>}
+  </section>;
+}
+
+function StatusChip({ status }: { status: string }) {
+  const text = status.replace(/_/g, " ");
+  return <span className={`chip status-${status}`}>{text}</span>;
+}
+
+function VendorDesk() {
+  const [discovery, setDiscovery] = useState<VendorDiscoveryResult | null>(null);
+  const [prequal, setPrequal] = useState<VendorPrequalification | null>(null);
+  const [discoveryJson, setDiscoveryJson] = useState("");
+  const [prequalJson, setPrequalJson] = useState("");
+  const [busy, setBusy] = useState<"discovery" | "prequal" | null>(null);
+  const [err, setErr] = useState("");
+
+  const runDiscovery = async (sample: boolean) => {
+    setBusy("discovery"); setErr(""); setDiscovery(null);
+    try {
+      const payload = sample ? await api.vendorDiscoverySample() : JSON.parse(discoveryJson);
+      if (sample) setDiscoveryJson(JSON.stringify(payload, null, 2));
+      setDiscovery(await api.discoverVendors(payload));
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Could not run vendor discovery.");
+    } finally { setBusy(null); }
+  };
+  const runPrequal = async (sample: boolean) => {
+    setBusy("prequal"); setErr(""); setPrequal(null);
+    try {
+      const payload = sample ? await api.vendorPrequalificationSample() : JSON.parse(prequalJson);
+      if (sample) setPrequalJson(JSON.stringify(payload, null, 2));
+      setPrequal(await api.prequalifyVendor(payload));
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Could not run vendor pre-qualification.");
+    } finally { setBusy(null); }
+  };
+  const source = (candidate: VendorCandidate) => candidate.source_url
+    ? <a href={candidate.source_url} target="_blank" rel="noreferrer">{candidate.website ?? candidate.source_url}</a>
+    : candidate.website ?? "—";
+
+  return <section aria-label="Vendor discovery and pre-qualification">
+    <div className="card">
+      <h2>Vendor discovery</h2>
+      <p>Ranks only vendors in a registry you supply. Every shortlist entry needs a source URL, a retrieval date and a quoted capability match. Pharos never searches the open market or generates a company.</p>
+      <button type="button" disabled={busy !== null} onClick={() => void runDiscovery(true)}>Run sourced-registry sample</button>
+      <details>
+        <summary>Use your own registry JSON</summary>
+        <label className="field">Discovery request JSON
+          <textarea rows={9} value={discoveryJson} onChange={e => setDiscoveryJson(e.target.value)} disabled={busy !== null} />
+        </label>
+        <button type="button" disabled={busy !== null || !discoveryJson.trim()} onClick={() => void runDiscovery(false)}>Discover vendors</button>
+      </details>
+    </div>
+    {discovery && <div className="card">
+      <div className="answer-top">
+        <h3>{discovery.summary}</h3>
+        <StatusChip status={discovery.status} />
+      </div>
+      <p className="muted">Evidence completeness {discovery.confidence.toFixed(2)} · {discovery.confidence_basis}</p>
+      {discovery.candidates.length > 0 && <div className="table-scroll"><table className="data-table">
+        <thead><tr><th>Vendor</th><th>Location</th><th>Matched capabilities</th><th>Matched certifications</th><th>Score</th></tr></thead>
+        <tbody>{discovery.candidates.map(candidate => <tr key={candidate.legal_name}>
+          <th scope="row">{candidate.legal_name}<br /><span className="muted small">{source(candidate)}</span></th>
+          <td>{candidate.location}</td>
+          <td>{candidate.matched_capabilities.map((claim, i) => <div key={i}><strong>{claim.value}</strong><br /><q>{claim.quote}</q></div>)}</td>
+          <td>{candidate.matched_certifications.map((claim, i) => <div key={i}><strong>{claim.value}</strong><br /><q>{claim.quote}</q></div>)}</td>
+          <td>{candidate.score.toFixed(2)}<br /><span className="muted small">confidence {candidate.confidence.toFixed(2)}</span></td>
+        </tr>)}</tbody>
+      </table></div>}
+      {discovery.excluded.length > 0 && <details><summary>{discovery.excluded.length} excluded entr{discovery.excluded.length === 1 ? "y" : "ies"}</summary>
+        <ul>{discovery.excluded.map((entry, i) => <li key={i}><strong>{entry.legal_name ?? "Unnamed entry"}</strong>: {entry.reason}</li>)}</ul>
+      </details>}
+      <h4>Needs human review</h4>
+      <ul>{discovery.needs_human.map((item, i) => <li key={i}>{item}</li>)}</ul>
+      <p className="notice">{discovery.notice}</p>
+      <ul className="muted small">{discovery.limitations.map((item, i) => <li key={i}>{item}</li>)}</ul>
+    </div>}
+
+    <div className="card">
+      <h2>Vendor pre-qualification</h2>
+      <p>Scores a supplied evidence packet on legal registration, licensing, insurance, safety, financial standing, litigation and capacity. Missing evidence is a request, not a pass.</p>
+      <button type="button" disabled={busy !== null} onClick={() => void runPrequal(true)}>Run synthetic packet sample</button>
+      <details>
+        <summary>Use your own vendor packet JSON</summary>
+        <label className="field">Pre-qualification request JSON
+          <textarea rows={9} value={prequalJson} onChange={e => setPrequalJson(e.target.value)} disabled={busy !== null} />
+        </label>
+        <button type="button" disabled={busy !== null || !prequalJson.trim()} onClick={() => void runPrequal(false)}>Pre-qualify vendor</button>
+      </details>
+    </div>
+    {prequal && <div className="card table-scroll">
+      <div className="answer-top">
+        <h3>{prequal.summary}</h3>
+        <StatusChip status={prequal.status} />
+      </div>
+      <p className="muted">Packet {prequal.packet_sha256.slice(0, 12)} · as of {prequal.as_of} · evidence completeness {prequal.confidence.toFixed(2)}</p>
+      <table className="data-table">
+        <thead><tr><th>Criterion</th><th>Status</th><th>Finding</th><th>Evidence</th></tr></thead>
+        <tbody>{prequal.criteria.map(criterion => <tr key={criterion.key}>
+          <th scope="row">{criterion.label}</th>
+          <td><StatusChip status={criterion.status} /></td>
+          <td>{criterion.finding}</td>
+          <td>{criterion.evidence.map((e, i) => <div key={i}><span className="muted">{e.document}{e.page ? `, p.${e.page}` : ""}</span><br /><q>{e.quote}</q></div>)}</td>
+        </tr>)}</tbody>
+      </table>
+      <h4>Needs human review</h4>
+      <ul>{prequal.needs_human.map((item, i) => <li key={i}>{item}</li>)}</ul>
+      <p className="notice">{prequal.notice}</p>
+      <ul className="muted small">{prequal.limitations.map((item, i) => <li key={i}>{item}</li>)}</ul>
+    </div>}
+    {err && <p className="warn" role="alert">{err}</p>}
   </section>;
 }
 
@@ -791,7 +902,7 @@ function downloadBrief(decision: Decision) {
 }
 
 export default function App() {
-  const [mode, setMode] = useState<"recovery" | "bids">("recovery");
+  const [mode, setMode] = useState<"recovery" | "bids" | "vendor">("recovery");
   const [samples, setSamples] = useState<Sample[]>([]);
   const [recent, setRecent] = useState<SavedCase[]>([]);
   const [d, setD] = useState<Decision | null>(null);
@@ -826,9 +937,10 @@ export default function App() {
       <nav className="tabs" aria-label="Procurement workflow">
         <button className={mode === "recovery" ? "active" : undefined} aria-pressed={mode === "recovery"} onClick={() => setMode("recovery")}>Recovery brief</button>
         <button className={mode === "bids" ? "active" : undefined} aria-pressed={mode === "bids"} onClick={() => setMode("bids")}>Bid leveling</button>
+        <button className={mode === "vendor" ? "active" : undefined} aria-pressed={mode === "vendor"} onClick={() => setMode("vendor")}>Vendor desk</button>
       </nav>
       {err && <div className="error" role="alert">{err}</div>}
-      {mode === "bids" ? <main><BidDesk /></main> : <div className="layout">
+      {mode === "vendor" ? <main><VendorDesk /></main> : mode === "bids" ? <main><BidDesk /></main> : <div className="layout">
         <Start samples={samples} recent={recent} onDecision={(x, sid) => { onDecision(x, sid); setTab("overview"); }} onError={setErr} />
         <main>
           {!d && <div className="card empty"><h2>Pick a sample package or upload your documents</h2><p>Pharos compares the alternate with the specification and the original equipment, links each change to your project's constraints, and tells you how many weeks it can recover. It pre-screens only; it never approves engineering.</p></div>}

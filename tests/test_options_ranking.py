@@ -44,6 +44,20 @@ def test_the_substitution_is_always_an_option_and_reports_its_recovery():
     assert "No option on the table reaches the target" in res.recommendation
 
 
+def test_zero_recovery_target_keeps_the_existing_orders():
+    res = go(target=0)
+    assert res.answer == "yes"
+    assert res.buyer_action == "keep"
+    assert res.recommended_option_id == "keep"
+    assert res.next_call is None
+    assert res.recommendation.startswith("Keep the existing orders")
+    assert "Set a recovery target" not in res.recommendation
+    assert res.headline.startswith("Keep the existing orders")
+    keep = opt(res, "keep")
+    assert keep["recovery_weeks_best"] == 0 and keep["meets_target"] is True
+    assert keep["eligible_for_recommendation"] is True
+
+
 def test_a_priced_expedite_alone_does_not_help_when_the_transformer_controls():
     res = go(schedule=sched(options=[EXPEDITE]))
     e = opt(res, "expedite-sg")

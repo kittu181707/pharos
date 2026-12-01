@@ -5,7 +5,7 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
-from .telemetry import ToolOutput
+from .telemetry import ReviewedOutput, ToolOutput
 from .stages import StagePlan
 
 Role = Literal["spec", "original", "alternate", "logistics", "schedule", "library"]
@@ -104,7 +104,7 @@ class RequirementCheck(BaseModel):
     notes: list[str] = Field(default_factory=list)
 
 
-class SubmittalCheck(ToolOutput):
+class SubmittalCheck(ReviewedOutput):
     case_id: Optional[str] = None
     equipment_type: str
     offered_model: Optional[str] = None
@@ -137,6 +137,8 @@ class Candidate(BaseModel):
 class AlternativesResult(ToolOutput):
     confidence: float = Field(default=0.0, ge=0, le=1)
     confidence_basis: str = "No supported candidate."
+    needs_human: list[str] = Field(default_factory=list)
+    limitations: list[str] = Field(default_factory=list)
     case_id: Optional[str] = None
     equipment_type: str
     requirements_used: list[str]
@@ -167,7 +169,7 @@ class SupplierGap(BaseModel):
     unreadable_pages: list[int] = Field(default_factory=list)
 
 
-class CompareResult(ToolOutput):
+class CompareResult(ReviewedOutput):
     case_id: Optional[str] = None
     equipment_type: str
     documents: list[DocumentRef]
@@ -198,7 +200,7 @@ class Finding(BaseModel):
     confidence: float = 0.0
 
 
-class ScreenResult(ToolOutput):
+class ScreenResult(ReviewedOutput):
     case_id: Optional[str] = None
     findings: list[Finding]
     missing_project_facts: list[str]
@@ -288,7 +290,10 @@ class DecisionResult(ToolOutput):
     readable_copy_requests: list[str] = Field(default_factory=list)
     missing_project_facts: list[str] = Field(default_factory=list)
     confidence: float = 0.0
+    confidence_basis: str = "No evidence was evaluated."
     evidence_score_basis: str | None = None
+    needs_human: list[str] = Field(default_factory=list)
+    limitations: list[str] = Field(default_factory=list)
     options: list[dict[str, Any]] = Field(default_factory=list)  # recovery options compared at the same milestone
     ranking: list[dict[str, Any]] = Field(default_factory=list)  # PO lines ordered by effect on the milestone
     recommendation: Optional[str] = None

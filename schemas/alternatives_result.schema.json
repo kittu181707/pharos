@@ -336,6 +336,20 @@
       "title": "Confidence Basis",
       "type": "string"
     },
+    "needs_human": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Needs Human",
+      "type": "array"
+    },
+    "limitations": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Limitations",
+      "type": "array"
+    },
     "case_id": {
       "anyOf": [
         {

@@ -6,7 +6,7 @@ import json
 import os
 from importlib.metadata import version
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 import uvicorn
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -17,10 +17,15 @@ from pydantic import BaseModel
 
 from . import core
 from .bids import BidLevelRequest, LeveledBids, level_bids
+from .checks import (ArrivalResult, ComparableObservation, MassFact, ProductionRange, WeekFact, WeightResult,
+                     check_elevator_load, estimate_arrival)
 from .quote_intake import ExpediteImport, ExpediteIntake, QuotePreview, preview_expedite
 from .schemas import CaseInput, DocumentInput
+from .schedule import DeliveryRiskResult, PurchaseOrderLine, assess_delivery_risk
 from .scope import LeveledScope, ScopeRequest, level_recovery_quote
 from .stages import Stage, StagePlan, assess_stage_path
+from .vendors import (PrequalificationRequest, VendorDiscoveryRequest, VendorDiscoveryResult,
+                      VendorPrequalification, discover_vendors, prequalify_vendor)
 
 ROOT = Path(__file__).resolve().parent.parent
 SAMPLES = ROOT / "samples"
@@ -76,7 +81,67 @@ def _project_facts(raw: Optional[str]) -> dict | None:
 
 @app.get("/api/health")
 def health() -> dict[str, Any]:
-    return {"status": "ok", "tools": ["check_submittal", "find_alternatives", "screen_consequences", "assess_delivery_risk", "assess_stage_path", "estimate_arrival", "level_recovery_quote", "level_bids", "preview_expedite", "recovery_brief"]}
+    return {"status": "ok", "tools": [
+        "check_submittal", "find_alternatives", "compare_substitution", "screen_consequences",
+        "assess_delivery_risk", "estimate_arrival", "assess_stage_path", "check_elevator_load",
+        "level_recovery_quote", "level_bids", "preview_expedite", "discover_vendors",
+        "prequalify_vendor", "recovery_brief",
+    ]}
+
+
+class ArrivalRequest(BaseModel):
+    quoted_production_weeks: ProductionRange
+    transit_weeks: WeekFact
+    approval_week: WeekFact | None = None
+    start: Literal["approval", "order"] = "approval"
+    order_week: WeekFact | None = None
+    comparable_observations: list[ComparableObservation] | None = None
+
+
+class ElevatorLoadRequest(BaseModel):
+    section_kg: MassFact
+    limit_kg: MassFact
+    additional_load_kg: MassFact | None = None
+    documented_gross_kg: MassFact | None = None
+
+
+class DeliveryRiskRequest(BaseModel):
+    po_lines: list[PurchaseOrderLine]
+    post_handoff_weeks: WeekFact
+    required_handoff_week: WeekFact | None = None
+    recovery_target_weeks: WeekFact | None = None
+
+
+@app.post("/api/tools/estimate-arrival")
+def tool_estimate_arrival(inp: ArrivalRequest) -> ArrivalResult:
+    return estimate_arrival(
+        quoted_production_weeks=inp.quoted_production_weeks,
+        transit_weeks=inp.transit_weeks,
+        approval_week=inp.approval_week,
+        start=inp.start,
+        order_week=inp.order_week,
+        comparable_observations=inp.comparable_observations,
+    )
+
+
+@app.post("/api/tools/check-elevator-load")
+def tool_check_elevator_load(inp: ElevatorLoadRequest) -> WeightResult:
+    return check_elevator_load(
+        section_kg=inp.section_kg,
+        limit_kg=inp.limit_kg,
+        additional_load_kg=inp.additional_load_kg,
+        documented_gross_kg=inp.documented_gross_kg,
+    )
+
+
+@app.post("/api/tools/assess-delivery-risk")
+def tool_assess_delivery_risk(inp: DeliveryRiskRequest) -> DeliveryRiskResult:
+    return assess_delivery_risk(
+        po_lines=inp.po_lines,
+        post_handoff_weeks=inp.post_handoff_weeks,
+        required_handoff_week=inp.required_handoff_week,
+        recovery_target_weeks=inp.recovery_target_weeks,
+    )
 
 
 @app.post("/api/tools/level-recovery-quote")
@@ -111,6 +176,26 @@ def tool_level_bids(inp: BidLevelRequest) -> LeveledBids:
 @app.post("/api/tools/preview-expedite")
 def tool_preview_expedite(inp: ExpediteIntake) -> QuotePreview:
     return preview_expedite(inp)
+
+
+@app.get("/api/samples/vendor-discovery")
+def sample_vendor_discovery() -> VendorDiscoveryRequest:
+    return VendorDiscoveryRequest.model_validate_json((SAMPLES / "vendor" / "discovery-request.json").read_bytes())
+
+
+@app.post("/api/tools/discover-vendors")
+def tool_discover_vendors(inp: VendorDiscoveryRequest) -> VendorDiscoveryResult:
+    return discover_vendors(inp)
+
+
+@app.get("/api/samples/vendor-prequalification")
+def sample_vendor_prequalification() -> PrequalificationRequest:
+    return PrequalificationRequest.model_validate_json((SAMPLES / "vendor" / "prequalification-request.json").read_bytes())
+
+
+@app.post("/api/tools/prequalify-vendor")
+def tool_prequalify_vendor(inp: PrequalificationRequest) -> VendorPrequalification:
+    return prequalify_vendor(inp)
 
 
 @app.post("/api/cases/{case_id}/expedites")

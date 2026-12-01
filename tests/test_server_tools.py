@@ -1,4 +1,4 @@
-"""Fresh-client MCP checks for the five specialists, with outbound sockets disabled in the server process."""
+"""Fresh-client MCP checks for the specialist tools, with outbound sockets disabled in the server process."""
 import json
 import os
 import sys
@@ -30,7 +30,7 @@ class ServerTools(unittest.IsolatedAsyncioTestCase):
         async with stdio_client(params) as (r, w), ClientSession(r, w) as s:
             await s.initialize()
             names = {t.name for t in (await s.list_tools()).tools}
-            self.assertTrue({"check_submittal", "find_alternatives", "screen_consequences", "assess_delivery_risk", "estimate_arrival", "recovery_brief"} <= names)
+            self.assertTrue({"check_submittal", "find_alternatives", "screen_consequences", "assess_delivery_risk", "estimate_arrival", "recovery_brief", "discover_vendors", "prequalify_vendor"} <= names)
             res = await s.call_tool("check_submittal", {"documents": [
                 {"role": "spec", "text": SPEC, "name": "spec.txt"}, {"role": "alternate", "text": SUB, "name": "sub.txt"}]})
             self.assertFalse(res.isError, res.content)
@@ -45,6 +45,18 @@ class ServerTools(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(a["candidates"][0]["model"], "AF-1")
             self.assertEqual(a["candidates"][0]["verdict"], "supported")
             self.assertEqual([c["verdict"] for c in a["candidates"]][-1], "falls_short")
+            discovery = json.loads((ROOT / "samples/vendor/discovery-request.json").read_text(encoding="utf-8"))
+            found = await s.call_tool("discover_vendors", {"request": discovery})
+            self.assertFalse(found.isError, found.content)
+            discovered = json.loads(found.content[0].text)
+            self.assertEqual(discovered["candidates"][0]["legal_name"], "Northline Power Systems (synthetic)")
+            self.assertTrue(all(c["source_url"] for c in discovered["candidates"]))
+            prequal = json.loads((ROOT / "samples/vendor/prequalification-request.json").read_text(encoding="utf-8"))
+            scored = await s.call_tool("prequalify_vendor", {"request": prequal})
+            self.assertFalse(scored.isError, scored.content)
+            scored_out = json.loads(scored.content[0].text)
+            self.assertEqual(scored_out["status"], "pass_with_flags")
+            self.assertTrue(scored_out["criteria"][0]["evidence"][0]["quote"])
 
     async def test_find_alternatives_without_spec_is_a_tool_error(self):
         params = StdioServerParameters(command=sys.executable, args=["-m", "pharos.server"], cwd=ROOT, env={**os.environ, "PHAROS_DB": ":memory:"})

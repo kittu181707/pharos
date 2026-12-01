@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
-from .telemetry import RunMeta, measured
+from .telemetry import ReviewedOutput, RunMeta, measured
 
 SourceName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200, pattern=r"^[^\r\n]+$")]
 LineId = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -22,6 +22,7 @@ KEYS = {
     "conditions": "conditions",
     "subject to": "conditions",
 }
+REQUIRED_TERMS = 4  # readiness, premium, validity, conditions
 WEEKS = re.compile(r"(?:project )?weeks? ([0-9]{1,5})(?:\s*(?:[-–]|to)\s*([0-9]{1,5}))?", re.I)
 PRICE = re.compile(r"([A-Z]{3}) (0|[1-9][0-9]{0,11}|[1-9][0-9]{0,2}(?:,[0-9]{3}){1,3})(?:\.([0-9]{2}))?")
 
@@ -48,12 +49,11 @@ class QuoteCitation(BaseModel):
         return f"{self.document}, line {self.line}: {self.quote}"
 
 
-class QuotePreview(BaseModel):
+class QuotePreview(ReviewedOutput):
     status: Literal["ready_for_review", "needs_data"]
     citations: dict[str, QuoteCitation]
     issues: dict[str, str]
     option: dict | None
-    meta: RunMeta | None = None
 
 
 @measured
@@ -107,4 +107,17 @@ def preview_expedite(request: ExpediteIntake) -> QuotePreview:
                 {"description": conditions, "source": citations["conditions"].label()}],
             "intake_evidence": {key: citation.model_dump() for key, citation in citations.items()},
         }
-    return QuotePreview(status="ready_for_review" if option else "needs_data", citations=citations, issues=issues, option=option)
+    return QuotePreview(
+        status="ready_for_review" if option else "needs_data",
+        citations=citations, issues=issues, option=option,
+        confidence=round((REQUIRED_TERMS - len(issues)) / REQUIRED_TERMS, 3),
+        confidence_basis=(
+            f"{REQUIRED_TERMS - len(issues)}/{REQUIRED_TERMS} required quote terms were captured on one cited line each; "
+            "unrecognized or repeated terms stay on hold."
+        ),
+        needs_human=list(dict.fromkeys(issues.values())),
+        limitations=[
+            "Only the four labelled terms are read; totals, taxes, freight and technical scope are not checked.",
+            "A ready draft is not an accepted quote until the buyer imports it against the current case version.",
+        ],
+    )

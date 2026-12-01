@@ -231,10 +231,11 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         duration_source = f"{sched_src}: milestone install_test_weeks"
     post = WeekFact(value=_ceil(install_test or 0), source=duration_source)
     baseline_week = max(line.baseline.week for line in base_lines)
-    requested_weeks = _ceil(target) if target else 0
+    requested_weeks = _ceil(target) if target is not None else 0
     required_weeks = max(0, baseline_week - deadline.value) if deadline else 0
     target_weeks = max(requested_weeks, required_weeks)
     target_source = deadline.source if deadline and required_weeks > requested_weeks else "requested recovery target"
+    explicit_zero_target = target is not None and target_weeks == 0
     tgt = WeekFact(value=target_weeks, source=target_source) if target_weeks else None
 
     def run_engine(week: int | None, lines_override: Optional[dict[str, ReadyDate]] = None):
@@ -415,11 +416,15 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         reqs: list[Requirement] = []
         answer: str
         headline: str
-        if swap_target is None or swap_target <= 0:
+        if swap_target is None:
             ctrl_txt = f" {ctrl_alt} (week {_g(ctrl_alt_item[1])}) controls the {ms_name.lower()} milestone." if (ctrl_alt_item and ctrl_alt != sub_name) else ""
             answer = "no_target"
             headline = (f"Against the week-{_g(baseline_ms)} baseline, {rec_txt}, assuming {assump}.{ctrl_txt}{potential} "
                         "Set a recovery target to get a yes or no.")
+        elif explicit_zero_target:
+            answer = "yes"
+            headline = (f"Keep the existing orders. A zero-week recovery target needs no acceleration; the current plan is the "
+                        f"week-{_g(baseline_ms)} baseline.{potential}")
         else:
             needed = baseline_ms - swap_target
             alt_ok = alt_ready_best <= needed + 1e-9 and needed >= 0
@@ -693,24 +698,34 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
     recommended_option_id = None
     buyer_action = "ask"
     open_line = next((line for line in baseline_risk.baseline.lines_by_urgency if line.ready.open_conditions), None)
+
+    def add_keep_option(status: str = "within_deadline") -> None:
+        controllers = baseline_risk.baseline.controlling_line_ids
+        options.append({
+            "id": "keep", "type": "keep", "description": "Keep the existing orders",
+            "recovery_weeks_best": 0, "recovery_weeks_conservative": 0,
+            "handoff_week_best": baseline_week, "handoff_week_conservative": baseline_week,
+            "controlling_lines_conservative": controllers, "conditions": [], "target_status": status,
+            "meets_target": True, "eligible_for_recommendation": True, "incremental_cost": None,
+            "cost_note": "No new recovery premium.",
+        })
+
     if open_line is not None and (tgt is not None or deadline is not None):
         term = open_line.ready.open_conditions[0]
         recommendation = f"Confirm the existing-order condition before relying on the handoff date: {term.description} ({term.source})."
         next_call = {"party": vendors.get(open_line.line_id) or names[open_line.line_id], "why": recommendation}
+    elif explicit_zero_target:
+        recommendation = ("Keep the existing orders. A zero-week recovery target needs no acceleration; "
+                          f"the current plan is the week-{_g(baseline_ms)} baseline.")
+        add_keep_option("within_target")
+        recommended_option_id, buyer_action, next_call = "keep", "keep", None
     elif tgt is None:
         if deadline and baseline_week < deadline.value:
             controllers = baseline_risk.baseline.controlling_line_ids
             slack = deadline.value - baseline_week
             recommendation = (f"Keep the existing orders. Week {baseline_week} leaves {slack} week(s) of handoff slack "
                               f"against week {deadline.value} ({deadline.source}). No recovery premium is needed on these dates.")
-            options.append({
-                "id": "keep", "type": "keep", "description": "Keep the existing orders",
-                "recovery_weeks_best": 0, "recovery_weeks_conservative": 0,
-                "handoff_week_best": baseline_week, "handoff_week_conservative": baseline_week,
-                "controlling_lines_conservative": controllers, "conditions": [], "target_status": "within_deadline",
-                "meets_target": True, "eligible_for_recommendation": True, "incremental_cost": None,
-                "cost_note": "No new recovery premium.",
-            })
+            add_keep_option()
             recommended_option_id, buyer_action, next_call = "keep", "keep", None
         elif deadline:
             controller = baseline_risk.baseline.controlling_line_ids[0]
@@ -731,6 +746,10 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
                 next_call = option_follow_ups[best["id"]]
     elif compliance_holds and timing_hold is None:
         recommendation = "Hold the substitution pending compliance review: " + "; ".join(compliance_holds) + "."
+        if spec_request:
+            next_call = {"party": "Project specification owner", "why": spec_request}
+        else:
+            next_call = {"party": f"{sub_name} vendor", "why": compliance_holds[0]}
     else:
         recommendation = ("Request the missing alternate timing evidence. No current existing-order expedite reaches the target."
                           if timing_hold else "No option on the table reaches the target.")
@@ -747,11 +766,11 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
 
     if deadline and required_weeks > requested_weeks:
         recommendation += f" Week {deadline.value} is the supplied handoff deadline ({deadline.source})."
-    if compliance_holds:
+    if compliance_holds and buyer_action != "keep":
         conditions.extend(compliance_holds)
-        if not viable and open_line is None and buyer_action != "keep" and spec_request:
+        if not viable and open_line is None and spec_request:
             next_call = {"party": "Project specification owner", "why": spec_request}
-        elif not viable and buyer_action != "keep" and next_call is None:
+        elif not viable and next_call is None:
             next_call = {"party": f"{sub_name} vendor", "why": compliance_holds[0]}
         if answer == "yes":
             answer = "only_if"

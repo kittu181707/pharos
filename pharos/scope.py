@@ -51,8 +51,10 @@ class LeveledScope(ToolOutput):
     findings: list[ScopeFinding]
     coverage: float = Field(ge=0, le=1, description="Fraction of required scope included or closed by a sourced, on-time add-on.")
     confidence: float = Field(ge=0, le=1, description="Scope coverage when the base premium is documented, otherwise zero.")
+    confidence_basis: str = "Scope coverage when the base premium is documented; not a probability of supplier performance."
     needs_human: bool
     issues: list[str]
+    limitations: list[str] = Field(default_factory=list)
 
 
 class ScopeRequest(BaseModel):
@@ -109,4 +111,9 @@ def level_recovery_quote(
         base_price=base_price, incremental_cost=total, currency=base_price.currency if base_price else None,
         price_sources=list(dict.fromkeys(price.source for price in prices)), findings=findings,
         coverage=coverage, confidence=coverage if base_price else 0, needs_human=bool(issues), issues=issues,
+        limitations=[
+            "Compares one quote's stated scope; it does not verify the quote, the supplier or technical compliance.",
+            "An exclusion is closed only by a separately cited, same-currency add-on confirmed ready by the quoted date.",
+            "Delivery dates, taxes, freight and payment terms are not normalized unless they appear as required scope.",
+        ],
     )

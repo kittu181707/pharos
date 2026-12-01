@@ -94,7 +94,7 @@ s = prs.slides.add_slide(BLANK)
 bg = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, 0, 0, prs.slide_width, prs.slide_height); bg.fill.solid(); bg.fill.fore_color.rgb = INK; bg.line.fill.background()
 text(s, 0.9, 1.5, 11.5, 1.2, "Pharos", 66, True, RGBColor(255, 255, 255))
 text(s, 0.9, 2.9, 11.5, 2.2, "The vendor says 52 weeks faster.\nPharos tells the buyer how many of those weeks the project can actually use, and what has to be true to get them.".split("\n"), 26, False, RGBColor(0xDD, 0xE6, 0xF5))
-text(s, 0.9, 5.6, 11.5, 0.5, "Kaya AI Grand Challenge  |  Track 03: Vertical Agents  |  five MCP specialists Amber can call", 16, False, RGBColor(0x9D, 0xB8, 0xFF))
+text(s, 0.9, 5.6, 11.5, 0.5, "Kaya AI Grand Challenge  |  Track 03: Vertical Agents  |  seven specialist jobs, 14 callable tools", 16, False, RGBColor(0x9D, 0xB8, 0xFF))
 text(s, 0.9, 6.3, 11.5, 0.5, "Team: [names and affiliations]   Division: [Students / Professionals]", 14, False, RGBColor(0x9A, 0xA6, 0xB5))
 
 # 2 ---------------------------------------------------------------- problem
@@ -120,20 +120,22 @@ bullets(s, 6.9, 3.5, 5.8, 3.2, ["Returns: the answer, the conditions behind it, 
 footer(s, 3)
 
 # 4 ---------------------------------------------------------------- how it works
-s = prs.slides.add_slide(BLANK); title(s, "Five specialists, one server", "Each is callable alone. Structured JSON in and out; the UI, API and MCP server call the same core.")
+s = prs.slides.add_slide(BLANK); title(s, "Seven specialist jobs, 14 callable tools", "Each is callable alone. Structured JSON in and out; the UI, API and MCP server call the same core.")
 for i, (name, desc) in enumerate([
-    ("check_submittal", "Does the submittal meet the spec?\nRequirement by requirement: complies, deviates, missing, unreadable, conflicting. Both sides quoted."),
-    ("find_alternatives", "What else could do it?\nSearches a library you supply. Supported, needs confirmation, falls short, or none supported. Never invents a product."),
-    ("screen_consequences", "What does the change break here?\nElevator, floor, door, overhead, cooling. Impedance change goes to the engineer."),
-    ("assess_delivery_risk", "How many weeks really recover?\nAll PO lines at one handoff. Who controls, float, margin, what must be ready by when."),
-    ("estimate_arrival", "When does it land on site?\nQuoted production plus transit, as a sourced range. Never a percentile."),
+    ("Compliance", "check_submittal\ncompare_substitution\n\nDoes it meet the spec? What changed, and what did the supplier never give?"),
+    ("Discovery", "find_alternatives\ndiscover_vendors\n\nSearches a library or registry you supply. Never an open-market guess, never an invented company."),
+    ("Change impact", "screen_consequences\ncheck_elevator_load\n\nElevator, floor, door, overhead, cooling, one lift. Impedance change goes to the engineer."),
+    ("Delivery risk", "assess_delivery_risk\nestimate_arrival\nassess_stage_path\n\nWeeks recovered at the milestone, a sourced arrival range, the post-handoff critical path."),
+    ("Commercial", "level_bids\nlevel_recovery_quote\npreview_expedite\n\nScope, arithmetic, delivered cost and the exact expedite quote, with every hold named."),
+    ("Vendor PQ", "prequalify_vendor\n\nLegal, license, insurance, safety, financial and capacity criteria. Missing evidence is a request, not a pass."),
+    ("Decision", "recovery_brief\n\nOptions at one milestone, PO lines ranked, a target-aware recommendation and the next calls."),
 ]):
-    x = 0.6 + i * 2.45
-    box(s, x, 1.9, 2.3, 3.2, PALE)
-    text(s, x + 0.12, 2.0, 2.1, 0.7, name, 14, True, ACCENT)
-    text(s, x + 0.12, 2.75, 2.1, 2.3, desc.split("\n"), 12)
-box(s, 0.6, 5.35, 12.1, 1.2, INK)
-text(s, 0.9, 5.45, 11.5, 1.0, ["recovery_brief assembles them: options at the same milestone, PO lines ranked, a recommendation, drafted questions for vendor and engineer.", "Verified quotes | deterministic units and schedule logic | no model, no network on the default path: $0 per run, deployable privately."], 14, False, RGBColor(255, 255, 255), anchor=MSO_ANCHOR.MIDDLE)
+    x = 0.6 + i * 1.71
+    box(s, x, 1.85, 1.62, 3.3, PALE)
+    text(s, x + 0.09, 1.94, 1.44, 0.4, name, 12, True, ACCENT)
+    text(s, x + 0.09, 2.38, 1.44, 2.65, desc.split("\n"), 8.5)
+box(s, 0.6, 5.35, 12.1, 1.25, INK)
+text(s, 0.9, 5.45, 11.5, 1.05, ["Every result carries confidence and its basis, named human-review items, and limitations. Missing or unsourced evidence becomes needs_data, never a pass.", "Deterministic default path: no model, no network, $0 model API fees. Each call reports latency, model calls, tokens and reported fees."], 13, False, RGBColor(255, 255, 255), anchor=MSO_ANCHOR.MIDDLE)
 footer(s, 4)
 
 # 5 ---------------------------------------------------------------- labels
@@ -196,12 +198,12 @@ footer(s, 9)
 
 # 10 --------------------------------------------------------------- build + next
 s = prs.slides.add_slide(BLANK); title(s, "Build quality and what comes next")
-for i, (n, l) in enumerate([("$0", "model cost per run on the default path"), ("5 + 1", "specialists plus the recovery brief"), ("MCP", "tested over stdio with external networking disabled"), ("27", "blind scenarios, first run published")]):
+for i, (n, l) in enumerate([("$0", "model cost per run on the default path"), ("7 / 14", "specialist jobs / callable tools"), ("MCP", "stdio + Streamable HTTP, tested offline"), ("27", "blind scenarios, first run published")]):
     x = 0.6 + i * 3.05
     box(s, x, 1.6, 2.85, 1.7, PALE)
     text(s, x + 0.15, 1.7, 2.6, 0.8, n, 34, True, ACCENT)
     text(s, x + 0.15, 2.5, 2.6, 0.8, l, 13, False, MUTED)
-bullets(s, 0.6, 3.7, 6.0, 3.2, ["Callable by Amber over MCP; JSON Schemas published.", "Structured output, page-and-quote sources, confidence, human hand-off.", "Optional model gap-filler: quote must verify verbatim; implemented and tested, not benchmarked."], 16)
+bullets(s, 0.6, 3.7, 6.0, 3.2, ["Callable by Amber over MCP; JSON Schemas published for 20 input/output contracts.", "Structured output, page-and-quote sources, confidence, human hand-off.", "Vendor discovery is registry-backed; pre-qualification turns missing evidence into needs_data.", "Optional model gap-filler: quote must verify verbatim; implemented and tested, not benchmarked."], 15)
 text(s, 6.9, 3.65, 5.8, 0.4, "Round 2", 18, True, ACCENT)
 bullets(s, 6.9, 4.15, 5.8, 2.8, ["Engineer-checked electrical method for the transformer terminal.", "OCR that keeps page citations for scanned submittals.", "Nameplate at delivery checked against the accepted conditions (Track 02 bridge).", "Generator and switchgear electrical rules."], 16)
 footer(s, 10)

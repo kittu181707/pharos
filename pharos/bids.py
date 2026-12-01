@@ -10,7 +10,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field
 
 from .scope import Currency, Text
-from .telemetry import ToolOutput, measured
+from .telemetry import ReviewedOutput, measured
 
 Money = Annotated[Decimal, Field(ge=0, max_digits=16, decimal_places=2)]
 Quantity = Annotated[Decimal, Field(gt=0, max_digits=12, decimal_places=4)]
@@ -75,7 +75,7 @@ class BidReview(BaseModel):
     holds: list[str]
 
 
-class LeveledBids(ToolOutput):
+class LeveledBids(ReviewedOutput):
     requirements: list[BidRequirement]
     reviews: list[BidReview]
     comparable_vendors_by_price: list[str]
@@ -160,5 +160,20 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
 
     comparable = sorted((r for r in reviews if r.comparable_subtotal is not None),
                         key=lambda r: (r.comparable_subtotal, r.bid.vendor.casefold()))
-    return LeveledBids(requirements=request.requirements, reviews=reviews,
-                       comparable_vendors_by_price=[r.bid.vendor for r in comparable])
+    clean = sum(not review.holds for review in reviews)
+    needs_human = [f"{review.bid.vendor}: {hold}" for review in reviews for hold in review.holds]
+    return LeveledBids(
+        requirements=request.requirements, reviews=reviews,
+        comparable_vendors_by_price=[r.bid.vendor for r in comparable],
+        confidence=round(clean / len(reviews), 3),
+        confidence_basis=(
+            f"{clean}/{len(reviews)} bids reconcile arithmetic, currency, validity and required scope without a hold; "
+            "the price comparison applies only to the comparable subset."
+        ),
+        needs_human=needs_human,
+        limitations=[
+            "Prices are transcribed evidence, not offers; taxes, freight, escalation and payment terms are not normalized.",
+            "Planning plugs are medians of at least two clean peer prices and cannot qualify a bid for award.",
+            "No technical compliance, delivery date or vendor pre-qualification is assessed here.",
+        ],
+    )

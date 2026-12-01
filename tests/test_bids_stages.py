@@ -23,6 +23,8 @@ def test_level_bids_surfaces_scope_plug_arithmetic_expiry_and_fx_holds():
     assert result.status_code == 200, result.text
     data = result.json()
     assert data["comparable_vendors_by_price"] == ["Barton", "Cinder"]
+    assert 0 <= data["confidence"] <= 1 and data["confidence_basis"]
+    assert data["needs_human"] and data["limitations"]
     offers = {r["bid"]["vendor"]: r for r in data["reviews"]}
     assert offers["Aster"]["rows"]["freight"]["status"] == "excluded"
     assert Decimal(offers["Aster"]["planning_total"]) == 115500
@@ -50,6 +52,8 @@ def test_post_handoff_dependencies_include_float_and_drive_exposure():
     raw = [stage("test", 2, "rig", "wiring"), stage("wiring", 4), stage("rig", 6)]
     plan = assess_stage_path([Stage.model_validate(s) for s in raw])
     assert plan.weeks_after_handoff == 8
+    assert plan.confidence == 1.0 and plan.confidence_basis and plan.limitations
+    assert plan.needs_human == []
     assert plan.critical_stage_ids == ["rig", "test"]
     assert next(r for r in plan.stages if r.id == "wiring").float_weeks == 2
     schedule = copy.deepcopy(SCHEDULE)

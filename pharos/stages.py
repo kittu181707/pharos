@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from .checks import WeekFact
 from .scope import Text
-from .telemetry import ToolOutput, measured
+from .telemetry import ReviewedOutput, measured
 
 
 class Stage(BaseModel, extra="forbid"):
@@ -25,7 +25,7 @@ class StageForecast(BaseModel):
     source: str
 
 
-class StagePlan(ToolOutput):
+class StagePlan(ReviewedOutput):
     weeks_after_handoff: int
     completion_driver_ids: list[str]
     critical_stage_ids: list[str]
@@ -76,4 +76,14 @@ def assess_stage_path(stages: Annotated[list[Stage], Field(min_length=1, max_len
         critical_stage_ids=[key for key in ordered if late_starts[key] == starts[key]],
         stages=[StageForecast(id=key, start_offset_weeks=starts[key], finish_offset_weeks=finishes[key],
                               float_weeks=late_starts[key] - starts[key], source=by_id[key].duration.source) for key in ordered],
+        confidence=1.0,
+        confidence_basis=(
+            "All stage durations carry sources, every dependency resolves and the graph is acyclic; "
+            "the result is arithmetic on the supplied durations, not a delivery forecast."
+        ),
+        needs_human=[],
+        limitations=[
+            "Durations are inputs, not commitments; confirm the stage list is complete.",
+            "Calendars, holidays, resource limits, inspections and approvals are not modeled.",
+        ],
     )

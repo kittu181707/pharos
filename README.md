@@ -23,7 +23,7 @@ History shows how a revision changed the buyer's action, cost, dates, or next ca
 uv run --locked python examples/judge_replay.py
 ```
 
-[Round 1 submission materials](docs/SUBMISSION.md) · [Evaluation and published misses](docs/BLIND_EVAL.md) · [Competitive review](docs/COMPETITIVE_REVIEW.md)
+[Round 1 submission materials](docs/SUBMISSION.md) · [Seven jobs and 14 tools](docs/SPECIALISTS.md) · [Tool registry](docs/TOOL_REGISTRY.json) · [Evaluation and published misses](docs/BLIND_EVAL.md) · [Competitive review](docs/COMPETITIVE_REVIEW.md)
 
 ### Compare delivered scope
 
@@ -37,22 +37,27 @@ Choose **Bid leveling** and run the five-bid sample. Aster excludes freight and 
 
 In a recovery brief, **Add a supplier expedite quote** previews the exact readiness, price, expiry and condition lines. Confirm the full quote and the PO line before saving. Pharos still evaluates a valid existing-order expedite if the substitute has no usable arrival date. [Quote format, bids and stage inputs](docs/INPUTS.md).
 
+### Source and pre-qualify vendors without invented companies
+
+Open **Vendor desk**. Discovery ranks only the registry you supply: every shortlisted vendor needs a source URL, a retrieval date and a quoted capability or certification match. A vendor without a source, the required capability or the right location is excluded with the reason. If nothing qualifies, the result is `none_found` and Pharos states that it did not search the open market.
+
+Pre-qualification scores a supplied evidence packet against your requirements. Each criterion is `pass`, `flag`, `fail` or `needs_data`, with a verbatim quote and page reference. A missing insurance certificate is a request to the vendor, not a pass: the result carries `pass_with_flags`, `fail` or `needs_data` at the packet level and names every item a human must resolve.
+
 ## Procurement tools on one MCP server
 
-| Tool | Answers | Needs |
-|---|---|---|
-| `check_submittal` | Requirement by requirement: complies / deviates / missing / unreadable / conflicting / needs_review, spec and submittal quoted side by side | spec + submittal documents |
-| `find_alternatives` | Which models in a library **you supply** could meet the spec: supported / needs_confirmation / falls_short, or `none_supported` | spec + library (PDF, TXT, CSV) |
-| `screen_consequences` | What each documented change does to a project constraint (elevator, floor, door, clearance, cooling): conclusive / cleared (that one constraint only) / needs_engineer / not_stated / could_not_read | documents + logistics |
-| `assess_delivery_risk` | Weeks recovered at the shared handoff across all PO lines, who controls, float and margin, what must be ready by when | sourced week numbers |
-| `estimate_arrival` | An on-site week range from a quoted production interval plus transit (quote bounds, never percentiles) | sourced week numbers |
-| `level_bids` | Scope matrix, arithmetic re-addition, current same-currency bids, separately flagged median planning plugs | cited structured bids and buyer scope |
-| `preview_expedite` | Reviewable expedite terms with exact source lines and text hash | labeled vendor text and intended PO line |
-| `assess_stage_path` | Sourced post-handoff critical path and activity float | stage durations and dependencies |
-| `level_recovery_quote` | Compare a recovery premium on required delivered scope and identify gaps | buyer scope, quoted inclusions and exclusions, cited prices and timing |
+Seven specialist jobs, 14 callable tools, one evidence contract. Every output returns `confidence`, `confidence_basis`, `needs_human` and `limitations`; evidence that is missing, unreadable or unsourced becomes a question, never a pass.
 
-`recovery_brief` runs the document path end to end: options (substitute / expedite / combined) compared at the same milestone with sourced costs only,
-PO lines ranked by effect, a recommendation, and drafted questions for the vendor and the engineer of record. `compare_substitution` and `check_elevator_load` are also exposed.
+| Specialist job | Tools | Answers |
+|---|---|---|
+| Compliance review | `check_submittal`, `compare_substitution` | Requirement by requirement: complies / deviates / missing / unreadable / conflicting / needs_review, spec and submittal quoted side by side; then the documented differences and supplier gaps |
+| Discovery | `find_alternatives`, `discover_vendors` | Which models in a library **you supply** could meet the spec; which vendors in a registry **you supply** have a sourced capability and location match |
+| Change impact | `screen_consequences`, `check_elevator_load` | What each documented change does to a project constraint (elevator, floor, door, clearance, cooling); whether one lift clears its documented payload limit |
+| Delivery risk | `assess_delivery_risk`, `estimate_arrival`, `assess_stage_path` | Weeks recovered at the shared handoff, the controlling PO line, float and margin; an on-site week range from a quoted interval; the sourced post-handoff critical path |
+| Commercial leveling | `level_bids`, `level_recovery_quote`, `preview_expedite` | Scope matrix, arithmetic re-addition and planning plugs; recovery premium against required delivered scope; reviewable expedite terms with exact source lines and a text hash |
+| Vendor pre-qualification | `prequalify_vendor` | Criterion-by-criterion packet review: legal registration, licensing, insurance, safety, financial standing, litigation and capacity, each with evidence or `needs_data` |
+| Recovery decision | `recovery_brief` | Options (substitute / expedite / combined) compared at the same milestone with sourced costs only, PO lines ranked by effect, a target-aware recommendation and drafted questions |
+
+`recovery_brief` runs the document path end to end. A schedule gain is not an authorization to switch: `requirement_checks` and each option's `eligible_for_recommendation` report the compliance gate.
 
 A schedule gain is not an authorization to switch: `requirement_checks` and each option's `eligible_for_recommendation` report the compliance gate. Incomplete prices return `incremental_cost: null` and separately cited `known_cost_components`. With an undated release or required drawing approval, the brief asks for the anchor rather than quoting a calendar week. Standalone schedule/arrival scores describe input completeness, not the probability a supplier will deliver.
 

@@ -20,6 +20,24 @@ class ToolOutput(BaseModel):
     meta: RunMeta | None = None  # absent on historical records
 
 
+class ReviewedOutput(ToolOutput):
+    """Common evidence and handoff block for tools whose result is not a bare number."""
+
+    confidence: float = Field(
+        default=0.0, ge=0, le=1,
+        description="Completeness of the supplied evidence for this calculation, not a probability of a business outcome.",
+    )
+    confidence_basis: str = "No evidence was evaluated."
+    needs_human: list[str] = Field(
+        default_factory=list,
+        description="Items a named human must resolve before relying on this output.",
+    )
+    limitations: list[str] = Field(
+        default_factory=list,
+        description="What this output does not assess.",
+    )
+
+
 _run: ContextVar[RunMeta | None] = ContextVar("pharos_run", default=None)
 
 
