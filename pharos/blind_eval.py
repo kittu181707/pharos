@@ -117,14 +117,22 @@ def run_scenario(d: Path, lab: dict[str, Any]) -> dict[str, Any]:
     raise ValueError(f"unknown kind {kind}")
 
 
-def run(label: str, dataset: Path = BLIND) -> dict[str, Any]:
-    scen = sorted(p for p in dataset.iterdir() if (p / "labels.json").is_file())
-    if not scen:
+def _dataset_fingerprint(dataset: Path) -> tuple[list[Path], str]:
+    scenarios = sorted(p for p in dataset.iterdir() if (p / "labels.json").is_file())
+    if not scenarios:
         raise ValueError("No labeled scenario directories in the evaluation set.")
     digest = hashlib.sha256()
-    for scenario in scen:
+    for scenario in scenarios:
         for file in sorted(p for p in scenario.rglob("*") if p.is_file()):
             digest.update(file.relative_to(dataset).as_posix().encode() + b"\0" + hashlib.sha256(file.read_bytes()).digest())
+    return scenarios, digest.hexdigest()
+
+
+def run(label: str, dataset: Path = BLIND, *, require_clean: bool = False) -> dict[str, Any]:
+    start = source_fingerprint()
+    if require_clean and start["source_clean"] is not True:
+        raise ValueError("The Pharos source must be clean before a sealed evaluation.")
+    scen, digest = _dataset_fingerprint(dataset)
     rows, per_kind, per_pkg = [], {}, {}
     for d in scen:
         lab = json.loads((d / "labels.json").read_text(encoding="utf-8"))
@@ -145,13 +153,22 @@ def run(label: str, dataset: Path = BLIND) -> dict[str, Any]:
             a["items"] += len(r["checks"])
             a["items_ok"] += n_ok
     tot = {"scenarios": len(rows), "scenarios_ok": sum(r["scenario_ok"] for r in rows), "items": sum(r["items"] for r in rows), "items_ok": sum(r["items_ok"] for r in rows)}
-    return {"label": label, "dataset_sha256": digest.hexdigest(), "ran_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "fingerprint": source_fingerprint(), "totals": tot, "by_kind": per_kind, "by_package": per_pkg, "scenarios": rows}
+    end_source = source_fingerprint()
+    _, end_digest = _dataset_fingerprint(dataset)
+    source_changed = start != end_source
+    dataset_changed = digest != end_digest
+    if require_clean and (source_changed or dataset_changed):
+        raise ValueError("Source or dataset changed during the sealed evaluation. No result was written.")
+    return {"label": label, "dataset_sha256": digest, "ran_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "fingerprint": start, "source_changed_during_run": source_changed, "dataset_changed_during_run": dataset_changed,
+            "totals": tot, "by_kind": per_kind, "by_package": per_pkg, "scenarios": rows}
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="pharos-blind")
     ap.add_argument("--label", default="first-run", help="result file label; 'first-run' can be written once")
     ap.add_argument("--dataset", type=Path, default=BLIND, help="directory containing independently labeled scenario folders")
+    ap.add_argument("--require-clean", action="store_true", help="Reject dirty or changing code and changed input files.")
     args = ap.parse_args(argv)
     if not re.fullmatch(r"[A-Za-z0-9_-]+", args.label) or not args.dataset.is_dir():
         ap.error("supply a dataset directory and a simple alphanumeric, dash or underscore label")
@@ -161,7 +178,10 @@ def main(argv: list[str] | None = None) -> int:
     if out.exists():
         print(f"{out} already exists and is not overwritten; use --label <name> for a re-run", file=sys.stderr)
         return 2
-    res = run(args.label, args.dataset)
+    try:
+        res = run(args.label, args.dataset, require_clean=args.require_clean)
+    except ValueError as exc:
+        ap.error(str(exc))
     with out.open("x", encoding="utf-8") as f:
         json.dump(res, f, indent=2, ensure_ascii=False)
     t = res["totals"]
