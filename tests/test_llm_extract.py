@@ -79,3 +79,29 @@ def test_exact_but_semantically_wrong_model_quote_cannot_clear_a_requirement():
     L.augment(document, fields, Fake(reply))
     assert fields["primary_voltage_v"].value is None
     assert fields["primary_voltage_v"].detail["review_candidate"]["status"] == "needs_review"
+
+
+def test_typed_model_proposals_recheck_axes_connection_and_lead_anchor():
+    import json
+
+    dimensions = "Overall dimensions (L x W x H): 2,100 x 1,500 x 2,200 mm"
+    winding = "Winding connection: Dyn11"
+    lead = "Lead time: 30 weeks ARO"
+    document = parse_bytes("quote.txt", ("Transformer equipment for quote review only.\n" + "\n".join([dimensions, winding, lead])).encode(), "alternate")
+    fields = {field: L.FieldValue(field=field, status="not_stated")
+              for field in ("dimensions_mm", "winding_config", "lead_time_start")}
+
+    class TypedFake:
+        def complete(self, system, user):
+            assert "named axes" in user and "approval" in user
+            return json.dumps({
+                "dimensions_mm": {"value": {"length": 2100, "width": 2200, "height": 1500}, "unit": "mm", "page": 1, "quote": dimensions},
+                "winding_config": {"value": "Dyn11", "unit": "", "page": 1, "quote": winding},
+                "lead_time_start": {"value": "order", "unit": "", "page": 1, "quote": lead},
+            })
+
+    notes = L.augment(document, fields, TypedFake())
+    assert any("dimensions_mm" in note for note in notes)
+    assert fields["winding_config"].detail["review_candidate"]["value"]["named_group"] == "Dyn11"
+    assert fields["lead_time_start"].detail["review_candidate"]["value"] == "order"
+    assert all(f.status == "not_stated" and f.value is None for f in fields.values())

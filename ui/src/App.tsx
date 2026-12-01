@@ -99,11 +99,17 @@ function PageViewer({ caseId, ev, onClose }: { caseId: string; ev: Evidence; onC
         </div>
         {err && <p className="warn">{err}</p>}
         {page?.ocr_text && <p className="warn">OCR transcription for manual review. Confirm ratings against the original scanned PDF.</p>}
+        {!!page?.ocr_review_candidates?.length && <details className="card">
+          <summary>Proposed fields to verify</summary>
+          <ul>{page.ocr_review_candidates.map(candidate => <li key={candidate.field}>
+            {candidate.label} · {fmtValue(candidate.value, candidate.unit)} <br /><q>{candidate.quotes.join(" · ")}</q>
+          </li>)}</ul>
+        </details>}
         {page && (
           <pre className="page-text">
             {(page.ocr_text ?? page.text).split("\n").map((line, i) => {
               const n = norm(line);
-              const hit = n.length > 3 && (q.includes(n) || n.includes(q));
+              const hit = q.length > 0 && n.length > 3 && (q.includes(n) || n.includes(q));
               return (
                 <div key={i} className={hit ? "hit" : undefined}>
                   {line || " "}
@@ -456,7 +462,7 @@ function CompareTable({ caseId }: { caseId: string }) {
   }, [caseId]);
   if (err) return <p className="warn">{err}</p>;
   if (!c) return <p className="muted">Loading comparison…</p>;
-  const stated = (f: CompareResult["fields"][number]) => [f.spec, f.original, f.alternate].some((v) => v.status !== "not_stated");
+  const stated = (f: CompareResult["fields"][number]) => [f.spec, f.original, f.alternate].some((v) => v.status !== "not_stated" || v.detail?.review_candidate);
   const hiddenCount = c.fields.filter((f) => !stated(f)).length;
   const rows = showAll ? c.fields : c.fields.filter(stated);
   const cell = (fv: FieldValue) => (
@@ -467,6 +473,11 @@ function CompareTable({ caseId }: { caseId: string }) {
         {fv.status === "documented" && fv.evidence[0] ? ` · p.${fv.evidence[0].page}` : ""}
         {fv.status === "documented" && fv.confidence ? ` · ${fv.confidence.toFixed(2)}` : ""}
       </div>
+      {fv.detail?.review_candidate && <details className="small">
+        <summary>Model lead for review</summary>
+        <p>{fmtValue(fv.detail.review_candidate.value, fv.detail.review_candidate.unit)} · page {fv.detail.review_candidate.evidence.page}</p>
+        <q>{fv.detail.review_candidate.evidence.quote}</q>
+      </details>}
     </td>
   );
   return (
@@ -693,7 +704,9 @@ function Start({ onDecision, onError, samples, recent }: {
   };
   const submit = () => {
     const list = roles.filter((r) => files[r]).map((r) => ({ file: files[r]!, role: r, revision: "" }));
-    if (!list.some((x) => x.role === "alternate")) return onError("An alternate (supplier submittal) file is required.");
+    if (!list.some((x) => x.role === "alternate" || x.role === "schedule")) {
+      return onError("Upload an alternate submittal or a schedule with required PO lines.");
+    }
     go(api.upload(list, target, facts), null);
   };
   return (
@@ -723,10 +736,10 @@ function Start({ onDecision, onError, samples, recent }: {
         </div>
       ))}
       <h3>Your own documents</h3>
-      <p className="muted small">Text-based PDFs (or .txt). Scanned pages are flagged, not guessed.</p>
+      <p className="muted small">Upload a submittal or a project schedule. Scanned pages may have local OCR text to review.</p>
       {roles.map((r) => (
         <label key={r} className="filerow">
-          {r === "alternate" ? "alternate (required)" : r}
+          {r === "alternate" ? "alternate submittal" : r}
           <input type="file" onChange={(e) => setFiles({ ...files, [r]: e.target.files?.[0] })} />
         </label>
       ))}
@@ -821,7 +834,7 @@ export default function App() {
           {!d && <div className="card empty"><h2>Pick a sample package or upload your documents</h2><p>Pharos compares the alternate with the specification and the original equipment, links each change to your project's constraints, and tells you how many weeks it can recover. It pre-screens only; it never approves engineering.</p></div>}
           {d && (
             <>
-              <div className="caseline"><span><strong>{d.case_id}</strong> · version {d.version} · evidence score {d.confidence.toFixed(2)}</span>
+              <div className="caseline"><span><strong>{d.case_id}</strong> · version {d.version} · <span title={d.evidence_score_basis ?? undefined}>evidence score {d.confidence.toFixed(2)}</span></span>
                 <button type="button" onClick={() => downloadBrief(d)}>Download brief</button>
               </div>
               <nav className="tabs" role="tablist">

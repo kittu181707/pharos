@@ -69,3 +69,32 @@ def test_expired_and_conditional_imports_cannot_become_firm_purchase_advice():
     assert "Factory slot" in conditional.next_call["why"]
     rerun = core.decide_and_ask(CaseInput(case_id=brief.case_id, expected_version=3, recovery_target_weeks=4), store)
     assert rerun.recommended_option_id is None
+
+
+def test_keeps_existing_order_with_documented_handoff_slack():
+    schedule = deepcopy(SCHEDULE)
+    schedule["milestone"]["required_handoff_week"] = {"value": 84, "source": "Master schedule, week 84"}
+    brief, _ = run(alt=BASE_ALT.replace("Lead time: 30 weeks ARO", ""), schedule=schedule)
+    assert brief.answer == "needs_data"
+    assert brief.buyer_action == "keep" and brief.recommended_option_id == "keep"
+    assert "2 week(s)" in brief.recommendation and brief.next_call is None
+
+
+def test_handoff_deadline_can_be_stricter_than_the_requested_recovery():
+    schedule = deepcopy(SCHEDULE)
+    schedule["items"][0]["arrival_week"] = 90  # the explicit 82-week baseline must take precedence
+    schedule["milestone"]["required_handoff_week"] = {"value": 79, "source": "Master schedule"}
+    schedule["options"] = [{"type": "expedite", "id": "rush", "line": "T1", "new_week": 77,
+                            "premium": {"amount": 5000, "currency": "USD", "source": "Q1"}}]
+    brief, _ = run(alt=BASE_ALT.replace("Lead time: 30 weeks ARO", ""), schedule=schedule, target=2)
+    rush = next(option for option in brief.options if option["id"] == "rush")
+    assert brief.buyer_action == "ask" and rush["recovery_weeks_best"] == 2 and not rush["meets_target"]
+
+
+def test_open_baseline_condition_blocks_keep_even_with_calendar_slack():
+    schedule = deepcopy(SCHEDULE)
+    schedule["milestone"]["required_handoff_week"] = {"value": 84, "source": "Master schedule"}
+    schedule["items"][1]["baseline_conditions"] = [{"description": "Vendor must confirm switchgear release", "source": "Quote 17"}]
+    brief, _ = run(schedule=schedule)
+    assert brief.buyer_action == "ask" and brief.recommended_option_id is None
+    assert brief.next_call["party"] == "Switchgear vendor"

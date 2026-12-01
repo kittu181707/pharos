@@ -51,6 +51,7 @@ def probe(root: Path, client=None, allow_missing=()) -> dict:
               "documents": {r["file"]: r["sha256"] for r in vendors}, "runs": {}}
     for mode, backend in modes:
         rows, counts, latency = [], Counter(), []
+        evidence_buckets: dict[str, Counter] = {}
         for record in vendors:
             path = root / record["file"]
             if hashlib.sha256(path.read_bytes()).hexdigest() != record["sha256"]:
@@ -64,6 +65,11 @@ def probe(root: Path, client=None, allow_missing=()) -> dict:
                 ok = matches(field.value, pages, expected, page)
                 counts["checks"] += 1
                 counts["correct"] += ok
+                bucket = ("unresolved" if field.status != "documented" else
+                          "documented score >= 0.85" if field.confidence >= 0.85 else "documented score < 0.85")
+                breakdown = evidence_buckets.setdefault(bucket, Counter())
+                breakdown["checks"] += 1
+                breakdown["correct"] += ok
                 check = {"expected": expected, "expected_page": page, "got": field.value, "pages": pages,
                          "status": field.status, "evidence_score": field.confidence, "correct": ok}
                 candidate = (field.detail or {}).get("review_candidate")
@@ -75,7 +81,8 @@ def probe(root: Path, client=None, allow_missing=()) -> dict:
                 checks[name] = check
             rows.append({"document": path.name, "meta": parsed.meta.model_dump(),
                          "notes": parsed.notes, "checks": checks})
-        result["runs"][mode] = {"counts": dict(counts), "median_latency_ms": median(latency), "rows": rows}
+        result["runs"][mode] = {"counts": dict(counts), "median_latency_ms": median(latency), "rows": rows,
+                                "evidence_buckets": {key: dict(values) for key, values in evidence_buckets.items()}}
     return result
 
 

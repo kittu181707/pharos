@@ -1468,6 +1468,31 @@ def extract_document(doc: ParsedDocument, offered_model: Optional[str] = None) -
     return {}
 
 
+def ocr_review_candidates(doc: ParsedDocument, page_number: int) -> list[dict[str, Any]]:
+    """Read one OCR transcription in isolation. Its matches are human review leads."""
+    from .ingest import Page
+
+    original = next((p for p in doc.pages if p.number == page_number and p.ocr_text), None)
+    if original is None:
+        return []
+    review = doc.model_copy(update={
+        "pages": [Page(number=page_number, text=original.ocr_text)],
+        "quote_map": {},
+        "table_notes": [],
+        "ambiguous_rows": [],
+    })
+    candidates = []
+    for name, field in extract_document(review).items():
+        quotes = [e.quote for e in field.evidence if e.verified and verify_quote(original.ocr_text, e.quote)]
+        if field.status == "documented" and quotes:
+            candidates.append({
+                "field": name, "label": FIELD_LABELS.get(name, name), "value": field.value, "unit": field.unit,
+                "status": "needs_review", "source_type": "ocr", "page": page_number,
+                "sha256": doc.sha256, "quotes": quotes, "evidence_score": min(field.confidence, 0.5),
+            })
+    return candidates
+
+
 def detect_equipment_type(docs: list[ParsedDocument]) -> str:
     text = " ".join(p.text for d in docs for p in d.pages if p.status == "ok").lower()
     # instrument and auxiliary transformers inside other equipment do not make it a power transformer

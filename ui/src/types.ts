@@ -101,6 +101,7 @@ export interface Decision {
   missing_project_facts: string[];
   confidence: number;
   documents: DocRef[];
+  evidence_score_basis?: string | null;
   diff?: Diff | null;
   options?: RecoveryOption[];
   ranking?: RankedLine[];
@@ -127,6 +128,7 @@ export interface FieldValue {
   evidence: Evidence[];
   confidence: number;
   notes: string[];
+  detail?: { review_candidate?: { value: unknown; unit?: string | null; evidence: Evidence } } | null;
 }
 export interface FieldComparison {
   field: string;
@@ -161,6 +163,7 @@ export interface PageText {
   reason?: string | null;
   text: string;
   ocr_text?: string | null;
+  ocr_review_candidates?: { field: string; label: string; value: unknown; unit?: string | null; quotes: string[] }[];
 }
 
 export interface RecoveryOption {

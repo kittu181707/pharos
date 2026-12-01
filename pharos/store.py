@@ -193,7 +193,11 @@ class Store:
         doc = ParsedDocument.model_validate_json(row["doc_json"])
         for p in doc.pages:
             if p.number == page:
-                return {"document": doc.name, "role": doc.role, "page": p.number, "status": p.status, "reason": p.reason, "text": p.raw_text or p.text, "ocr_text": p.ocr_text}
+                from .extract import ocr_review_candidates
+
+                return {"document": doc.name, "role": doc.role, "page": p.number, "status": p.status, "reason": p.reason,
+                        "text": p.raw_text or p.text, "ocr_text": p.ocr_text,
+                        "ocr_review_candidates": ocr_review_candidates(doc, page) if p.ocr_text else []}
         return None
 
     # ---------------------------------------------------------- clarifications

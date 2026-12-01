@@ -288,11 +288,12 @@ class DecisionResult(ToolOutput):
     readable_copy_requests: list[str] = Field(default_factory=list)
     missing_project_facts: list[str] = Field(default_factory=list)
     confidence: float = 0.0
+    evidence_score_basis: str | None = None
     options: list[dict[str, Any]] = Field(default_factory=list)  # recovery options compared at the same milestone
     ranking: list[dict[str, Any]] = Field(default_factory=list)  # PO lines ordered by effect on the milestone
     recommendation: Optional[str] = None
     recommended_option_id: Optional[str] = None  # preferred for schedule review, not authorization to buy
-    buyer_action: Literal["ask", "switch", "expedite", "switch_and_expedite"] = "ask"
+    buyer_action: Literal["ask", "keep", "switch", "expedite", "switch_and_expedite"] = "ask"
     arrival: Optional[dict[str, Any]] = None
     stage_path: StagePlan | None = None
     documents: list[DocumentRef] = Field(default_factory=list)

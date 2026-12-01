@@ -146,3 +146,5 @@ For a completion milestone with parallel or dependent work, supply `milestone.po
 ```
 
 Each required activity starts after its predecessors. In this example wiring and testing drive completion four weeks after handoff. Rigging has one week of float. The stage path models finish-to-start dependencies after handoff. Pre-handoff equipment timing and remediation stay with their supplied PO lines.
+
+A milestone can also supply a sourced `required_handoff_week` as `{"value": 84, "source": "Master schedule, milestone E-04"}`. The buyer brief respects the stricter of that deadline and any explicit recovery target. A dated baseline with slack and no open conditions supports keeping the existing orders. Add `baseline_conditions` to a PO line when a readiness date depends on a stated approval or delivery condition.

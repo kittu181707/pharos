@@ -1090,6 +1090,18 @@
       "title": "Confidence",
       "type": "number"
     },
+    "evidence_score_basis": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Evidence Score Basis"
+    },
     "options": {
       "items": {
         "additionalProperties": true,
@@ -1134,6 +1146,7 @@
       "default": "ask",
       "enum": [
         "ask",
+        "keep",
         "switch",
         "expedite",
         "switch_and_expedite"
