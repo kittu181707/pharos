@@ -60,7 +60,7 @@ Paste the block below into the Devpost description. It is intentionally shorter 
 - [x] Eligibility confirmed by the team: 2–4 members, one entry, original work, no Edition 1 top-10 member
 - [x] Team size and division eligible for the Students category
 - [ ] Devpost team invitations sent and accepted (2 named members)
-- [ ] Team names and college affiliations on Devpost and slide 1
+- [ ] Team names and college affiliations on Devpost (and slide 1 if the deck is submitted)
 - [ ] MP4 uploaded to YouTube or Vimeo; URL pasted into Devpost
 - [ ] Devpost gallery and submission form completed before **December 6, 2026, 11:45 p.m. IST**
 

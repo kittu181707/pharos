@@ -53,8 +53,8 @@ When the alternate has no confirmed date, existing-order offers still run throug
 | Repository | [github.com/kittu181707/pharos](https://github.com/kittu181707/pharos) |
 | Setup and replay | [README](../README.md#try-the-buying-decision) |
 | Demo video | [Captioned judge cut, 2:01](media/pharos-judge-demo.mp4): the two-week answer, the four-week trade-off, contract economics and delivered scope. The [five-minute live script](DEMO_SCRIPT.md) adds evidence pages, bid leveling and the Vendor desk. Upload the MP4 to YouTube or Vimeo with judge-accessible playback, then paste that URL into Devpost. [Devpost video instructions](https://help.devpost.com/article/85-uploading-a-demo-video) |
-| Pitch deck | [Eleven-slide PowerPoint](Pharos-judge-deck.pptx) · [PDF preview](Pharos-judge-deck.pdf). Add the team names on slide 1 before exporting the submission copy. |
-| Team names and affiliations | Add the names and college affiliations for the confirmed team on Devpost and slide 1. |
+| Pitch deck | [Eleven-slide PowerPoint](Pharos-judge-deck.pptx) · [PDF preview](Pharos-judge-deck.pdf). Optional for the Devpost form; add team names to slide 1 if the deck is included. |
+| Team names and affiliations | Add the names and college affiliations for the confirmed team on Devpost. Add them to slide 1 only if the deck is submitted. |
 | Accuracy and data | [Evaluation](BLIND_EVAL.md) · [Data provenance](DATA.md) |
 | Specialist reference | [Seven jobs and 14 tools](SPECIALISTS.md) · [machine-readable registry](TOOL_REGISTRY.json) |
 | Deadline | December 6, 2026 at 11:45 p.m. IST. [Official rules](https://kaya-ai-grand-challenge.devpost.com/rules) |
