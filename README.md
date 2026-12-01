@@ -29,7 +29,13 @@ uv run --locked python examples/mcp_client_demo.py samples/buyer/target-tradeoff
 
 [Round 1 submission materials](docs/SUBMISSION.md) · [Evaluation and published misses](docs/BLIND_EVAL.md) · [Competitive review](docs/COMPETITIVE_REVIEW.md)
 
-## Five specialists on one MCP server
+### Compare delivered scope
+
+Open **Buyer demo: compare three expedite offers on delivered scope**. The $8,000 rush premium becomes $46,000 when the separately quoted freight is added. The $27,000 delivered offer reaches the four-week target, so the combined plan costs $42,000 including the transformer. At six weeks, the $61,000 combined plan becomes the comparable option that meets the deadline. The tentative offer stays visible with its missing scope and a request for confirmation.
+
+Open **Scope and price sources** in the options table to see each buyer requirement, supplier term and separately sourced adder. Eight targeted synthetic cohorts moved from 40/160 exact matches on the previous release to 160/160 on the same inputs. [Paired evaluation and limitations](docs/RECOVERY_SCOPE_EVAL.md)
+
+## Six specialists on one MCP server
 
 | Tool | Answers | Needs |
 |---|---|---|
@@ -38,6 +44,7 @@ uv run --locked python examples/mcp_client_demo.py samples/buyer/target-tradeoff
 | `screen_consequences` | What each documented change does to a project constraint (elevator, floor, door, clearance, cooling): conclusive / cleared (that one constraint only) / needs_engineer / not_stated / could_not_read | documents + logistics |
 | `assess_delivery_risk` | Weeks recovered at the shared handoff across all PO lines, who controls, float and margin, what must be ready by when | sourced week numbers |
 | `estimate_arrival` | An on-site week range from a quoted production interval plus transit (quote bounds, never percentiles) | sourced week numbers |
+| `level_recovery_quote` | Compare a recovery premium on required delivered scope and identify gaps | buyer scope, quoted inclusions and exclusions, cited prices and timing |
 
 `recovery_brief` runs the document path end to end: options (substitute / expedite / combined) compared at the same milestone with sourced costs only,
 PO lines ranked by effect, a recommendation, and drafted questions for the vendor and the engineer of record. `compare_substitution` and `check_elevator_load` are also exposed.

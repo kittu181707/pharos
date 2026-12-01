@@ -66,3 +66,18 @@ def test_duplicate_scope_entries_fail_instead_of_hiding_conflict():
     row = {"id": "freight", "status": "included", "source": "Quote p1"}
     with pytest.raises(ValueError, match="only once"):
         level([row, {**row, "status": "excluded"}])
+
+
+def test_scope_check_applies_to_the_substitute_on_its_own():
+    st = Store(":memory:")
+    facts = {"schedule": {"scope_requirements": {"T1": REQUIRED}}}
+    first = core.decide_and_ask(CaseInput(case_id="alternate", package_dir=str(PACKAGE.parent / "target-tradeoff"),
+                                         project_facts=facts, recovery_target_weeks=2), st)
+    assert first.buyer_action == "ask"
+    substitute = next(o for o in first.options if o["id"] == "substitute")
+    assert substitute["incremental_cost"] is None
+    assert first.next_call["party"] == "transformer vendor"
+    facts["schedule"]["substitution_scope"] = [{"id": "freight", "status": "included", "source": "T-17 page 4"}]
+    clarified = core.decide_and_ask(CaseInput(case_id="alternate", project_facts=facts, expected_version=1), st)
+    assert clarified.buyer_action == "switch"
+    assert clarified.diff.buyer_after.price.amount == 15000

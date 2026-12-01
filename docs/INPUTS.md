@@ -80,6 +80,14 @@ Omit `new_week_conservative` for a single quoted readiness week. Use both endpoi
 
 An expedite offer can specify `valid_until` and `validity_source`. Supply `decision_as_of` in the schedule or project facts to evaluate it. Both dates use `YYYY-MM-DD` in the project's calendar. The offer is current through its stated last valid day. Expired offers stay visible with their evidence and are excluded from new plans. A documented expiry with an unavailable decision date requires human confirmation. The tool uses the supplied date so someone replaying a brief later can reproduce the decision.
 
+### Compare scope before ranking price
+
+Set `scope_requirements` in the schedule to a map from PO line ID to required items. Each item has an `id`, `item` and `source` from the buyer's scope. An expedite option supplies `scope` with the same IDs, a `source` from the offer, and a `status` of `included`, `excluded` or `qualified`. A required item missing from the offer is marked silent. For the alternate, supply `substitution_scope` for the replaced line.
+
+An explicit exclusion can be closed by an `add_on` with a nonnegative `price` in the same currency as the base premium and `ready_by_quoted_date: true`. The add-on source must document both the price and readiness. Qualified and silent items trigger a supplier question and keep the comparable total unset. Duplicate scope IDs are rejected. Lines without a buyer scope checklist use the supplied premiums on the caller's comparison basis.
+
+`level_recovery_quote` is independently callable over MCP or as `POST /api/tools/level-recovery-quote`. It takes normalized structured terms with caller-supplied quote references. `scope_reviews` in `recovery_brief` carries those same findings, including the quoted base price, accepted adders and unresolved requirements. Coverage describes the share of requirements closed by the supplied terms. It does not estimate the likelihood that a supplier will deliver. [Complete runnable example](../samples/buyer/scope-tradeoff/schedule.json)
+
 ## `project_facts`
 
 ```json
