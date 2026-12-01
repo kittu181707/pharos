@@ -14,7 +14,7 @@ RUN uv sync --locked --no-install-project
 COPY pharos ./pharos
 COPY samples ./samples
 COPY ui/dist ./ui/dist
-RUN uv sync --locked --no-editable
+RUN uv sync --locked
 USER pharos
 EXPOSE 8000 8808
 CMD ["pharos-api", "--host", "0.0.0.0", "--port", "8000"]

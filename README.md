@@ -95,7 +95,7 @@ Successful specialist and recovery calls return `meta`: elapsed tool wall time i
 - The historical frozen blind run scored 5/27 full scenarios. The 135 item labels split into **72 correct, 44 abstentions, and 19 other mismatches**. Zero submittal items produced false compliance, and five catalog candidates contradicted explicit labels. [Audit method and original results](docs/BLIND_EVAL.md#historical-item-audit).
 - The tuned regression remains **21/27 scenarios and 127/135 items**. [Published misses](docs/BLIND_EVAL.md#failures-that-remain-and-why-we-did-not-fix-them).
 - Three hash-pinned vendor PDFs exposed four misses in 17 field checks. The development retest scored **17/17** after two layout fixes. A local Qwen2.5 run yielded the same score and no verified additional proposals. [Per-file scores and latency](docs/REVIEW_EVIDENCE.md).
-- The [manifest](data/public_docs_manifest.json) pins six UFGS specs and three manufacturer PDFs. CI downloads and verifies their hashes. The PDFs stay with their publishers.
+- The [manifest](data/public_docs_manifest.json) pins six UFGS specs and three manufacturer PDFs. CI verifies downloaded hashes and reports whenever Schneider blocks a runner download. The PDFs stay with their publishers.
 - A first run on [UFGS 26 11 16](docs/BLIND_EVAL.md#public-guide-specification-probe) exposed project voltage examples in editor notes. Pharos now treats explicit blank project ratings as human-review holds.
 - Documents in the samples are synthetic with fictional vendors. No confidential data.
 

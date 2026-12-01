@@ -154,3 +154,10 @@ def test_api_path_guard_rejects_sibling_directories_with_the_same_prefix():
     assert api._allowed(str(api.SAMPLES.parent / "samples_evil")) is False
     assert api._allowed(str(api.SAMPLES / ".." / "samples_evil" / "x")) is False
     assert api._allowed("/etc/passwd") is False
+
+
+
+def test_only_explicit_va_rating_counts_as_apparent_power():
+    assert ex("Power Rating 150 VA")["rated_kva"].value == pytest.approx(0.15)
+    assert ex("Relay load 150 VA")["rated_kva"].value is None
+    assert ex("Package weight(Lbs) 3.86 kg (8.5 lb(US))")["total_weight_kg"].value is None

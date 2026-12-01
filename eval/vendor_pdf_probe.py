@@ -39,10 +39,15 @@ def matches(value, pages, expected, page) -> bool:
     return isinstance(value, (float, int)) and math.isclose(value, expected, abs_tol=0.01) and page in pages
 
 
-def probe(root: Path, client=None) -> dict:
+def probe(root: Path, client=None, allow_missing=()) -> dict:
     vendors = [r for r in json.loads((ROOT / "data/public_docs_manifest.json").read_text(encoding="utf-8")) if "ratings" in r]
+    omitted = [record["file"] for record in vendors
+               if record["file"] in allow_missing and not (root / record["file"]).exists()]
+    vendors = [record for record in vendors if record["file"] not in omitted]
+    if not vendors:
+        raise ValueError("No pinned vendor PDFs were available to score.")
     modes = [("rules", None)] + ([("rules_plus_review", client)] if client is not None else [])
-    result = {"source": source_fingerprint(), "dataset": "three development-labeled manufacturer documents",
+    result = {"source": source_fingerprint(), "dataset": "development-labeled manufacturer documents", "omitted": omitted,
               "documents": {r["file"]: r["sha256"] for r in vendors}, "runs": {}}
     for mode, backend in modes:
         rows, counts, latency = [], Counter(), []
@@ -79,12 +84,13 @@ if __name__ == "__main__":
     parser.add_argument("--root", type=Path, default=ROOT / ".cache/public_docs")
     parser.add_argument("--hybrid", action="store_true", help="Enable configured provider. Document text is sent to that endpoint.")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--allow-missing", action="append", default=[], metavar="FILE")
     parser.add_argument("--expect-all", action="store_true", help="Fail if a labeled rule check regresses.")
     args = parser.parse_args()
     client = llm_extract.client_from_env() if args.hybrid else None
     if args.hybrid and client is None:
         parser.error("Configure the optional model provider before running --hybrid.")
-    evidence = probe(args.root, client)
+    evidence = probe(args.root, client, args.allow_missing)
     result = json.dumps(evidence, indent=2, ensure_ascii=False)
     if args.output:
         with args.output.open("x", encoding="utf-8") as f:
