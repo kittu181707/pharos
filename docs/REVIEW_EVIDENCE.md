@@ -29,7 +29,7 @@ The optional model proposes review leads. Exact quote and numeric-unit checks re
 
 ## Independent review protocol
 
-The [sealed-package procedure](BLIND_EVAL.md#next-independent-buying-decision-evaluation-not-yet-run) accepts independent labels for buyer action, selected option, governing PO lines, conservative recovery and next call. Freeze and score before using the outcomes to tune. No new independent score is available.
+The [sealed-package procedure](BLIND_EVAL.md#procedure-for-the-next-sealed-evaluation) accepts independent labels for buyer action, selected option, governing PO lines, conservative recovery and next call. The [first Round 1 result and same-set regression](BLIND_EVAL.md#independent-round-1-frozen-result-and-regression) are published with the decision mismatches. Freeze and score the next unseen set before using the outcomes to tune.
 
 Use the [practitioner packet](PRACTITIONER_REVIEW.md) to prepare the raw quote package and ask the reviewer to choose an action, owner and missing evidence before showing the brief. Record the package version, role of the reviewer, and concrete disagreements. Ask permission before publishing names or quotes. Practitioner feedback is pending.
 

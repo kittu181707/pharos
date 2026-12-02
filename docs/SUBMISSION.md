@@ -33,11 +33,12 @@ Across 20 fresh cases from the bundled text and schedule package, measured tool 
 **Evidence and testing**
 
 - The historical frozen blind run had **72 correct, 44 abstained, and 19 other mismatches** across 135 labeled items. No submittal compliance decision was a false positive. Five catalog candidates contradicted explicit labels. The **21/27** tuned scenario regression and its six misses remain published.
+- On an independently authored set of 29 synthetic scenarios, the frozen run matched **16/29 scenarios and 148/205 labeled items**. The same-set regression matched **20/29 and 179/205**. Submittal checks matched **130/132 items** in regression; no recovery decision fully matched the labels in either run. [Both reports and the remaining misses](BLIND_EVAL.md#independent-round-1-frozen-result-and-regression).
 - A new public guide specification test found two false project voltage values from drafting notes. The first run is **2/4**. The repaired regression is **4/4** and requests the issued specification instead of filling the blanks.
 - In the **50 seeded planner comparisons**, the least-cost target plan matched exhaustive enumeration. A separate 144-offer stress case across 24 PO lines checks bounded, deterministic planning.
 - Case integrity checks cover 12 overlapping revisions, transactional rollback, restart and stale writes. In a separate live check, 10 REST/MCP races against the same SQLite file each committed one update and rejected the stale peer. The mobile workbench displayed the changed price and downloaded the earlier brief.
 - On identical structured cases across eight team-authored synthetic cohorts, exact matches for supplier choice, plan cost and buyer action improved from **40/160** to **160/160**. A second seed matched **800/800** variants of those cohorts. The new release had **16.7 ms** median tool time and zero model fees on the paired workload. [Paired scope evaluation](RECOVERY_SCOPE_EVAL.md)
-- The supplied buying packages are synthetic. The public PDF is pinned by URL and hash, and is downloaded from the original publisher. A fresh independently labeled buying set and practitioner review remain unverified.
+- The supplied buying packages are synthetic. The public PDF is pinned by URL and hash, and is downloaded from the original publisher. A fresh unseen run of the current build and practitioner review are still pending.
 
 The project performs a procurement pre-screen. The buyer owns commercial approval and the engineer of record owns technical approval. The executable schedule uses one joint equipment handoff and supports a sourced dependency graph for completion after it. Scanned PDFs can provide local OCR text for human review while unreadable fields stay on hold.
 
