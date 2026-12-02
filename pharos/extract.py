@@ -204,7 +204,7 @@ def _lines(doc: ParsedDocument) -> Iterable[tuple[int, str]]:
 
 # --------------------------------------------------------------------------- field scanners
 _KVA_RE = re.compile(rf"({NUM})((?:\s*/\s*(?:{NUM}))*)\s*(kVA|MVA)\b", re.I)
-_KVA_LABEL_FIRST = re.compile(rf"\b(kva|mva)\b\)?\s*(?:rating)?\s*[:=]?\s*({NUM})", re.I)
+_KVA_LABEL_FIRST = re.compile(rf"\b(kva|mva)\b\)?\s*(?:rating)?\s*[:=]\s*({NUM})", re.I)
 _KVA_EXCL = re.compile(r"\b(short[- ]circuit|fault|aic|sccr|withstand|no[- ]load|loss(?:es)?|inrush|bil)\b", re.I)
 _FORCED = re.compile(r"\b(ONAF|KNAF|OFAF|ODAF|FA|AF|forced|fan[- ]cooled|fans?)\b", re.I)
 _SELF = re.compile(r"\b(ONAN|KNAN|OA|AA|self[- ]cooled|natural)\b", re.I)
