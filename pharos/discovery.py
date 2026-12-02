@@ -55,6 +55,8 @@ def _csv_candidates(doc: ParsedDocument) -> list[tuple[str, dict[str, FieldValue
                 if name == "winding_config":
                     g = _IEC_GROUP.search(raw)
                     val = (_iec_family(g.group(1)) if g else None) or next((fam for rx, fam in _WORD_FAMILIES if rx.search(raw)), raw)
+                if name == "nema_type":
+                    val = re.sub(r"^(?:NEMA|type|enclosure)[\s:=-]*", "", raw, flags=re.I).strip() or raw
                 fields[name] = FieldValue(field=name, status="documented", value=val, evidence=[ev], confidence=0.9)
         out.append((f"row {i}", fields, rec.get("model", "").strip()))
     return out

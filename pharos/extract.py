@@ -314,7 +314,12 @@ def scan_voltages(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
                 toks = _volt_tokens(seg)
                 if toks:
                     v = toks[-1] if before_style else toks[0]
-                    (pri if kind == "p" else sec).append(Cand(v, page, line, "V"))
+                    detail = None
+                    if len(toks) == 2 and re.search(r"\bto\b|[-–—]", seg, re.I):
+                        lo, hi = sorted(toks)
+                        detail = {"range": [lo, hi]}
+                        v = hi
+                    (pri if kind == "p" else sec).append(Cand(v, page, line, "V", detail=detail))
                     assigned = True
             if assigned:
                 continue
@@ -1189,13 +1194,21 @@ def _resolve_numeric(field_name: str, doc: ParsedDocument, cands: list[Cand], ke
     if bad:
         notes.append(f"page(s) {bad} could not be read; a contradicting value there would be missed")
     tol = next((c.detail.get("tolerance_pct") for c in cands if isinstance(c.detail, dict) and c.detail.get("tolerance_pct") is not None), None)
+    rng = next((c.detail.get("range") for c in cands if isinstance(c.detail, dict) and c.detail.get("range")), None)
+    detail: Any = None
+    if tol is not None or rng is not None:
+        detail = {}
+        if tol is not None:
+            detail["tolerance_pct"] = tol
+        if rng is not None:
+            detail["range"] = rng
     return FieldValue(
         field=field_name,
         status="documented",
         value=base,
         unit=FIELD_UNITS.get(field_name),
         qualifier=qual,
-        detail={"tolerance_pct": tol} if tol is not None else None,
+        detail=detail,
         evidence=_evidence_for(doc, cands),
         confidence=min(_confidence(cands, doc, corroborated=len({(c.page, c.quote) for c in cands}) > 1), 0.5 if other is not None else 1.0),
         notes=notes,

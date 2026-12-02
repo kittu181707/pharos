@@ -43,3 +43,27 @@ def test_shall_not_exceed_is_a_maximum_requirement():
 def test_clause_scoped_winding_is_not_read_backwards():
     f = fields("Connections: delta primary, wye secondary\n", role="spec")
     assert f["winding_config"].value == "delta-wye"
+
+
+def test_voltage_range_is_a_band_not_an_exact_value():
+    from pharos import core
+    from pharos.schemas import CaseInput
+    from pharos.store import Store
+
+    docs = [DocumentInput(role="spec", text="SYNTHETIC TEST DOCUMENT\nProject: range check\nRated power: 1,500 kVA\nSecondary voltage 480 V to 504 V\nFrequency: 60 Hz\n", name="spec.txt"),
+            DocumentInput(role="alternate", text="SYNTHETIC TEST DOCUMENT\nModel: R-1\nSecondary voltage 492 V\nFrequency: 60 Hz\n", name="alternate.txt")]
+    res = core.check_submittal(CaseInput(documents=docs), Store(":memory:"))
+    row = next(r for r in res.requirements if r.field == "secondary_voltage_v")
+    assert row.verdict == "complies"
+    assert "range" in row.basis
+
+
+def test_csv_enclosure_prefix_matches_the_spec():
+    from pharos import core
+    from pharos.schemas import CaseInput
+    from pharos.store import Store
+
+    docs = [DocumentInput(role="spec", text="Rated voltage: 15 kV\nEnclosure: NEMA 3R\n", name="spec.txt"),
+            DocumentInput(role="library", text="manufacturer,model,rated_voltage_kv,nema_type\nFictional Works,SG-1,15,NEMA 3R\n", name="library.csv")]
+    res = core.find_alternatives(CaseInput(documents=docs), Store(":memory:"))
+    assert [(c.model, c.verdict) for c in res.candidates] == [("SG-1", "supported")]

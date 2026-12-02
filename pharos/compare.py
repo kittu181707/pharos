@@ -102,6 +102,10 @@ def spec_deviation(spec: FieldValue, alt: FieldValue) -> Optional[bool]:
         return False
     s, a = spec.value, alt.value
     if isinstance(s, (int, float)) and isinstance(a, (int, float)):
+        rng = (spec.detail or {}).get("range") if isinstance(spec.detail, dict) else None
+        if rng and len(rng) == 2:
+            lo, hi = min(rng), max(rng)
+            return not (lo - 1e-9 <= a <= hi + 1e-9)
         if spec.qualifier == "min" or (spec.qualifier is None and spec.field in CAPABILITY_FIELDS):
             return a < s and not U.same_number(a, s, rel=1e-3)
         if spec.qualifier == "max":
@@ -223,6 +227,10 @@ def compare(ctx: CaseContext) -> CompareResult:
 
 def _basis(spec: FieldValue) -> str:
     v, u = spec.value, spec.unit or ""
+    rng = (spec.detail or {}).get("range") if isinstance(spec.detail, dict) else None
+    if rng and len(rng) == 2:
+        lo, hi = sorted(rng)
+        return f"{U.fmt(lo)}–{U.fmt(hi)} {u} (range)".strip()
     val = f"{U.fmt(v) if isinstance(v, (int, float)) else v} {u}".strip()
     if spec.qualifier == "min":
         return f"at least {val}"
