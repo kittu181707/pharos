@@ -33,7 +33,7 @@ Paste the block below into the Devpost description. It is intentionally shorter 
 
 **Honesty by construction.** The default path is deterministic: zero model calls and **$0** model API fees. It never approves engineering or commercial terms. The historical frozen blind run scored **5/27** full scenarios; the tuned regression is **21/27**, and both the misses and the tuning are published. A fresh independently labeled buying set and a practitioner review remain pending. Synthetic documents, fictional vendors, no confidential data.
 
-**Build.** Python, FastAPI, React, TypeScript, SQLite, Pydantic and MCP. **272 passing tests, 4 skipped by design**, 20 published JSON Schemas. The workbench reports live latency, model calls, tokens and reported fees for every call. Median tool time on the bundled text package was **15.6 ms**; the 50-page public-spec probe took about **4.1 s**.
+**Build.** Python, FastAPI, React, TypeScript, SQLite, Pydantic and MCP. **273 passing tests, 4 skipped by design**, 20 published JSON Schemas. The workbench reports live latency, model calls, tokens and reported fees for every call. Median tool time on the bundled text package was **15.6 ms**; the 50-page public-spec probe took about **4.1 s**.
 
 ---
 
@@ -71,4 +71,4 @@ Paste the block below into the Devpost description. It is intentionally shorter 
 | Accuracy (40 %) | Cited claims, requirement-by-requirement statuses, arithmetic re-addition, sourced dates and units, published blind misses. |
 | Customer value (30 %) | Target-aware recommendation, delivered-scope ranking, exact next call, versioned brief and saved-case workflow. |
 | Trustworthiness (20 %) | Confidence and basis, `needs_human`, limitations, `needs_data` instead of a pass, no open-market vendor invention, no engineering approval. |
-| Build quality (10 %) | One engine behind UI/API/MCP, 272 passing tests, 20 schemas, health endpoints, a Docker image built and health-probed in CI, documented inputs. |
+| Build quality (10 %) | One engine behind UI/API/MCP, 273 passing tests, 20 schemas, health endpoints, a Docker image built and health-probed in CI, documented inputs. |

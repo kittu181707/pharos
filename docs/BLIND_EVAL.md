@@ -54,6 +54,28 @@ input. None is a hidden parsing error that we know of, but this is our reading; 
 
 On Nov 27 the regression rerun on Windows reproduced **21/27 scenarios and 127/135 items** with byte-preserved PDF fixtures. Git must check out PDFs as binary: newline conversion invalidated cross-reference offsets in several previously ASCII-only fixtures. The recorded first blind result and all 27 labels remain unchanged. A new generalization score still requires independently labeled, previously unseen packages.
 
+## Wording robustness (generated, not an accuracy score)
+
+[`eval/stress_submittal.py`](../eval/stress_submittal.py) builds one canonical transformer requirement and one offered unit, then renders both through randomly chosen independent phrasings: value-first and label-first ratings, kVA/MVA, V/kV, kg/lb/t, W/kW, `±`, `+/-`, "plus or minus", `minimum`/`not less than`/`at least`, `maximum`/`not to exceed`, thousands separators, shuffled row order. The expected verdict is computed from the canonical numbers, so a different definite verdict is an error and a refusal is counted separately. It measures whether wording changes a judgement; it is **not** a field-accuracy measure, because the template pool is ours and was extended after failures.
+
+| Run | Items | Correct | Refused | Wrong |
+| --- | ---: | ---: | ---: | ---: |
+| Before the fixes (300 cases, seed 7) | 2,400 | 2,010 (83.8 %) | 101 (4.2 %) | 289 (12.0 %) |
+| After the fixes (6 seeds × 200 cases) | 9,600 | 9,600 (100 %) | 0 | 0 |
+
+Every wrong item in the first run was a maximum-type requirement read as an exact value: "Total weight shall not exceed 7,000 kg" was compared as `= 7,000 kg`, so a lighter offer was called a deviation. The same happened to the heaviest section and total losses. The fix teaches the qualifier reader "not exceed / does not exceed / not to exceed / no greater than", and also accepts `Rated power (kVA): 2,500` and clause-scoped windings such as `delta primary, wye secondary`. [`tests/test_stress_phrasing.py`](../tests/test_stress_phrasing.py) keeps a 320-item slice in the suite and fails on any flipped verdict.
+
+## Precision when answering, separately from refusals
+
+[`eval/accuracy_split.py`](../eval/accuracy_split.py) separates "answered with a verdict" from "declined to judge" on the frozen first run and the tuned regression run. A refusal is `needs_review`, `conflicting`, `unreadable` or no row; a separate bucket records `missing`.
+
+| Run | Answered | Correct of those | Wrong | Precision when answering | Refused | Reported missing |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| First run (frozen code) | 46 | 42 | 4 | 91.3 % | 33 | 11 |
+| Tuned regression run | 84 | 84 | 0 | 100 % | 2 | 0 |
+
+The frozen run had zero false approvals and four false alarms. The tuned 100 % is on documents the rules were adjusted against; it is not an independent accuracy claim.
+
 ## Limits
 
 27 scenarios from one author is small. Documents are synthetic. Real public PDFs are checked only for invariants

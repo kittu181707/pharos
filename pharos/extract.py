@@ -167,7 +167,10 @@ def _qualifier(line: str) -> Optional[str]:
     low = line.lower()
     if re.search(r"\b(not less than|at least|minimum|min\.?|no less than)\b|≥|>=", low):
         return "min"
-    if re.search(r"\b(not (?:more|greater|exceeding)|maximum|max\.?|at most|no more than|up to)\b|≤|<=", low):
+    if re.search(
+        r"\b(?:not\s+(?:to\s+)?(?:more|greater|exceed(?:ing)?)|no\s+(?:more|greater)\s+than|maximum|max\.?|at\s+most|up\s+to)\b|≤|<=",
+        low,
+    ):
         return "max"
     return None
 
@@ -201,7 +204,7 @@ def _lines(doc: ParsedDocument) -> Iterable[tuple[int, str]]:
 
 # --------------------------------------------------------------------------- field scanners
 _KVA_RE = re.compile(rf"({NUM})((?:\s*/\s*(?:{NUM}))*)\s*(kVA|MVA)\b", re.I)
-_KVA_LABEL_FIRST = re.compile(rf"\b(kva|mva)\b(?:\s*rating)?\s*[:=]\s*({NUM})", re.I)
+_KVA_LABEL_FIRST = re.compile(rf"\b(kva|mva)\b\)?\s*(?:rating)?\s*[:=]?\s*({NUM})", re.I)
 _KVA_EXCL = re.compile(r"\b(short[- ]circuit|fault|aic|sccr|withstand|no[- ]load|loss(?:es)?|inrush|bil)\b", re.I)
 _FORCED = re.compile(r"\b(ONAF|KNAF|OFAF|ODAF|FA|AF|forced|fan[- ]cooled|fans?)\b", re.I)
 _SELF = re.compile(r"\b(ONAN|KNAN|OA|AA|self[- ]cooled|natural)\b", re.I)
@@ -426,6 +429,30 @@ _WORD_FAMILIES = [
 ]
 
 
+_WIND_SIDES = {
+    "primary": re.compile(r"\b(primary|hv|h\.v\.|high[- ]?voltage|input)\b", re.I),
+    "secondary": re.compile(r"\b(secondary|lv|l\.v\.|low[- ]?voltage|output)\b", re.I),
+}
+_CONN_WORD = re.compile(r"\b(delta|wye|star)\b", re.I)
+
+
+def _side_windings(line: str) -> dict[str, str]:
+    """Read clause-scoped phrasings such as 'delta primary, wye secondary' or 'primary: delta, secondary: wye'.
+
+    A connector word belongs to the side named in the same clause, so 'delta primary, wye secondary' cannot
+    assign wye to the primary.
+    """
+    found: dict[str, str] = {}
+    for clause in re.split(r"[,;|/]", line):
+        conn = _CONN_WORD.search(clause)
+        if not conn:
+            continue
+        sides = [side for side, label in _WIND_SIDES.items() if label.search(clause)]
+        if len(sides) == 1:
+            found.setdefault(sides[0], conn.group(1).lower())
+    return found
+
+
 def _iec_family(token: str) -> Optional[str]:
     t = token.lower()
     if t.startswith("dd"):
@@ -462,12 +489,19 @@ def scan_winding(doc: ParsedDocument) -> list[Cand]:
                         break
         if found:
             continue
-        pm = re.search(r"\bprimary\b[^\n]{0,40}?\b(delta|wye|star)\b", line, re.I)
-        sm = re.search(r"\bsecondary\b[^\n]{0,40}?\b(delta|wye|star)\b", line, re.I)
-        if pm and not pri_conn:
-            pri_conn = (page, line, pm.group(1).lower())
-        if sm and not sec_conn:
-            sec_conn = (page, line, sm.group(1).lower())
+        words = _side_windings(line)
+        if words:
+            if not pri_conn and words.get("primary"):
+                pri_conn = (page, line, words["primary"])
+            if not sec_conn and words.get("secondary"):
+                sec_conn = (page, line, words["secondary"])
+        if not (pri_conn and sec_conn):
+            pm = re.search(r"\bprimary\b[^\n]{0,40}?\b(delta|wye|star)\b", line, re.I)
+            sm = re.search(r"\bsecondary\b[^\n]{0,40}?\b(delta|wye|star)\b", line, re.I)
+            if pm and not pri_conn:
+                pri_conn = (page, line, pm.group(1).lower())
+            if sm and not sec_conn:
+                sec_conn = (page, line, sm.group(1).lower())
     if not out:
         fam_hits: dict[str, tuple[int, str]] = {}
         for page, line in _lines(doc):
