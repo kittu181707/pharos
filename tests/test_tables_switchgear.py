@@ -108,3 +108,25 @@ def test_a_real_pdf_with_a_ruled_table():
     d = parse_bytes("c.pdf", buf.getvalue(), "alternate")
     f = X.extract_document(d, "SYN-1500")
     assert f["rated_kva"].value == 1500 and f["impedance_pct"].value == 5.75 and f["rated_kva"].evidence[0].verified
+
+
+@pytest.mark.parametrize("has_models", [True, False])
+def test_ruled_pdf_with_wrapped_headers_uses_stated_units_and_cites_the_selected_row(has_models):
+    from reportlab.platypus import SimpleDocTemplate, Table
+
+    header = ["Rated\npower\n(MVA)", "Primary\nvoltage\n(kV)", "Total\nweight\n(lb)"]
+    values = ["2.5", "13.8", "10,000"]
+    cells = [["Model", *header], ["SYN-1000", "1", "4.16", "5,000"], ["SYN-2500", *values]] if has_models else [header, values]
+    buf = io.BytesIO()
+    SimpleDocTemplate(buf).build([Table(cells, style=[("GRID", (0, 0), (-1, -1), 1, "black")])])
+    doc = parse_bytes("catalogue.pdf", buf.getvalue(), "alternate")
+
+    fields = X.extract_document(doc, "SYN-2500" if has_models else None)
+    assert fields["rated_kva"].value == 2500
+    assert fields["primary_voltage_v"].value == 13800
+    assert fields["total_weight_kg"].value == pytest.approx(4535.9237)
+    ev = fields["total_weight_kg"].evidence[0]
+    assert ev.verified and "(lb)" in ev.quote and "10,000" in ev.quote and "5,000" not in ev.quote
+    if has_models:
+        assert "SYN-2500" in ev.quote
+        assert X.extract_document(doc, "SYN-OTHER")["total_weight_kg"].status == "conflicting"

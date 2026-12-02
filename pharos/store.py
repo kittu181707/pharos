@@ -165,6 +165,7 @@ class Store:
         active = self.active_documents(case_id).get(self.storage_role(doc))
         if (active is not None and active.sha256 == doc.sha256
                 and active.effective_revision == doc.effective_revision and active.name == doc.name
+                and (not any(p.ruled_tables for p in doc.pages) or any(p.ruled_tables for p in active.pages))
                 and ([p.ocr_text for p in active.pages] == [p.ocr_text for p in doc.pages]
                      or not any(p.ocr_text for p in doc.pages))):
             return False

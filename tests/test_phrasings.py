@@ -55,7 +55,28 @@ def test_voltage_range_is_a_band_not_an_exact_value():
     res = core.check_submittal(CaseInput(documents=docs), Store(":memory:"))
     row = next(r for r in res.requirements if r.field == "secondary_voltage_v")
     assert row.verdict == "complies"
-    assert "range" in row.basis
+    assert row.basis == "480–504 V (range)"
+
+
+def test_a_voltage_band_is_not_a_nominal_offer_or_an_override_of_an_exact_requirement():
+    assert fields("Alternate product sheet\nSecondary voltage: 480–504 V\n")["secondary_voltage_v"].status != "documented"
+    spec = "Project transformer specification\nSecondary voltage: 480–504 V\nSecondary voltage: 504 V\n"
+    assert fields(spec, role="spec")["secondary_voltage_v"].status == "conflicting"
+
+
+def test_submittal_gross_lift_only_fills_a_missing_project_value():
+    from pharos.context import build_context
+
+    def doc(role, text):
+        return ingest.load_document(DocumentInput(role=role, text=text, name=f"{role}.txt"))
+
+    alternate = doc("alternate", "Supplier statement\nDocumented gross lift 5,200 kg including skid and rigging\n")
+    ctx = build_context("case", {"alternate": alternate}, None, None)
+    assert ctx.constraints["gross_lift_kg"].value == 5200
+
+    logistics = doc("logistics", "Project logistics limits\nGross lift: 6,200 kg including rigging\n")
+    ctx = build_context("case", {"alternate": alternate, "logistics": logistics}, {"gross_lift_kg": 6500}, None)
+    assert ctx.constraints["gross_lift_kg"].status == "conflicting"
 
 
 def test_csv_enclosure_prefix_matches_the_spec():

@@ -25,6 +25,11 @@ MAX_OCR_PAGES = 6
 MAX_OCR_PIXELS = 2400
 
 
+class RuledTable(BaseModel):
+    cells: list[list[str]]
+    lines: list[str]
+
+
 class Page(BaseModel):
     number: int
     text: str
@@ -32,6 +37,7 @@ class Page(BaseModel):
     reason: Optional[str] = None
     ocr_text: Optional[str] = None
     aligned_cells: dict[str, str] = Field(default_factory=dict)
+    ruled_tables: list[RuledTable] = Field(default_factory=list)
     raw_text: Optional[str] = None  # original text when `text` was rewritten by a model-column view
 
 
@@ -165,8 +171,18 @@ def _parse_pdf(data: bytes) -> list[Page]:
                     cells = _aligned_cells(page)
                 except (TypeError, ValueError):
                     pass
+            ruled_tables = []
+            if status == "ok" and re.search(r"\b(model|catalog(?:ue)?|rated|impedance)\b", text, re.I):
+                try:
+                    for table in page.find_tables():
+                        rows = [[" ".join((cell or "").split()) for cell in row] for row in table.extract()]
+                        if len(rows) >= 2 and len(rows[0]) >= 3:
+                            lines = (page.crop(table.bbox).extract_text() or "").splitlines()
+                            ruled_tables.append(RuledTable(cells=rows, lines=[line.strip() for line in lines]))
+                except (IndexError, TypeError, ValueError):
+                    pass
             pages.append(Page(number=i, text=_CID.sub("\u2022", text), status=status, reason=reason,
-                              ocr_text=review, aligned_cells=cells))
+                              ocr_text=review, aligned_cells=cells, ruled_tables=ruled_tables))
     return pages
 
 

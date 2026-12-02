@@ -136,10 +136,83 @@ def _row_columns(header: str) -> Optional[list[list]]:
     return cols if len(cols) >= 3 else None
 
 
+_GRID_COLUMNS = [
+    (r"rated (?:power|capacity)", "Rated power", {"kva", "mva"}),
+    (r"rated (?:maximum )?voltage", "Rated voltage", {"kv"}),
+    (r"continuous current", "Continuous current", {"a"}),
+    (r"main bus(?: rating)?", "Main bus", {"a"}),
+    (r"short[ -]circuit(?: rating| withstand)?", "Short-circuit rating", {"ka"}),
+    (r"bil", "BIL", {"kv"}),
+    (r"nema(?: type)?|enclosure", "NEMA type", {""}),
+    (r"primary voltage|hv", "Primary voltage", {"v", "kv"}),
+    (r"secondary voltage|lv", "Secondary voltage", {"v", "kv"}),
+    (r"impedance|z", "Impedance", {"%"}),
+    (r"winding(?: connection)?|vector group", "Winding connection", {""}),
+    (r"(?:total )?losses", "Total losses", {"kw", "w"}),
+    (r"total (?:weight|mass)", "Total weight", {"kg", "lb", "lbs", "t"}),
+    (r"heaviest(?: (?:transport )?(?:piece|weight))?", "Heaviest transport weight", {"kg", "lb", "lbs", "t"}),
+    (r"frequency", "Frequency", {"hz"}),
+]
+
+
+def _grid_column(cell: str) -> Optional[tuple[str, str]]:
+    header = _UNIT_LABEL.fullmatch(cell)
+    label, unit = (header[1], header[2]) if header else (cell, "")
+    return next(((canonical, unit) for pattern, canonical, units in _GRID_COLUMNS
+                 if unit.lower() in units and re.fullmatch(pattern, label, re.I)), None)
+
+
+def _grid_row_tables(page: Page) -> list[MultiTable]:
+    """Use the page's ruled cells for column alignment and its original text for citations."""
+    out: list[MultiTable] = []
+    page_text = "\n" + "\n".join(line.strip() for line in page.text.splitlines()) + "\n"
+    for table in page.ruled_tables:
+        header, *body = table.cells
+        has_models = bool(re.fullmatch(r"model(?: (?:no\.?|number))?|catalog(?:ue)? (?:no\.?|number)", header[0], re.I))
+        first_data_col = 1 if has_models else 0
+        if (not has_models and len(body) != 1) or len(header) - first_data_col < 3:
+            continue
+        cols = [column for cell in header[first_data_col:] if (column := _grid_column(cell)) is not None]
+        if len(cols) != len(header) - first_data_col or len({label for label, _ in cols}) != len(cols):
+            continue
+        if any(len(row) != len(header) for row in body):
+            continue
+        models = [row[0] for row in body] if has_models else []
+        if any(not _is_header_token(model) or not re.fullmatch(r"[\w./-]+", model) for model in models):
+            continue
+        if len({_norm(model) for model in models}) != len(models):
+            continue
+        # Only rewrite a table whose crop matches a complete block on the page. This keeps nearby prose
+        # and disallows guessing how cells were grouped when the text layer reads in a different order.
+        lines = table.lines
+        raw_rows = [" ".join(cell for cell in row if cell) for row in body]
+        block = "\n".join(lines)
+        if (len(lines) <= len(body) or f"\n{block}\n" not in page_text
+                or raw_rows != [" ".join(line.split()) for line in lines[-len(body):]]):
+            continue
+        rows = []
+        for i, (label, unit) in enumerate(cols, start=first_data_col):
+            values = [row[i] for row in body]
+            if unit:
+                values = [value if re.fullmatch(r"\d+(?:[.,]\d+)*", value) else "" for value in values]
+            rows.append((label, values, " | ".join(lines), unit))
+        out.append(MultiTable(
+            page.number,
+            " ".join(lines[:-len(body)]),
+            models,
+            rows,
+            model_raws=lines[-len(body):],
+            lines=lines,
+        ))
+    return out
+
+
 def find_row_tables(page: Page) -> list[MultiTable]:
     """Catalogue tables with one model per row and a column per parameter, transposed into models-in-columns form."""
+    grids = _grid_row_tables(page)
+    covered_lines = {line for table in grids for line in table.lines or []}
     lines = [ln.strip() for ln in page.text.splitlines()]
-    out: list[MultiTable] = []
+    out: list[MultiTable] = list(grids)
     i = 0
     while i < len(lines):
         cols = _row_columns(lines[i]) if lines[i] else None
@@ -173,11 +246,20 @@ def find_row_tables(page: Page) -> list[MultiTable]:
                 cols[k][1] = u
         kept = [k for k in range(len(cols)) if cols[k][1] is not None or k not in numeric]
         header_text = lines[i]
+        if covered_lines.intersection(lines[i:j]):
+            i = j
+            continue
         out.append(MultiTable(page.number, header_text, [r[0] for r in rows],
                               [(cols[k][0], [r[1][k] for r in rows], "", cols[k][1] or "") for k in kept],
                               model_raws=[r[2] for r in rows], lines=lines[i:j]))
         i = j
     return out
+
+
+def model_tables(page: Page) -> list[MultiTable]:
+    row_tables = find_row_tables(page)
+    row_headers = {line for table in row_tables for line in table.lines or []}
+    return [table for table in find_tables(page) if table.header_line not in row_headers] + row_tables
 
 
 def choose_column(models: list[str], offered: Optional[str]) -> Optional[int]:
@@ -215,23 +297,28 @@ def apply_model_view(doc: ParsedDocument, offered: Optional[str]) -> ParsedDocum
         if page.status != "ok":
             pages.append(page)
             continue
-        tables = find_tables(page) + find_row_tables(page)
+        tables = model_tables(page)
         if not tables:
             pages.append(page)
             continue
         changed = True
-        drop = {r[2] for t in tables if not t.lines for r in t.rows} | {t.header_line for t in tables if not t.lines} | {ln for t in tables if t.lines for ln in t.lines}
+        drop = {line for table in tables for line in (table.lines or [table.header_line, *(row[2] for row in table.rows)])}
         keep = [ln for ln in page.text.splitlines() if ln.strip() not in drop]
         extra: list[str] = []
         for t in tables:
-            col = choose_column(t.models, offered)
+            col = choose_column(t.models, offered) if t.models else 0
             if col is None:
                 why = "no offered model was given" if not offered else f"the offered model '{offered}' is not in the table"
                 notes.append(f"p.{t.page}: a table lists models {', '.join(t.models)}; {why}, so its rows were not used")
                 ambiguous.append({"page": t.page, "models": t.models, "rows": [(r[0], r[1], r[2], r[3]) for r in t.rows]})
                 continue
-            notes.append(f"p.{t.page}: read column '{t.models[col]}' of a table listing {', '.join(t.models)}")
+            if t.models:
+                notes.append(f"p.{t.page}: read column '{t.models[col]}' of a table listing {', '.join(t.models)}")
+            else:
+                notes.append(f"p.{t.page}: read the single data row of a ruled table")
             for label, cells, raw, unit in t.rows:
+                if not cells[col]:
+                    continue
                 syn = _synthetic(label, cells[col], unit)
                 extra.append(syn)
                 quote_map[syn] = f"{t.header_line} | {t.model_raws[col] if t.model_raws else raw}"

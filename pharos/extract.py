@@ -258,6 +258,7 @@ _VOLT_RANGE = re.compile(r"\bsystem\s+voltage|\bclass\b|\band\s+below\b|\bup\s+t
 
 _PAIR_LABEL = re.compile(r"\b(?:hv\s*/\s*lv|h\.?v\.?\s*/\s*l\.?v\.?|primary\s*/\s*secondary|high\s*/\s*low)\b", re.I)
 _VOLT_TOKEN = re.compile(_VOLT_NUM, re.I)
+_VOLT_BAND = re.compile(rf"\b({NUM})\s*(kV|V)?\s*(?:\bto\b|[-–—])\s*({NUM})\s*(kV|V)\b", re.I)
 
 
 def _volt_tokens(seg: str) -> list[float]:
@@ -306,20 +307,25 @@ def scan_voltages(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
             segs = [s[: labels[0][0]]]
             for i, (_, e, _k) in enumerate(labels):
                 segs.append(s[e: labels[i + 1][0] if i + 1 < len(labels) else len(s)])
-            after_style = bool(_volt_tokens(segs[-1])) or any(_volt_tokens(sg) for sg in segs[1:])
             before_style = (not _volt_tokens(segs[-1])) and bool(_volt_tokens(segs[0]))
             assigned = False
             for i, (_, _e, kind) in enumerate(labels):
                 seg = segs[i] if before_style else segs[i + 1]
                 toks = _volt_tokens(seg)
+                target = pri if kind == "p" else sec
+                band = _VOLT_BAND.search(seg)
+                if band:
+                    assigned = True
+                    if doc.role == "spec" and len(toks) == (2 if band[2] else 1):
+                        start, end = U.parse_number(band[1]), U.parse_number(band[3])
+                        lo = U.volts_from(start, band[2] or band[4]) if start is not None else None
+                        hi = U.volts_from(end, band[4]) if end is not None else None
+                        if lo is not None and hi is not None and 0 < lo < hi:
+                            target.append(Cand(hi, page, line, "V", detail={"range": [lo, hi]}))
+                    continue
                 if toks:
                     v = toks[-1] if before_style else toks[0]
-                    detail = None
-                    if len(toks) == 2 and re.search(r"\bto\b|[-–—]", seg, re.I):
-                        lo, hi = sorted(toks)
-                        detail = {"range": [lo, hi]}
-                        v = hi
-                    (pri if kind == "p" else sec).append(Cand(v, page, line, "V", detail=detail))
+                    target.append(Cand(v, page, line, "V"))
                     assigned = True
             if assigned:
                 continue
@@ -1173,7 +1179,8 @@ def _resolve_numeric(field_name: str, doc: ParsedDocument, cands: list[Cand], ke
         return _absent(field_name, doc)
     values = [key(c) for c in cands]
     base = values[0]
-    agree = all(U.same_number(base, v, rel=2e-3) for v in values)
+    bands = {tuple((c.detail or {}).get("range", [])) for c in cands if isinstance(c.detail, dict) or c.detail is None}
+    agree = len(bands) <= 1 and all(U.same_number(base, v, rel=2e-3) for v in values)
     if not agree:
         return FieldValue(
             field=field_name,
@@ -1410,6 +1417,11 @@ def scan_gross_lift(doc: ParsedDocument) -> list[Cand]:
         s = line.translate(_QUOTE_FIX)
         if not re.search(r"\bgross\b", s, re.I) or not re.search(r"\b(lift|elevator|transport|transported|load)\b", s, re.I):
             continue
+        if doc.role == "alternate":
+            if not re.match(rf"(?:documented\s+)?gross lift(?: weight)?\s*[:=]?\s*{NUM}\b", s.strip(), re.I):
+                continue
+            if re.search(r"\b(?:capacity|limit|not to exceed)\b", s, re.I):
+                continue
         wm = _weight_match(s)
         if wm:
             kg = U.weight_to_kg(wm[0], wm[1])
@@ -1443,16 +1455,18 @@ def _flag_ambiguous(view: ParsedDocument, fields: dict[str, FieldValue]) -> None
     from .tables import _synthetic
 
     for amb in view.ambiguous_rows:
-        lines = [_synthetic(label, cells[0], unit) for label, cells, _raw, unit in amb["rows"]]
+        sample_rows = [(label, [value], raw, unit) for label, cells, raw, unit in amb["rows"]
+                       if (value := next((cell for cell in cells if cell), None)) is not None]
+        lines = [_synthetic(label, cells[0], unit) for label, cells, _raw, unit in sample_rows]
         mini = view.model_copy(update={"pages": [view.pages[0].model_copy(update={"number": amb["page"], "text": "\n".join(lines), "raw_text": None, "status": "ok"})],
                                        "quote_map": {}, "ambiguous_rows": [], "table_notes": []})
         probe = extract_equipment(mini)
         for name, fv in probe.items():
             if fv.status == "documented" and fields.get(name) is not None and fields[name].status != "documented":
-                raw = next((r[2] for r in amb["rows"] if _synthetic(r[0], r[1][0], r[3]) in lines and name in _row_fields(r, view)), amb["rows"][0][2])
+                raw = next((r[2] for r in sample_rows if name in _row_fields(r, view)), sample_rows[0][2])
                 fields[name] = FieldValue(
                     field=name, status="conflicting", unit=FIELD_UNITS.get(name),
-                    evidence=[Evidence(document=view.name, role=view.role, revision=view.effective_revision, sha256=view.sha256, page=amb["page"], quote=raw, verified=True)],
+                    evidence=[_evidence(view, amb["page"], raw)],
                     detail={"models": amb["models"]}, confidence=0.0,
                     notes=[f"p.{amb['page']}: a table lists models {', '.join(amb['models'])} and the offered model is not identified, so no column was used"],
                 )
@@ -1502,6 +1516,8 @@ def extract_document(doc: ParsedDocument, offered_model: Optional[str] = None) -
         doc = apply_unit_columns(doc)
         view = apply_model_view(doc, offered_model or _own_model(doc))
         fields = extract_equipment(view)
+        if view.role == "alternate" and not view.ambiguous_rows:
+            fields["gross_lift_kg"] = _resolve_numeric("gross_lift_kg", view, scan_gross_lift(view))
         col_note = next((n for n in view.table_notes if "read column" in n), None)
         if col_note:
             for fv in fields.values():

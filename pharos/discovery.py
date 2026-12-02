@@ -16,7 +16,7 @@ from .context import CaseContext
 from .extract import _IEC_GROUP, _WORD_FAMILIES, FIELD_UNITS, _iec_family, extract_document, scan_identity
 from .ingest import ParsedDocument
 from .schemas import AlternativesResult, Candidate, Evidence, FieldValue
-from .tables import find_row_tables, find_tables
+from .tables import model_tables
 
 CSV_NUMERIC = {
     "rated_kva", "primary_voltage_v", "secondary_voltage_v", "impedance_pct", "xd_subtransient_pct", "total_weight_kg",
@@ -67,8 +67,7 @@ def _doc_candidates(doc: ParsedDocument) -> list[tuple[str, dict[str, FieldValue
     models: list[tuple[int, list[str]]] = []
     for p in doc.pages:
         if p.status == "ok":
-            for t in find_tables(p) + find_row_tables(p):
-                models.append((t.page, t.models))
+            models.extend((t.page, t.models) for t in model_tables(p) if t.models)
     out: list[tuple[str, dict[str, FieldValue], Optional[str]]] = []
     if models:
         page, names = models[0]

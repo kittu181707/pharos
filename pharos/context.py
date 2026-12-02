@@ -122,13 +122,10 @@ def build_context(
     doc_constraints = fields.get("logistics", {})
     fact_constraints = _facts_to_constraints(facts)
     constraints = {n: _merge_constraint(n, doc_constraints.get(n), fact_constraints.get(n)) for n in X.CONSTRAINT_FIELDS}
-    # A supplier submittal may be the only document that states the complete gross lift for its own unit.
-    # Use it when the logistics document does not, so the elevator check is not left "not known" by a filing choice.
-    if "alternate" in docs:
-        alt_constraints = X.extract_constraints(docs["alternate"])
-        for name in ("gross_lift_kg", "handling_load_kg"):
-            if constraints[name].status != "documented" and alt_constraints[name].status == "documented":
-                constraints[name] = alt_constraints[name]
+    # The submittal can supply its own gross lift when the project has no figure to reconcile.
+    alternate_gross = fields.get("alternate", {}).get("gross_lift_kg")
+    if constraints["gross_lift_kg"].status == "not_stated" and alternate_gross and alternate_gross.status == "documented":
+        constraints["gross_lift_kg"] = alternate_gross
 
     schedule = resolve_schedule(docs, facts)
     eff_target = target
@@ -141,7 +138,7 @@ def build_context(
     eq_type = facts.get("equipment_type") if facts.get("equipment_type") in {"transformer", "generator", "switchgear"} else X.detect_equipment_type(eq_docs)
 
     # Recalculate cached briefs when the recovery decision policy changes.
-    h = hashlib.sha256(b"pharos-recovery-v10\0")
+    h = hashlib.sha256(b"pharos-recovery-v11\0")
     h.update(json.dumps({r: [d.sha256, d.name, d.effective_revision] for r, d in docs.items()}, sort_keys=True).encode())
     h.update(json.dumps(facts, sort_keys=True).encode())
     h.update(json.dumps(eff_target).encode())
