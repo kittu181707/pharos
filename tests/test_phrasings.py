@@ -58,6 +58,19 @@ def test_voltage_range_is_a_band_not_an_exact_value():
     assert row.basis == "480–504 V (range)"
 
 
+def test_a_not_less_than_power_clause_does_not_hide_a_voltage_in_the_same_pdf_line():
+    f = fields("Buyer requirements: rated not less than 1,500 kVA. Primary winding 13.8 kV.\n", role="spec")
+    assert f["primary_voltage_v"].value == 13_800
+
+
+def test_a_wrapped_no_more_than_weight_clause_is_joined_with_verified_evidence():
+    f = fields("The completed unit shall weigh\nno more than 5,400 kg.\n", role="spec")
+    weight = f["total_weight_kg"]
+    assert weight.value == 5_400 and weight.qualifier == "max"
+    assert weight.evidence[0].verified
+    assert "shall weigh" in weight.evidence[0].quote and "5,400 kg" in weight.evidence[0].quote
+
+
 def test_a_voltage_band_is_not_a_nominal_offer_or_an_override_of_an_exact_requirement():
     assert fields("Alternate product sheet\nSecondary voltage: 480–504 V\n")["secondary_voltage_v"].status != "documented"
     spec = "Project transformer specification\nSecondary voltage: 480–504 V\nSecondary voltage: 504 V\n"

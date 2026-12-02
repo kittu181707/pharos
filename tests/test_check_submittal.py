@@ -158,7 +158,7 @@ def test_compliance_hold_routes_to_the_alternate_vendor_not_the_schedule_control
     res, _ = run(alt=alt, spec=spec, schedule=schedule, target=4)
     assert res.recommendation.startswith("Hold the substitution")
     assert res.next_call is not None
-    assert res.next_call["party"] == "transformer vendor"
+    assert res.next_call["party"] == "Test Vendor (synthetic)"
     assert "Switchgear" not in res.next_call["party"]
     assert "Impedance" in res.next_call["why"]
 

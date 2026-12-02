@@ -53,6 +53,7 @@ All times are project weeks on a shared calendar. Supply `order_release_week` ex
 
 * Add the quoted duration to its sourced start event, plus any separately documented transit. Without a dated start the result is `needs_data`, with no dated milestone or purchase recommendation. If the quote does not say which event starts the clock and both dates are available, describe both as conditional scenarios.
 * `alternate_routes[].ready_week` is only used when a physical blocker (for example an elevator limit) is found; without a dated alternative the recovery is reported as potential, not promised.
+* For a route follow-up, add the route provider as `alternate_routes[].vendor`. If omitted, a named provider at the end of a sourced quote such as `Quote CR-114, Summit Rigging` is used; otherwise Pharos asks the route contractor without inventing a company name.
 * A `cost` is reported only when it has a `source`.
 
 ### Competing expedite quotes

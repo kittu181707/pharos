@@ -12,6 +12,7 @@ from typing import Any, Optional
 import hashlib
 import json
 import math
+import re
 from datetime import date
 from decimal import Decimal
 
@@ -71,6 +72,26 @@ def _src(evs: list) -> str:
         return ""
     e = evs[0]
     return f"{e.document}{', rev ' + e.revision if e.revision else ''} p.{e.page}: {e.quote}"[:400]
+
+
+def _alternate_supplier(ctx: CaseContext, sub_name: str) -> str:
+    supplier = ctx.f("alternate", "manufacturer")
+    if supplier.status == "documented" and isinstance(supplier.value, str) and supplier.value.strip():
+        return supplier.value.strip()
+    return f"{sub_name} vendor"
+
+
+def _route_supplier(route: dict[str, Any]) -> str:
+    for key in ("vendor", "supplier", "owner", "party"):
+        value = route.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    source = route.get("source")
+    if isinstance(source, str):
+        match = re.match(r"\s*(?:quote|proposal|estimate)\b[^,]*,\s*(.+?)\s*$", source, re.I)
+        if match:
+            return match.group(1)
+    return "Route contractor"
 
 
 def _blocker_phrase(f: Finding) -> str:
@@ -171,6 +192,7 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         return result("needs_data", "The schedule does not give the baseline arrival week of the substituted item.", conditions=[], cost_note="", confidence=0.3)
 
     sub_name = str(sched.get("substituted_item_label") or sub.get("name") or "substituted item")
+    alternate_supplier = _alternate_supplier(ctx, sub_name)
     others: list[tuple[str, float, Optional[str]]] = []
     unknown_items: list[str] = []
     for it in items:
@@ -326,13 +348,14 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
             if lt_max > lt_min:
                 conditions.append(f"the quoted lead time is a range ({_g(round(lt_min, 1))}–{_g(round(lt_max, 1))} weeks)")
 
+    active_route: Optional[dict[str, Any]] = None
     if timing_hold is not None:
         answer, headline = "needs_data", timing_hold
         base_conf = 0.0 if arrival_data is not None else 0.3
         milestone, costs, cost_note, reqs = None, [], "", []
         unresolved, open_findings = [], []
         max_rec = cons_rec = alt_ms_best = alt_ms_cons = None
-        party = "Project specification owner" if spec_request else f"{sub_name} vendor"
+        party = "Project specification owner" if spec_request else alternate_supplier
         next_call = {"party": party, "why": spec_request or timing_question or timing_hold}
     else:
         # ---- route and remediation
@@ -345,6 +368,9 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
             return min(ready) if ready else None
 
         route_ready = max((route_for(f) or 0.0 for f in phys_blockers if route_for(f) is not None), default=None)
+        active_route = next((r for f in phys_blockers if route_ready is not None and route_for(f) == route_ready
+                             for r in routes if (not r.get("resolves") or f.key in r["resolves"])
+                             and float(r["ready_week"]) == route_ready), None)
         rem_weeks = 0.0
         costs: list[CostItem] = []
         for r in sched.get("remediation") or []:
@@ -467,7 +493,7 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
             r = reqs[0]
             next_call = {"party": r.owner or r.item, "why": f"{r.item} must be ready by week {_g(r.must_be_ready_by_week)} to reach the {_g(swap_target or 0)}-week target"}
         elif unresolved:
-            next_call = {"party": f"{sub_name} vendor", "why": unresolved[0].follow_up.question or unresolved[0].title}
+            next_call = {"party": alternate_supplier, "why": unresolved[0].follow_up.question or unresolved[0].title}
         elif eng_q:
             next_call = {"party": "Engineer of record", "why": "open electrical review questions (see engineer questions)"}
 
@@ -543,15 +569,26 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
 
     sub_scope_open = scope_conditions("substitute")
     sub_conditions = [c.description for c in conds + sub_scope_open]
-    sub_next = (unresolved[0].follow_up.question if unresolved and unresolved[0].follow_up.question else
-                (open_findings[0].follow_up.question if open_findings and open_findings[0].follow_up.question else None))
+    followup_finding = next((f for f in unresolved + open_findings if f.follow_up.question), None)
+    sub_next = followup_finding.follow_up.question if followup_finding else None
+    sub_party = ("Engineer of record" if followup_finding and followup_finding.follow_up.kind == "engineer"
+                 else alternate_supplier)
+    if active_route is not None:
+        route_desc = str(active_route.get("description") or "the documented alternative route")
+        route_source = str(active_route.get("source") or "the supplied route record")
+        route_week = _ceil(float(active_route["ready_week"]) + rem_weeks)
+        sub_next = f"Please confirm {route_desc} and documented remediation can be completed by week {route_week} ({route_source})."
+        sub_party = _route_supplier(active_route)
     option_follow_ups: dict[str, dict[str, str]] = {}
     if timing_hold:
         sub_conditions.append(timing_hold)
         sub_next = timing_question
-    elif sub_scope_open and not sub_next:
+        sub_party = alternate_supplier
+    if sub_next:
+        option_follow_ups["substitute"] = {"party": sub_party, "why": sub_next}
+    elif sub_scope_open:
         sub_next = f"{sub_scope_open[0].description} ({sub_scope_open[0].source})"
-        option_follow_ups["substitute"] = {"party": f"{sub_name} vendor", "why": sub_next}
+        option_follow_ups["substitute"] = {"party": alternate_supplier, "why": sub_next}
     options: list[dict[str, Any]] = [{
         "id": "substitute", "type": "substitute", "description": f"Take the alternate {sub_name}", "line": sub_line_id,
         "ready_week": alt_ready_best, "recovery_weeks_best": max_rec, "recovery_weeks_conservative": cons_rec,
@@ -560,7 +597,7 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         "target_status": eng_best.recovery_target_status if timing_hold is None else "needs_data",
         "meets_target": meets(eng_best) if timing_hold is None else None, "conditions": sub_conditions,
         **cost_of(sub_parts),
-        "owner": f"{sub_name} vendor", "next_action": sub_next,
+        "owner": alternate_supplier, "next_action": sub_next,
     }]
     attach_scope(options[0], ["substitute"])
     baseline = {line.line_id: line.baseline.week for line in base_lines}
@@ -749,7 +786,7 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         if spec_request:
             next_call = {"party": "Project specification owner", "why": spec_request}
         else:
-            next_call = {"party": f"{sub_name} vendor", "why": compliance_holds[0]}
+            next_call = {"party": alternate_supplier, "why": compliance_holds[0]}
     else:
         recommendation = ("Request the missing alternate timing evidence. No current existing-order expedite reaches the target."
                           if timing_hold else "No option on the table reaches the target.")
@@ -771,7 +808,7 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         if not viable and open_line is None and spec_request:
             next_call = {"party": "Project specification owner", "why": spec_request}
         elif not viable and next_call is None:
-            next_call = {"party": f"{sub_name} vendor", "why": compliance_holds[0]}
+            next_call = {"party": alternate_supplier, "why": compliance_holds[0]}
         if answer == "yes":
             answer = "only_if"
             headline = f"The dates could recover {_g(max_rec)} weeks, but the substitute cannot be recommended as offered."

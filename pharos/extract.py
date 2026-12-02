@@ -291,48 +291,52 @@ def scan_voltages(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
     pri: list[Cand] = []
     sec: list[Cand] = []
     for page, line in _lines(doc):
-        s = re.sub(r"\([^)]*\b(?:tapping|taps?|tolerance|regulation)\b[^)]*\)", "", clean_line(line))  # a tapping range is not the rating
-        if _VOLT_EXCL.search(s) or _VOLT_RANGE.search(s):
-            continue  # a range, ceiling or class describes the product line, not this unit
-        if not re.search(r"\b(volt|voltage|ratio|primary|secondary|hv|lv|kv|v)\b", s.lower()):
-            continue
-        if _PAIR_LABEL.search(s):
+        cleaned = re.sub(r"\([^)]*\b(?:tapping|taps?|tolerance|regulation)\b[^)]*\)", "", clean_line(line))
+        # PDF text extraction may place two full sentences on one line. Apply ceiling/class
+        # exclusions to the voltage clause, not to an unrelated preceding rating (e.g. kVA).
+        clauses = re.split(r"(?<=[.!?])\s+(?=[A-Z])", cleaned)
+        for s in clauses:
+            if _VOLT_EXCL.search(s) or _VOLT_RANGE.search(s):
+                continue  # a range, ceiling or class describes the product line, not this unit
+            if not re.search(r"\b(volt|voltage|ratio|primary|secondary|hv|lv|kv|v)\b", s.lower()):
+                continue
+            if _PAIR_LABEL.search(s):
+                pr = _ratio_pair(s)
+                if pr:
+                    pri.append(Cand(pr[0], page, line, "V"))
+                    sec.append(Cand(pr[1], page, line, "V"))
+                continue
+            labels = sorted([(m.start(), m.end(), "p") for m in _PRI_LABEL.finditer(s)] + [(m.start(), m.end(), "s") for m in _SEC_LABEL.finditer(s)])
+            if labels:
+                segs = [s[: labels[0][0]]]
+                for i, (_, e, _k) in enumerate(labels):
+                    segs.append(s[e: labels[i + 1][0] if i + 1 < len(labels) else len(s)])
+                before_style = (not _volt_tokens(segs[-1])) and bool(_volt_tokens(segs[0]))
+                assigned = False
+                for i, (_, _e, kind) in enumerate(labels):
+                    seg = segs[i] if before_style else segs[i + 1]
+                    toks = _volt_tokens(seg)
+                    target = pri if kind == "p" else sec
+                    band = _VOLT_BAND.search(seg)
+                    if band:
+                        assigned = True
+                        if doc.role == "spec" and len(toks) == (2 if band[2] else 1):
+                            start, end = U.parse_number(band[1]), U.parse_number(band[3])
+                            lo = U.volts_from(start, band[2] or band[4]) if start is not None else None
+                            hi = U.volts_from(end, band[4]) if end is not None else None
+                            if lo is not None and hi is not None and 0 < lo < hi:
+                                target.append(Cand(hi, page, line, "V", detail={"range": [lo, hi]}))
+                        continue
+                    if toks:
+                        v = toks[-1] if before_style else toks[0]
+                        target.append(Cand(v, page, line, "V"))
+                        assigned = True
+                if assigned:
+                    continue
             pr = _ratio_pair(s)
             if pr:
                 pri.append(Cand(pr[0], page, line, "V"))
                 sec.append(Cand(pr[1], page, line, "V"))
-            continue
-        labels = sorted([(m.start(), m.end(), "p") for m in _PRI_LABEL.finditer(s)] + [(m.start(), m.end(), "s") for m in _SEC_LABEL.finditer(s)])
-        if labels:
-            segs = [s[: labels[0][0]]]
-            for i, (_, e, _k) in enumerate(labels):
-                segs.append(s[e: labels[i + 1][0] if i + 1 < len(labels) else len(s)])
-            before_style = (not _volt_tokens(segs[-1])) and bool(_volt_tokens(segs[0]))
-            assigned = False
-            for i, (_, _e, kind) in enumerate(labels):
-                seg = segs[i] if before_style else segs[i + 1]
-                toks = _volt_tokens(seg)
-                target = pri if kind == "p" else sec
-                band = _VOLT_BAND.search(seg)
-                if band:
-                    assigned = True
-                    if doc.role == "spec" and len(toks) == (2 if band[2] else 1):
-                        start, end = U.parse_number(band[1]), U.parse_number(band[3])
-                        lo = U.volts_from(start, band[2] or band[4]) if start is not None else None
-                        hi = U.volts_from(end, band[4]) if end is not None else None
-                        if lo is not None and hi is not None and 0 < lo < hi:
-                            target.append(Cand(hi, page, line, "V", detail={"range": [lo, hi]}))
-                    continue
-                if toks:
-                    v = toks[-1] if before_style else toks[0]
-                    target.append(Cand(v, page, line, "V"))
-                    assigned = True
-            if assigned:
-                continue
-        pr = _ratio_pair(s)
-        if pr:
-            pri.append(Cand(pr[0], page, line, "V"))
-            sec.append(Cand(pr[1], page, line, "V"))
     if doc.role != "spec" and not doc.table_notes:
         for page in doc.pages:
             for label, target in (("primary voltage", pri), ("secondary voltage", sec)):
@@ -626,7 +630,7 @@ _HEAVIEST = re.compile(r"\b(heaviest|largest|maximum|max\.?)\b", re.I)
 _SECTION_WORDS = re.compile(r"\b(section|piece|split|segment|lift|lifting|shipping group|shipping unit)\b", re.I)
 _SHIP_WORDS = re.compile(r"\b(shipping|shipped|ships?|shipment|transport(?:ation|ed)?)\b", re.I)
 _COMPONENT_WORDS = re.compile(r"\b(core|coil|tank|radiator|conservator|bushing|skid|assembly|cabinet|enclosure|module|cubicle|vessel|crate|housing)\b", re.I)
-_TOTAL_WORDS = re.compile(r"\b(total|gross|operating|in[- ]service|complete|installed|filled)\b", re.I)
+_TOTAL_WORDS = re.compile(r"\b(total|gross|operating|in[- ]service|complete(?:d)?|installed|filled)\b", re.I)
 _OIL = re.compile(r"\b(oil|coolant|fluid|liquid)\b", re.I)
 
 
@@ -653,9 +657,19 @@ def _weight_match(s: str) -> Optional[tuple[float, str, int]]:
 def scan_weights(doc: ParsedDocument) -> dict[str, list[Cand]]:
     res: dict[str, list[Cand]] = {"heaviest": [], "section": [], "ship_total": [], "total": []}
     ambiguous_notes: list[tuple[int, str]] = []
-    for page, line in _lines(doc):
+    lines = list(_lines(doc))
+    for i, (page, line) in enumerate(lines):
         s = line.translate(_QUOTE_FIX)
+        quote = line
         wm = _weight_match(s)
+        if (doc.role == "spec" and i > 0 and lines[i - 1][0] == page
+                and re.search(r"\b(?:weigh(?:s|ing)?|weight|mass)\s*$", lines[i - 1][1], re.I)):
+            previous = lines[i - 1][1].translate(_QUOTE_FIX)
+            combined = previous + " " + s
+            combined_wm = _weight_match(combined)
+            if combined_wm is not None:
+                s, wm = combined, combined_wm
+                quote = f"{lines[i - 1][1]} | {line}"
         m = wm
         if not m:
             if _W_AMBIG.search(s) and re.search(r"\b(weight|mass|section|piece|lift|heaviest)\b", s, re.I):
@@ -666,7 +680,7 @@ def scan_weights(doc: ParsedDocument) -> dict[str, list[Cand]]:
         if kg is None:
             continue
         low = s.lower()
-        has_weight_word = re.search(r"\b(weight|mass|wt\.?)\b", low) is not None
+        has_weight_word = re.search(r"\b(weight|weigh(?:s|ing)?|mass|wt\.?)\b", low) is not None
         is_heaviest = bool(_HEAVIEST.search(s)) and bool(_SECTION_WORDS.search(s) or _SHIP_WORDS.search(s) or re.search(r"\b(unit|package|crate)\b", low))
         is_section = bool(_SECTION_WORDS.search(s)) or (bool(_COMPONENT_WORDS.search(s)) and bool(_SHIP_WORDS.search(s)))
         is_total = bool(_TOTAL_WORDS.search(s)) and has_weight_word
@@ -674,19 +688,19 @@ def scan_weights(doc: ParsedDocument) -> dict[str, list[Cand]]:
         if _OIL.search(s) and not (is_section or is_heaviest or is_total):
             continue
         if is_heaviest:
-            res["heaviest"].append(Cand(kg, page, line, "kg", qualifier=_qualifier(line)))
+            res["heaviest"].append(Cand(kg, page, quote, "kg", qualifier=_qualifier(s)))
         elif is_section and (_SHIP_WORDS.search(s) or has_weight_word or re.search(r"\b(section|piece)\s*\w{0,3}\b", low)) and not is_total:
-            res["section"].append(Cand(kg, page, line, "kg", qualifier=_qualifier(line), detail={"label": norm_ws(s[:w_start]).strip(" :-–—|")}))
+            res["section"].append(Cand(kg, page, quote, "kg", qualifier=_qualifier(s), detail={"label": norm_ws(s[:w_start]).strip(" :-–—|")}))
         elif is_ship_total and re.search(r"\b(complete|entire|whole|overall)\s+(unit|transformer|assembly|switchgear|lineup|equipment)\b", low):
-            res["total"].append(Cand(kg, page, line, "kg", qualifier=_qualifier(line), note="shipping weight of the complete unit read as total weight"))
+            res["total"].append(Cand(kg, page, quote, "kg", qualifier=_qualifier(s), note="shipping weight of the complete unit read as total weight"))
         elif is_total and not is_ship_total:
-            res["total"].append(Cand(kg, page, line, "kg", qualifier=_qualifier(line)))
+            res["total"].append(Cand(kg, page, quote, "kg", qualifier=_qualifier(s)))
         elif is_ship_total:
-            res["ship_total"].append(Cand(kg, page, line, "kg", qualifier=_qualifier(line)))
+            res["ship_total"].append(Cand(kg, page, quote, "kg", qualifier=_qualifier(s)))
         elif is_total:
-            res["total"].append(Cand(kg, page, line, "kg", qualifier=_qualifier(line)))
+            res["total"].append(Cand(kg, page, quote, "kg", qualifier=_qualifier(s)))
         elif has_weight_word and re.match(r"^\s*(?:approx\.?\s*)?(?:unit\s+)?(?:weight|mass)\b", low):
-            res["total"].append(Cand(kg, page, line, "kg", explicit_unit=True,
+            res["total"].append(Cand(kg, page, quote, "kg", explicit_unit=True,
                                      note="unqualified 'weight' read as total weight"))
     if doc.role != "spec" and not doc.table_notes:
         for page in doc.pages:
