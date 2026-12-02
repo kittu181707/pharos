@@ -741,7 +741,7 @@ def scan_heat(doc: ParsedDocument) -> list[Cand]:
 
 
 _LT_LABEL = re.compile(
-    r"(lead\s*time|delivery(?:\s+(?:time|period))?|ex[- ]works|ship(?:ping)?\s+lead|production\s+time|manufactur(?:e|ing)\s+(?:time|lead))",
+    r"(lead\s*time|delivery(?:\s+(?:time|period|readiness))?|ex[- ]works|ship(?:ping)?\s+lead|production\s+time|manufactur(?:e|ing)\s+(?:time|lead)|(?:on[- ]site\s+)?readiness|availab(?:le|ility))",
     re.I,
 )
 _LT_SKIP = re.compile(r"\b(transit|installation|commissioning|erection|site\s+work)\b", re.I)
@@ -752,7 +752,7 @@ _START_ORDER = re.compile(
     re.I,
 )
 _START_APPR = re.compile(
-    r"\b(ara|after\s+(?:receipt\s+of\s+)?(?:approved|approval)|from\s+(?:approved|approval)|after\s+(?:drawing|submittal)\s+approval|approved\s+(?:drawings?|submittals?)|after\s+release\s+for\s+(?:manufacture|production))",
+    r"\b(ara|after\s+(?:receipt\s+of\s+)?(?:approved|approval)|from\s+(?:approved|approval)|after\s+(?:drawing|submittal)\s+approval|from\s+(?:drawing|submittal)\s+approval|from\s+approved\s+(?:drawings?|submittals?)|approved\s+(?:drawings?|submittals?)|after\s+release\s+for\s+(?:manufacture|production))",
     re.I,
 )
 
@@ -805,7 +805,7 @@ def scan_lead_time(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
 
 
 _MAN_RE = re.compile(r"^\s*(?:manufacturer|supplier|vendor(?:\s+name)?|make|maker|offered\s+by|producer|manufactured\s+by)\s*[:=\-–]\s*(.{2,60})$", re.I)
-_MODEL_STRONG = re.compile(r"^\s*(?:model(?:\s*(?:no\.?|number|designation))?|catalog(?:ue)?\s*(?:no\.?|number)|part\s*(?:no\.?|number)|product\s*code|type\s*designation)\s*[:#=\-–]\s*([A-Za-z0-9][A-Za-z0-9\-_/\. ]{2,40})$", re.I)
+_MODEL_STRONG = re.compile(r"^\s*(?:(?:offered|proposed|quoted|supplied|submitted)\s+)?(?:model(?:\s*(?:no\.?|number|designation))?|catalog(?:ue)?\s*(?:no\.?|number)|part\s*(?:no\.?|number)|product\s*code|type\s*designation)\s*[:#=\-–]\s*([A-Za-z0-9][A-Za-z0-9\-_/\. ]{2,40})$", re.I)
 _MODEL_WEAK = re.compile(r"^\s*(?:designation|product|item|our\s+reference|reference)\s*[:#=\-–]\s*([A-Za-z0-9][A-Za-z0-9\-_/\.]{2,40})$", re.I)
 
 

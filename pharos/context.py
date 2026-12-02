@@ -122,6 +122,13 @@ def build_context(
     doc_constraints = fields.get("logistics", {})
     fact_constraints = _facts_to_constraints(facts)
     constraints = {n: _merge_constraint(n, doc_constraints.get(n), fact_constraints.get(n)) for n in X.CONSTRAINT_FIELDS}
+    # A supplier submittal may be the only document that states the complete gross lift for its own unit.
+    # Use it when the logistics document does not, so the elevator check is not left "not known" by a filing choice.
+    if "alternate" in docs:
+        alt_constraints = X.extract_constraints(docs["alternate"])
+        for name in ("gross_lift_kg", "handling_load_kg"):
+            if constraints[name].status != "documented" and alt_constraints[name].status == "documented":
+                constraints[name] = alt_constraints[name]
 
     schedule = resolve_schedule(docs, facts)
     eff_target = target
