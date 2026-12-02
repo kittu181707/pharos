@@ -1,0 +1,19 @@
+{
+  "id": "flint-02",
+  "package": "flint",
+  "kind": "check_submittal",
+  "notes": "Spec: 27 kV; continuous current min 1,200 A; main bus min 2,000 A; short-circuit min 31.5 kA; BIL min 125 kV; NEMA 3R; 60 Hz; total weight max 5,500 kg; heaviest piece max 2,500 kg. Alternate table has a Unit column and a Standard design column beside the Offered unit column. Offered: 27 kV; 1,600 A; 2,500 A; 31.5 kA; 125 kV; NEMA 3R; 60 Hz; 5,650 kg > 5,500 kg deviates; 2,450 kg <= 2,500 kg complies. The Standard design 25 kA value is a distractor.",
+  "expected": {
+    "verdicts": {
+      "rated_voltage_kv": "complies",
+      "continuous_current_a": "complies",
+      "main_bus_a": "complies",
+      "short_circuit_ka": "complies",
+      "bil_kv": "complies",
+      "nema_type": "complies",
+      "frequency_hz": "complies",
+      "total_weight_kg": "deviates",
+      "heaviest_transport_weight_kg": "complies"
+    }
+  }
+}

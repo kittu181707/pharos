@@ -1,0 +1,18 @@
+{
+  "id": "granite-02",
+  "package": "granite",
+  "kind": "decide",
+  "notes": "Baseline completion = max(96, 74) + 10 = week 106. Alternate lead 30 weeks gives proposed handoff max(30, 74) = 74 and completion 84. Recovery = 106 - 84 = 22 weeks. The alternate itself is ready at week 30, so the substitute is not the limit; switchgear at week 74 is. With a 30-week target the handoff would need to be week 66, and switchgear must move earlier. Answer no_not_alone, ask the switchgear vendor; T1 can stay, SG needs an earlier date.",
+  "expected": {
+    "answer": "no_not_alone",
+    "max_recoverable_weeks": 22,
+    "reason": "Baseline max(96,74)+10 = 106; alternate max(30,74)+10 = 84; recovery 22 < target 30. Switchgear at week 74 binds the proposed milestone, so the substitute alone cannot reach the target.",
+    "buyer_action": "ask",
+    "recommended_option_id": null,
+    "next_call_party": "Foxglove Switchgear",
+    "line_actions": {
+      "T1": "keep_order",
+      "SG": "seek_earlier_date"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "id": "brindle-01",
+  "package": "brindle",
+  "kind": "check_submittal",
+  "notes": "Key-value sheets. Spec page 1: rated power not less than 2,500 kVA; primary 13,800 V; secondary 480 V; impedance 6.00 % with tolerance +/-7.5 %; delta-wye; total losses max 19.5 kW; total weight max 6,800 kg; heaviest piece max 3,400 kg; 60 Hz. Alternate page 1: 2,500 kVA; 13.8 kV = 13,800 V; 480 V; 6.5 %; Dyn11 = delta-wye; 18.9 kW; 6,750 kg; 3,350 kg; 60 Hz. The impedance band is 6.00 x 0.925 = 5.55 to 6.00 x 1.075 = 6.45; 6.5 is above 6.45, so impedance deviates. All other supplied values meet the stated limits.",
+  "expected": {
+    "verdicts": {
+      "rated_kva": "complies",
+      "primary_voltage_v": "complies",
+      "secondary_voltage_v": "complies",
+      "impedance_pct": "deviates",
+      "winding_config": "complies",
+      "heat_loss_kw": "complies",
+      "total_weight_kg": "complies",
+      "heaviest_transport_weight_kg": "complies",
+      "frequency_hz": "complies"
+    }
+  }
+}

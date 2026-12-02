@@ -1,0 +1,12 @@
+SYNTHETIC TEST DOCUMENT
+SECTION 26 12 13 - SYNTHETIC TRANSFORMER SPECIFICATION
+Project: Larkspur Terminal
+Basis of design (original model): RV-1500-OEM, Riverstone Volt
+
+Rated power: 1,500 kVA (exact; larger units are not acceptable)
+Primary voltage: 12,470 V
+Secondary voltage: 480 V
+Impedance: 5.75 % (tolerance +/-7.5 %)
+Winding connection: delta-wye
+Total losses: maximum 13.0 kW
+Frequency: 60 Hz

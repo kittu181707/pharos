@@ -1,0 +1,19 @@
+{
+  "id": "driftwood-03",
+  "package": "driftwood",
+  "kind": "check_submittal",
+  "notes": "Spec page 1: 2,000 kVA min; 12,470 V; 480 V; 5.75 % +/-7.5 %; delta-wye; losses max 18 kW; total weight max 6,000 kg; heaviest piece max 3,000 kg; 60 Hz. Alternate page 1: 2,000 kVA; 12,470 V; 480 V; 5.75 %; Dyn11; 17.6 kW; 5,950 kg; 60 Hz. Alternate page 2 says nameplate rating 2,500 kVA and impedance 6.0 %. Rated power is therefore stated two ways (2,000 and 2,500) -> conflicting. Impedance is stated two ways (5.75 and 6.0) -> conflicting even though both are inside the tolerance band. No heaviest transport piece anywhere -> missing.",
+  "expected": {
+    "verdicts": {
+      "rated_kva": "conflicting",
+      "primary_voltage_v": "complies",
+      "secondary_voltage_v": "complies",
+      "impedance_pct": "conflicting",
+      "winding_config": "complies",
+      "heat_loss_kw": "complies",
+      "total_weight_kg": "complies",
+      "heaviest_transport_weight_kg": "missing",
+      "frequency_hz": "complies"
+    }
+  }
+}

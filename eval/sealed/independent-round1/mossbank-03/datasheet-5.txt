@@ -1,0 +1,12 @@
+SYNTHETIC TEST DOCUMENT
+SYNTHETIC DATASHEET
+Manufacturer: Mossbank Magnetics
+Model: MB-2500-D
+
+Rated power: 2,500 kVA
+Primary voltage: 13.8 kV
+Secondary voltage: 480 V
+Impedance: 6.0 %
+Winding connection: delta-wye
+Total losses: 21.8 kW
+Frequency: 50 Hz

@@ -1,0 +1,19 @@
+{
+  "id": "evercrest-01",
+  "package": "evercrest",
+  "kind": "check_submittal",
+  "notes": "Spec page 1: 2,200 kVA min; 13,200 V; 480 V; 6.25 % +/-7.5 % (band 5.78125 to 6.71875); delta-wye; losses max 18.5 kW; total weight max 3.0 short tons; heaviest piece max 3,200 lb; 60 Hz. Alternate: 2,200 kVA; 13,200 V; 480 V; 6.5 % in band; Dyn11; 18.2 kW; 6,100 lb / 2,000 = 3.05 short tons > 3.0 deviates; 1,480 kg x 2.2046226 = 3,262.8 lb > 3,200 lb deviates; 60 Hz.",
+  "expected": {
+    "verdicts": {
+      "rated_kva": "complies",
+      "primary_voltage_v": "complies",
+      "secondary_voltage_v": "complies",
+      "impedance_pct": "complies",
+      "winding_config": "complies",
+      "heat_loss_kw": "complies",
+      "total_weight_kg": "deviates",
+      "heaviest_transport_weight_kg": "deviates",
+      "frequency_hz": "complies"
+    }
+  }
+}

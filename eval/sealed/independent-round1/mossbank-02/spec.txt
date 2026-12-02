@@ -1,0 +1,12 @@
+SYNTHETIC TEST DOCUMENT
+SECTION 26 12 13 - SYNTHETIC TRANSFORMER SPECIFICATION
+Project: Mossbank Substation
+Basis of design (original model): MB-3000-OEM, Mossbank Magnetics
+
+Rated power: not less than 3,000 kVA
+Primary voltage: 34.5 kV
+Secondary voltage: 4,160 V
+Impedance: 7.5 % (exact; no tolerance)
+Winding connection: delta-wye
+Total losses: maximum 30 kW
+Frequency: 60 Hz
