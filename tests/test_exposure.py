@@ -33,8 +33,9 @@ def test_on_time_and_cost_unknown_or_different_currency():
 
 def test_financial_shortfall_changes_the_buyers_next_step_not_schedule_math():
     res = go(target=2, schedule=sched(delay_cost_per_week=TERM, substitution_cost=PREMIUM))
-    assert res.answer == 'yes' and res.recommended_option_id == 'substitute'
-    assert res.buyer_action == 'ask' and 'does not pay' in res.recommendation
+    assert res.answer == "yes" and res.best_schedule_plan.option_id == "substitute"
+    assert res.schedule_answer == "met" and res.buyer_action == "keep"
+    assert res.buyer_plan_id == "keep" and "$5,000 more" in res.headline
 
 
 @pytest.mark.parametrize('change', [{"source": " "}, {"cap": 10000}, {"milestone": "Delivery"}, {"amount": -1}])

@@ -132,7 +132,7 @@ def test_no_not_alone_names_what_else_must_move():
     r = res.requirements_to_hit_target[0]
     assert r.item == "Switchgear" and r.must_be_ready_by_week == 78 and r.currently_week == 80
     assert res.next_call["party"] == "Switchgear vendor"
-    assert "2 weeks" in res.headline and "week 78" in res.headline
+    assert "2 weeks" in res.substitute_headline and "week 78" in res.substitute_headline
 
 
 def test_yes_when_everything_is_settled():
@@ -149,7 +149,7 @@ def test_open_items_turn_yes_into_only_if():
 def test_unresolved_blocker_is_potential_recovery_not_promise():
     res, _ = run(original=ORIG_SAME, spec=SPEC.replace("5.75", "5.00"), logistics="Freight elevator capacity: 2,000 kg\nGeneral notes: synthetic.", schedule=switchgear(60), target=12)
     assert res.answer == "only_if"
-    assert "potential recovery, not a promised saving" in res.headline
+    assert "potential recovery, not a promised saving" in res.substitute_headline
     assert "unknown" in res.cost_note.lower()
 
 
@@ -162,7 +162,7 @@ def test_dated_alternative_route_is_counted():
 
 def test_alternate_itself_too_late_is_no():
     res, _ = run(alt=BASE_ALT.replace("30 weeks ARO", "90 weeks ARO"), original=ORIG_SAME, spec=SPEC.replace("5.75", "5.00"), target=4)
-    assert res.answer == "no" and "week 90" in res.headline
+    assert res.answer == "no" and "week 90" in res.substitute_headline
 
 
 def test_needs_data_without_schedule_or_lead_time():

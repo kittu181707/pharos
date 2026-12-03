@@ -1,3 +1,4 @@
+import type { PlanAssessment, PlanFit } from "./types";
 import type { BidEvidence, BidResult, PastedQuote, QuotePreview, VendorCandidate, VendorDiscoveryResult, VendorPrequalification } from "./api";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "./api";
@@ -413,6 +414,39 @@ function QuoteIntake({ d, onDecision }: { d: Decision; onDecision: (d: Decision)
   </details>;
 }
 
+const PLAN_STATUS: Record<PlanFit, string> = {
+  not_set: "Unspecified", needs_data: "Needs evidence", not_met: "Misses", conditional: "Conditional", met: "Meets",
+};
+
+function planSummary(plan: PlanAssessment) {
+  const handoff = plan.handoff_week_conservative;
+  const when = handoff == null ? "Handoff undated" :
+    plan.handoff_week_best === handoff ? `Handoff week ${handoff}` : `Handoff weeks ${plan.handoff_week_best}–${handoff}`;
+  const hard = plan.hard_deadline_week == null ? "No hard handoff deadline supplied" :
+    `Hard handoff deadline week ${plan.hard_deadline_week} · ${PLAN_STATUS[plan.hard_deadline_status]}`;
+  const slack = plan.hard_deadline_slack_weeks;
+  const margin = slack != null && plan.hard_deadline_status !== "needs_data" ?
+    slack >= 0 ? ` (${slack} weeks of slack on conservative dates)` : ` (${-slack} weeks late on conservative dates)` : "";
+  const wanted = plan.requested_recovery_weeks == null ? "No recovery target requested" :
+    `Requested recovery ${plan.requested_recovery_weeks} weeks · ${PLAN_STATUS[plan.requested_target_status]}`;
+  return [when, hard + margin, wanted];
+}
+
+function PlanDetails({ plan, lines = false }: { plan: PlanAssessment; lines?: boolean }) {
+  return <>
+    <ul>{planSummary(plan).map(text => <li key={text}>{text}</li>)}</ul>
+    {plan.hard_deadline_source && <p className="muted small">{plan.hard_deadline_source}</p>}
+    {lines && <div className="tablewrap"><table>
+      <thead><tr><th>PO line</th><th>Ready week</th><th>Hard deadline margin</th><th>Recovery margin</th><th>Proposed action</th></tr></thead>
+      <tbody>{plan.line_actions.map(row => <tr key={row.line_id}>
+        <th scope="row">{row.name}</th><td>{row.ready_week ?? "—"}</td>
+        <td>{row.hard_deadline_margin_weeks ?? "—"}</td><td>{row.recovery_target_margin_weeks ?? "—"}</td>
+        <td>{row.instruction}{row.owner && <div className="muted">{row.owner}</div>}</td>
+      </tr>)}</tbody>
+    </table></div>}
+  </>;
+}
+
 function Overview({ d, onTarget }: { d: Decision; onTarget: (n: number) => Promise<void> }) {
   const m = d.milestone;
   const [t, setT] = useState(d.target_weeks != null ? String(d.target_weeks) : "");
@@ -431,9 +465,9 @@ function Overview({ d, onTarget }: { d: Decision; onTarget: (n: number) => Promi
   useEffect(() => setT(d.target_weeks != null ? String(d.target_weeks) : ""), [d.target_weeks, d.version]);
   return (
     <section aria-label="Decision">
-      <div className={`card answer answer-${d.answer}`}>
+      <div className="card answer">
         <div className="answer-top">
-          <span className="answer-badge">Substitution alone · {ANSWERS[d.answer]}</span>
+          <strong>Schedule answer{d.schedule_answer && d.schedule_answer !== "not_set" ? ` · ${PLAN_STATUS[d.schedule_answer]}` : ""}</strong>
           <label className="target">
             Weeks we need to recover
             <input type="number" min={0} value={t} onChange={(e) => setT(e.target.value)} />
@@ -442,14 +476,28 @@ function Overview({ d, onTarget }: { d: Decision; onTarget: (n: number) => Promi
             </button>
           </label>
         </div>
-        <p className="headline">{d.recommendation || d.headline}</p>
-        {d.recommendation && <p className="muted">{d.headline}</p>}
+        <p className="headline">{d.headline}</p>
+        {d.recommendation && <><h3>Buying recommendation · {(d.buyer_action || "ask").replace(/_/g, " ")}</h3><p>{d.recommendation}</p></>}
         {d.next_call && (
           <p className="nextcall">
             <strong>Call next:</strong> {d.next_call.party}. <span className="muted">{d.next_call.why}</span>
           </p>
         )}
       </div>
+      {d.baseline_plan && <div className="card">
+        <h3>Existing orders</h3><PlanDetails plan={d.baseline_plan} />
+      </div>}
+      <div className="card">
+        <h3>Substitution alone · {ANSWERS[d.answer]}</h3>
+        {d.substitute_headline && <p>{d.substitute_headline}</p>}
+        {d.substitute_plan && <PlanDetails plan={d.substitute_plan} lines={d.best_schedule_plan?.option_id !== "substitute"} />}
+      </div>
+      {d.best_schedule_plan && <div className="card">
+        <h3>Schedule plan · {d.best_schedule_plan.description}</h3>
+        <PlanDetails plan={d.best_schedule_plan} lines />
+        {d.best_schedule_plan.next_call && <p><strong>Schedule follow-up</strong>{" "}
+          {d.best_schedule_plan.next_call.party}. {d.best_schedule_plan.next_call.why}</p>}
+      </div>}
       {visibleOptions.some(o => o.delay_exposure) && <div className="card">
         <h3>What the recovery is worth at the contractual milestone</h3>
         {visibleOptions.map(o => {
@@ -535,16 +583,16 @@ function Overview({ d, onTarget }: { d: Decision; onTarget: (n: number) => Promi
       )}
       {d.ranking && d.ranking.length > 0 && (
         <div className="card">
-          <h3>PO lines by effect on the milestone</h3>
+          <h3>Existing PO lines by effect on the milestone</h3>
           <div className="tablewrap"><table>
-            <thead><tr><th>Line</th><th>Ready week</th><th>Float</th><th>Margin to deadline</th><th>Action</th></tr></thead>
+            <thead><tr><th>Line</th><th>Ready week</th><th>Float</th><th>Margin to tighter cutoff</th><th>Action</th></tr></thead>
             <tbody>{d.ranking.map((r) => (
               <tr key={r.line_id}><td>{r.name}{r.owner ? <span className="muted"> · {r.owner}</span> : null}</td><td>{r.ready_week ?? "—"}</td><td>{r.float_to_handoff_weeks ?? "—"}</td><td>{r.margin_to_deadline_weeks ?? "—"}</td><td>{r.action.replace(/_/g, " ")}</td></tr>))}</tbody>
           </table></div>
         </div>
       )}
       <div className="card">
-        <h3>Conditions behind this answer</h3>
+        <h3>Substitution conditions and missing inputs</h3>
         {d.conditions.length ? <ul>{d.conditions.map((c, i) => <li key={i}>{c}</li>)}</ul> : <p className="muted">None stated.</p>}
         {d.cost_note && <p className="costnote">{d.cost_note}</p>}
         {d.costs.map((c, i) => (
@@ -865,9 +913,17 @@ function downloadBrief(decision: Decision) {
     `Case ${decision.case_id}, version ${decision.version}`,
     decision.target_weeks == null ? "Recovery target unspecified" : `Recovery target: ${decision.target_weeks} weeks`,
     "",
-    decision.recommendation || decision.headline,
+    "## Schedule answer",
+    decision.headline,
   ];
-  if (decision.recommendation) lines.push("", decision.headline);
+  if (decision.recommendation) lines.push("", "## Buying recommendation", decision.recommendation);
+  if (decision.substitute_headline) lines.push("", "## Substitution alone", decision.substitute_headline);
+  for (const [title, plan] of [["Existing orders", decision.baseline_plan], ["Proposed schedule plan", decision.best_schedule_plan ?? decision.substitute_plan]] as const) {
+    if (!plan) continue;
+    lines.push("", `## ${title}`, ...planSummary(plan));
+    for (const row of plan.line_actions) lines.push(`- ${row.name} · ${row.instruction}`);
+    if (title !== "Existing orders" && plan.next_call) lines.push(`- Schedule follow-up · ${plan.next_call.party}. ${plan.next_call.why}`);
+  }
   if (decision.next_call) lines.push("", `**Next call** — ${decision.next_call.party}. ${decision.next_call.why}`);
   if (decision.options?.length) {
     lines.push("", "## Recovery options");

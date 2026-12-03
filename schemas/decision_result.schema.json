@@ -651,6 +651,273 @@
       "title": "MilestoneResult",
       "type": "object"
     },
+    "PlanAssessment": {
+      "properties": {
+        "option_id": {
+          "title": "Option Id",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "hard_deadline_week": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hard Deadline Week"
+        },
+        "hard_deadline_source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hard Deadline Source"
+        },
+        "requested_recovery_weeks": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Requested Recovery Weeks"
+        },
+        "handoff_week_best": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Handoff Week Best"
+        },
+        "handoff_week_conservative": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Handoff Week Conservative"
+        },
+        "recovery_weeks_best": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Recovery Weeks Best"
+        },
+        "recovery_weeks_conservative": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Recovery Weeks Conservative"
+        },
+        "hard_deadline_status": {
+          "enum": [
+            "not_set",
+            "needs_data",
+            "not_met",
+            "conditional",
+            "met"
+          ],
+          "title": "Hard Deadline Status",
+          "type": "string"
+        },
+        "requested_target_status": {
+          "enum": [
+            "not_set",
+            "needs_data",
+            "not_met",
+            "conditional",
+            "met"
+          ],
+          "title": "Requested Target Status",
+          "type": "string"
+        },
+        "hard_deadline_slack_weeks": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hard Deadline Slack Weeks"
+        },
+        "conditions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Conditions",
+          "type": "array"
+        },
+        "line_actions": {
+          "items": {
+            "$ref": "#/$defs/PlanLineAction"
+          },
+          "title": "Line Actions",
+          "type": "array"
+        },
+        "next_call": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Next Call"
+        }
+      },
+      "required": [
+        "option_id",
+        "description",
+        "hard_deadline_status",
+        "requested_target_status"
+      ],
+      "title": "PlanAssessment",
+      "type": "object"
+    },
+    "PlanLineAction": {
+      "properties": {
+        "line_id": {
+          "title": "Line Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "ready_week": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Ready Week"
+        },
+        "baseline_week": {
+          "title": "Baseline Week",
+          "type": "integer"
+        },
+        "hard_deadline_margin_weeks": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Hard Deadline Margin Weeks"
+        },
+        "recovery_target_margin_weeks": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Recovery Target Margin Weeks"
+        },
+        "action": {
+          "enum": [
+            "request_ready_date",
+            "resolve_condition",
+            "seek_earlier_date",
+            "confirm_date",
+            "keep_order"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "owner": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Owner"
+        },
+        "instruction": {
+          "title": "Instruction",
+          "type": "string"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "conditions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Conditions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "line_id",
+        "name",
+        "ready_week",
+        "baseline_week",
+        "hard_deadline_margin_weeks",
+        "recovery_target_margin_weeks",
+        "action",
+        "instruction",
+        "source"
+      ],
+      "title": "PlanLineAction",
+      "type": "object"
+    },
     "Requirement": {
       "properties": {
         "item": {
@@ -1012,6 +1279,82 @@
     "headline": {
       "title": "Headline",
       "type": "string"
+    },
+    "substitute_headline": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Substitute Headline"
+    },
+    "schedule_answer": {
+      "anyOf": [
+        {
+          "enum": [
+            "not_set",
+            "needs_data",
+            "not_met",
+            "conditional",
+            "met"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Schedule Answer"
+    },
+    "buyer_plan_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Buyer Plan Id"
+    },
+    "baseline_plan": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PlanAssessment"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "substitute_plan": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PlanAssessment"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "best_schedule_plan": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PlanAssessment"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "milestone": {
       "anyOf": [

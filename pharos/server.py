@@ -128,7 +128,7 @@ _SCREEN_CONSEQUENCES_DOC = (
 )
 
 _DECIDE_AND_ASK_DOC = (
-    "Answer the buyer's recovery target and prepare the questions.\n\n    Compares baseline and alternate dates at the same project milestone, names the controlling item, states the\n    maximum recoverable weeks and the conditions behind it, says what else must be ready to hit the target\n    (answer: yes / only_if / no_not_alone / no / needs_data), reports costs only when a quote or documented\n    estimate backs them, and returns drafted vendor, engineer and readable-copy questions. Pass revised_documents\n    with the same case_id to update the same decision; the result includes a diff against the previous version.\n    The schedule comes from a 'schedule' JSON document or project_facts['schedule']."
+    "Assess the best schedule plan, substitute alone, and buying action separately. The baseline and proposed plan expose hard deadline and requested recovery status, per-line actions, and schedule follow-up. The legacy answer and milestone still describe substitution alone. Prepare the buyer's questions.\n\n    Compares baseline and alternate dates at the same project milestone, names the controlling item, states the\n    maximum recoverable weeks and the conditions behind it, says what else must be ready to hit the target\n    (answer: yes / only_if / no_not_alone / no / needs_data), reports costs only when a quote or documented\n    estimate backs them, and returns drafted vendor, engineer and readable-copy questions. Pass revised_documents\n    with the same case_id to update the same decision; the result includes a diff against the previous version.\n    The schedule comes from a 'schedule' JSON document or project_facts['schedule']."
 )
 
 

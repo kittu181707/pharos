@@ -79,6 +79,33 @@ export interface DocRef {
   unreadable_pages: number[];
   ocr_review_pages?: number[];
 }
+export type PlanFit = "not_set" | "needs_data" | "not_met" | "conditional" | "met";
+export interface PlanAssessment {
+  option_id: string;
+  description: string;
+  hard_deadline_week?: number | null;
+  hard_deadline_source?: string | null;
+  requested_recovery_weeks?: number | null;
+  handoff_week_best?: number | null;
+  handoff_week_conservative?: number | null;
+  recovery_weeks_best?: number | null;
+  recovery_weeks_conservative?: number | null;
+  hard_deadline_status: PlanFit;
+  requested_target_status: PlanFit;
+  hard_deadline_slack_weeks?: number | null;
+  conditions: string[];
+  line_actions: {
+    line_id: string;
+    name: string;
+    ready_week?: number | null;
+    hard_deadline_margin_weeks?: number | null;
+    recovery_target_margin_weeks?: number | null;
+    owner?: string | null;
+    instruction: string;
+  }[];
+  next_call?: { party: string; why: string } | null;
+}
+
 export interface Decision {
   meta?: { latency_ms: number; model_calls: number; models_used: string[]; tokens: number | null; cost_usd: number | null; guardrail_log?: Record<string, number> } | null;
   case_id: string;
@@ -86,6 +113,12 @@ export interface Decision {
   target_weeks?: number | null;
   answer: "yes" | "only_if" | "no_not_alone" | "no" | "needs_data" | "no_target";
   headline: string;
+  schedule_answer?: PlanFit | null;
+  buyer_plan_id?: string | null;
+  substitute_headline?: string | null;
+  baseline_plan?: PlanAssessment | null;
+  substitute_plan?: PlanAssessment | null;
+  best_schedule_plan?: PlanAssessment | null;
   milestone?: Milestone | null;
   conditions: string[];
   requirements_to_hit_target: Requirement[];
