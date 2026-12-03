@@ -27,7 +27,7 @@ def audit(dataset: Path):
             doc = load_document(item)
             source_hash = hashlib.sha256(Path(item.path).read_bytes()).hexdigest()
             for page in doc.pages:
-                first_hand[doc.name, doc.role, doc.effective_revision, source_hash, page.number] = page.text
+                first_hand[doc.name, doc.role, doc.effective_revision, source_hash, page.number] = page.raw_text or page.text
         result = core.check_submittal(CaseInput(documents=inputs, offered_model=label.get("offered_model")),
                                       Store(":memory:"))
         expected = label["expected"]["verdicts"]

@@ -125,3 +125,19 @@ def test_supplier_disclaimer_cannot_become_compliance(qualifier):
     ]), Store(":memory:"))
     row = next(r for r in result.requirements if r.field == "rated_kva")
     assert row.verdict != "complies"
+
+
+def test_persisted_locale_transform_preserves_native_page_citations():
+    clause = "Rated power 2.600 kVA\nImpedance 5,75 %\nTotal losses 17,8 kW"
+    with_native_quotes = CaseInput(case_id="localized", documents=[
+        DocumentInput(role="spec", text="Transformer rated power: 2600 kVA"),
+        DocumentInput(role="alternate", text=clause),
+    ])
+    store = Store(":memory:")
+    core.check_submittal(with_native_quotes, store)
+    result = core.check_submittal(CaseInput(case_id="localized"), store)
+    row = next(r for r in result.requirements if r.field == "rated_kva")
+    assert row.verdict == "complies"
+    evidence = row.submittal_evidence[0]
+    assert evidence.quote == "Rated power 2.600 kVA" and evidence.verified
+    assert evidence.quote in store.get_page("localized", evidence.sha256, 1)["text"]

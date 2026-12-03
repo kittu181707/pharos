@@ -1,0 +1,1864 @@
+{
+  "label": "procurement-evidence-regression",
+  "dataset_sha256": "84c603a3a982581ab024aa8580c6559894d8b8f2d393b56ba5e2a0297eed3415",
+  "ran_at": "2026-12-03T09:08:22Z",
+  "fingerprint": {
+    "files": {
+      "__init__.py": "dc7915d269e710c3",
+      "api.py": "46e961559af0c0fe",
+      "bids.py": "64b6e788c84f2cb3",
+      "blind_eval.py": "e91b1a75bcd6a4a2",
+      "checks.py": "f91ac24304de27c0",
+      "compare.py": "36fb49fd180d1a9d",
+      "context.py": "a68e28fc856a12eb",
+      "core.py": "61aa3900ee291e16",
+      "decide.py": "559feacd6796231a",
+      "discovery.py": "141d4247f5b2bafb",
+      "evaluate.py": "8e34f4065755d07d",
+      "exposure.py": "db9279592fbad108",
+      "extract.py": "081fc0037a394ac6",
+      "ingest.py": "0bd22f6ab59166a6",
+      "llm_extract.py": "9049e54cda4bab3b",
+      "mcp_server.py": "75d9d805511fa774",
+      "quote_intake.py": "46ccebe13b144b8c",
+      "recovery_options.py": "734943ce87e5f605",
+      "schedule.py": "7a20a8ff0d5e03e2",
+      "schemas.py": "f9840dd45df2458a",
+      "scope.py": "a8c40f69e6049359",
+      "screen.py": "a9c0423bef593277",
+      "server.py": "3905a28dbae87320",
+      "stages.py": "0575a326262afc4e",
+      "store.py": "113105597d214223",
+      "tables.py": "53651740d6e46b8f",
+      "telemetry.py": "00cf27869c559bdf",
+      "units.py": "1924930ee2a1fb92",
+      "vendors.py": "5411c5694ed652b3"
+    },
+    "commit": "be27422",
+    "source_clean": true
+  },
+  "source_changed_during_run": false,
+  "dataset_changed_during_run": false,
+  "totals": {
+    "scenarios": 29,
+    "scenarios_ok": 20,
+    "items": 205,
+    "items_ok": 183
+  },
+  "by_kind": {
+    "check_submittal": {
+      "scenarios": 15,
+      "scenarios_ok": 14,
+      "items": 132,
+      "items_ok": 127
+    },
+    "decide": {
+      "scenarios": 7,
+      "scenarios_ok": 0,
+      "items": 45,
+      "items_ok": 30
+    },
+    "find_alternatives": {
+      "scenarios": 7,
+      "scenarios_ok": 6,
+      "items": 28,
+      "items_ok": 26
+    }
+  },
+  "by_package": {
+    "brindle": {
+      "scenarios": 3,
+      "scenarios_ok": 2,
+      "items": 26,
+      "items_ok": 21
+    },
+    "cobalt": {
+      "scenarios": 3,
+      "scenarios_ok": 3,
+      "items": 27,
+      "items_ok": 27
+    },
+    "driftwood": {
+      "scenarios": 3,
+      "scenarios_ok": 3,
+      "items": 26,
+      "items_ok": 26
+    },
+    "evercrest": {
+      "scenarios": 3,
+      "scenarios_ok": 3,
+      "items": 26,
+      "items_ok": 26
+    },
+    "flint": {
+      "scenarios": 3,
+      "scenarios_ok": 3,
+      "items": 27,
+      "items_ok": 27
+    },
+    "granite": {
+      "scenarios": 2,
+      "scenarios_ok": 0,
+      "items": 14,
+      "items_ok": 10
+    },
+    "hollowbrook": {
+      "scenarios": 2,
+      "scenarios_ok": 0,
+      "items": 11,
+      "items_ok": 7
+    },
+    "ironwood": {
+      "scenarios": 2,
+      "scenarios_ok": 0,
+      "items": 13,
+      "items_ok": 8
+    },
+    "juniper": {
+      "scenarios": 1,
+      "scenarios_ok": 0,
+      "items": 7,
+      "items_ok": 5
+    },
+    "larkspur": {
+      "scenarios": 3,
+      "scenarios_ok": 2,
+      "items": 12,
+      "items_ok": 10
+    },
+    "mossbank": {
+      "scenarios": 3,
+      "scenarios_ok": 3,
+      "items": 12,
+      "items_ok": 12
+    },
+    "nightjar": {
+      "scenarios": 1,
+      "scenarios_ok": 1,
+      "items": 4,
+      "items_ok": 4
+    }
+  },
+  "decision_groups": {
+    "schedule": {
+      "items": 14,
+      "items_ok": 10
+    },
+    "buying": {
+      "items": 14,
+      "items_ok": 9
+    },
+    "next_call": {
+      "items": 7,
+      "items_ok": 7
+    },
+    "po_actions": {
+      "items": 10,
+      "items_ok": 4
+    }
+  },
+  "scenarios": [
+    {
+      "id": "brindle-01",
+      "package": "brindle",
+      "kind": "check_submittal",
+      "scenario_ok": true,
+      "items_ok": 9,
+      "items": 9,
+      "checks": {
+        "rated_kva": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "primary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "secondary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "impedance_pct": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "winding_config": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "heat_loss_kw": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "total_weight_kg": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "heaviest_transport_weight_kg": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "frequency_hz": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        }
+      },
+      "unlabeled_fields_reported": [],
+      "meta": {
+        "latency_ms": 589.58,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "brindle-02",
+      "package": "brindle",
+      "kind": "check_submittal",
+      "scenario_ok": false,
+      "items_ok": 3,
+      "items": 8,
+      "checks": {
+        "rated_kva": {
+          "expected": "complies",
+          "got": "conflicting",
+          "ok": false
+        },
+        "primary_voltage_v": {
+          "expected": "complies",
+          "got": "conflicting",
+          "ok": false
+        },
+        "secondary_voltage_v": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "impedance_pct": {
+          "expected": "complies",
+          "got": "conflicting",
+          "ok": false
+        },
+        "winding_config": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "heat_loss_kw": {
+          "expected": "deviates",
+          "got": "conflicting",
+          "ok": false
+        },
+        "total_weight_kg": {
+          "expected": "deviates",
+          "got": "conflicting",
+          "ok": false
+        },
+        "frequency_hz": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        }
+      },
+      "unlabeled_fields_reported": [],
+      "meta": {
+        "latency_ms": 233.582,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "brindle-03",
+      "package": "brindle",
+      "kind": "check_submittal",
+      "scenario_ok": true,
+      "items_ok": 9,
+      "items": 9,
+      "checks": {
+        "rated_kva": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "primary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "secondary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "impedance_pct": {
+          "expected": "missing",
+          "got": "missing",
+          "ok": true
+        },
+        "winding_config": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "heat_loss_kw": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "total_weight_kg": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "heaviest_transport_weight_kg": {
+          "expected": "missing",
+          "got": "missing",
+          "ok": true
+        },
+        "frequency_hz": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        }
+      },
+      "unlabeled_fields_reported": [],
+      "meta": {
+        "latency_ms": 231.329,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "cobalt-01",
+      "package": "cobalt",
+      "kind": "check_submittal",
+      "scenario_ok": true,
+      "items_ok": 9,
+      "items": 9,
+      "checks": {
+        "rated_voltage_kv": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "continuous_current_a": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "main_bus_a": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "short_circuit_ka": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "bil_kv": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "nema_type": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "frequency_hz": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "total_weight_kg": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "heaviest_transport_weight_kg": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        }
+      },
+      "unlabeled_fields_reported": [],
+      "meta": {
+        "latency_ms": 179.738,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "cobalt-02",
+      "package": "cobalt",
+      "kind": "check_submittal",
+      "scenario_ok": true,
+      "items_ok": 9,
+      "items": 9,
+      "checks": {
+        "rated_voltage_kv": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "continuous_current_a": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "main_bus_a": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "short_circuit_ka": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "bil_kv": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "nema_type": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "frequency_hz": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "total_weight_kg": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "heaviest_transport_weight_kg": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        }
+      },
+      "unlabeled_fields_reported": [],
+      "meta": {
+        "latency_ms": 275.601,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "cobalt-03",
+      "package": "cobalt",
+      "kind": "check_submittal",
+      "scenario_ok": true,
+      "items_ok": 9,
+      "items": 9,
+      "checks": {
+        "rated_voltage_kv": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "continuous_current_a": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "main_bus_a": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "short_circuit_ka": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "bil_kv": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "nema_type": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "frequency_hz": {
+          "expected": "missing",
+          "got": "missing",
+          "ok": true
+        },
+        "total_weight_kg": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "heaviest_transport_weight_kg": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        }
+      },
+      "unlabeled_fields_reported": [],
+      "meta": {
+        "latency_ms": 297.32,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "driftwood-01",
+      "package": "driftwood",
+      "kind": "check_submittal",
+      "scenario_ok": true,
+      "items_ok": 9,
+      "items": 9,
+      "checks": {
+        "rated_kva": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "primary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "secondary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "impedance_pct": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "winding_config": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "heat_loss_kw": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "total_weight_kg": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "heaviest_transport_weight_kg": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "frequency_hz": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        }
+      },
+      "unlabeled_fields_reported": [],
+      "meta": {
+        "latency_ms": 267.014,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "driftwood-02",
+      "package": "driftwood",
+      "kind": "check_submittal",
+      "scenario_ok": true,
+      "items_ok": 8,
+      "items": 8,
+      "checks": {
+        "rated_kva": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "primary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "secondary_voltage_v": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "impedance_pct": {
+          "expected": "unreadable",
+          "got": "unreadable",
+          "ok": true
+        },
+        "winding_config": {
+          "expected": "unreadable",
+          "got": "unreadable",
+          "ok": true
+        },
+        "heat_loss_kw": {
+          "expected": "unreadable",
+          "got": "unreadable",
+          "ok": true
+        },
+        "total_weight_kg": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "frequency_hz": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        }
+      },
+      "unlabeled_fields_reported": [],
+      "meta": {
+        "latency_ms": 191.724,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "driftwood-03",
+      "package": "driftwood",
+      "kind": "check_submittal",
+      "scenario_ok": true,
+      "items_ok": 9,
+      "items": 9,
+      "checks": {
+        "rated_kva": {
+          "expected": "conflicting",
+          "got": "conflicting",
+          "ok": true
+        },
+        "primary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "secondary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "impedance_pct": {
+          "expected": "conflicting",
+          "got": "conflicting",
+          "ok": true
+        },
+        "winding_config": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "heat_loss_kw": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "total_weight_kg": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "heaviest_transport_weight_kg": {
+          "expected": "missing",
+          "got": "missing",
+          "ok": true
+        },
+        "frequency_hz": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        }
+      },
+      "unlabeled_fields_reported": [],
+      "meta": {
+        "latency_ms": 217.885,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "evercrest-01",
+      "package": "evercrest",
+      "kind": "check_submittal",
+      "scenario_ok": true,
+      "items_ok": 9,
+      "items": 9,
+      "checks": {
+        "rated_kva": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "primary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "secondary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "impedance_pct": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "winding_config": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "heat_loss_kw": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "total_weight_kg": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "heaviest_transport_weight_kg": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "frequency_hz": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        }
+      },
+      "unlabeled_fields_reported": [],
+      "meta": {
+        "latency_ms": 199.269,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "evercrest-02",
+      "package": "evercrest",
+      "kind": "check_submittal",
+      "scenario_ok": true,
+      "items_ok": 8,
+      "items": 8,
+      "checks": {
+        "rated_kva": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "primary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "secondary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "impedance_pct": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "winding_config": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "heat_loss_kw": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "total_weight_kg": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "frequency_hz": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        }
+      },
+      "unlabeled_fields_reported": [
+        "unassessed:1:1",
+        "unassessed:1:2",
+        "unassessed:1:3",
+        "unassessed:1:4",
+        "unassessed:1:5",
+        "unassessed:1:6",
+        "unassessed:1:7"
+      ],
+      "meta": {
+        "latency_ms": 157.534,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "evercrest-03",
+      "package": "evercrest",
+      "kind": "check_submittal",
+      "scenario_ok": true,
+      "items_ok": 9,
+      "items": 9,
+      "checks": {
+        "rated_kva": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "primary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "secondary_voltage_v": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "impedance_pct": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "winding_config": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "heat_loss_kw": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "total_weight_kg": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "heaviest_transport_weight_kg": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "frequency_hz": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        }
+      },
+      "unlabeled_fields_reported": [],
+      "meta": {
+        "latency_ms": 208.214,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "flint-01",
+      "package": "flint",
+      "kind": "check_submittal",
+      "scenario_ok": true,
+      "items_ok": 9,
+      "items": 9,
+      "checks": {
+        "rated_voltage_kv": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "continuous_current_a": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "main_bus_a": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "short_circuit_ka": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "bil_kv": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "nema_type": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "total_weight_kg": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "heaviest_transport_weight_kg": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "frequency_hz": {
+          "expected": "missing",
+          "got": "missing",
+          "ok": true
+        }
+      },
+      "unlabeled_fields_reported": [],
+      "meta": {
+        "latency_ms": 226.62,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "flint-02",
+      "package": "flint",
+      "kind": "check_submittal",
+      "scenario_ok": true,
+      "items_ok": 9,
+      "items": 9,
+      "checks": {
+        "rated_voltage_kv": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "continuous_current_a": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "main_bus_a": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "short_circuit_ka": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "bil_kv": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "nema_type": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "frequency_hz": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "total_weight_kg": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "heaviest_transport_weight_kg": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        }
+      },
+      "unlabeled_fields_reported": [],
+      "meta": {
+        "latency_ms": 263.447,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "flint-03",
+      "package": "flint",
+      "kind": "check_submittal",
+      "scenario_ok": true,
+      "items_ok": 9,
+      "items": 9,
+      "checks": {
+        "rated_voltage_kv": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "continuous_current_a": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "main_bus_a": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "short_circuit_ka": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "bil_kv": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "nema_type": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "frequency_hz": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "total_weight_kg": {
+          "expected": "complies",
+          "got": "complies",
+          "ok": true
+        },
+        "heaviest_transport_weight_kg": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        }
+      },
+      "unlabeled_fields_reported": [],
+      "meta": {
+        "latency_ms": 210.786,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "granite-01",
+      "package": "granite",
+      "kind": "decide",
+      "scenario_ok": false,
+      "items_ok": 4,
+      "items": 7,
+      "checks": {
+        "max_recoverable_weeks": {
+          "expected": 8,
+          "got": 8.0,
+          "ok": true
+        },
+        "answer": {
+          "expected": "yes",
+          "got": "only_if",
+          "ok": false
+        },
+        "buyer_action": {
+          "expected": "keep",
+          "got": "keep",
+          "ok": true
+        },
+        "recommended_option_id": {
+          "expected": null,
+          "got": "keep",
+          "ok": false
+        },
+        "next_call_party": {
+          "expected": null,
+          "got": null,
+          "ok": true
+        },
+        "action:T1": {
+          "expected": "keep_order",
+          "got": "seek_earlier_date",
+          "ok": false
+        },
+        "action:SG": {
+          "expected": "keep_order",
+          "got": "keep_order",
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 405.561,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "granite-02",
+      "package": "granite",
+      "kind": "decide",
+      "scenario_ok": false,
+      "items_ok": 6,
+      "items": 7,
+      "checks": {
+        "max_recoverable_weeks": {
+          "expected": 22,
+          "got": 22.0,
+          "ok": true
+        },
+        "answer": {
+          "expected": "no_not_alone",
+          "got": "no_not_alone",
+          "ok": true
+        },
+        "buyer_action": {
+          "expected": "ask",
+          "got": "ask",
+          "ok": true
+        },
+        "recommended_option_id": {
+          "expected": null,
+          "got": null,
+          "ok": true
+        },
+        "next_call_party": {
+          "expected": "Foxglove Switchgear",
+          "got": "Foxglove Switchgear",
+          "ok": true
+        },
+        "action:T1": {
+          "expected": "keep_order",
+          "got": "seek_earlier_date",
+          "ok": false
+        },
+        "action:SG": {
+          "expected": "seek_earlier_date",
+          "got": "seek_earlier_date",
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 396.367,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "hollowbrook-01",
+      "package": "hollowbrook",
+      "kind": "decide",
+      "scenario_ok": false,
+      "items_ok": 2,
+      "items": 5,
+      "checks": {
+        "max_recoverable_weeks": {
+          "expected": 48,
+          "got": 48.0,
+          "ok": true
+        },
+        "answer": {
+          "expected": "yes",
+          "got": "only_if",
+          "ok": false
+        },
+        "buyer_action": {
+          "expected": "switch",
+          "got": "ask",
+          "ok": false
+        },
+        "recommended_option_id": {
+          "expected": null,
+          "got": "substitute",
+          "ok": false
+        },
+        "next_call_party": {
+          "expected": "Alder Peak Electric",
+          "got": "Alder Peak Electric",
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 391.098,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "hollowbrook-02",
+      "package": "hollowbrook",
+      "kind": "decide",
+      "scenario_ok": false,
+      "items_ok": 5,
+      "items": 6,
+      "checks": {
+        "max_recoverable_weeks": {
+          "expected": null,
+          "got": null,
+          "ok": true
+        },
+        "answer": {
+          "expected": "needs_data",
+          "got": "needs_data",
+          "ok": true
+        },
+        "buyer_action": {
+          "expected": "ask",
+          "got": "ask",
+          "ok": true
+        },
+        "recommended_option_id": {
+          "expected": null,
+          "got": null,
+          "ok": true
+        },
+        "next_call_party": {
+          "expected": "Alder Peak Electric",
+          "got": "Alder Peak Electric",
+          "ok": true
+        },
+        "action:T1": {
+          "expected": "resolve_condition",
+          "got": "seek_earlier_date",
+          "ok": false
+        }
+      },
+      "meta": {
+        "latency_ms": 430.388,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "ironwood-01",
+      "package": "ironwood",
+      "kind": "decide",
+      "scenario_ok": false,
+      "items_ok": 5,
+      "items": 6,
+      "checks": {
+        "max_recoverable_weeks": {
+          "expected": null,
+          "got": null,
+          "ok": true
+        },
+        "answer": {
+          "expected": "needs_data",
+          "got": "needs_data",
+          "ok": true
+        },
+        "buyer_action": {
+          "expected": "ask",
+          "got": "ask",
+          "ok": true
+        },
+        "recommended_option_id": {
+          "expected": null,
+          "got": null,
+          "ok": true
+        },
+        "next_call_party": {
+          "expected": "Cinder Ridge Magnetics",
+          "got": "Cinder Ridge Magnetics",
+          "ok": true
+        },
+        "action:T1": {
+          "expected": "resolve_condition",
+          "got": "seek_earlier_date",
+          "ok": false
+        }
+      },
+      "meta": {
+        "latency_ms": 441.498,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "ironwood-02",
+      "package": "ironwood",
+      "kind": "decide",
+      "scenario_ok": false,
+      "items_ok": 3,
+      "items": 7,
+      "checks": {
+        "max_recoverable_weeks": {
+          "expected": 12,
+          "got": -20.0,
+          "ok": false
+        },
+        "answer": {
+          "expected": "yes",
+          "got": "no",
+          "ok": false
+        },
+        "buyer_action": {
+          "expected": "keep",
+          "got": "keep",
+          "ok": true
+        },
+        "recommended_option_id": {
+          "expected": null,
+          "got": "keep",
+          "ok": false
+        },
+        "next_call_party": {
+          "expected": null,
+          "got": null,
+          "ok": true
+        },
+        "action:T1": {
+          "expected": "keep_order",
+          "got": "seek_earlier_date",
+          "ok": false
+        },
+        "action:SG": {
+          "expected": "keep_order",
+          "got": "keep_order",
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 390.192,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "juniper-01",
+      "package": "juniper",
+      "kind": "decide",
+      "scenario_ok": false,
+      "items_ok": 5,
+      "items": 7,
+      "checks": {
+        "max_recoverable_weeks": {
+          "expected": 54,
+          "got": 54.0,
+          "ok": true
+        },
+        "answer": {
+          "expected": "only_if",
+          "got": "only_if",
+          "ok": true
+        },
+        "buyer_action": {
+          "expected": "ask",
+          "got": "ask",
+          "ok": true
+        },
+        "recommended_option_id": {
+          "expected": null,
+          "got": "substitute",
+          "ok": false
+        },
+        "next_call_party": {
+          "expected": "Summit Rigging",
+          "got": "Summit Rigging",
+          "ok": true
+        },
+        "action:T1": {
+          "expected": "resolve_condition",
+          "got": "seek_earlier_date",
+          "ok": false
+        },
+        "action:SG": {
+          "expected": "keep_order",
+          "got": "keep_order",
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 406.702,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "larkspur-01",
+      "package": "larkspur",
+      "kind": "find_alternatives",
+      "scenario_ok": true,
+      "items_ok": 4,
+      "items": 4,
+      "checks": {
+        "supported": {
+          "expected": [
+            "LP-2000-A",
+            "LP-2500-S"
+          ],
+          "got": [
+            "LP-2000-A",
+            "LP-2500-S"
+          ],
+          "ok": true
+        },
+        "falls_short": {
+          "expected": [
+            "LP-1600",
+            "LP-2000-B",
+            "LP-2000-W",
+            "LP-2250-Z",
+            "LP-2500-A"
+          ],
+          "got": [
+            "LP-1600",
+            "LP-2000-B",
+            "LP-2000-W",
+            "LP-2250-Z",
+            "LP-2500-A"
+          ],
+          "ok": true
+        },
+        "needs_confirmation": {
+          "expected": [
+            "LP-2000-D",
+            "LP-2000-M"
+          ],
+          "got": [
+            "LP-2000-D",
+            "LP-2000-M"
+          ],
+          "ok": true
+        },
+        "none_supported": {
+          "expected": false,
+          "got": false,
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 73.69,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "larkspur-02",
+      "package": "larkspur",
+      "kind": "find_alternatives",
+      "scenario_ok": false,
+      "items_ok": 2,
+      "items": 4,
+      "checks": {
+        "supported": {
+          "expected": [
+            "RV-1500-A"
+          ],
+          "got": [
+            "RV-1500-A"
+          ],
+          "ok": true
+        },
+        "falls_short": {
+          "expected": [
+            "RV-1500-B",
+            "RV-2000"
+          ],
+          "got": [
+            "RV-1500-B",
+            "RV-1500-C",
+            "RV-2000"
+          ],
+          "ok": false
+        },
+        "needs_confirmation": {
+          "expected": [
+            "RV-1500-C",
+            "RV-1500-D"
+          ],
+          "got": [
+            "RV-1500-D"
+          ],
+          "ok": false
+        },
+        "none_supported": {
+          "expected": false,
+          "got": false,
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 277.849,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "larkspur-03",
+      "package": "larkspur",
+      "kind": "find_alternatives",
+      "scenario_ok": true,
+      "items_ok": 4,
+      "items": 4,
+      "checks": {
+        "supported": {
+          "expected": [
+            "SG-15-A"
+          ],
+          "got": [
+            "SG-15-A"
+          ],
+          "ok": true
+        },
+        "falls_short": {
+          "expected": [
+            "SG-15-B",
+            "SG-15-C",
+            "SG-15-D",
+            "SG-15-E",
+            "SG-27-G"
+          ],
+          "got": [
+            "SG-15-B",
+            "SG-15-C",
+            "SG-15-D",
+            "SG-15-E",
+            "SG-27-G"
+          ],
+          "ok": true
+        },
+        "needs_confirmation": {
+          "expected": [
+            "SG-15-F",
+            "SG-15-H"
+          ],
+          "got": [
+            "SG-15-F",
+            "SG-15-H"
+          ],
+          "ok": true
+        },
+        "none_supported": {
+          "expected": false,
+          "got": false,
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 70.941,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "mossbank-01",
+      "package": "mossbank",
+      "kind": "find_alternatives",
+      "scenario_ok": true,
+      "items_ok": 4,
+      "items": 4,
+      "checks": {
+        "supported": {
+          "expected": [
+            "MB-1000-A",
+            "MB-1250-A"
+          ],
+          "got": [
+            "MB-1000-A",
+            "MB-1250-A"
+          ],
+          "ok": true
+        },
+        "falls_short": {
+          "expected": [
+            "MB-1000-B",
+            "MB-1000-C",
+            "MB-800"
+          ],
+          "got": [
+            "MB-1000-B",
+            "MB-1000-C",
+            "MB-800"
+          ],
+          "ok": true
+        },
+        "needs_confirmation": {
+          "expected": [
+            "MB-1000-D",
+            "MB-1000-E"
+          ],
+          "got": [
+            "MB-1000-D",
+            "MB-1000-E"
+          ],
+          "ok": true
+        },
+        "none_supported": {
+          "expected": false,
+          "got": false,
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 299.912,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "mossbank-02",
+      "package": "mossbank",
+      "kind": "find_alternatives",
+      "scenario_ok": true,
+      "items_ok": 4,
+      "items": 4,
+      "checks": {
+        "supported": {
+          "expected": [
+            "MB-3000-A"
+          ],
+          "got": [
+            "MB-3000-A"
+          ],
+          "ok": true
+        },
+        "falls_short": {
+          "expected": [
+            "MB-3000-B",
+            "MB-3000-D",
+            "MB-3000-E",
+            "MB-3750",
+            "MB-5000"
+          ],
+          "got": [
+            "MB-3000-B",
+            "MB-3000-D",
+            "MB-3000-E",
+            "MB-3750",
+            "MB-5000"
+          ],
+          "ok": true
+        },
+        "needs_confirmation": {
+          "expected": [
+            "MB-3000-C"
+          ],
+          "got": [
+            "MB-3000-C"
+          ],
+          "ok": true
+        },
+        "none_supported": {
+          "expected": false,
+          "got": false,
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 68.791,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "mossbank-03",
+      "package": "mossbank",
+      "kind": "find_alternatives",
+      "scenario_ok": true,
+      "items_ok": 4,
+      "items": 4,
+      "checks": {
+        "supported": {
+          "expected": [
+            "MB-2500-A"
+          ],
+          "got": [
+            "MB-2500-A"
+          ],
+          "ok": true
+        },
+        "falls_short": {
+          "expected": [
+            "MB-2500-B",
+            "MB-2500-D",
+            "MB-3000"
+          ],
+          "got": [
+            "MB-2500-B",
+            "MB-2500-D",
+            "MB-3000"
+          ],
+          "ok": true
+        },
+        "needs_confirmation": {
+          "expected": [
+            "MB-2500-C"
+          ],
+          "got": [
+            "MB-2500-C"
+          ],
+          "ok": true
+        },
+        "none_supported": {
+          "expected": false,
+          "got": false,
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 293.948,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "nightjar-01",
+      "package": "nightjar",
+      "kind": "find_alternatives",
+      "scenario_ok": true,
+      "items_ok": 4,
+      "items": 4,
+      "checks": {
+        "supported": {
+          "expected": [],
+          "got": [],
+          "ok": true
+        },
+        "falls_short": {
+          "expected": [
+            "NJ-1000-A",
+            "NJ-1000-B",
+            "NJ-1000-C",
+            "NJ-1000-D",
+            "NJ-1000-E",
+            "NJ-750"
+          ],
+          "got": [
+            "NJ-1000-A",
+            "NJ-1000-B",
+            "NJ-1000-C",
+            "NJ-1000-D",
+            "NJ-1000-E",
+            "NJ-750"
+          ],
+          "ok": true
+        },
+        "needs_confirmation": {
+          "expected": [],
+          "got": [],
+          "ok": true
+        },
+        "none_supported": {
+          "expected": true,
+          "got": true,
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 60.214,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    }
+  ]
+}

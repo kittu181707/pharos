@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator, Optional
 
-from .ingest import ParsedDocument
+from .ingest import ParsedDocument, european_numbers
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS cases (
@@ -154,7 +154,17 @@ class Store:
                 "ON d.role=x.role AND d.seq=x.m WHERE d.case_id=?",
                 (case_id, case_id),
             ).fetchall()
-        return {r["role"]: ParsedDocument.model_validate_json(r["doc_json"]) for r in rows}
+        documents = {}
+        for row in rows:
+            doc = ParsedDocument.model_validate_json(row["doc_json"])
+            if any(page.raw_text is not None for page in doc.pages):
+                # Earlier records store normalized text but excluded the quote map.
+                # Rebuild it from the native transcription of the same immutable bytes.
+                pages = [page.model_copy(update={"text": page.raw_text or page.text, "raw_text": None})
+                         for page in doc.pages]
+                doc = european_numbers(doc.model_copy(update={"pages": pages}))
+            documents[row["role"]] = doc
+        return documents
 
     @staticmethod
     def storage_role(doc: ParsedDocument) -> str:
