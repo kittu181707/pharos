@@ -19,3 +19,9 @@ Record date, reviewer role, package hash or repository SHA, and any conflicts or
 ## Fresh independent buying decisions
 
 Have a labeler who did not tune the rules select 10–15 unfamiliar packages and define the expected action, controlling PO lines, conservative recovery, owner and evidence requirements before seeing any predictions. Include a firm original-order expedite with a blocked alternate, keep with slack, a tightening deadline, competing expedites, scope and currency conflicts, quote expiry, and at least one unfamiliar public manufacturer layout. Keep the label files outside model inputs. Use the [sealed run instructions](BLIND_EVAL.md#procedure-for-the-next-sealed-evaluation).
+
+## Adjudicate the seven archived recovery cases
+
+Run `uv run --locked python eval/export_recovery_adjudication.py .cache/recovery-adjudication`. The export contains the original input bytes, a hash list and a blank worksheet. Hand the reviewer only this export for their first pass. Capture the deadline, substitute-only dates, best feasible schedule, buyer action, proposed PO-line actions and next call separately.
+
+After the reviewer records their first pass, show the existing labels and Pharos responses. Ask them to categorize each disagreement as a problem in the label, a problem in the answer, or a genuinely unresolved evidence question. Record the reason and the source page for each. Publish the adjudication separately from the archived labels. The adjudication still requires an independent practitioner.

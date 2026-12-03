@@ -136,6 +136,18 @@
     },
     "VendorCandidate": {
       "properties": {
+        "evidence_coverage": {
+          "default": 0.0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Evidence Coverage",
+          "type": "number"
+        },
+        "decision_confidence": {
+          "default": null,
+          "title": "Decision Confidence",
+          "type": "null"
+        },
         "legal_name": {
           "title": "Legal Name",
           "type": "string"
@@ -523,6 +535,17 @@
       },
       "title": "Limitations",
       "type": "array"
+    },
+    "source_verification": {
+      "const": "buyer_registry_only",
+      "default": "buyer_registry_only",
+      "title": "Source Verification",
+      "type": "string"
+    },
+    "decision_confidence": {
+      "default": null,
+      "title": "Decision Confidence",
+      "type": "null"
     },
     "status": {
       "enum": [

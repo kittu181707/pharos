@@ -73,7 +73,43 @@ def _clause_supports(required: str, quote: str) -> bool:
     return any(_matches(required, clause) for clause in re.split(r"(?<!\d)\.(?=\s)|[;\n]", quote))
 
 
-def _find_claim(required: str, claims: list[VendorClaim], entry: VendorRegistryEntry, as_of: date | None) -> tuple[VendorClaim | None, str]:
+_CREDENTIAL = re.compile(r"\b(?:ISO\s*\d+|IECQ|AS9100|certifi\w*|UL listed|listing)\b", re.I)
+_NON_ASSERTION = re.compile(
+    r"\b(?:subcontractor|affiliate|parent company|customers?|clients?|distributors?|withdrawn|"
+    r"intend(?:s|ed)? to|plan(?:s|ned)? to|seek(?:s|ing)?|working toward|consult(?:ant|ing)|"
+    r"training|support services|require(?:s|ment)?|eligible|previously|historically|formerly)\b", re.I,
+)
+_CREDENTIAL_PREDICATE = re.compile(
+    r"\b(?:certified(?: to| under)?|holds? (?:a |the )?|certificate\s+(?:no[.:]?\s*)?[A-Z]*\d|"
+    r"(?:are|is) UL listed|actively listed)\b", re.I,
+)
+
+
+def _credential_assertion(required: str, quote: str, entity: str, *, holder_required: bool) -> bool:
+    """Require one positive credential assertion with the same scope as the request."""
+    if _NON_ASSERTION.search(quote) or _NEGATIVE.search(quote):
+        return False
+    holders = _HOLDER.findall(quote)
+    if any(not _same_entity(holder, entity) for holder in holders):
+        return False
+    # A registry assertion about listed equipment is scoped to the product line.
+    # An organizational certificate must identify the legal entity in the excerpt.
+    if holder_required and not holders:
+        return False
+    for clause in re.split(r";|[\n·]", quote):
+        if not _matches(required, clause):
+            continue
+        if not _CREDENTIAL_PREDICATE.search(clause) and not (
+                holder_required and re.search(r"\bcertificate\s+(?:no[.:]?\s*)?[A-Z]*\d", quote, re.I)):
+            continue
+            continue
+        if required.casefold() == "ul listed" and re.search(r"\b(?:may|can|optional|upon request|as specified)\b", clause, re.I):
+            continue
+        return True
+    return False
+
+
+def _find_claim(required: str, claims: list[VendorClaim], entry: VendorRegistryEntry, as_of: date | None, *, certification: bool = False) -> tuple[VendorClaim | None, str]:
     """Require an affirmative cited clause, and hold conflicting assertions."""
     matching = [claim for claim in claims if _matches(required, claim.value) or _matches(required, claim.quote)]
     if not matching:
@@ -91,6 +127,9 @@ def _find_claim(required: str, claims: list[VendorClaim], entry: VendorRegistryE
             return None, "unsupported"
         if cutoff and (any(expiry < cutoff for expiry in recorded) or (as_of and (claim.retrieved_at or entry.retrieved_at) > as_of)):
             return None, "unsupported"
+        if certification or _CREDENTIAL.search(required):
+            if not _credential_assertion(required, quote, entry.legal_name, holder_required=certification or required.casefold() != "ul listed"):
+                return None, "unsupported"
         if _matches(required, claim.value) and _clause_supports(required, quote):
             candidates.append(claim)
     return (candidates[0], "supported") if candidates else (None, "unsupported")
@@ -136,6 +175,8 @@ class MatchedClaim(BaseModel):
 
 
 class VendorCandidate(BaseModel):
+    evidence_coverage: float = Field(default=0.0, ge=0, le=1)
+    decision_confidence: None = None
     legal_name: str
     website: str | None = None
     location: str
@@ -159,6 +200,8 @@ class ExcludedVendor(BaseModel):
 
 
 class VendorDiscoveryResult(ReviewedOutput):
+    source_verification: Literal["buyer_registry_only"] = "buyer_registry_only"
+    decision_confidence: None = None
     status: Literal["candidates_found", "none_found", "needs_data"]
     request: VendorDiscoveryRequest
     candidates: list[VendorCandidate]
@@ -223,7 +266,7 @@ def discover_vendors(request: VendorDiscoveryRequest) -> VendorDiscoveryResult:
                 ))
         matched_certifications, missing_certifications, unsupported_certifications = [], [], []
         for required in request.certifications:
-            claim, claim_status = _find_claim(required, entry.certifications, entry, request.as_of)
+            claim, claim_status = _find_claim(required, entry.certifications, entry, request.as_of, certification=True)
             if claim is None:
                 if claim_status == "unsupported":
                     unsupported_certifications.append(required)
@@ -255,11 +298,8 @@ def discover_vendors(request: VendorDiscoveryRequest) -> VendorDiscoveryResult:
             ))
             continue
 
-        capability_score = 0.65
-        certification_score = 0.25 if request.certifications else 0.0
-        location_score = 0.10 if request.location else 0.0
-        score = capability_score + certification_score + location_score
-        confidence = 0.6 + 0.3 * (1 if request.certifications else 0) + 0.1 * (1 if request.location else 0)
+        # Only matched candidates reach this point. The score measures requested-criteria coverage.
+        coverage = 1.0
         needs_human = [
             f"Contact {entry.legal_name} to confirm current availability, capacity, price and lead time.",
             "Re-check the cited registry page and credential owner before relying on the packet.",
@@ -270,7 +310,7 @@ def discover_vendors(request: VendorDiscoveryRequest) -> VendorDiscoveryResult:
             matched_capabilities=matched_capabilities, missing_capabilities=[],
             matched_certifications=matched_certifications, missing_certifications=[],
             location_match=location_match,
-            score=round(min(score, 1.0), 3), confidence=round(min(confidence, 1.0), 3),
+            score=coverage, confidence=coverage, evidence_coverage=coverage,
             confidence_basis=(
                 "Every required capability and certification is matched to a quoted registry claim with a source URL "
                 "and retrieval date; the registry itself is buyer-supplied."
@@ -670,6 +710,7 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
                                        f"No {required} certificate was supplied."))
             continue
         proven = [record for record in held_records if _bound_credential(record, packet.legal_name, required)
+                  and _credential_assertion(required, record.evidence.quote, packet.legal_name, holder_required=True)
                   and (not record.certificate_id or _clause_supports(record.certificate_id, record.evidence.quote))]
         contradicted = any(_NEGATIVE.search(record.evidence.quote) for record in held_records)
         if not proven or contradicted or _credential_conflict(held_records, lambda record: record.certificate_id):

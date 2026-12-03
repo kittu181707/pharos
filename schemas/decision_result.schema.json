@@ -1233,6 +1233,17 @@
       ],
       "default": null
     },
+    "decision_confidence": {
+      "default": null,
+      "description": "Procurement outcome probability stays absent until validated against independent outcomes.",
+      "title": "Decision Confidence",
+      "type": "null"
+    },
+    "decision_confidence_basis": {
+      "default": "No independent procurement-outcome calibration is available.",
+      "title": "Decision Confidence Basis",
+      "type": "string"
+    },
     "case_id": {
       "title": "Case Id",
       "type": "string"

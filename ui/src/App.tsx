@@ -305,13 +305,13 @@ function VendorDesk() {
       </div>
       <p className="muted">Evidence completeness {discovery.confidence.toFixed(2)} · {discovery.confidence_basis}</p>
       {discovery.candidates.length > 0 && <div className="table-scroll"><table className="data-table">
-        <thead><tr><th>Vendor</th><th>Location</th><th>Matched capabilities</th><th>Matched certifications</th><th>Score</th></tr></thead>
+        <thead><tr><th>Vendor</th><th>Location</th><th>Matched capabilities</th><th>Matched certifications</th><th>Criteria coverage</th></tr></thead>
         <tbody>{discovery.candidates.map(candidate => <tr key={candidate.legal_name}>
           <th scope="row">{candidate.legal_name}<br /><span className="muted small">{source(candidate)}</span></th>
           <td>{candidate.location}</td>
           <td>{candidate.matched_capabilities.map((claim, i) => <div key={i}><strong>{claim.value}</strong><br /><q>{claim.quote}</q></div>)}</td>
           <td>{candidate.matched_certifications.map((claim, i) => <div key={i}><strong>{claim.value}</strong><br /><q>{claim.quote}</q></div>)}</td>
-          <td>{candidate.score.toFixed(2)}<br /><span className="muted small">confidence {candidate.confidence.toFixed(2)}</span></td>
+          <td>{Math.round(100 * (candidate.evidence_coverage ?? candidate.confidence))}%<br /><span className="muted small">Registry excerpts</span></td>
         </tr>)}</tbody>
       </table></div>}
       {discovery.excluded.length > 0 && <details><summary>{discovery.excluded.length} excluded entr{discovery.excluded.length === 1 ? "y" : "ies"}</summary>

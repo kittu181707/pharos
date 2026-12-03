@@ -46,6 +46,7 @@ export type VendorCandidate = {
   matched_capabilities: VendorClaim[];
   matched_certifications: VendorClaim[];
   location_match: boolean;
+  evidence_coverage?: number;
   score: number;
   confidence: number;
   confidence_basis: string;
