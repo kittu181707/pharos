@@ -174,3 +174,11 @@ For a completion milestone with parallel or dependent work, supply `milestone.po
 Each required activity starts after its predecessors. In this example wiring and testing drive completion four weeks after handoff. Rigging has one week of float. The stage path models finish-to-start dependencies after handoff. Pre-handoff equipment timing and remediation stay with their supplied PO lines.
 
 A milestone can also supply a sourced `required_handoff_week` as `{"value": 84, "source": "Master schedule, milestone E-04"}`. The buyer brief respects the stricter of that deadline and any explicit recovery target. A dated baseline with slack and no open conditions supports keeping the existing orders. Add `baseline_conditions` to a PO line when a readiness date depends on a stated approval or delivery condition.
+
+## Reading a recovery brief
+
+`headline` and `schedule_answer` summarize the dated schedule path. `baseline_plan` gives separate results for the hard handoff deadline and requested improvement. `substitute_plan` and `substitute_headline` describe substitution alone, including evidence holds. The legacy `answer`, `milestone` and `ranking` still describe the substitution and baseline views used by older clients.
+
+`best_schedule_plan` can be a conditional path or the closest dated option when every current offer falls short. Its line actions and schedule follow-up apply to that plan. Each action has its own deadline and recovery margin. Resolve a documented condition before treating the same line’s late date as firm. The dated existing orders remain visible even when the alternate cannot be assessed.
+
+`buyer_action`, `buyer_plan_id`, `recommendation` and `next_call` describe what the buyer should do. A firm accelerate-and-spend plan can meet the schedule target and still be uneconomic. If every firm target-meeting option costs more than modeled exposure avoided even on its best dates, and the baseline does not miss a supplied hard deadline, the brief recommends keeping current orders at the quoted terms.

@@ -21,7 +21,7 @@ from .context import CaseContext
 from .exposure import add_delay_exposure
 from .recovery_options import ExpediteQuote, QuotePrice, QuoteValidity, plan_quote_sets
 from .stages import Stage, assess_stage_path
-from .schedule import OpenCondition, PurchaseOrderLine, ReadyDate, assess_delivery_risk
+from .schedule import OpenCondition, PurchaseOrderLine, ReadyDate, Scenario, assess_delivery_risk
 from .scope import LeveledScope, ScopeRequest, level_recovery_quote
 from .schemas import (
     SubmittalCheck,
@@ -29,6 +29,9 @@ from .schemas import (
     DecisionResult,
     Finding,
     MilestoneResult,
+    PlanAssessment,
+    PlanFit,
+    PlanLineAction,
     Requirement,
     ScreenResult,
 )
@@ -182,14 +185,14 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
             "needs_data",
             timing_hold or "Milestone dates and controlling items are needed to say how many weeks this swap can recover. "
             "Provide the baseline arrival week of the substituted item and the arrival weeks of the other items the milestone depends on.",
-            conditions=[], cost_note="", confidence=0.3,
+            conditions=[], cost_note="", confidence=0.3, schedule_answer="needs_data",
         )
     sub_id = sched.get("substituted_item")
     sub = next((i for i in items if i.get("id") == sub_id), None) or next((i for i in items if i.get("role") == "substitution"), None)
     base_sub = _num((sub or {}).get("baseline_arrival_week", (sub or {}).get("arrival_week")))
     if sub is None or base_sub is None:
         missing.append("baseline arrival week of the substituted item")
-        return result("needs_data", "The schedule does not give the baseline arrival week of the substituted item.", conditions=[], cost_note="", confidence=0.3)
+        return result("needs_data", "The schedule does not give the baseline arrival week of the substituted item.", conditions=[], cost_note="", confidence=0.3, schedule_answer="needs_data")
 
     sub_name = str(sched.get("substituted_item_label") or sub.get("name") or "substituted item")
     alternate_supplier = _alternate_supplier(ctx, sub_name)
@@ -210,7 +213,7 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
             "needs_data",
             f"The schedule gives no arrival week for {', '.join(unknown_items)}, which the {str((sched.get('milestone') or {}).get('name') or 'milestone').lower()} needs. "
             "Without it the controlling item, and so the weeks the swap can recover, cannot be stated.",
-            conditions=[], cost_note="", confidence=0.3,
+            conditions=[], cost_note="", confidence=0.3, schedule_answer="needs_data",
         )
     ms_cfg = sched.get("milestone") or {}
     ms_name = str(ms_cfg.get("name") or "Milestone")
@@ -311,7 +314,9 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
             vendor_q.append("Please state whether the quoted lead time counts from order placement or from approved drawings.")
         if ow is None or (start != "order" and approval_week is None):
             relative = a_order if start == "order" else a_appr
-            question = "Confirm the lead-time start event and its calendar date before estimating milestone recovery."
+            anchor = {"approval": "drawing approval date", "order": "order release date"}.get(
+                start, "lead-time start event and its calendar date")
+            question = f"Confirm the {anchor} before estimating milestone recovery."
             vendor_q.append(question)
             arrival_data = relative.model_dump(mode="json")
             if start is None:
@@ -349,6 +354,7 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
                 conditions.append(f"the quoted lead time is a range ({_g(round(lt_min, 1))}–{_g(round(lt_max, 1))} weeks)")
 
     active_route: Optional[dict[str, Any]] = None
+    option_scenarios: dict[str, Scenario] = {}
     if timing_hold is not None:
         answer, headline = "needs_data", timing_hold
         base_conf = 0.0 if arrival_data is not None else 0.3
@@ -399,8 +405,12 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         if start is None:
             conds.append(OpenCondition(description="Confirm whether the quote starts at order release or drawing approval", source=lt_src))
 
+        if active_route is not None:
+            conds.append(OpenCondition(description="Confirm the alternative rigging route and remediation dates",
+                                       source=str(active_route.get("source") or "project schedule: alternative route")))
         eng_best = run_engine(alt_ready_best)
         eng_cons = run_engine(alt_ready_cons)
+        option_scenarios["substitute"] = eng_cons.proposed
         alt_ms_best = float(eng_best.proposed.handoff_week)
         alt_ms_cons = float(eng_cons.proposed.handoff_week)
         max_rec = float(eng_best.potential_recovery_weeks)
@@ -602,7 +612,7 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
     attach_scope(options[0], ["substitute"])
     baseline = {line.line_id: line.baseline.week for line in base_lines}
     expedites: list[ExpediteQuote] = []
-    ids = {"substitute", "substitute+expedite"}
+    ids = {"substitute", "substitute+expedite", "keep"}
     as_of_raw = ctx.facts.get("decision_as_of", sched.get("decision_as_of"))
     as_of = _calendar_date(as_of_raw, "decision_as_of") if as_of_raw is not None else None
     for raw in sched.get("options") or []:
@@ -646,6 +656,7 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         conservative_dates = {q.line: q.conservative for q in bundle}
         eb = run_engine(alt_ready_best if substitute else None, best_dates)
         ec = run_engine(alt_ready_cons if substitute else None, conservative_dates)
+        option_scenarios[option_id] = ec.proposed
         pricing = cost_of((sub_parts if substitute else []) + [q.price for q in bundle])
         first = min(bundle, key=lambda q: (not q.best.open_conditions, -q.conservative.week, q.id))
         owner = vendors.get(first.line) or names[first.line]
@@ -734,6 +745,7 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
     recommendation: Optional[str] = None
     recommended_option_id = None
     buyer_action = "ask"
+    refresh_quote = False
     open_line = next((line for line in baseline_risk.baseline.lines_by_urgency if line.ready.open_conditions), None)
 
     def add_keep_option(status: str = "within_deadline") -> None:
@@ -743,7 +755,7 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
             "recovery_weeks_best": 0, "recovery_weeks_conservative": 0,
             "handoff_week_best": baseline_week, "handoff_week_conservative": baseline_week,
             "controlling_lines_conservative": controllers, "conditions": [], "target_status": status,
-            "meets_target": True, "eligible_for_recommendation": True, "incremental_cost": None,
+            "meets_target": target is None or target == 0, "eligible_for_recommendation": True, "incremental_cost": None,
             "cost_note": "No new recovery premium.",
         })
 
@@ -797,29 +809,226 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         expired_help = [o for o in options if o["id"] in expired
                         and baseline[expired[o["id"]].line] > cutoff >= expired[o["id"]].best.week]
         if expired_help:
+            refresh_quote = True
             refresh = expired_help[0]
             next_call = {"party": refresh["owner"], "why": refresh["next_action"]}
             recommendation += " A quote on a line that needs to move has expired. Ask the supplier for refreshed terms."
 
+    selected = next((o for o in viable if o["id"] == recommended_option_id), None)
+    firm = [o for o in viable if not o["conditions"] and o["recovery_weeks_conservative"] >= target_weeks]
+    best_nets = [(o.get("delay_exposure", {}).get("best") or {}).get("net_benefit") for o in firm]
+    if (selected in firm and open_line is None and (deadline is None or baseline_week <= deadline.value)
+            and best_nets and all(net is not None and net < 0 for net in best_nets)):
+        recommendation = ("Keep the existing orders at the quoted terms. Every firm recovery option costs more "
+                          "than the modeled delay exposure it avoids, even on its best dates. Revisit the purchase "
+                          "if the premium drops or another documented benefit justifies it.")
+        add_keep_option("commercial_hold")
+        recommended_option_id, buyer_action, next_call = "keep", "keep", None
+    elif (buyer_action == "ask" and open_line is None and deadline is not None and baseline_week < deadline.value
+            and (selected is None or selected["conditions"] or selected["incremental_cost"] is None
+                 or selected["recovery_weeks_conservative"] < target_weeks
+                 or ((selected.get("delay_exposure", {}).get("conservative") or {}).get("net_benefit") or 0) < 0)):
+        slack = deadline.value - baseline_week
+        recommendation = (f"Keep the existing orders for the required handoff. They have {slack} weeks of slack "
+                          f"against week {deadline.value} ({deadline.source}). Any additional recovery is discretionary "
+                          "until the proposed plan's dates, conditions and price support spending.")
+        add_keep_option()
+        recommended_option_id, buyer_action, next_call = "keep", "keep", None
+
     if deadline and required_weeks > requested_weeks:
         recommendation += f" Week {deadline.value} is the supplied handoff deadline ({deadline.source})."
-    if compliance_holds and buyer_action != "keep":
+    if compliance_holds:
         conditions.extend(compliance_holds)
-        if not viable and open_line is None and spec_request:
+        if buyer_action != "keep" and not viable and open_line is None and spec_request:
             next_call = {"party": "Project specification owner", "why": spec_request}
-        elif not viable and next_call is None:
+        elif buyer_action != "keep" and not viable and next_call is None:
             next_call = {"party": alternate_supplier, "why": compliance_holds[0]}
         if answer == "yes":
             answer = "only_if"
             headline = f"The dates could recover {_g(max_rec)} weeks, but the substitute cannot be recommended as offered."
         headline += " Compliance hold: " + "; ".join(compliance_holds) + "."
 
+    substitute_headline = headline
+    if compliance_holds and not timing_hold:
+        option_follow_ups["substitute"] = {
+            "party": "Project specification owner" if spec_request else alternate_supplier,
+            "why": spec_request or compliance_holds[0],
+        }
+    baseline_dates = {line.line_id: line.baseline for line in base_lines}
+    baseline_option = {
+        "id": "keep", "description": "Existing orders", "handoff_week_best": baseline_week,
+        "handoff_week_conservative": baseline_week, "recovery_weeks_best": 0, "recovery_weeks_conservative": 0,
+        "conditions": [c.description for ready in baseline_dates.values() for c in ready.open_conditions],
+    }
+    target_cutoff = baseline_week - requested_weeks if target is not None else None
+    best_option = selected or _schedule_candidate(options, target_weeks)
+    if best_option is None and (explicit_zero_target or (tgt is None and deadline is not None)):
+        best_option = baseline_option
+
+    def assess(option: dict, scenario: Scenario | None, *, baseline_view: bool = False) -> PlanAssessment:
+        return _assess_plan(option, scenario, baseline_dates, names, vendors, deadline, target, target_cutoff,
+                            sub_line_id, options[0]["conditions"], option_follow_ups, baseline_view=baseline_view)
+
+    baseline_plan = assess(baseline_option, baseline_risk.baseline, baseline_view=True)
+    substitute_plan = assess(options[0], option_scenarios.get("substitute"))
+    best_schedule_plan = None
+    if best_option is not None:
+        scenario = baseline_risk.baseline if best_option is baseline_option else option_scenarios.get(best_option["id"])
+        best_schedule_plan = assess(best_option, scenario)
+        if best_option is not baseline_option:
+            headline = _schedule_headline(best_schedule_plan, best_option)
+        if buyer_action == "ask" and recommended_option_id != "keep" and open_line is None and best_schedule_plan.next_call:
+            # Preserve procurement's price-comparability escalation and carry the schedule call separately.
+            if next_call is None or next_call["party"] != "Procurement team":
+                if not refresh_quote:
+                    next_call = best_schedule_plan.next_call
+                if selected and not selected["conditions"]:
+                    net = (selected.get("delay_exposure", {}).get("conservative") or {}).get("net_benefit")
+                    if net is not None and net < 0:
+                        next_call = {"party": next_call["party"], "why": "Request a lower premium or establish another documented benefit before spending."}
+    else:
+        if target is None and deadline is None:
+            headline = f"Existing orders model a handoff in week {baseline_week}. Supply a recovery target or a hard handoff deadline."
+        elif substitute_plan.handoff_week_best is None:
+            headline = f"Existing orders model a handoff in week {baseline_week}. Available offers do not establish a dated recovery plan."
+        else:
+            headline = f"Existing orders model a handoff in week {baseline_week}. No documented option reaches the schedule target."
+        slack = baseline_plan.hard_deadline_slack_weeks
+        if slack is not None:
+            headline += (f" That leaves {_g(slack)} weeks of slack to the hard handoff deadline." if slack >= 0
+                         else f" That is {_g(-slack)} weeks late against the hard handoff deadline.")
+        if baseline_plan.requested_target_status == "not_met":
+            headline += f" The baseline does not recover the requested {_g(target)} weeks."
+    if not viable and best_schedule_plan is None and buyer_action == "ask" and not open_line and substitute_plan.next_call:
+        next_call = next_call or substitute_plan.next_call
+
+    assessed = best_schedule_plan or (substitute_plan if substitute_plan.handoff_week_best is None else baseline_plan)
+    fits = (assessed.hard_deadline_status, assessed.requested_target_status)
+    priority: tuple[PlanFit, ...] = ("not_met", "needs_data", "conditional", "met", "not_set")
+    schedule_answer = next(status for status in priority if status in fits)
+
     return result(
-        answer, headline, milestone=milestone, conditions=_uniq(conditions), requirements_to_hit_target=reqs, next_call=next_call,
+        answer, headline, milestone=milestone, substitute_headline=substitute_headline,
+        baseline_plan=baseline_plan, substitute_plan=substitute_plan, best_schedule_plan=best_schedule_plan,
+        schedule_answer=schedule_answer, buyer_plan_id=recommended_option_id if buyer_action != "ask" else None, conditions=_uniq(conditions), requirements_to_hit_target=reqs, next_call=next_call,
         costs=costs, cost_note=cost_note, confidence=base_conf,
         options=options, ranking=ranking, recommendation=recommendation, recommended_option_id=recommended_option_id,
         buyer_action=buyer_action, arrival=arrival_data, stage_path=stage_path,
     )
+
+
+def _schedule_candidate(options: list[dict], target: int) -> dict | None:
+    """Surface an improving schedule path even when its purchase price is unresolved."""
+    eligible = [o for o in options if o["eligible_for_recommendation"] and o["type"] != "keep"
+                and o["recovery_weeks_best"] is not None and o["recovery_weeks_best"] > 0]
+    if not eligible or not target:
+        return None
+    return min(eligible, key=lambda o: (
+        o["recovery_weeks_conservative"] < target, o["recovery_weeks_best"] < target,
+        bool(o["conditions"]), -o["recovery_weeks_conservative"], -o["recovery_weeks_best"], o["id"],
+    ))
+
+
+def _plan_fit(cutoff: int | None, best: float | None, conservative: float | None, conditions: list[str]) -> PlanFit:
+    if cutoff is None:
+        return "not_set"
+    if best is None or conservative is None:
+        return "needs_data"
+    if best > cutoff:
+        return "not_met"
+    return "conditional" if conservative > cutoff or conditions else "met"
+
+
+def _assess_plan(
+    option: dict, scenario: Scenario | None, baseline: dict[str, ReadyDate], names: dict[str, str],
+    vendors: dict[str, str | None], deadline: WeekFact | None, target: float | None, target_cutoff: int | None,
+    sub_line: str, substitute_conditions: list[str], follow_ups: dict[str, dict[str, str]], *, baseline_view: bool,
+) -> PlanAssessment:
+    oid = option["id"]
+    sub = option.get("type") in {"substitute", "combined"}
+    proposed_dates = {row.line_id: row.ready for row in scenario.lines_by_urgency} if scenario else dict(baseline)
+    if scenario is None and sub:
+        ready = baseline[sub_line]
+        proposed_dates[sub_line] = ReadyDate(week=None, source=ready.source)
+    deadline_week = deadline.value if deadline else None
+    cutoffs = [cutoff for cutoff in (deadline_week, None if baseline_view else target_cutoff) if cutoff is not None]
+    action_cutoff = min(cutoffs, default=None)
+    quote_by_line = {quote["line_id"]: quote for quote in option.get("quote_dates", [])}
+    rows = []
+    line_calls = {}
+    for line_id, ready in proposed_dates.items():
+        week = ready.week
+        base_week = baseline[line_id].week
+        name = names[line_id]
+        owner = vendors.get(line_id)
+        conditions = [term.description for term in ready.open_conditions]
+        special = follow_ups.get("substitute") if sub and line_id == sub_line else None
+        if sub and line_id == sub_line:
+            owner = special["party"] if special else option.get("owner") if oid == "substitute" else owner
+            conditions.extend(substitute_conditions)
+        quote = quote_by_line.get(line_id)
+        date_range = (f" The quoted window is week {quote['best']['week']} to {week} ({ready.source})."
+                      if quote and quote["best"]["week"] != week else "")
+        late = week is not None and action_cutoff is not None and week > action_cutoff
+        if conditions:
+            action = "resolve_condition"
+            instruction = special["why"] if special else "Resolve " + "; ".join(_uniq(conditions)) + f" ({ready.source})."
+        elif week is None:
+            action, instruction = "request_ready_date", f"Request a sourced on-site readiness week for {name}."
+        elif late:
+            action, instruction = "seek_earlier_date", f"Move {name} from week {week} to week {action_cutoff} or earlier.{date_range}"
+        elif week != base_week or (action_cutoff is not None and week == action_cutoff):
+            action, instruction = "confirm_date", f"Confirm {name} on site by week {week} ({ready.source})."
+        else:
+            action, instruction = "keep_order", f"Keep the existing week-{week} readiness date."
+        if special and action in {"resolve_condition", "request_ready_date"}:
+            owner, instruction = special["party"], special["why"]
+        if action != "keep_order":
+            priority = (week is not None, not late, {"resolve_condition": 0, "request_ready_date": 0, "seek_earlier_date": 1, "confirm_date": 2}[action],
+                        -(week or 0), line_id)
+            line_calls[priority] = {"party": owner or name, "why": instruction}
+        rows.append(PlanLineAction(line_id=line_id, name=name, ready_week=week, baseline_week=base_week, action=action,
+                                   owner=owner, source=ready.source, instruction=instruction, conditions=_uniq(conditions),
+                                   hard_deadline_margin_weeks=deadline_week - week if deadline_week is not None and week is not None else None,
+                                   recovery_target_margin_weeks=target_cutoff - week if target_cutoff is not None and week is not None else None))
+    conditions = _uniq(option["conditions"] + [c for row in rows for c in row.conditions])
+    best, conservative = option["handoff_week_best"], option["handoff_week_conservative"]
+    requested_fit = _plan_fit(target_cutoff, best, conservative, conditions)
+    if not baseline_view and target is not None and target > 0 and any(r.open_conditions for r in baseline.values()):
+        requested_fit = "needs_data"
+    return PlanAssessment(
+        option_id=oid, description=option["description"], hard_deadline_week=deadline_week,
+        hard_deadline_source=deadline.source if deadline else None, requested_recovery_weeks=target,
+        handoff_week_best=best, handoff_week_conservative=conservative, conditions=conditions,
+        recovery_weeks_best=option["recovery_weeks_best"], recovery_weeks_conservative=option["recovery_weeks_conservative"],
+        hard_deadline_status=_plan_fit(deadline_week, best, conservative, conditions),
+        requested_target_status=requested_fit,
+        hard_deadline_slack_weeks=deadline_week - conservative if deadline_week is not None and conservative is not None else None,
+        line_actions=rows, next_call=line_calls[min(line_calls)] if line_calls else None,
+    )
+
+
+def _schedule_headline(plan: PlanAssessment, option: dict) -> str:
+    low, high = plan.recovery_weeks_conservative, plan.recovery_weeks_best
+    recovery = f"{_g(low)}–{_g(high)}" if low != high else _g(high)
+    status = ("meets the schedule target" if "met" in (plan.requested_target_status, plan.hard_deadline_status)
+              else "has no confirmed schedule target")
+    if "needs_data" in (plan.requested_target_status, plan.hard_deadline_status):
+        status = "needs more evidence to verify the schedule target"
+    elif "not_met" in (plan.requested_target_status, plan.hard_deadline_status):
+        status = "does not meet all schedule targets"
+    elif "conditional" in (plan.requested_target_status, plan.hard_deadline_status):
+        status = "could meet the schedule target if the open items or dates are confirmed"
+    kind = {"substitute": "substitution", "combined": "substitution and expedite",
+            "expedite": "existing-order expedite"}[option["type"]]
+    text = f"The {kind} plan {status}, with {recovery} weeks of modeled recovery."
+    exposure = option.get("delay_exposure") or {}
+    net = (exposure.get("best") or {}).get("net_benefit")
+    if net is not None and net < 0:
+        currency = exposure["term"]["currency"]
+        amount = f"${-net:,.0f}" if currency == "USD" and net == int(net) else f"{-net:,.2f} {currency}"
+        text += f" It costs {amount} more than the modeled delay exposure it avoids."
+    return text
 
 
 def _select_recovery_option(viable: list[dict], target: int) -> tuple[dict | None, str]:

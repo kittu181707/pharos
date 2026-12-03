@@ -126,3 +126,9 @@ Run `uv run --locked python eval/audit_blind.py` on the preserved first report. 
 | **Total** | **72** | **44** | **19** |
 
 All four wrong submittal verdicts were false alarms. There were zero false submittal approvals and zero incorrect unconditional `yes` date answers. Catalog recommendations had a separate failure in `garrow-02`: four returned candidates were labeled as falling short and one needed confirmation. See the script output and original archived result for model names. These counts describe the frozen historical run.
+
+### Labelling a recovery brief with separate decisions
+
+For a new independently labeled `decide` case, use `schedule_answer`, `best_plan_id` and `best_plan_recovery_weeks` for the best schedule path. Use `substitute_answer` and `substitute_recovery_weeks` for substitution alone. Capture `baseline_deadline_status`, `baseline_target_status` and `baseline_slack_weeks` when the source states a deadline. Fit values are `met`, `not_met`, `conditional`, `needs_data` and `not_set`.
+
+Score the buying decision with `buyer_action`, `buyer_plan_id` and `next_call_party`. Use `proposed_line_actions` for the schedule plan, `substitute_line_actions` for substitution alone and `baseline_line_actions` for existing orders. Each action map is keyed by PO-line ID. `plan_next_call_party` records the proposed plan’s schedule follow-up, even when the buyer should keep or withhold a purchase decision. Reports break the checks down by schedule, buying, PO actions and next call. Archived labels keep their original field semantics and remain unchanged.

@@ -109,7 +109,7 @@ def test_an_alternate_route_only_resolves_the_blockers_it_covers():
 
 def test_impossible_and_negative_targets():
     res, _ = run(original=ORIG, target=200)
-    assert res.answer == "no" and "longer than the whole baseline" in res.headline and not res.requirements_to_hit_target
+    assert res.answer == "no" and "longer than the whole baseline" in res.substitute_headline and not res.requirements_to_hit_target
     with pytest.raises(ValueError):
         run(original=ORIG, target=-3)
 
@@ -117,7 +117,7 @@ def test_impossible_and_negative_targets():
 def test_alternate_later_than_baseline_is_described_as_a_delay():
     res, _ = run(alt=BASE_ALT.replace("30 weeks ARO", "90 weeks ARO"), original=ORIG, schedule=sched(items=[
         {"id": "T1", "name": "Transformer T1", "baseline_arrival_week": 82}, {"id": "SG", "name": "Switchgear", "arrival_week": 10}]))
-    assert res.answer == "no_target" and "later" in res.headline and "recover is -" not in res.headline
+    assert res.answer == "no_target" and "later" in res.substitute_headline and "recover is -" not in res.headline
 
 
 # ---------------------------------------------------------------- the diff

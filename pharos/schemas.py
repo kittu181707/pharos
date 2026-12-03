@@ -268,6 +268,41 @@ class DecisionDiff(BaseModel):
     buyer_after: Optional[BuyerSnapshot] = None
 
 
+PlanFit = Literal["not_set", "needs_data", "not_met", "conditional", "met"]
+
+
+class PlanLineAction(BaseModel):
+    line_id: str
+    name: str
+    ready_week: int | None
+    baseline_week: int
+    hard_deadline_margin_weeks: int | None
+    recovery_target_margin_weeks: int | None
+    action: Literal["request_ready_date", "resolve_condition", "seek_earlier_date", "confirm_date", "keep_order"]
+    owner: str | None = None
+    instruction: str
+    source: str
+    conditions: list[str] = Field(default_factory=list)
+
+
+class PlanAssessment(BaseModel):
+    option_id: str
+    description: str
+    hard_deadline_week: int | None = None
+    hard_deadline_source: str | None = None
+    requested_recovery_weeks: float | None = None
+    handoff_week_best: float | None = None
+    handoff_week_conservative: float | None = None
+    recovery_weeks_best: float | None = None
+    recovery_weeks_conservative: float | None = None
+    hard_deadline_status: PlanFit
+    requested_target_status: PlanFit
+    hard_deadline_slack_weeks: float | None = None
+    conditions: list[str] = Field(default_factory=list)
+    line_actions: list[PlanLineAction] = Field(default_factory=list)
+    next_call: dict[str, str] | None = None
+
+
 class DecisionResult(ToolOutput):
     case_id: str
     version: int
@@ -276,6 +311,12 @@ class DecisionResult(ToolOutput):
     target_weeks: Optional[float] = None
     answer: Answer
     headline: str
+    substitute_headline: str | None = None
+    schedule_answer: PlanFit | None = None
+    buyer_plan_id: str | None = None
+    baseline_plan: PlanAssessment | None = None
+    substitute_plan: PlanAssessment | None = None
+    best_schedule_plan: PlanAssessment | None = None
     milestone: Optional[MilestoneResult] = None
     conditions: list[str] = Field(default_factory=list)
     requirements_to_hit_target: list[Requirement] = Field(default_factory=list)

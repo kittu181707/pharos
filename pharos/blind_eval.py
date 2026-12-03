@@ -51,6 +51,21 @@ def _docs(d: Path) -> list[DocumentInput]:
     return docs
 
 
+DECISION_GROUPS = {
+    "schedule": ("answer", "max_recoverable_weeks", "selected_recovery_weeks", "controlling_lines", "schedule_answer",
+                 "best_plan_id", "best_plan_recovery_weeks", "substitute_answer", "substitute_recovery_weeks",
+                 "baseline_deadline_status", "baseline_target_status", "baseline_slack_weeks"),
+    "buying": ("buyer_action", "recommended_option_id", "buyer_plan_id"),
+    "next_call": ("next_call_party", "plan_next_call_party"),
+}
+
+
+def _decision_group(key: str) -> str:
+    if key.startswith(("action:", "proposed_action:", "baseline_action:", "substitute_action:")):
+        return "po_actions"
+    return next(group for group, fields in DECISION_GROUPS.items() if key in fields)
+
+
 def _expected_checks(lab: dict) -> dict:
     """Keep every labeled item in the denominator, including when a tool crashes."""
     kind, exp = lab['kind'], lab['expected']
@@ -60,9 +75,9 @@ def _expected_checks(lab: dict) -> dict:
         return {key: exp.get(key, []) for key in ('supported', 'falls_short', 'needs_confirmation')} | {'none_supported': exp['none_supported']}
     checks = {f'action:{line}': action for line, action in exp.get('line_actions', {}).items()}
     if kind == 'decide':
-        checks.update({key: exp[key] for key in ('answer', 'recommended_option_id', 'next_call_party', 'buyer_action', 'selected_recovery_weeks', 'controlling_lines') if key in exp})
-        if 'max_recoverable_weeks' in exp:
-            checks['max_recoverable_weeks'] = exp['max_recoverable_weeks']
+        checks.update({key: exp[key] for fields in DECISION_GROUPS.values() for key in fields if key in exp})
+        for prefix in ("proposed", "baseline", "substitute"):
+            checks.update({f"{prefix}_action:{line}": action for line, action in exp.get(f"{prefix}_line_actions", {}).items()})
     return checks
 
 
@@ -90,6 +105,22 @@ def run_scenario(d: Path, lab: dict[str, Any]) -> dict[str, Any]:
                     "next_call_party": (res.next_call or {}).get("party"),
                     "selected_recovery_weeks": selected.get("recovery_weeks_conservative"),
                     "controlling_lines": sorted(selected.get("controlling_lines_conservative", []))}
+        proposed = res.best_schedule_plan or res.substitute_plan
+        base = res.baseline_plan
+        observed.update(
+            schedule_answer=res.schedule_answer, buyer_plan_id=res.buyer_plan_id,
+            best_plan_id=res.best_schedule_plan.option_id if res.best_schedule_plan else None,
+            best_plan_recovery_weeks=res.best_schedule_plan.recovery_weeks_conservative if res.best_schedule_plan else None,
+            substitute_answer=res.answer, substitute_recovery_weeks=mx,
+            baseline_deadline_status=base.hard_deadline_status if base else None,
+            baseline_target_status=base.requested_target_status if base else None,
+            baseline_slack_weeks=base.hard_deadline_slack_weeks if base else None,
+            plan_next_call_party=(proposed.next_call or {}).get("party") if proposed else None,
+        )
+        for prefix, plan in (("proposed", proposed), ("baseline", base), ("substitute", res.substitute_plan)):
+            actions = {row.line_id: row.action for row in plan.line_actions} if plan else {}
+            for line, want in exp.get(f"{prefix}_line_actions", {}).items():
+                checks[f"{prefix}_action:{line}"] = {"expected": want, "got": actions.get(line), "ok": actions.get(line) == want}
         for key, got in observed.items():
             if key in exp:
                 want = sorted(exp[key]) if key == "controlling_lines" else exp[key]
@@ -152,6 +183,14 @@ def run(label: str, dataset: Path = BLIND, *, require_clean: bool = False) -> di
             a["scenarios_ok"] += ok
             a["items"] += len(r["checks"])
             a["items_ok"] += n_ok
+    decision_groups: dict[str, dict[str, int]] = {}
+    for row in rows:
+        if row["kind"] != "decide":
+            continue
+        for key, check in row["checks"].items():
+            counts = decision_groups.setdefault(_decision_group(key), {"items": 0, "items_ok": 0})
+            counts["items"] += 1
+            counts["items_ok"] += check["ok"]
     tot = {"scenarios": len(rows), "scenarios_ok": sum(r["scenario_ok"] for r in rows), "items": sum(r["items"] for r in rows), "items_ok": sum(r["items_ok"] for r in rows)}
     end_source = source_fingerprint()
     _, end_digest = _dataset_fingerprint(dataset)
@@ -161,7 +200,7 @@ def run(label: str, dataset: Path = BLIND, *, require_clean: bool = False) -> di
         raise ValueError("Source or dataset changed during the sealed evaluation. No result was written.")
     return {"label": label, "dataset_sha256": digest, "ran_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "fingerprint": start, "source_changed_during_run": source_changed, "dataset_changed_during_run": dataset_changed,
-            "totals": tot, "by_kind": per_kind, "by_package": per_pkg, "scenarios": rows}
+            "totals": tot, "by_kind": per_kind, "by_package": per_pkg, "decision_groups": decision_groups, "scenarios": rows}
 
 
 def main(argv: list[str] | None = None) -> int:
