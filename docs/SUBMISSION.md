@@ -38,6 +38,7 @@ Across 20 fresh cases from the bundled text and schedule package, measured tool 
 - In the **50 seeded planner comparisons**, the least-cost target plan matched exhaustive enumeration. A separate 144-offer stress case across 24 PO lines checks bounded, deterministic planning.
 - Case integrity checks cover 12 overlapping revisions, transactional rollback, restart and stale writes. In a separate live check, 10 REST/MCP races against the same SQLite file each committed one update and rejected the stale peer. The mobile workbench displayed the changed price and downloaded the earlier brief.
 - On identical structured cases across eight team-authored synthetic cohorts, exact matches for supplier choice, plan cost and buyer action improved from **40/160** to **160/160**. A second seed matched **800/800** variants of those cohorts. The new release had **16.7 ms** median tool time and zero model fees on the paired workload. [Paired scope evaluation](RECOVERY_SCOPE_EVAL.md)
+- The evidence audit matched 268/268 citations against the original page text and source hash, with 10/132 expected compliance abstentions, zero false approvals and zero false rejections. The independent MCP client called all 14 tools with Docker networking disabled, with zero model calls and zero model API fees. [Evidence audit](BLIND_EVAL.md#evidence-audit-regression)
 - The supplied buying packages are synthetic. The public PDF is pinned by URL and hash, and is downloaded from the original publisher. A fresh unseen run of the current build and practitioner review are still pending.
 
 The project performs a procurement pre-screen. The buyer owns commercial approval and the engineer of record owns technical approval. The executable schedule uses one joint equipment handoff and supports a sourced dependency graph for completion after it. Scanned PDFs can provide local OCR text for human review while unreadable fields stay on hold.
@@ -52,7 +53,7 @@ When the alternate has no confirmed date, existing-order offers still run throug
 | Division | Students |
 | Repository | [github.com/kittu181707/pharos](https://github.com/kittu181707/pharos) |
 | Setup and replay | [README](../README.md#try-the-buying-decision) |
-| Demo video | Host the prepared 2:01 captioned cut on YouTube or Vimeo with judge-accessible playback and add the URL to Devpost. The [live demo script](DEMO_SCRIPT.md) covers the same recovery cases and adds bid leveling and the Vendor desk. [Devpost video instructions](https://help.devpost.com/article/85-uploading-a-demo-video) |
+| Demo video | Use the team-managed recording, confirm judge-accessible playback and add its URL to Devpost. The [live demo script](DEMO_SCRIPT.md) covers the same recovery cases and adds bid leveling and the Vendor desk. [Devpost video instructions](https://help.devpost.com/article/85-uploading-a-demo-video) |
 | Pitch deck | Submit an 8–10 slide deck via Devpost, as listed in the [official submission requirements](https://kaya-ai-grand-challenge.devpost.com/#requirements). |
 | Team names and affiliations | Add the names and college affiliations for the confirmed team on Devpost. |
 | Accuracy and data | [Evaluation](BLIND_EVAL.md) · [Data provenance](DATA.md) |
@@ -69,3 +70,19 @@ uv run --locked python examples/vendor_mcp_demo.py
 ```
 
 For practitioner review, give the buyer the synthetic case and the two targets before sharing the recommendation. Ask which option they would pursue, who they would call, and which evidence they would require before committing.
+
+### Pitch coverage
+
+The team-managed deck should cover nine slides in this order.
+
+1. Team names, affiliations, Students division and Track 03.
+2. The buying decision and the delay cost at stake.
+3. The same package at two targets, with the USD 15,000 and USD 57,000 alternatives.
+4. The hold cases, including a usable existing-order expedite alongside an incomplete substitute.
+5. The supplier and buyer evidence, and the named next call.
+6. The seven specialist jobs and their MCP handoff.
+7. Accuracy, false verdicts and citation results, with frozen misses visible.
+8. Offline execution, measured latency, API fees and local model trade-offs.
+9. Supported scope, limitations, GitHub and the demo replay.
+
+Use the [official requirements](https://kaya-ai-grand-challenge.devpost.com/#requirements) to check the final uploaded materials.
