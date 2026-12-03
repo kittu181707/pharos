@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def main() -> int:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--manifest", type=Path, default=ROOT / "data/public_docs_manifest.json")
     ap.add_argument("--dest", default=str(ROOT / ".cache" / "public_docs"))
     ap.add_argument("--allow-blocked", action="append", default=[], metavar="FILE",
                     help="Allow a named publisher PDF to be unavailable only on HTTP 403.")
@@ -26,7 +27,7 @@ def main() -> int:
     dest = Path(args.dest)
     dest.mkdir(parents=True, exist_ok=True)
     bad = 0
-    for m in json.loads((ROOT / "data" / "public_docs_manifest.json").read_text(encoding="utf-8")):
+    for m in json.loads(args.manifest.read_text(encoding="utf-8")):
         target = dest / m["file"]
         if not target.exists():
             try:

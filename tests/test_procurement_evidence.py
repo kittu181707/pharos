@@ -141,3 +141,46 @@ def test_persisted_locale_transform_preserves_native_page_citations():
     evidence = row.submittal_evidence[0]
     assert evidence.quote == "Rated power 2.600 kVA" and evidence.verified
     assert evidence.quote in store.get_page("localized", evidence.sha256, 1)["text"]
+
+
+def test_labeled_nonmodal_requirements_and_bare_table_rows_hold_the_offer():
+    requirements = [
+        "Maximum noise level: 65 dBA",
+        "Warranty: 60 months",
+        "Seismic qualification: IEEE 693",
+        "Insulation class H",
+        "Enclosure protection: IP55",
+        "Witness notification    14 business days",
+    ]
+    specification = "\n".join([
+        "Transformer rated power: 1500 kVA",
+        *requirements[:-1],
+        "Parameter   Required value",
+        requirements[-1],
+        "Notes",
+        "Document reference: commercial appendix",
+    ])
+    result = core.check_submittal(CaseInput(documents=[
+        DocumentInput(role="spec", text=specification),
+        DocumentInput(role="alternate", text="Transformer rated power: 1500 kVA."),
+    ]), Store(":memory:"))
+    held = [row for row in result.requirements if row.field.startswith("unassessed:")]
+    assert [row.requirement_evidence[0].quote for row in held] == [
+        " ".join(line.split()) for line in requirements
+    ]
+    assert all(row.verdict == "needs_review" and row.requirement_evidence[0].verified for row in held)
+
+
+@pytest.mark.parametrize("excerpt", [
+    "Our subcontractor holds ISO 9001 certification.",
+    "ISO 9001 certification was withdrawn in 2025.",
+    "We intend to obtain ISO 9001 certification.",
+    "ISO 9001 consulting services available.",
+    "Our customers require ISO 9001 certification.",
+])
+def test_registry_subject_metadata_cannot_make_nonassertions_current(excerpt):
+    case = discovery_request()
+    entry = case.registry[0]
+    entry.certifications[0].subject = entry.legal_name
+    entry.certifications[0].quote = excerpt + f" Holder: {entry.legal_name}"
+    assert discover_vendors(case).candidates == []

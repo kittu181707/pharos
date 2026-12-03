@@ -45,6 +45,8 @@ The project performs a procurement pre-screen. The buyer owns commercial approva
 
 When the alternate has no confirmed date, existing-order offers still run through the same schedule, commercial and validity gates. The buyer can preview an expedite email, save a verified quote against the current case version, and copy a clarification email draft. The five-bid example catches an excluded freight item and a $7,000 subtotal mismatch. [Release evidence and scope](REVIEW_EVIDENCE.md).
 
+The follow-up public PDF probe improved from **10/15 to 15/15** field-and-page checks. The live local model matched that result at higher latency. The public health-supply backtest measured arrival-bound coverage and showed no point accuracy gain at equal granularity. Independent construction purchasing outcomes and practitioner adjudication are still pending. [Public evidence and limitations](REVIEW_EVIDENCE.md#december-4-public-evidence-follow-up)
+
 ## Submission checklist
 
 | Field | Entry |

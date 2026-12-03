@@ -156,3 +156,8 @@ The [first audit iteration](../eval/results/blind-procurement-evidence-regressio
 Recovery matched **30/45 labeled checks and 0/7 exact scenarios**. Ironwood-02 reports the expedite's **12 weeks of modeled recovery**, the substitute's **20-week delay**, and the **USD 12,000** shortfall as separate facts. Granite-01 reports **14 weeks of hard-deadline slack** and separately shows the requested four-week improvement. Hollowbrook-01 leaves door, overhead and floor checks open after the weight check clears. Several cases use the legacy baseline action field to label a proposed plan or a keep recommendation. The Larkspur candidate still falls short at the stated **6.2%** against the **6.18125%** upper bound; the frozen label only considered missing losses. The report retains all disagreements.
 
 Replay with `uv run --locked python eval/audit_procurement.py`. A new independently labeled run should use the separate schedule, buyer-action, PO-line and next-call fields above. Practitioner feedback and a fresh independent buyer-decision score are pending.
+
+
+### Public document follow-up and recovery replay
+
+The [clean replay](../eval/results/blind-requirements-real-documents-regression.json) held the Round 1 score at **188/205 items** and **21/29 exact scenarios**, with **132/132** submittal items and no change to the **30/45** legacy recovery results. The [manufacturer probe](REVIEW_EVIDENCE.md#december-4-public-evidence-follow-up) separately records the initial extraction errors, the revised results and live optional model telemetry. The next independent buyer-decision evaluation and practitioner adjudication are open.

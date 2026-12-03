@@ -81,6 +81,7 @@ def test_discovery_orders_by_freshness_and_discloses_truncation():
     northline = next(entry for entry in sample.registry if entry.legal_name.startswith("Northline"))
     newer = northline.model_copy(deep=True)
     newer.legal_name = "Aardvark Power (synthetic)"
+    newer.certifications[0].quote = newer.certifications[0].quote.replace(northline.legal_name, newer.legal_name)
     newer.retrieved_at = date(2027, 1, 1)
     sample.registry.append(newer)
     sample.max_candidates = 1

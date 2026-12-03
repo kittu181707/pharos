@@ -295,6 +295,47 @@ def requirement_checks(fields: list[str], spec_f: dict, cand_f: dict, cand_doc) 
 _OBLIGATION = re.compile(r"\b(?:shall|must|required(?: to)?|is mandatory|is prohibited|not permitted)\b", re.I)
 
 
+_REQUIREMENT_LABEL = re.compile(
+    r"^(?:acoustic(?: performance| limit)?|(?:maximum )?(?:noise|sound)(?: pressure| power)?(?: level| limit)?|"
+    r"(?:minimum )?warranty(?: period| coverage)?|seismic(?: qualification| certification| rating)?|"
+    r"(?:thermal )?insulation (?:class|system)|enclosure (?:protection|rating)|ingress protection|"
+    r"(?:factory|site) acceptance test(?:ing)?|(?:maximum )?ambient temperature|"
+    r"fire (?:rating|resistance)|corrosion (?:protection|class)|altitude(?: limit)?)"
+    r"\s*(?::|[=≤≥]|[–—]|\s+(?=\d|class\b|type\b|IP\d|IEEE\b|IEC\b|required\b))\s*\S",
+    re.I,
+)
+_BARE_INSULATION_CLASS = re.compile(r"^(?:thermal )?insulation class\s+(?:[ABEFH]|[0-9]{2,3}\s*(?:°\s*)?C)\s*\.?$", re.I)
+_REQUIREMENTS_HEADER = re.compile(
+    r"^(?:[\d.]+\s+)?(?:technical|performance|project|equipment|minimum|mandatory) requirements\s*:?$", re.I,
+)
+_TABLE_REQUIREMENTS_HEADER = re.compile(
+    r"^(?:parameter|characteristic|property|criterion|item)\s+(?:(?:unit|units)\s+)?"
+    r"(?:requirement|required value|minimum requirement)(?:\s+.*)?$", re.I,
+)
+_SECTION_HEADER = re.compile(r"^(?:[\d.]+\s+)?(?:notes|examples|references|definitions|scope|general|products|execution)\s*:?$", re.I)
+_NUMBERED_HEADER = re.compile(r"^\d+(?:\.\d+)+\s+[^:=]+$")
+_LABELLED_VALUE = re.compile(r"^[A-Za-z][\w /()&,-]{2,55}?(?:[:=≤≥]|\s{2,}|\t)\s*\S")
+_LIST_PREFIX = re.compile(r"^(?:[•*–-]\s+|[A-Z]\.\s+|\d+(?:\.\d+)*[.)]\s+)")
+
+
+def _coverage_clauses(spec_doc):
+    from .extract import _lines, norm_ws
+
+    requirement_section = False
+    for page, line in _lines(spec_doc):
+        if _REQUIREMENTS_HEADER.fullmatch(line) or _TABLE_REQUIREMENTS_HEADER.fullmatch(line):
+            requirement_section = True
+            continue
+        if _SECTION_HEADER.fullmatch(line) or _NUMBERED_HEADER.fullmatch(line):
+            requirement_section = False
+        for raw in re.split(r";|(?<=[.!?])\s+", line):
+            candidate = _LIST_PREFIX.sub("", raw.strip())
+            if (_OBLIGATION.search(candidate) or _REQUIREMENT_LABEL.search(candidate)
+                    or _BARE_INSULATION_CLASS.fullmatch(candidate)
+                    or (requirement_section and _LABELLED_VALUE.search(candidate))):
+                yield page, norm_ws(raw)
+
+
 _SUBSTITUTION_PROCEDURE = re.compile(
     r"^(?:requests? for substitution|substitution requests?) (?:shall|must) (?:state|list|disclose) (?:all |any )?(?:deviations|exceptions)(?: from the (?:specified |listed )?values(?: above)?)?[.]?$",
     re.I,
@@ -303,7 +344,7 @@ _SUBSTITUTION_PROCEDURE = re.compile(
 
 def unassessed_requirements(spec_doc, assessed: list) -> list:
     """Cite explicit obligations that the structured equipment checks cannot account for."""
-    from .extract import _evidence, _lines, norm_ws
+    from .extract import _evidence, norm_ws
     from .schemas import RequirementCheck
 
     coverage: dict[int, set[str]] = {}
@@ -313,22 +354,20 @@ def unassessed_requirements(spec_doc, assessed: list) -> list:
                 coverage.setdefault(ev.page, set()).update(norm_ws(part).casefold() for part in ev.quote.split(" | "))
     unresolved = []
     seen = set()
-    for page, line in _lines(spec_doc):
-        for clause in re.split(r";|(?<=[.!?])\s+", line):
-            clause = norm_ws(clause)
-            key = (page, clause.casefold())
-            if not _OBLIGATION.search(clause) or key in seen or key[1] in coverage.get(page, set()):
-                continue
-            seen.add(key)
-            procedural = bool(_SUBSTITUTION_PROCEDURE.match(clause))
-            prefix = "procedure" if procedural else "unassessed"
-            unresolved.append(RequirementCheck(
-                field=f"{prefix}:{page}:{len(unresolved) + 1}",
-                label="Substitution documentation procedure" if procedural else "Unassessed specification obligation",
-                basis="Explicit obligation outside evaluated field coverage", verdict="needs_review",
-                requirement_evidence=[_evidence(spec_doc, page, clause)],
-                notes=["Have the specification owner verify this clause against the offer."],
-            ))
+    for page, clause in _coverage_clauses(spec_doc):
+        key = (page, clause.casefold())
+        if key in seen or key[1] in coverage.get(page, set()):
+            continue
+        seen.add(key)
+        procedural = bool(_SUBSTITUTION_PROCEDURE.match(clause))
+        prefix = "procedure" if procedural else "unassessed"
+        unresolved.append(RequirementCheck(
+            field=f"{prefix}:{page}:{len(unresolved) + 1}",
+            label="Substitution documentation procedure" if procedural else "Unassessed specification obligation",
+            basis="Specification requirement outside evaluated field coverage", verdict="needs_review",
+            requirement_evidence=[_evidence(spec_doc, page, clause)],
+            notes=["Have the specification owner verify this clause against the offer."],
+        ))
     pages = [page.number for page in spec_doc.pages if page.status != "ok"]
     if pages:
         unresolved.append(RequirementCheck(

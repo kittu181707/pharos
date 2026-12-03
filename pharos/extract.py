@@ -205,6 +205,7 @@ def _lines(doc: ParsedDocument) -> Iterable[tuple[int, str]]:
 # --------------------------------------------------------------------------- field scanners
 _KVA_RE = re.compile(rf"({NUM})((?:\s*/\s*(?:{NUM}))*)\s*(kVA|MVA)\b", re.I)
 _KVA_LABEL_FIRST = re.compile(rf"\b(kva|mva)\b\)?\s*(?:rating)?\s*[:=]\s*({NUM})", re.I)
+_CATALOG_CATEGORY = re.compile(r"^\s*(?:category|catalog(?:ue)? family|product family)\b", re.I)
 _KVA_EXCL = re.compile(r"\b(short[- ]circuit|fault|aic|sccr|withstand|no[- ]load|loss(?:es)?|inrush|bil)\b", re.I)
 _FORCED = re.compile(r"\b(ONAF|KNAF|OFAF|ODAF|FA|AF|forced|fan[- ]cooled|fans?)\b", re.I)
 _SELF = re.compile(r"\b(ONAN|KNAN|OA|AA|self[- ]cooled|natural)\b", re.I)
@@ -217,7 +218,7 @@ def scan_rated_kva(doc: ParsedDocument) -> list[Cand]:
     out: list[Cand] = []
     for page, line in _lines(doc):
         s = clean_line(line)
-        if _KVA_EXCL.search(s):
+        if _KVA_EXCL.search(s) or _CATALOG_CATEGORY.search(s):
             continue
         m = _KVA_RE.search(s)
         mv: Optional[float] = None
@@ -258,6 +259,7 @@ _VOLT_RANGE = re.compile(r"\bsystem\s+voltage|\bclass\b|\band\s+below\b|\bup\s+t
 
 _PAIR_LABEL = re.compile(r"\b(?:hv\s*/\s*lv|h\.?v\.?\s*/\s*l\.?v\.?|primary\s*/\s*secondary|high\s*/\s*low)\b", re.I)
 _VOLT_TOKEN = re.compile(_VOLT_NUM, re.I)
+_VOLT_CONFIGURATION = re.compile(rf"({NUM})\s*(?:kV|V)?\s*([Xx×/])\s*({NUM})(?:\s*(?:kV|V)\b|\s*$)", re.I)
 _VOLT_BAND = re.compile(rf"\b({NUM})\s*(kV|V)?\s*(?:\bto\b|[-–—])\s*({NUM})\s*(kV|V)\b", re.I)
 
 
@@ -317,6 +319,14 @@ def scan_voltages(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
                     seg = segs[i] if before_style else segs[i + 1]
                     toks = _volt_tokens(seg)
                     target = pri if kind == "p" else sec
+                    configuration = _VOLT_CONFIGURATION.search(seg)
+                    if configuration:
+                        first, second = U.parse_number(configuration[1]), U.parse_number(configuration[3])
+                        # A pair of tap/configuration ratings cannot establish a single selected voltage.
+                        # A three-phase line/neutral pair has a distinct square-root-of-three relationship.
+                        if configuration[2] != "/" or first is None or not second or abs(first / second - 1.732) >= 0.02:
+                            assigned = True
+                            continue
                     band = _VOLT_BAND.search(seg)
                     if band:
                         assigned = True
@@ -349,7 +359,7 @@ def scan_voltages(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
     return pri, sec
 
 
-_IMP_LABEL = re.compile(r"(%\s*z\b|\bz\s*%|\bz\s*\(\s*%\s*\)|\bpercent(?:age)?\s+impedance|\bimpedance\b|\bimp\.)", re.I)
+_IMP_LABEL = re.compile(r"(%\s*i?z\b|\bz\s*%|\bz\s*\(\s*%\s*\)|\bpercent(?:age)?\s+impedance|\bimpedance\b|\bimp\.)", re.I)
 _IMP_EXCL = re.compile(r"zero[- ]sequence|\bz0\b|\bx0\b|\br0\b|\bnegative[- ]sequence|impedance\s+toleran|toleran\w*\s+(?:on|of)\s+(?:the\s+)?impedance|of\s+nominal\s+value|impedance\s+values?\s+(?:greater|less)\s+than", re.I)
 _TIER1 = re.compile(rf"[^\d\n]{{0,40}}?({NUM})\s*(%|percent|per\s*cent|pu|p\.u\.)", re.I)
 _TIER0 = re.compile(rf"[^\d\n]{{0,12}}?\(\s*%\s*\)[\s:=.\-–—]*({NUM})\b", re.I)
@@ -630,7 +640,7 @@ _HEAVIEST = re.compile(r"\b(heaviest|largest|maximum|max\.?)\b", re.I)
 _SECTION_WORDS = re.compile(r"\b(section|piece|split|segment|lift|lifting|shipping group|shipping unit)\b", re.I)
 _SHIP_WORDS = re.compile(r"\b(shipping|shipped|ships?|shipment|transport(?:ation|ed)?)\b", re.I)
 _COMPONENT_WORDS = re.compile(r"\b(core|coil|tank|radiator|conservator|bushing|skid|assembly|cabinet|enclosure|module|cubicle|vessel|crate|housing)\b", re.I)
-_TOTAL_WORDS = re.compile(r"\b(total|gross|operating|in[- ]service|complete(?:d)?|installed|filled)\b", re.I)
+_TOTAL_WORDS = re.compile(r"\b(total|net|gross|operating|in[- ]service|complete(?:d)?|installed|filled)\b", re.I)
 _OIL = re.compile(r"\b(oil|coolant|fluid|liquid)\b", re.I)
 
 
@@ -676,7 +686,12 @@ def scan_weights(doc: ParsedDocument) -> dict[str, list[Cand]]:
                 ambiguous_notes.append((page, line))
             continue
         n, w_unit, w_start = m
+        metric_equivalent = re.search(rf"\(\s*({NUM})\s*kg\s*\)", s[w_start:], re.I)
         kg = U.weight_to_kg(n, w_unit)
+        if kg is not None and metric_equivalent:
+            stated_kg = U.parse_number(metric_equivalent[1])
+            if stated_kg is not None and U.same_number(kg, stated_kg, rel=0.005):
+                kg = stated_kg
         if kg is None:
             continue
         low = s.lower()

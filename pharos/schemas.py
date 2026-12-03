@@ -315,6 +315,8 @@ class PlanAssessment(BaseModel):
 
 
 class DecisionResult(ToolOutput):
+    decision_confidence: None = Field(default=None, description="Procurement outcome probability stays absent until validated against independent outcomes.")
+    decision_confidence_basis: str = "No independent procurement-outcome calibration is available."
     case_id: str
     version: int
     inputs_hash: str

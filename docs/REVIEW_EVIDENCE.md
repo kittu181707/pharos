@@ -55,3 +55,24 @@ Both runs used the same 27 scenarios across 10 packages, input and label hash, 1
 The review adapter recorded 154 invalid proposals and eight cited-evidence mismatches. The 56 calls used local Ollama and incurred no third-party model API charge. The model provider omitted an explicit fee, so the per-call charge field remains unknown. Tool timings exclude transport.
 
 [Stable rules replay](../eval/results/blind-clean-sealed-rehearsal.json) · [Local model replay](../eval/results/blind-review-legacy-hybrid.json)
+
+## December 4 public evidence follow-up
+
+Two publisher PDFs with page-level labels exposed five extraction errors before tuning. The Acme sheet lists multiple wiring voltages. Pharos had picked the last voltage from each pair. The Schneider sheet includes a product-family power range, a percent impedance label, and net weight separately from package weight. The revised parser holds unresolved voltage configurations and recognizes the supported unit ratings from the correct source lines. The team-authored page labels were derived from PDF readings. These are checks on public documents, with no independent buying-decision score.
+
+| Publisher PDF evaluation | Field and page checks | Median tool time | Model calls |
+| --- | ---: | ---: | ---: |
+| Initial deterministic pass | 10/15 | See archived run | 0 |
+| Revised deterministic pass | 15/15 | 1.08 s | 0 |
+| Revised plus Qwen 2.5 0.5B review | 15/15 | 16.92 s | 2 |
+
+The live local model used 2,154 tokens across the two PDFs and yielded zero correct scored review leads. There were no paid API fees. The local OpenAI-compatible runtime omitted fee data, so per-run telemetry reports `null` for that provider field. Keep the deterministic default. [Schneider Electric PDF](https://iportal.se.com/Contents/docs/SQD-EXN75T3H_DATASHEET.PDF) · [Acme Electric PDF](https://hubbellcdn.com/specsheet/ACME-T253014S-SPEC-EN.pdf) · [Measured checks and runs](../eval/results/public-evidence-review.json)
+
+The chronological forecasting replay used public USAID health-supply delivery records from 2013 onward. It grouped line items by project and order, used a previous order only when its arrival had already been recorded by the scored order date, and restricted comparables to the same vendor, product group and fulfillment route. It produced forecasts for **846 of 902** eligible holdout orders. The upper bound covered **98.46%** at a nominal 90% setting. Point error was **2.97 days**, identical to the schedule after rounding to whole weeks. The published schedule itself had **0.24 days** mean absolute error. On-time probabilities scored **0.0290 Brier**, behind an always-on-time reference at **0.0272**. The scheduled dates in the release may have been revised. This dataset does not establish construction lead-time accuracy or calibrate the buyer decision. The workbench and API distinguish criteria coverage from the unset buying-outcome probability. [Pinned USAID SCMS release mirror](https://github.com/Tanzil-Ali-Rizvi/supply-chain-shipment-analyzer/blob/fc226564bb149a15c5e55f4b7d9e7b07056d2f09/data/raw/SCMS_Delivery_History_Dataset_20150929.csv)
+
+```sh
+uv run --locked python scripts/fetch_public_docs.py --manifest eval/manufacturer_review_manifest.json --dest .cache/review-evidence
+uv run --locked python eval/vendor_pdf_probe.py --manifest eval/manufacturer_review_manifest.json --root .cache/review-evidence --expect-all
+curl -L -o .cache/review-evidence/scms.csv https://raw.githubusercontent.com/Tanzil-Ali-Rizvi/supply-chain-shipment-analyzer/fc226564bb149a15c5e55f4b7d9e7b07056d2f09/data/raw/SCMS_Delivery_History_Dataset_20150929.csv
+uv run --locked python eval/forecast_backtest.py .cache/review-evidence/scms.csv
+```

@@ -1,0 +1,31 @@
+[
+  {
+    "file": "schneider-exn75t3h.pdf",
+    "url": "https://iportal.se.com/Contents/docs/SQD-EXN75T3H_DATASHEET.PDF",
+    "sha256": "29f4e9fc6bae8d15d6cccf0bd0b63490257d9c291341fb048f6d008d0d638692",
+    "ratings": {
+      "rated_kva": [75, 1],
+      "primary_voltage_v": [480, 1],
+      "secondary_voltage_v": [208, 1],
+      "frequency_hz": [60, 1],
+      "impedance_pct": [4.9, 1],
+      "total_weight_kg": [233.6, 2],
+      "heaviest_transport_weight_kg": [null, null],
+      "lead_time_weeks": [null, null]
+    }
+  },
+  {
+    "file": "acme-t253014s.pdf",
+    "url": "https://hubbellcdn.com/specsheet/ACME-T253014S-SPEC-EN.pdf",
+    "sha256": "54251e39165e84f7de55f991f864c35a5edecf150aad5fc809cc9963c44e85ef",
+    "ratings": {
+      "rated_kva": [5, 1],
+      "primary_voltage_v": [null, null],
+      "secondary_voltage_v": [null, null],
+      "frequency_hz": [60, 1],
+      "total_weight_kg": [34.01942775, 1],
+      "heaviest_transport_weight_kg": [null, null],
+      "lead_time_weeks": [null, null]
+    }
+  }
+]
