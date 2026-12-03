@@ -10,6 +10,12 @@ data/
 ui/node_modules/
 *.db
 *.egg-info/
-# the prebuilt UI must ship with the repo (any dist/ rule would otherwise hide it)
+# Prebuilt workbench for the Node-free quickstart.
 !ui/dist/
 .cache/
+
+# Submission exports and working files are kept outside the tracked source.
+/.submission-assets/
+/docs/media/
+/docs/*.pptx
+/docs/Pharos-judge-deck.pdf

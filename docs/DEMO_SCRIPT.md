@@ -2,7 +2,7 @@
 
 Run `uv run --locked pharos-api` and open http://127.0.0.1:8000. Every number below is what the tool returns for the bundled synthetic packages; none is typed in.
 
-The recorded [2:01 judge cut](media/pharos-judge-demo.mp4) is the buying-decision and delivered-scope story. This longer script adds the evidence pages, bid leveling and the Vendor desk.
+This walkthrough covers the buying decision, delivered scope, source evidence, bid leveling and the Vendor desk.
 
 **0:00 – Problem (25 s).** "A vendor offers an alternate transformer 52 weeks faster. The buyer needs the project to recover four weeks. A document checker says the impedance is 0.75 % low. It does not say what that changes, or whether the energization date moves." On screen: *The vendor says 52 weeks faster. Pharos tells the buyer how many of those weeks the project can actually use, and what has to be true to get them.*
 

@@ -44,18 +44,17 @@ The project performs a procurement pre-screen. The buyer owns commercial approva
 
 When the alternate has no confirmed date, existing-order offers still run through the same schedule, commercial and validity gates. The buyer can preview an expedite email, save a verified quote against the current case version, and copy a clarification email draft. The five-bid example catches an excluded freight item and a $7,000 subtotal mismatch. [Release evidence and scope](REVIEW_EVIDENCE.md).
 
-## Submission files
+## Submission checklist
 
 | Field | Entry |
 | --- | --- |
-| Devpost copy | [Paste-ready fields, video text and final checklist](DEVPOST_COPY.md) |
 | Track and challenge | Track 03 Vertical Agents. Sourced equipment substitutions and schedule recovery. |
 | Division | Students |
 | Repository | [github.com/kittu181707/pharos](https://github.com/kittu181707/pharos) |
 | Setup and replay | [README](../README.md#try-the-buying-decision) |
-| Demo video | [Captioned judge cut, 2:01](media/pharos-judge-demo.mp4): the two-week answer, the four-week trade-off, contract economics and delivered scope. The [five-minute live script](DEMO_SCRIPT.md) adds evidence pages, bid leveling and the Vendor desk. Upload the MP4 to YouTube or Vimeo with judge-accessible playback, then paste that URL into Devpost. [Devpost video instructions](https://help.devpost.com/article/85-uploading-a-demo-video) |
-| Pitch deck | [Eleven-slide PowerPoint](Pharos-judge-deck.pptx) · [PDF preview](Pharos-judge-deck.pdf). Optional for the Devpost form; add team names to slide 1 if the deck is included. |
-| Team names and affiliations | Add the names and college affiliations for the confirmed team on Devpost. Add them to slide 1 only if the deck is submitted. |
+| Demo video | Host the prepared 2:01 captioned cut on YouTube or Vimeo with judge-accessible playback and add the URL to Devpost. The [live demo script](DEMO_SCRIPT.md) covers the same recovery cases and adds bid leveling and the Vendor desk. [Devpost video instructions](https://help.devpost.com/article/85-uploading-a-demo-video) |
+| Pitch deck | Submit an 8–10 slide deck via Devpost, as listed in the [official submission requirements](https://kaya-ai-grand-challenge.devpost.com/#requirements). |
+| Team names and affiliations | Add the names and college affiliations for the confirmed team on Devpost. |
 | Accuracy and data | [Evaluation](BLIND_EVAL.md) · [Data provenance](DATA.md) |
 | Specialist reference | [Seven jobs and 14 tools](SPECIALISTS.md) · [machine-readable registry](TOOL_REGISTRY.json) |
 | Deadline | December 6, 2026 at 11:45 p.m. IST. [Official rules](https://kaya-ai-grand-challenge.devpost.com/rules) |

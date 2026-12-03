@@ -23,7 +23,7 @@ History shows how a revision changed the buyer's action, cost, dates, or next ca
 uv run --locked python examples/judge_replay.py
 ```
 
-[Round 1 submission materials](docs/SUBMISSION.md) · [Seven jobs and 14 tools](docs/SPECIALISTS.md) · [Tool registry](docs/TOOL_REGISTRY.json) · [Evaluation and published misses](docs/BLIND_EVAL.md) · [Competitive review](docs/COMPETITIVE_REVIEW.md)
+[Round 1 submission and demo](docs/SUBMISSION.md) · [Seven jobs and 14 tools](docs/SPECIALISTS.md) · [Tool registry](docs/TOOL_REGISTRY.json) · [Evaluation and published misses](docs/BLIND_EVAL.md)
 
 ### Compare delivered scope
 
@@ -99,7 +99,7 @@ Successful specialist and recovery calls return `meta`: elapsed tool wall time i
 - Multi-model catalogue tables use the offered model's column or are withheld; a number is never taken from a neighbouring row.
 - The historical frozen blind run scored 5/27 full scenarios. The 135 item labels split into **72 correct, 44 abstentions, and 19 other mismatches**. Zero submittal items produced false compliance, and five catalog candidates contradicted explicit labels. [Audit method and original results](docs/BLIND_EVAL.md#historical-item-audit).
 - The tuned regression remains **21/27 scenarios and 127/135 items**. [Published misses](docs/BLIND_EVAL.md#failures-that-remain-and-why-we-did-not-fix-them).
-- A second, independently authored synthetic set scored **16/29 scenarios and 148/205 items** before fixes. The latest same-set regression scored **21/29 and 184/205**; submittal checks matched **132/132 items** with no false compliance verdicts. Recovery decisions matched **26/45 labeled items, but no decision scenario matched all labels**; remaining label disagreements are published. [Frozen results and remaining misses](docs/BLIND_EVAL.md#independent-round-1-frozen-result-and-regression).
+- A second, independently authored synthetic set scored **16/29 scenarios and 148/205 items** before fixes. The latest same-set regression scored **21/29 and 188/205**; submittal checks matched **132/132 items** with no false compliance verdicts. Recovery decisions matched **30/45 legacy labels, but no decision scenario matched all labels**; remaining label disagreements are published. [Frozen results and remaining misses](docs/BLIND_EVAL.md#independent-round-1-frozen-result-and-regression).
 - A generated wording stress test renders the same numbers with different units, qualifiers and row orders. It found **289 wrong-direction answers** on "shall not exceed" phrasings, all fixed; the current build returns the expected verdict on **9,600/9,600 generated items** with no refusals. This measures wording robustness, not field accuracy. [Method and before/after numbers](docs/BLIND_EVAL.md#wording-robustness-generated-not-an-accuracy-score).
 - On the frozen first run, when Pharos answered a submittal field with a definite verdict instead of refusing, it was right **42/46 (91.3 %)**; the tuned run answered 84/95 with no wrong verdict. [Split](docs/BLIND_EVAL.md#precision-when-answering-separately-from-refusals).
 - Three hash-pinned vendor PDFs exposed four misses in 17 field checks. The development retest scored **17/17** after two layout fixes. A local Qwen2.5 run yielded the same score and no verified additional proposals. [Per-file scores and latency](docs/REVIEW_EVIDENCE.md).
