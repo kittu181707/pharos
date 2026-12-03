@@ -877,9 +877,27 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         best_schedule_plan = assess(best_option, scenario)
         if best_option is not baseline_option:
             headline = _schedule_headline(best_schedule_plan, best_option)
-        if buyer_action == "ask" and recommended_option_id != "keep" and open_line is None and best_schedule_plan.next_call:
-            # Preserve procurement's price-comparability escalation and carry the schedule call separately.
-            if next_call is None or next_call["party"] != "Procurement team":
+        if buyer_action == "ask" and recommended_option_id != "keep" and open_line is None:
+            # Resolve open substitution evidence before pricing that path.
+            if (selected is not None and selected["incremental_cost"] is None
+                    and (selected["type"] == "expedite" or not sub_conditions)):
+                quote_ids = selected.get("quote_ids", ())
+                unpriced = min((q for q in live if q.id in quote_ids and q.price is None),
+                               key=lambda q: q.id, default=None)
+                if unpriced is not None:
+                    item = names[unpriced.line]
+                    next_call = {
+                        "party": vendors.get(unpriced.line) or item,
+                        "why": f"Request a complete quote for {item}, including the expedite premium and currency ({unpriced.best.source}).",
+                    }
+                elif selected["type"] in {"substitute", "combined"} and sub_parts[0] is None:
+                    next_call = {
+                        "party": alternate_supplier,
+                        "why": f"Request a complete priced quote for the alternate {sub_name}, including currency and required delivered scope.",
+                    }
+                else:
+                    next_call = {"party": "Procurement team", "why": selected["cost_note"]}
+            elif best_schedule_plan.next_call and (next_call is None or next_call["party"] != "Procurement team"):
                 if not refresh_quote:
                     next_call = best_schedule_plan.next_call
                 if selected and not selected["conditions"]:

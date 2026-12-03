@@ -160,6 +160,39 @@ def test_two_original_order_expedites_can_hit_target_without_a_substitution():
     assert selected["incremental_cost"]["amount"] == 45000
 
 
+def test_unpriced_expedite_calls_the_supplier_for_the_premium():
+    setup = sched(options=[{"id": "rush-original", "type": "expedite", "line": "T1", "new_week": 78,
+                            "source": "Original quote p4"}])
+    setup["items"][0]["vendor"] = "Transformer supplier"
+    res = go(target=2, schedule=setup, alt=BASE_ALT.replace("30 weeks ARO", "110 weeks ARO"))
+
+    assert res.schedule_answer == "met" and res.best_schedule_plan.option_id == "rush-original"
+    assert res.buyer_action == "ask" and res.buyer_plan_id is None
+    assert opt(res, "rush-original")["incremental_cost"] is None
+    assert res.next_call["party"] == "Transformer supplier"
+    assert "expedite premium" in res.next_call["why"] and "Original quote p4" in res.next_call["why"]
+    assert res.best_schedule_plan.next_call["party"] == "Switchgear vendor"
+    assert "week 80" in res.best_schedule_plan.next_call["why"]
+
+
+def test_combined_plan_calls_the_supplier_whose_price_is_missing():
+    setup = sched(substitution_cost={"amount": 15000, "currency": "USD", "source": "Alternate p3"})
+    setup["items"].append({"id": "CTRL", "name": "Controls", "arrival_week": 77, "vendor": "Controls vendor"})
+    setup["options"] = [
+        {**EXPEDITE, "conditions": [], "source": "Switchgear quote p1"},
+        {"id": "controls-week-75", "type": "expedite", "line": "CTRL", "new_week": 75, "source": "Controls quote p1"},
+    ]
+    res = go(target=6, schedule=setup)
+
+    assert res.schedule_answer == "met" and res.buyer_action == "ask"
+    selected = opt(res, res.recommended_option_id)
+    assert selected["quote_ids"] == ["controls-week-75", "expedite-sg"]
+    assert selected["incremental_cost"] is None
+    assert res.next_call["party"] == "Controls vendor"
+    assert "expedite premium" in res.next_call["why"] and "Controls quote p1" in res.next_call["why"]
+    assert res.best_schedule_plan.next_call["party"] == "Switchgear vendor"
+
+
 @pytest.mark.parametrize("change", [{"new_week_conservative": 75}, {"new_week": -1}, {"new_week": None}])
 def test_invalid_quote_dates_fail_before_choosing_a_plan(change):
     with pytest.raises(ValueError, match="valid readiness week"):
@@ -248,6 +281,9 @@ def test_known_expedite_premium_does_not_price_the_unknown_substitution():
     combined = opt(res, "substitute+expedite")
     assert combined["incremental_cost"] is None
     assert "42,000.00 USD" in combined["cost_note"] and "Total unknown" in res.recommendation
+    assert res.next_call["party"] == "Test Vendor (synthetic)"
+    assert "priced quote for the alternate transformer" in res.next_call["why"]
+    assert "Factory slot confirmed" in res.best_schedule_plan.next_call["why"]
 
 
 def test_cost_is_only_what_a_quote_supports():
