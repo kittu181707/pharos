@@ -1,6 +1,9 @@
 """Deterministic checks on normalized facts supplied by the caller."""
 
 from decimal import Decimal
+from fractions import Fraction
+from math import ceil, floor
+from statistics import median
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
@@ -107,6 +110,7 @@ class ComparableObservation(CitedFact):
 
     quoted_weeks: WholeWeeks
     actual_weeks: WholeWeeks
+    observation_id: str | None = Field(default=None, min_length=1, max_length=200)
 
 
 MIN_COMPARABLES = 5
@@ -119,6 +123,16 @@ class ReferenceRange(BaseModel):
     slip_ratio_max: float
     weeks_after_start: tuple[int, int]
     basis: str
+
+
+class EmpiricalForecast(BaseModel):
+    observations: int
+    median_arrival_week: int
+    upper_arrival_week: int
+    nominal_one_sided_coverage: float
+    order_statistic_rank: int
+    sources: list[str]
+    assumption: str = "Coverage uses exchangeability of independent, comparable production delays. Comparability is supplied by the buyer."
 
 
 class ArrivalResult(ReviewedOutput):
@@ -134,6 +148,7 @@ class ArrivalResult(ReviewedOutput):
     reference: ReferenceRange | None = None
     reference_onsite_week_range: tuple[int, int] | None = None
     reference_note: str | None = None
+    empirical_forecast: EmpiricalForecast | None = None
 
 
 def _reference(obs: list[ComparableObservation], earliest: int, latest: int, transit: int) -> tuple[ReferenceRange | None, str | None]:
@@ -142,18 +157,47 @@ def _reference(obs: list[ComparableObservation], earliest: int, latest: int, tra
         return None, None
     if len(obs) < MIN_COMPARABLES:
         return None, f"{len(obs)} comparable observation(s) supplied; at least {MIN_COMPARABLES} are needed before any reference range is shown."
-    ratios = sorted(o.actual_weeks / o.quoted_weeks for o in obs if o.quoted_weeks > 0)
+    ratios = sorted(Fraction(o.actual_weeks, o.quoted_weeks) for o in obs if o.quoted_weeks > 0)
     if len(ratios) < MIN_COMPARABLES:
         return None, "Too few comparable observations have a positive quoted duration."
-    median = ratios[len(ratios) // 2] if len(ratios) % 2 else (ratios[len(ratios) // 2 - 1] + ratios[len(ratios) // 2]) / 2
     prod_min, prod_max = earliest - transit, latest - transit
-    lo = int(prod_min * ratios[0]) + transit
-    hi = -int(-(prod_max * ratios[-1]) // 1) + transit  # round up
+    lo = floor(prod_min * ratios[0]) + transit
+    hi = ceil(prod_max * ratios[-1]) + transit
     return ReferenceRange(
-        observations=len(ratios), slip_ratio_min=round(ratios[0], 3), slip_ratio_median=round(median, 3),
+        observations=len(ratios), slip_ratio_min=round(ratios[0], 3), slip_ratio_median=round(median(ratios), 3),
         slip_ratio_max=round(ratios[-1], 3), weeks_after_start=(lo, hi),
         basis=f"the observed spread of actual against quoted duration over {len(ratios)} comparable orders, applied to this quote; not a statistical forecast",
     ), None
+
+
+def _unique_observations(raw: list[ComparableObservation]) -> tuple[list[ComparableObservation], str | None]:
+    unique: dict[str, ComparableObservation] = {}
+    mismatches = set()
+    for row in raw:
+        key = (row.observation_id or row.source).strip().casefold()
+        previous = unique.get(key)
+        if previous and (previous.quoted_weeks, previous.actual_weeks) != (row.quoted_weeks, row.actual_weeks):
+            mismatches.add(key)
+        unique[key] = row
+    rows = [record for key, record in unique.items() if key not in mismatches]
+    if len(rows) == len(raw):
+        return rows, None
+    return rows, "Repeated records were counted once and contradictory observation IDs were excluded."
+
+
+def _empirical_forecast(obs: list[ComparableObservation], production: ProductionRange, offset: int) -> EmpiricalForecast | None:
+    rows = [row for row in obs if row.quoted_weeks > 0]
+    n = len(rows)
+    # Finite-sample order statistic. A rank greater than n means there is no finite 90% bound.
+    rank = ceil(Fraction(9 * (n + 1), 10))
+    if rank > n:
+        return None
+    ratios = sorted(Fraction(row.actual_weeks, row.quoted_weeks) for row in rows)
+    midpoint = Fraction(production.minimum + production.maximum, 2)
+    return EmpiricalForecast(observations=n, median_arrival_week=offset + ceil(midpoint * median(ratios)),
+                             upper_arrival_week=offset + ceil(production.maximum * ratios[rank - 1]),
+                             nominal_one_sided_coverage=0.9, order_statistic_rank=rank,
+                             sources=[row.source for row in rows])
 
 
 @measured
@@ -170,12 +214,15 @@ def estimate_arrival(
     Transit follows production. All values use one project calendar. The output is a conditional
     quote range, not a vendor commitment. Comparable delivered orders, if at least five are given,
     add a reference range showing how far comparable orders slipped against their quotes; it is the
-    observed spread, never a percentile estimate.
+    observed spread. At least nine distinct, usable orders can also yield a nominal 90%
+    one-sided prediction bound under the stated comparability assumption.
     """
     earliest = quoted_production_weeks.minimum + transit_weeks.value
     latest = quoted_production_weeks.maximum + transit_weeks.value
     sources = {"quoted_production_weeks": quoted_production_weeks.source, "transit_weeks": transit_weeks.source}
-    reference, note = _reference(comparable_observations or [], earliest, latest, transit_weeks.value)
+    observations, duplicate_note = _unique_observations(comparable_observations or [])
+    reference, note = _reference(observations, earliest, latest, transit_weeks.value)
+    note = " ".join(filter(None, (duplicate_note, note))) or None
     if comparable_observations:
         sources["comparable_observations"] = "; ".join(sorted({o.source for o in comparable_observations}))[:300]
     anchor, anchor_name, status_needed = (approval_week, "approval_week", "needs_approval_date") if start == "approval" else (order_week, "order_week", "needs_order_date")
@@ -201,7 +248,8 @@ def estimate_arrival(
         status="conditional_on_quoted_terms", weeks_after_approval=after_approval, onsite_week_range=window,
         confidence=1.0, confidence_basis="All inputs for the conditional calendar calculation were supplied with references; delivery reliability is unmeasured.",
         reason=f"{'Approval' if start == 'approval' else 'Order'} week plus quoted production duration plus transit; no other delays included.",
-        sources=sources, reference_onsite_week_range=ref_window, **common,
+        sources=sources, reference_onsite_week_range=ref_window,
+        empirical_forecast=_empirical_forecast(observations, quoted_production_weeks, base + transit_weeks.value), **common,
         needs_human=[note] if note else [],
         limitations=[
             "Calculates a conditional quote range; it does not predict supplier reliability.",

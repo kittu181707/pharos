@@ -1,5 +1,51 @@
 {
   "$defs": {
+    "EmpiricalForecast": {
+      "properties": {
+        "observations": {
+          "title": "Observations",
+          "type": "integer"
+        },
+        "median_arrival_week": {
+          "title": "Median Arrival Week",
+          "type": "integer"
+        },
+        "upper_arrival_week": {
+          "title": "Upper Arrival Week",
+          "type": "integer"
+        },
+        "nominal_one_sided_coverage": {
+          "title": "Nominal One Sided Coverage",
+          "type": "number"
+        },
+        "order_statistic_rank": {
+          "title": "Order Statistic Rank",
+          "type": "integer"
+        },
+        "sources": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Sources",
+          "type": "array"
+        },
+        "assumption": {
+          "default": "Coverage uses exchangeability of independent, comparable production delays. Comparability is supplied by the buyer.",
+          "title": "Assumption",
+          "type": "string"
+        }
+      },
+      "required": [
+        "observations",
+        "median_arrival_week",
+        "upper_arrival_week",
+        "nominal_one_sided_coverage",
+        "order_statistic_rank",
+        "sources"
+      ],
+      "title": "EmpiricalForecast",
+      "type": "object"
+    },
     "ReferenceRange": {
       "properties": {
         "observations": {
@@ -279,6 +325,17 @@
       ],
       "default": null,
       "title": "Reference Note"
+    },
+    "empirical_forecast": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EmpiricalForecast"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     }
   },
   "required": [

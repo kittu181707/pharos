@@ -102,10 +102,10 @@ Answers: how many project weeks does a changed date really recover, across every
 Answers: when does a quoted production interval land on site?
 
 - **Inputs:** a sourced production minimum and maximum, transit weeks, and an approval or order week.
-- **Outputs:** an on-site week range and weeks after the starting event. With at least five comparable delivered orders, it adds the observed slip spread as a reference range.
+- **Outputs:** an on-site week range and weeks after the starting event. Five distinct usable delivered orders add an observed slip range. At least nine can add a median estimate and a nominal 90% one-sided prediction bound, with an order-statistic rank and individual sources. The coverage assumes independent, exchangeable orders.
 - **Confidence:** 1.0 when every calendar input is sourced; 0.0 when the starting week is missing, while the relative interval remains valid.
 - **Handoff:** a missing anchor asks for the approval or order week; too few comparables are stated, not padded.
-- **Refuses to:** produce a percentile forecast, invent a start date, or call a quote a committed delivery date.
+- **Refuses to:** invent a start date, treat duplicate or conflicting observations as independent, or call a quote a committed delivery date.
 
 ### `assess_stage_path`
 

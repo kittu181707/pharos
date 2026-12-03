@@ -12,6 +12,9 @@ No network is needed at run time; it can be deployed privately.
 from __future__ import annotations
 
 import argparse
+import os
+from pathlib import Path
+from datetime import date
 from typing import Any, Optional
 
 from mcp.server.fastmcp import FastMCP
@@ -36,7 +39,7 @@ INSTRUCTIONS = (
     "screen_consequences (what each documented change does to a project constraint), "
     "check_elevator_load (does one lift clear its documented payload limit), "
     "assess_delivery_risk (how many project weeks a changed date really recovers, across every PO line needed together), "
-    "estimate_arrival (a sourced on-site week range from a quote, never a percentile), "
+    "estimate_arrival (a sourced on-site range and an empirical upper bound when comparable history is sufficient), "
     "assess_stage_path (the sourced completion critical path after the equipment handoff), "
     "level_recovery_quote (compare a structured quote against sourced scope requirements), "
     "level_bids (compare itemized vendor bids, audit subtotals, and flag unresolved scope), "
@@ -49,6 +52,7 @@ INSTRUCTIONS = (
 )
 
 mcp = FastMCP("Pharos", instructions=INSTRUCTIONS)
+_file_root: Path | None = None
 
 
 def discover_vendors_tool(
@@ -58,10 +62,12 @@ def discover_vendors_tool(
     location: str | None = None,
     max_candidates: int = 10,
     registry: list[VendorRegistryEntry] | None = None,
+    as_of: date | None = None,
 ) -> VendorDiscoveryResult:
     """Rank only vendors in a registry the caller supplies. Each shortlist claim needs a source URL, a retrieval date and a quote. Never searches the open market."""
     return discover_vendors(VendorDiscoveryRequest(
         category=category,
+        as_of=as_of,
         capabilities=capabilities or [],
         certifications=certifications or [],
         location=location,
@@ -100,7 +106,7 @@ def _input(
     offered_model: Optional[str] = None,
     expected_version: Optional[int] = None,
 ) -> CaseInput:
-    return CaseInput(
+    inp = CaseInput(
         case_id=case_id,
         package_dir=package_dir,
         documents=[DocumentInput(**d) for d in (documents or [])],
@@ -111,6 +117,7 @@ def _input(
         offered_model=offered_model,
         expected_version=expected_version,
     )
+    return core.restrict_file_access(inp, _file_root) if _file_root is not None else inp
 
 
 _DOC_HELP = (
@@ -218,6 +225,8 @@ def main(argv: Optional[list[str]] = None) -> None:
     ap.add_argument("--port", type=int, default=8808)
     args = ap.parse_args(argv)
     if args.http:
+        global _file_root
+        _file_root = Path(os.environ.get("PHAROS_MCP_FILE_ROOT") or Path(__file__).resolve().parent.parent / "samples")
         mcp.settings.host = args.host
         mcp.settings.port = args.port
         mcp.run(transport="streamable-http")

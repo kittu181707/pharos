@@ -108,9 +108,12 @@ def test_prequalification_scores_each_criterion_with_evidence():
 def test_missing_or_expired_evidence_is_never_a_pass():
     request = prequal_request()
     packet = copy.deepcopy(request.packet)
-    packet.licenses[0].expires_on = packet.as_of.replace(year=packet.as_of.year - 1)
+    license = packet.licenses[0]
+    license.evidence.quote = license.evidence.quote.replace(license.expires_on.strftime("%m/%d/%Y"), "03/31/2025")
+    license.expires_on = date(2025, 3, 31)
     packet.insurance = [record for record in packet.insurance if record.coverage != "products_liability"]
-    packet.safety.emr = 1.4
+    packet.safety.emr = 1.2
+    packet.safety.evidence.quote = packet.safety.evidence.quote.replace("EMR 0.82", "EMR 1.2")
     out = prequalify_vendor(PrequalificationRequest(packet=packet, requirements=request.requirements))
     statuses = {criterion.key: criterion.status for criterion in out.criteria}
     assert statuses["license:Texas"] == "fail"
@@ -129,12 +132,14 @@ def test_prequalification_status_precedence_is_fail_then_needs_data_then_flag():
     assert out.status == "needs_data" and out.counts["needs_data"] == 1 and out.counts["flag"] == 1
 
     failing = copy.deepcopy(missing)
-    failing.safety.emr = 1.4
+    failing.safety.emr = 1.2
+    failing.safety.evidence.quote = failing.safety.evidence.quote.replace("EMR 0.82", "EMR 1.2")
     out = prequalify_vendor(PrequalificationRequest(packet=failing, requirements=request.requirements))
     assert out.status == "fail" and out.counts["fail"] == 1 and out.counts["needs_data"] == 1
 
     clean = copy.deepcopy(request.packet)
     clean.litigation.disclosures = []
+    clean.litigation.evidence.quote = "No pending litigation."
     out = prequalify_vendor(PrequalificationRequest(packet=clean, requirements=request.requirements))
     assert out.status == "pass"
     assert out.counts == {"pass": 11, "flag": 0, "fail": 0, "needs_data": 0}

@@ -1,0 +1,127 @@
+from datetime import date
+
+import pytest
+from fastapi.testclient import TestClient
+
+from pharos import api, core
+from pharos.checks import ComparableObservation, ProductionRange, WeekFact, estimate_arrival
+from pharos.schemas import CaseInput, DocumentInput
+from pharos.store import Store
+
+from test_vendors import discovery_request, prequal_request
+from pharos.vendors import discover_vendors, prequalify_vendor
+
+
+@pytest.mark.parametrize("excerpt", [
+    "This vendor is not UL listed.",
+    "UL listed; Holder: Another Manufacturer LLC",
+    "UL listed; Expires 2024-02-02",
+    "We applied for UL listed status.",
+])
+def test_discovery_withholds_unsound_certification(excerpt):
+    case = discovery_request()
+    case.as_of = date(2026, 12, 3)
+    case.registry[0].capabilities[1].quote = excerpt
+    assert discover_vendors(case).candidates == []
+
+
+@pytest.mark.parametrize("change,status", [
+    ("wrong_holder", "needs_data"),
+    ("negated", "needs_data"),
+    ("expiry_mismatch", "needs_data"),
+    ("expired", "fail"),
+    ("conflicting_records", "needs_data"),
+])
+def test_certification_evidence_controls_status(change, status):
+    case = prequal_request()
+    record = case.packet.certifications[0]
+    record.certificate_id = "24-1187"
+    if change == "wrong_holder":
+        record.evidence.quote = record.evidence.quote.replace("Northline Power Systems", "Northline Power Systems East")
+    elif change == "negated":
+        record.evidence.quote = "Not certified. " + record.evidence.quote
+    elif change == "conflicting_records":
+        other = record.model_copy(deep=True)
+        other.expires_on = date(2028, 5, 30)
+        other.evidence.quote = other.evidence.quote.replace("2027-05-30", "2028-05-30")
+        case.packet.certifications.append(other)
+    else:
+        record.expires_on = date(2025, 5, 30)
+        if change == "expired":
+            record.evidence.quote = record.evidence.quote.replace("2027-05-30", "2025-05-30")
+    output = prequalify_vendor(case)
+    assert next(row.status for row in output.criteria if row.key == "certification:ISO 9001") == status
+    assert output.source_verification == "buyer_excerpts_only"
+    assert output.decision_confidence is None
+
+
+def test_published_capacity_and_safety_values_must_match_the_excerpt():
+    case = prequal_request()
+    case.packet.capacity[0].evidence.quote = "Gas generators available up to 5 MVA."
+    case.packet.safety.emr = 0.4
+    result = prequalify_vendor(case)
+    outcomes = {row.key: row.status for row in result.criteria}
+    assert outcomes["capacity"] == outcomes["safety:emr"] == "needs_data"
+
+
+def test_unsupported_obligation_is_explicit_and_has_an_exact_quote():
+    clause = "The enclosure shall withstand an IP55 witnessed splash test."
+    result = core.check_submittal(CaseInput(documents=[
+        DocumentInput(role="spec", text=f"Transformer rating: 1500 kVA.\n{clause}"),
+        DocumentInput(role="alternate", text="Transformer rating: 1500 kVA."),
+    ]), Store(":memory:"))
+    unresolved = [row for row in result.requirements if row.field.startswith("unassessed:")]
+    assert [(row.verdict, row.requirement_evidence[0].quote) for row in unresolved] == [("needs_review", clause)]
+    assert unresolved[0].requirement_evidence[0].verified
+
+
+def test_forecast_refuses_small_samples_and_reconciles_duplicate_observations():
+    rows = [ComparableObservation(quoted_weeks=10, actual_weeks=i, source=f"log row {i}", observation_id=str(i))
+            for i in range(10, 19)]
+    args = dict(quoted_production_weeks=ProductionRange(minimum=10, maximum=10, source="vendor quote"),
+                transit_weeks=WeekFact(value=2, source="carrier"),
+                approval_week=WeekFact(value=4, source="drawing register"))
+    assert estimate_arrival(**args, comparable_observations=[*rows[:-1], rows[0]]).empirical_forecast is None
+    result = estimate_arrival(**args, comparable_observations=[*rows, rows[0]])
+    forecast = result.empirical_forecast
+    assert forecast is not None
+    assert (forecast.observations, forecast.order_statistic_rank, forecast.median_arrival_week, forecast.upper_arrival_week) == (9, 9, 20, 24)
+    assert len(forecast.sources) == 9
+    conflict = rows[0].model_copy(update={"actual_weeks": 99})
+    assert estimate_arrival(**args, comparable_observations=[*rows, conflict]).empirical_forecast is None
+
+
+def test_http_refuses_manifest_document_outside_configured_root(monkeypatch, tmp_path):
+    import json
+
+    root = tmp_path / "samples"
+    package = root / "package"
+    package.mkdir(parents=True)
+    (tmp_path / "outside.txt").write_text("Transformer rating: 1500 kVA.", encoding="utf-8")
+    (package / "manifest.json").write_text(json.dumps({"documents": [
+        {"role": "spec", "path": "../../outside.txt"},
+        {"role": "alternate", "text": "Transformer rating: 1500 kVA."},
+    ]}), encoding="utf-8")
+    monkeypatch.setattr(api, "SAMPLES", root)
+    response = TestClient(api.app).post("/api/tools/check-submittal", json={"package_dir": str(package)})
+    assert response.status_code == 400
+    assert "document root" in response.json()["detail"]
+
+
+def test_ingestion_rejects_ambiguous_or_malformed_sources():
+    from pharos.ingest import load_document
+
+    with pytest.raises(ValueError, match="exactly one"):
+        DocumentInput(role="spec", text="spec", path="spec.txt")
+    with pytest.raises(ValueError, match="base64"):
+        load_document(DocumentInput(role="spec", content_base64="invalid===%%%"))
+
+
+@pytest.mark.parametrize("qualifier", ["not offered", "not guaranteed", "for reference only"])
+def test_supplier_disclaimer_cannot_become_compliance(qualifier):
+    result = core.check_submittal(CaseInput(documents=[
+        DocumentInput(role="spec", text="Transformer rating: 1500 kVA"),
+        DocumentInput(role="alternate", text=f"Transformer rating: 1500 kVA ({qualifier})"),
+    ]), Store(":memory:"))
+    row = next(r for r in result.requirements if r.field == "rated_kva")
+    assert row.verdict != "complies"

@@ -158,12 +158,14 @@ This returns `needs_data`: section weight alone cannot clear the lift. Supply `a
 }
 ```
 
-The structured result gives **24–26 weeks after approval**, or **project weeks 30–32** on this calendar. Omit `approval_week` when it is unknown: the relative interval remains valid, `onsite_week_range` is null and the result requests the approval date. All weeks are nonnegative whole weeks with one origin. These are conditional quote bounds, not historical forecasts or committed delivery dates.
+The structured result gives **24–26 weeks after approval**, or **project weeks 30–32** on this calendar. Omit `approval_week` when it is unknown: the relative interval remains valid, `onsite_week_range` is null and the result requests the approval date. All weeks are nonnegative whole weeks with one origin. These are conditional quote bounds. Five distinct comparable deliveries can add an observed range. With at least nine, Pharos can also report a nominal 90% upper arrival bound, its rank, assumptions and source rows. The forecast is conditional on comparability and does not establish a delivery commitment.
 
 ## Verify
 
 ```sh
-uv run --locked python -m pytest -q            # unit, interface, MCP (including offline) and regression tests
+uv run --locked python -m pytest -q            # unit, interface and regression tests
+uv run --locked python examples/mcp_verify.py   # independent MCP client calls all 14 tools
+uv run --locked python eval/audit_procurement.py # citation and decision metrics on the sealed regression
 uv run --locked python -m unittest discover -s tests -v   # the calculators' original fixtures
 uv run --locked pharos-blind --label rerun     # score the blind set (first-run file is never overwritten)
 ```

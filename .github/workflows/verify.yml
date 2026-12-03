@@ -28,11 +28,13 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-eng fonts-dejavu-core
       - run: uv run --locked pytest -q
       - run: uv run --locked python eval/audit_blind.py
+      - run: uv run --locked python eval/audit_procurement.py
       - run: uv run --locked python eval/vendor_pdf_probe.py --expect-all --allow-missing schneider-470r480.pdf
       - run: uv run --locked python scripts/export_schemas.py && git diff --exit-code -- schemas
       - run: uv run --locked python eval/recovery_scope_check.py
       - run: uv run --locked python examples/judge_replay.py
       - run: uv run --locked python examples/mcp_client_demo.py samples/buyer/scope-tradeoff
+      - run: uv run --locked python examples/mcp_verify.py
       - run: npm ci
         working-directory: ui
       - run: npm run build
@@ -44,6 +46,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: docker build -t pharos:ci .
+      - run: docker run --rm --network none -v "$PWD/examples/mcp_verify.py:/tmp/mcp_verify.py:ro" pharos:ci python /tmp/mcp_verify.py
       - run: |
           docker run -d --name pharos-ci -p 8000:8000 pharos:ci
           for attempt in $(seq 1 30); do

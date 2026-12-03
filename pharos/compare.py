@@ -1,6 +1,8 @@
 """compare_substitution: what changed between spec, original equipment and the alternate."""
 from __future__ import annotations
 
+import re
+
 from typing import Any, Optional
 
 from . import units as U
@@ -290,6 +292,54 @@ def requirement_checks(fields: list[str], spec_f: dict, cand_f: dict, cand_doc) 
     return reqs
 
 
+_OBLIGATION = re.compile(r"\b(?:shall|must|required(?: to)?|is mandatory|is prohibited|not permitted)\b", re.I)
+
+
+_SUBSTITUTION_PROCEDURE = re.compile(
+    r"^(?:requests? for substitution|substitution requests?) (?:shall|must) (?:state|list|disclose) (?:all |any )?(?:deviations|exceptions)(?: from the (?:specified |listed )?values(?: above)?)?[.]?$",
+    re.I,
+)
+
+
+def unassessed_requirements(spec_doc, assessed: list) -> list:
+    """Cite explicit obligations that the structured equipment checks cannot account for."""
+    from .extract import _evidence, _lines, norm_ws
+    from .schemas import RequirementCheck
+
+    coverage: dict[int, set[str]] = {}
+    for result in assessed:
+        for ev in result.requirement_evidence:
+            if ev.verified and ev.sha256 == spec_doc.sha256:
+                coverage.setdefault(ev.page, set()).update(norm_ws(part).casefold() for part in ev.quote.split(" | "))
+    unresolved = []
+    seen = set()
+    for page, line in _lines(spec_doc):
+        for clause in re.split(r";|(?<=[.!?])\s+", line):
+            clause = norm_ws(clause)
+            key = (page, clause.casefold())
+            if not _OBLIGATION.search(clause) or key in seen or key[1] in coverage.get(page, set()):
+                continue
+            seen.add(key)
+            procedural = bool(_SUBSTITUTION_PROCEDURE.match(clause))
+            prefix = "procedure" if procedural else "unassessed"
+            unresolved.append(RequirementCheck(
+                field=f"{prefix}:{page}:{len(unresolved) + 1}",
+                label="Substitution documentation procedure" if procedural else "Unassessed specification obligation",
+                basis="Explicit obligation outside evaluated field coverage", verdict="needs_review",
+                requirement_evidence=[_evidence(spec_doc, page, clause)],
+                notes=["Have the specification owner verify this clause against the offer."],
+            ))
+    pages = [page.number for page in spec_doc.pages if page.status != "ok"]
+    if pages:
+        unresolved.append(RequirementCheck(
+            field="unassessed:unreadable", label="Unreadable buyer specification coverage",
+            basis=f"Specification pages {pages} could not be reviewed", verdict="needs_review",
+            searched=_searched(spec_doc, "requirements on unreadable pages"),
+            notes=["Supply a readable copy or complete a human review before relying on the assessed requirements."],
+        ))
+    return unresolved
+
+
 def check_submittal(ctx: CaseContext) -> "SubmittalCheck":
     from .schemas import SubmittalCheck
 
@@ -298,6 +348,7 @@ def check_submittal(ctx: CaseContext) -> "SubmittalCheck":
     if not ctx.has("spec"):
         raise ValueError("check_submittal needs a 'spec' (buyer specification) document")
     reqs = requirement_checks(applicable_fields(ctx), ctx.fields.get("spec", {}), ctx.fields.get("alternate", {}), ctx.docs["alternate"])
+    reqs.extend(unassessed_requirements(ctx.docs["spec"], reqs))
     counts = {v: sum(1 for r in reqs if r.verdict == v) for v in ("complies", "deviates", "missing", "unreadable", "conflicting", "needs_review")}
     warnings = sorted({n for role in ("spec", "original", "alternate") for fv in ctx.fields.get(role, {}).values() for n in fv.notes if "table lists" in n})
     assessed = counts["complies"] + counts["deviates"]
@@ -314,7 +365,7 @@ def check_submittal(ctx: CaseContext) -> "SubmittalCheck":
         ) if reqs else "No requirement pairs could be evaluated.",
         needs_human=review,
         limitations=[
-            "Checks only requirements the parser recognized in the supplied specification; confirm the scope is complete.",
+            "Explicit obligations outside recognized fields are held for review. Nonstandard prose and headers can still need manual review.",
             "A complies result is a document comparison, not an engineering approval or a certified equivalent.",
             "Table values stay withheld when the offered model column cannot be identified.",
         ],
