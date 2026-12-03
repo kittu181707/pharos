@@ -1,9 +1,10 @@
 """Shared data contracts. Every tool reads and writes these shapes."""
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, PrivateAttr, model_validator
 
 from .telemetry import ReviewedOutput, ToolOutput
 from .stages import StagePlan
@@ -58,9 +59,19 @@ class DocumentInput(BaseModel):
     name: Optional[str] = None
     revision: Optional[str] = None
 
+    @model_validator(mode="after")
+    def one_document_source(self):
+        if sum(x is not None for x in (self.path, self.text, self.content_base64)) != 1:
+            raise ValueError("Provide exactly one of path, text or content_base64.")
+        if self.path == "" or self.content_base64 == "":
+            raise ValueError("Document path and encoded content must be nonempty.")
+        return self
+
 
 class CaseInput(BaseModel):
     """What a caller sends to any of the three tools."""
+
+    _file_root: Path | None = PrivateAttr(default=None)
 
     case_id: Optional[str] = None
     package_dir: Optional[str] = None

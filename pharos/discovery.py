@@ -11,7 +11,7 @@ import io
 import re
 from typing import Any, Optional
 
-from .compare import applicable_fields, requirement_checks
+from .compare import applicable_fields, requirement_checks, unassessed_requirements
 from .context import CaseContext
 from .extract import _IEC_GROUP, _WORD_FAMILIES, FIELD_UNITS, _iec_family, extract_document, scan_identity
 from .ingest import ParsedDocument
@@ -122,6 +122,7 @@ def find_alternatives(ctx: CaseContext, max_candidates: int = 10) -> Alternative
             if model and _norm_model(model) in originals:
                 continue
             reqs = requirement_checks(fields, spec_f, f, doc)
+            reqs.extend(unassessed_requirements(ctx.docs["spec"], reqs))
             man = f.get("manufacturer")
             lt = f.get("lead_time_weeks")
             shortfalls = [f"{r.label}: {r.submittal_value} against {r.basis}" for r in reqs if r.verdict == "deviates"]

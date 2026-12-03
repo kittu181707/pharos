@@ -325,3 +325,11 @@ def test_fractional_lead_times_round_up():
     res = go(alt=BASE_ALT.replace("30 weeks ARO", "7 months ARO"))
     assert res.arrival["onsite_week_range"] == [31, 31]          # 7 months = 30.33 weeks, rounded up
     assert res.milestone.weeks_earlier_alternate_ships == 51
+
+
+def test_unstructured_quote_conditions_cannot_be_silently_discarded():
+    quote = {**EXPEDITE, "conditions": "Factory slot is still pending"}
+    res = go(schedule=sched(options=[quote], substitution_cost={"amount": 15000, "currency": "USD", "source": "Quote Q-7 p1"}))
+    combined = opt(res, "substitute+expedite")
+    assert "Factory slot is still pending" in combined["conditions"]
+    assert res.buyer_action == "ask"

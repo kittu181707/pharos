@@ -11,7 +11,7 @@
       "evidence": {
         "document": "Texas franchise tax registration (synthetic)",
         "page": 1,
-        "quote": "Northline Power Systems LLC · Status: Active · Texas"
+        "quote": "Northline Power Systems LLC \u00b7 Status: Active \u00b7 Texas \u00b7 Registration TX-2021-448190"
       }
     },
     "licenses": [
@@ -22,8 +22,9 @@
         "evidence": {
           "document": "Texas electrical contractor license (synthetic)",
           "page": 1,
-          "quote": "License TX-EL-771204 · Texas · Expires 03/31/2027"
-        }
+          "quote": "License TX-EL-771204 \u00b7 Texas \u00b7 Expires 03/31/2027 \u00b7 Holder: Northline Power Systems LLC (synthetic)"
+        },
+        "holder": "Northline Power Systems LLC (synthetic)"
       }
     ],
     "insurance": [
@@ -36,8 +37,9 @@
         "evidence": {
           "document": "Certificate of insurance, GL (synthetic)",
           "page": 1,
-          "quote": "General liability · Each occurrence USD 2,000,000 · Expires 06/30/2027"
-        }
+          "quote": "General liability \u00b7 Each occurrence USD 2,000,000 \u00b7 Expires 06/30/2027 \u00b7 Holder: Northline Power Systems LLC (synthetic)"
+        },
+        "holder": "Northline Power Systems LLC (synthetic)"
       },
       {
         "coverage": "products_liability",
@@ -48,8 +50,9 @@
         "evidence": {
           "document": "Certificate of insurance, products (synthetic)",
           "page": 1,
-          "quote": "Products liability · USD 5,000,000 · Expires 06/30/2027"
-        }
+          "quote": "Products liability \u00b7 Limit USD 5,000,000 \u00b7 Expires 06/30/2027 \u00b7 Holder: Northline Power Systems LLC (synthetic)"
+        },
+        "holder": "Northline Power Systems LLC (synthetic)"
       }
     ],
     "safety": {
@@ -59,7 +62,7 @@
       "evidence": {
         "document": "2025 safety statistics (synthetic)",
         "page": 2,
-        "quote": "EMR 0.82 · TRIR 1.4 · 3 recordable incidents"
+        "quote": "EMR 0.82 \u00b7 TRIR 1.4 \u00b7 3 recordable incidents"
       }
     },
     "financial": {
@@ -70,7 +73,7 @@
       "evidence": {
         "document": "Audited financial summary FY2025 (synthetic)",
         "page": 1,
-        "quote": "Annual revenue USD 48,000,000 · Bonding capacity USD 18,000,000"
+        "quote": "Annual revenue USD 48,000,000 \u00b7 Bonding capacity USD 18,000,000"
       }
     },
     "litigation": {
@@ -90,8 +93,9 @@
         "evidence": {
           "document": "ISO 9001 certificate (synthetic)",
           "page": 1,
-          "quote": "ISO 9001:2015 · Certificate 24-1187 · Expires 2027-05-30"
-        }
+          "quote": "ISO 9001:2015 \u00b7 Certificate 24-1187 \u00b7 Expires 2027-05-30 \u00b7 Holder: Northline Power Systems LLC (synthetic)"
+        },
+        "holder": "Northline Power Systems LLC (synthetic)"
       }
     ],
     "capacity": [
@@ -102,7 +106,7 @@
         "evidence": {
           "document": "Manufacturing capability statement (synthetic)",
           "page": 1,
-          "quote": "Largest dry-type unit manufactured: 5 MVA"
+          "quote": "Largest medium-voltage dry-type transformer manufactured: 5 MVA"
         }
       }
     ],
@@ -119,17 +123,29 @@
     ]
   },
   "requirements": {
-    "license_jurisdictions": ["Texas"],
+    "license_jurisdictions": [
+      "Texas"
+    ],
     "insurance": [
-      {"coverage": "general_liability", "minimum_limit": 2000000, "currency": "USD"},
-      {"coverage": "products_liability", "minimum_limit": 5000000, "currency": "USD"}
+      {
+        "coverage": "general_liability",
+        "minimum_limit": 2000000,
+        "currency": "USD"
+      },
+      {
+        "coverage": "products_liability",
+        "minimum_limit": 5000000,
+        "currency": "USD"
+      }
     ],
     "max_emr": 1.0,
     "max_trir": 2.0,
     "min_annual_revenue": 25000000,
     "min_bonding_capacity": 10000000,
     "currency": "USD",
-    "required_certifications": ["ISO 9001"],
+    "required_certifications": [
+      "ISO 9001"
+    ],
     "required_category": "Medium-voltage dry-type transformer",
     "min_largest_unit": 5,
     "capacity_unit": "MVA",

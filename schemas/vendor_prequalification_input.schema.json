@@ -52,6 +52,32 @@
           "default": null,
           "title": "Expires On"
         },
+        "holder": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Holder"
+        },
+        "certificate_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Certificate Id"
+        },
         "evidence": {
           "$ref": "#/$defs/PacketEvidence"
         }
@@ -148,6 +174,19 @@
           "format": "date",
           "title": "Expires On",
           "type": "string"
+        },
+        "holder": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Holder"
         },
         "evidence": {
           "$ref": "#/$defs/PacketEvidence"
@@ -256,6 +295,19 @@
           "title": "Expires On",
           "type": "string"
         },
+        "holder": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Holder"
+        },
         "evidence": {
           "$ref": "#/$defs/PacketEvidence"
         }
@@ -315,6 +367,32 @@
           "minLength": 1,
           "title": "Quote",
           "type": "string"
+        },
+        "row": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Row"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
         }
       },
       "required": [

@@ -19,6 +19,7 @@ from . import core
 from .bids import BidLevelRequest, LeveledBids, level_bids
 from .checks import (ArrivalResult, ComparableObservation, MassFact, ProductionRange, WeekFact, WeightResult,
                      check_elevator_load, estimate_arrival)
+from .ingest import MAX_DOCUMENT_BYTES
 from .quote_intake import ExpediteImport, ExpediteIntake, QuotePreview, preview_expedite
 from .schemas import CaseInput, DocumentInput
 from .schedule import DeliveryRiskResult, PurchaseOrderLine, assess_delivery_risk
@@ -50,17 +51,7 @@ def _allowed(path: str) -> bool:
 
 def _guard(inp: CaseInput) -> CaseInput:
     """The web API only reads files under samples/. Uploaded files arrive as bytes, never as paths."""
-    if inp.package_dir and not _allowed(inp.package_dir):
-        raise HTTPException(400, "package_dir must be inside the samples directory")
-    if inp.library_dir and not _allowed(inp.library_dir):
-        raise HTTPException(400, "library_dir must be inside the samples directory")
-    for d in list(inp.documents) + list(inp.revised_documents):
-        if d.path:
-            base = Path(inp.package_dir) if inp.package_dir else None
-            full = (base / d.path) if (base and not Path(d.path).is_absolute()) else Path(d.path)
-            if not _allowed(str(full)):
-                raise HTTPException(400, "document paths must be inside the samples directory; upload the file instead")
-    return inp
+    return core.restrict_file_access(inp, SAMPLES)
 
 
 def _err(exc: Exception) -> HTTPException:
@@ -274,7 +265,7 @@ def from_sample(sample_id: str = Form(...), case_id: Optional[str] = Form(None),
     inp = CaseInput(package_dir=str(pkg), case_id=case_id, recovery_target_weeks=recovery_target_weeks,
                     project_facts=_project_facts(project_facts_json))
     try:
-        return core.decide_and_ask(inp).model_dump(mode="json")
+        return core.decide_and_ask(_guard(inp)).model_dump(mode="json")
     except (ValueError, FileNotFoundError) as exc:
         raise _err(exc)
 
@@ -285,7 +276,10 @@ def apply_sample_revision(case_id: str, sample_id: str = Form(...), label: str =
     pkg = (SAMPLES / sample_id).resolve()
     if not _inside(pkg, SAMPLES) or not (pkg / "manifest.json").exists():
         raise HTTPException(404, "unknown sample package")
-    manifest, _ = core.load_manifest(str(pkg))
+    try:
+        manifest, _ = core.load_manifest(str(pkg), SAMPLES)
+    except (ValueError, FileNotFoundError) as exc:
+        raise _err(exc)
     rev = next((r for r in manifest.get("revisions", []) if r["label"] == label), None)
     if rev is None:
         raise HTTPException(404, "unknown revision")
@@ -310,18 +304,22 @@ async def upload(
 ) -> Any:
     role_list = [r.strip() for r in roles.split(",")]
     rev_list = [r.strip() or None for r in revisions.split(",")] if revisions else [None] * len(files)
+    if len(files) > 5 or len(set(role_list)) != len(role_list) or (revisions is not None and len(rev_list) != len(files)):
+        raise HTTPException(400, "Provide at most one file per role and one revision per file when revisions are supplied.")
     if len(role_list) != len(files):
         raise HTTPException(400, "give one role per file (comma separated, in file order)")
     docs: list[DocumentInput] = []
     for f, role, rev in zip(files, role_list, rev_list + [None] * len(files)):
         if role not in {"spec", "original", "alternate", "logistics", "schedule"}:
             raise HTTPException(400, f"unknown role '{role}'")
-        data = await f.read()
+        data = await f.read(MAX_DOCUMENT_BYTES + 1)
+        if len(data) > MAX_DOCUMENT_BYTES:
+            raise HTTPException(413, "Document exceeds the file size limit.")
         docs.append(DocumentInput(role=role, content_base64=base64.b64encode(data).decode("ascii"), name=f.filename, revision=rev))  # type: ignore[arg-type]
     facts = _project_facts(project_facts_json)
     inp = CaseInput(case_id=case_id, documents=docs, project_facts=facts, recovery_target_weeks=recovery_target_weeks)
     try:
-        return core.decide_and_ask(inp).model_dump(mode="json")
+        return core.decide_and_ask(_guard(inp)).model_dump(mode="json")
     except (ValueError, FileNotFoundError) as exc:
         raise _err(exc)
 
@@ -331,11 +329,13 @@ async def revise(case_id: str, file: UploadFile = File(...), role: str = Form("a
                  revision: Optional[str] = Form(None), expected_version: Optional[int] = Form(None, ge=0)) -> Any:
     if role not in {"spec", "original", "alternate", "logistics", "schedule"}:
         raise HTTPException(400, f"unknown role '{role}'")
-    data = await file.read()
+    data = await file.read(MAX_DOCUMENT_BYTES + 1)
+    if len(data) > MAX_DOCUMENT_BYTES:
+        raise HTTPException(413, "Document exceeds the file size limit.")
     doc = DocumentInput(role=role, content_base64=base64.b64encode(data).decode("ascii"), name=file.filename, revision=revision)  # type: ignore[arg-type]
     try:
         inp = CaseInput(case_id=case_id, revised_documents=[doc], expected_version=expected_version)
-        return core.decide_and_ask(inp).model_dump(mode="json")
+        return core.decide_and_ask(_guard(inp)).model_dump(mode="json")
     except (ValueError, FileNotFoundError) as exc:
         raise _err(exc)
 

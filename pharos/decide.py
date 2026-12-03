@@ -127,7 +127,10 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
     settled = [f.key for f in findings if f.label in {"conclusive", "cleared"}]
     open_keys = [f.key for f in findings if f.label not in {"conclusive", "cleared"}]
     vendor_q, eng_q, copy_q = _collect_questions(findings)
-    checks = compliance.requirements if compliance else []
+    requirements = compliance.requirements if compliance else []
+    checks = [r for r in requirements if not r.field.startswith("procedure:")]
+    for procedure in (r for r in requirements if r.field.startswith("procedure:")):
+        vendor_q.append(f"Provide the required substitution deviation list: {procedure.requirement_evidence[0].quote}")
     unfilled = [r.label for r in checks if r.basis == "unfilled project rating"]
     compliance_holds = [f"{r.label}: {r.verdict} (required: {r.basis}; offered: {r.submittal_value})"
                         for r in checks if r.verdict != "complies" and r.basis != "unfilled project rating"]
@@ -298,7 +301,7 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         tw = WeekFact(value=_ceil(transit or 0), source="schedule: transit_weeks" if transit is not None else "quoted delivery terms; no separate transit duration supplied")
         ow = WeekFact(value=_ceil(order_wk), source="schedule: order_release_week") if order_wk is not None else None
         obs_raw = (ctx.facts.get("arrival_observations") or (sched or {}).get("arrival_observations") or [])
-        observations = [ComparableObservation(quoted_weeks=_ceil(o["quoted_weeks"]), actual_weeks=_ceil(o["actual_weeks"]), source=str(o.get("source") or "observation")) for o in obs_raw if isinstance(o, dict) and o.get("quoted_weeks") and o.get("actual_weeks") is not None]
+        observations = [ComparableObservation(quoted_weeks=_ceil(o["quoted_weeks"]), actual_weeks=_ceil(o["actual_weeks"]), source=str(o["source"]), observation_id=o.get("observation_id")) for o in obs_raw if isinstance(o, dict) and o.get("quoted_weeks") and o.get("actual_weeks") is not None and o.get("source")]
         a_order = estimate_arrival(pr, tw, start="order", order_week=ow, comparable_observations=observations)
         approval_week = (WeekFact(value=_ceil(order_wk + appr), source="schedule: order release plus submittal approval")
                          if order_wk is not None and appr is not None else None)
@@ -519,7 +522,7 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         currency, source = part.get("currency"), part.get("source")
         if amount is None or not math.isfinite(amount) or not isinstance(currency, str) or not isinstance(source, str):
             return None
-        if not currency.strip() or not source.strip():
+        if not re.fullmatch(r"[A-Za-z]{3}", currency.strip()) or not source.strip():
             return None
         return {"amount": amount, "currency": currency.strip().upper(), "source": source.strip()}
 
@@ -628,9 +631,17 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         if low is None or high is None or not (math.isfinite(low) and math.isfinite(high) and 0 <= low <= high):
             raise ValueError(f"Expedite quote {option_id!r} needs a valid readiness week or date range.")
         source = str(raw.get("source") or f"{sched_src}, option {option_id}")
-        open_items = [OpenCondition(description=str(c.get("description") or "Confirm quote condition"),
-                                    source=str(c.get("source") or source))
-                      for c in (raw.get("conditions") or []) if isinstance(c, dict)]
+        terms = raw.get("conditions", [])
+        open_items = []
+        if not isinstance(terms, list):
+            terms = [terms]
+        for term in terms:
+            description = term.get("description") if isinstance(term, dict) else term
+            term_source = term.get("source") if isinstance(term, dict) else None
+            open_items.append(OpenCondition(
+                description=description.strip() if isinstance(description, str) and description.strip() else "Verify the quote condition",
+                source=str(term_source or source),
+            ))
         price = scoped_price(option_id, line_id, priced_part(raw.get("premium")), raw.get("scope"))
         open_items += scope_conditions(option_id)
         validity: QuoteValidity | None = None

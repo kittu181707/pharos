@@ -138,3 +138,21 @@ Score the buying decision with `buyer_action`, `buyer_plan_id` and `next_call_pa
 The unchanged Round 1 set was replayed from clean source at `82fcd76` and the input hash stayed stable. It matched **21/29 scenarios and 188/205 labels**, including **132/132 submittal fields**. On the legacy recovery labels, **30/45 checks** matched, up from **26/45**, with **0/7 full matches**. The next-call labels matched **7/7**. Legacy labels still mix substitute and overall schedule outcomes, use the baseline action field for some proposed actions, and expect a firm switch on the incomplete Hollowbrook evidence. The report retains those disagreements.
 
 The targeted contract tests cover the separate outcomes for Ironwood, Granite and Hollowbrook, plus the binding switchgear and rigging handoffs. They are development checks. Use the decomposed labels above for the next independent run. [Clean same-set report](../eval/results/blind-independent-round1-plan-separation-regression.json)
+
+### Evidence audit regression
+
+The verified replay at `fb7e7c7` matched **21/29 scenarios and 188/205 labeled items** on the unchanged Round 1 set. It matched **132/132** submittal items, with **0 false approvals**, **0 false rejections** and **10 expected abstentions** (10/132). The audit independently matched **268/268** citations by source-byte hash, role, revision, page and original text. This verifies traceability. The verdict labels appraise the assessed compliance decision separately.
+
+| Labeled submittal evidence score | Exact verdicts |
+| --- | ---: |
+| 0.00 | 10/10 |
+| 0.70 | 5/5 |
+| 0.80 | 117/117 |
+
+These are evidence scores and descriptive outcomes on a previously examined set. There is no empirical decision-probability calibration. Registry and vendor packet excerpts are assessed as buyer-supplied evidence. Issuer records and binding coverage require human verification.
+
+The [first audit iteration](../eval/results/blind-procurement-evidence-regression.json) scored **183/205**. It exposed a lost citation mapping after a localized document was reopened from SQLite. The [verified replay](../eval/results/blind-procurement-evidence-verified.json) restored the five verdicts and their original source passages. Both reports preserve the historical labels and misses.
+
+Recovery matched **30/45 labeled checks and 0/7 exact scenarios**. Ironwood-02 reports the expedite's **12 weeks of modeled recovery**, the substitute's **20-week delay**, and the **USD 12,000** shortfall as separate facts. Granite-01 reports **14 weeks of hard-deadline slack** and separately shows the requested four-week improvement. Hollowbrook-01 leaves door, overhead and floor checks open after the weight check clears. Several cases use the legacy baseline action field to label a proposed plan or a keep recommendation. The Larkspur candidate still falls short at the stated **6.2%** against the **6.18125%** upper bound; the frozen label only considered missing losses. The report retains all disagreements.
+
+Replay with `uv run --locked python eval/audit_procurement.py`. A new independently labeled run should use the separate schedule, buyer-action, PO-line and next-call fields above. Practitioner feedback and a fresh independent buyer-decision score are pending.

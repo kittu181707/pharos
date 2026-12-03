@@ -1521,6 +1521,26 @@ def _flag_unfilled_spec_ratings(doc: ParsedDocument, fields: dict[str, FieldValu
                 )
 
 
+_UNSUPPORTED_ASSERTION = re.compile(
+    r"\b(?:not (?:offered|available|guaranteed|confirmed|supplied)|"
+    r"(?:superseded|withdrawn|reference only|illustrative) (?:rating|data|value|option)|"
+    r"for (?:reference|illustration) only|prior revision only)\b",
+    re.I,
+)
+
+
+def _hold_qualified_supplier_values(fields: dict[str, FieldValue]) -> None:
+    """A matching number in a disclaimed supplier line is no commitment."""
+    for name, field in fields.items():
+        if field.status != "documented" or name in {"model", "manufacturer"}:
+            continue
+        if any(not evidence.verified or _UNSUPPORTED_ASSERTION.search(evidence.quote) for evidence in field.evidence):
+            fields[name] = FieldValue(
+                field=name, status="conflicting", unit=field.unit, evidence=field.evidence,
+                notes=[*field.notes, "A source line is qualified, superseded or could not be verified. Request the confirmed value."],
+            )
+
+
 def extract_document(doc: ParsedDocument, offered_model: Optional[str] = None) -> dict[str, FieldValue]:
     if doc.role == "logistics":
         return extract_constraints(doc)
@@ -1541,6 +1561,8 @@ def extract_document(doc: ParsedDocument, offered_model: Optional[str] = None) -
             _flag_ambiguous(view, fields)
         if view.role == "spec":
             _flag_unfilled_spec_ratings(view, fields)
+        elif view.role in {"alternate", "library"}:
+            _hold_qualified_supplier_values(fields)
         return fields
     return {}
 

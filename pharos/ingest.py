@@ -6,6 +6,7 @@ separate review text for scanned pages and leaves their extraction status unread
 from __future__ import annotations
 
 import base64
+import binascii
 import hashlib
 import io
 import json
@@ -18,6 +19,14 @@ from typing import Any, Optional
 from pydantic import BaseModel, Field
 
 from .schemas import DocumentInput, DocumentRef
+
+MAX_DOCUMENT_BYTES = 16 * 1024 * 1024
+MAX_DOCUMENT_PAGES = 200
+
+
+class DocumentLimitError(ValueError):
+    pass
+
 
 MIN_ALPHA_CHARS = 20
 MIN_READABLE_RATIO = 0.60
@@ -154,11 +163,13 @@ def _parse_pdf(data: bytes) -> list[Page]:
     executable = os.getenv("PHAROS_OCR_EXECUTABLE")
     remaining = MAX_OCR_PAGES
     with pdfplumber.open(io.BytesIO(data)) as pdf:
+        if len(pdf.pages) > MAX_DOCUMENT_PAGES:
+            raise DocumentLimitError(f"PDF exceeds the {MAX_DOCUMENT_PAGES}-page limit.")
         for i, page in enumerate(pdf.pages, start=1):
             try:
                 text = page.extract_text() or ""
             except Exception as exc:  # malformed text stream
-                text, status, reason = "", "unreadable", f"extraction failed: {exc}"
+                text, status, reason = "", "unreadable", f"Page extraction failed ({type(exc).__name__})."
             else:
                 status, reason = _page_quality(text, bool(page.images))
             review = None
@@ -183,10 +194,13 @@ def _parse_pdf(data: bytes) -> list[Page]:
                     pass
             pages.append(Page(number=i, text=_CID.sub("\u2022", text), status=status, reason=reason,
                               ocr_text=review, aligned_cells=cells, ruled_tables=ruled_tables))
+            page.close()
     return pages
 
 
 def parse_bytes(name: str, data: bytes, role: str, revision: Optional[str] = None) -> ParsedDocument:
+    if len(data) > MAX_DOCUMENT_BYTES:
+        raise DocumentLimitError(f"Document exceeds the {MAX_DOCUMENT_BYTES}-byte limit.")
     sha = hashlib.sha256(data).hexdigest()
     suffix = Path(name).suffix.lower()
     pages: list[Page] = []
@@ -197,8 +211,10 @@ def parse_bytes(name: str, data: bytes, role: str, revision: Optional[str] = Non
         kind = "pdf"
         try:
             pages = _parse_pdf(data)
+        except DocumentLimitError:
+            raise
         except Exception as exc:
-            err = f"could not open PDF: {exc}"
+            err = f"Could not read the PDF ({type(exc).__name__})."
             pages = [Page(number=1, text="", status="unreadable", reason=err)]
     elif suffix == ".csv":
         kind = "csv"
@@ -215,6 +231,8 @@ def parse_bytes(name: str, data: bytes, role: str, revision: Optional[str] = Non
     else:
         text = data.decode("utf-8", errors="replace")
         chunks = text.split("\f") if "\f" in text else [text]
+        if len(chunks) > MAX_DOCUMENT_PAGES:
+            raise DocumentLimitError(f"Text document exceeds the {MAX_DOCUMENT_PAGES}-page limit.")
         for i, chunk in enumerate(chunks, start=1):
             status, reason = _page_quality(chunk, False)
             pages.append(Page(number=i, text=chunk, status=status, reason=reason))
@@ -230,10 +248,18 @@ def load_document(inp: DocumentInput, base_dir: Optional[Path] = None) -> Parsed
         p = Path(inp.path)
         if not p.is_absolute() and base_dir is not None:
             p = base_dir / p
-        data = p.read_bytes()
+        if not p.is_file():
+            raise ValueError("Document path must refer to a regular file.")
+        with p.open("rb") as file:
+            data = file.read(MAX_DOCUMENT_BYTES + 1)
         name = inp.name or p.name
     elif inp.content_base64:
-        data = base64.b64decode(inp.content_base64)
+        if len(inp.content_base64) > 4 * ((MAX_DOCUMENT_BYTES + 2) // 3):
+            raise DocumentLimitError("Encoded document exceeds the file size limit.")
+        try:
+            data = base64.b64decode(inp.content_base64, validate=True)
+        except (binascii.Error, ValueError) as exc:
+            raise ValueError("Invalid base64 document content.") from exc
         name = inp.name or f"{inp.role}.bin"
     elif inp.text is not None:
         data = inp.text.encode("utf-8")

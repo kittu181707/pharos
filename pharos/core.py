@@ -54,14 +54,50 @@ def set_default_store(store: Optional[Store]) -> None:
         _DEFAULT_STORE = store
 
 
-def load_manifest(package_dir: str) -> tuple[dict[str, Any], Path]:
-    base = Path(package_dir)
-    manifest = json.loads((base / "manifest.json").read_text(encoding="utf-8"))
+MAX_CASE_DOCUMENTS = 64
+
+
+def checked_path(path: Path, root: Path | None) -> Path:
+    resolved = path.resolve()
+    if root is not None and not resolved.is_relative_to(root.resolve()):
+        raise ValueError("File paths must stay inside the configured document root.")
+    return resolved
+
+
+def restrict_file_access(inp: CaseInput, root: Path) -> CaseInput:
+    inp._file_root = root.resolve()
+    base = checked_path(Path(inp.package_dir), root) if inp.package_dir else Path.cwd()
+    if inp.library_dir:
+        checked_path(Path(inp.library_dir), root)
+    for document in inp.documents + inp.revised_documents:
+        if document.path:
+            checked_path(base / document.path, root)
+    return inp
+
+
+def load_manifest(package_dir: str, root: Path | None = None) -> tuple[dict[str, Any], Path]:
+    base = checked_path(Path(package_dir), root)
+    path = checked_path(base / "manifest.json", root)
+    if not path.is_file():
+        raise ValueError("Package manifest is missing or unreadable.")
+    with path.open("rb") as file:
+        raw = file.read(1024 * 1024 + 1)
+    if len(raw) > 1024 * 1024:
+        raise ValueError("Package manifest exceeds 1 MiB.")
+    manifest = json.loads(raw.decode("utf-8"))
+    if not isinstance(manifest, dict):
+        raise ValueError("Package manifest must be a JSON object.")
     return manifest, base
 
 
-def _docs_from_inputs(inputs: list[DocumentInput], base: Optional[Path]) -> list[ParsedDocument]:
-    return [load_document(d, base) for d in inputs]
+def _docs_from_inputs(inputs: list[DocumentInput], base: Optional[Path], root: Path | None) -> list[ParsedDocument]:
+    docs = []
+    for item in inputs:
+        if item.path:
+            path = checked_path((base or Path.cwd()) / item.path, root)
+            item = item.model_copy(update={"path": str(path)})
+        docs.append(load_document(item, base))
+    return docs
 
 
 def _auto_case_id(docs: list[ParsedDocument]) -> str:
@@ -73,6 +109,7 @@ def _auto_case_id(docs: list[ParsedDocument]) -> str:
 def prepare_case(inp: CaseInput, store: Store, *, save_brief: bool = False) -> Iterator[CaseContext]:
     """Resolve inputs into a CaseContext, persisting immutable document revisions."""
     base: Optional[Path] = None
+    root = inp._file_root
     docs_in = list(inp.documents)
     facts = dict(inp.project_facts or {})
     if inp.offered_model:
@@ -82,7 +119,7 @@ def prepare_case(inp: CaseInput, store: Store, *, save_brief: bool = False) -> I
     target = inp.recovery_target_weeks
     title: Optional[str] = None
     if inp.package_dir:
-        manifest, base = load_manifest(inp.package_dir)
+        manifest, base = load_manifest(inp.package_dir, root)
         title = manifest.get("title")
         if not docs_in:
             docs_in = [DocumentInput(**d) for d in manifest.get("documents", [])]
@@ -93,12 +130,18 @@ def prepare_case(inp: CaseInput, store: Store, *, save_brief: bool = False) -> I
     if target is not None and (not math.isfinite(target) or target < 0):
         raise ValueError("recovery_target_weeks must be finite and must not be negative")
     if inp.library_dir:
-        lib = Path(inp.library_dir)
-        for f in sorted(lib.rglob("*")):
+        lib = checked_path(Path(inp.library_dir), root)
+        discovered = []
+        for f in lib.rglob("*"):
             if f.is_file() and f.suffix.lower() in {".pdf", ".txt", ".csv"}:
-                docs_in.append(DocumentInput(role="library", path=str(f), name=str(f.relative_to(lib))))
-    loaded = _docs_from_inputs(docs_in, base)
-    revised = _docs_from_inputs(list(inp.revised_documents), base)
+                discovered.append(f)
+                if len(discovered) + len(docs_in) + len(inp.revised_documents) > MAX_CASE_DOCUMENTS:
+                    raise ValueError(f"Use at most {MAX_CASE_DOCUMENTS} documents per request.")
+        docs_in.extend(DocumentInput(role="library", path=str(f), name=str(f.relative_to(lib))) for f in sorted(discovered))
+    if len(docs_in) + len(inp.revised_documents) > MAX_CASE_DOCUMENTS:
+        raise ValueError(f"Use at most {MAX_CASE_DOCUMENTS} documents per request.")
+    loaded = _docs_from_inputs(docs_in, base, root)
+    revised = _docs_from_inputs(list(inp.revised_documents), base, root)
 
     case_id = inp.case_id
     if case_id is None:

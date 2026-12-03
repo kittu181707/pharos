@@ -14,4 +14,6 @@ docker compose -f compose.yaml -f compose.model.yaml up -d --build
 
 Ollama keeps the downloaded model in a second named volume and does not publish a host port. The two Pharos services send their optional requests to that local service. On a native install, set `PHAROS_OCR_EXECUTABLE` to an installed Tesseract executable with English language data to make scan text available. OCR text is a transcription for review and cannot satisfy a procurement gate.
 
+HTTP package paths and library paths resolve within the bundled sample directory by default. For a private MCP deployment, `PHAROS_MCP_FILE_ROOT` can point to a dedicated read-only input directory. Stdio runs under the local caller’s file permissions. Documents are limited to 16 MiB, PDFs to 200 pages, and each case request to 64 documents.
+
 Reports use `null` for model fees when the provider omits a charge field. A local model run has no third-party model API fee. Use [the public PDF benchmark](REVIEW_EVIDENCE.md) to decide whether the extra runtime merits enabling it.

@@ -73,6 +73,32 @@
           "minLength": 1,
           "title": "Quote",
           "type": "string"
+        },
+        "row": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Row"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
         }
       },
       "required": [
@@ -211,6 +237,17 @@
       },
       "title": "Criteria",
       "type": "array"
+    },
+    "source_verification": {
+      "const": "buyer_excerpts_only",
+      "default": "buyer_excerpts_only",
+      "title": "Source Verification",
+      "type": "string"
+    },
+    "decision_confidence": {
+      "default": null,
+      "title": "Decision Confidence",
+      "type": "null"
     },
     "counts": {
       "additionalProperties": {
