@@ -161,3 +161,7 @@ Replay with `uv run --locked python eval/audit_procurement.py`. A new independen
 ### Public document follow-up and recovery replay
 
 The [clean replay](../eval/results/blind-requirements-real-documents-regression.json) held the Round 1 score at **188/205 items** and **21/29 exact scenarios**, with **132/132** submittal items and no change to the **30/45** legacy recovery results. The [manufacturer probe](REVIEW_EVIDENCE.md#december-4-public-evidence-follow-up) separately records the initial extraction errors, the revised results and live optional model telemetry. The next independent buyer-decision evaluation and practitioner adjudication are open.
+
+### Public utility procurement schedule checks
+
+The [first replay](../eval/results/blind-public-procurement-schedule-first.json) matched **14/14 checks across four scenarios** from three public utility records. The transcribed inputs and source-derived expectations were committed at `f9d949f` before scoring. Pharos recovered the Harbor Springs bid lead-time gap of **119–176 weeks**, flagged Austin's normal timeline as **about 13 weeks late**, and kept Chelan's **88-week** estimate conditional on resolving procurement terms. See the [source links, inputs and assumptions](../eval/public-procurement/). This measures schedule reasoning on structured transcriptions. It does not measure document extraction, vendor selection, or the full buying decision.

@@ -2,3 +2,5 @@
 *.pdf binary
 ui/index.html text eol=lf
 ui/dist/index.html text eol=lf
+# The evaluation fingerprints the exact bytes of these inputs and labels.
+eval/public-procurement/**/*.json text eol=lf
