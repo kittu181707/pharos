@@ -93,7 +93,7 @@ Intermediate regressions are archived at [153/205](../eval/results/blind-indepen
 
 The follow-up handoff and wrapped-prose fixes were scored in a clean [decision-handoff regression](../eval/results/blind-independent-round1-decision-handoff-regression.json) at `a11ca3d`: **21/29 scenarios and 184/205 items** on the same dataset hash, with zero model calls. By kind: `check_submittal` **15/15 scenarios, 132/132 items**; `decide` **0/7, 26/45**; `find_alternatives` **6/7, 26/28**. There were no false `complies` verdicts among the labeled submittal checks.
 
-The remaining decision disagreements are not a safe target for score-driven changes: `granite-01` asks for four weeks of recovery despite a later handoff deadline, while the label keeps the baseline because it meets that deadline; `hollowbrook-01` labels a switch despite no alternate overall dimensions to check against the supplied site limits; and the expedite case `ironwood-02` labels the answer and maximum-recovery fields from the best existing-order expedite, while Pharos's milestone fields report the alternate-substitution scenario and its buyer action asks for a lower premium when the sourced net benefit is negative. Several labels also expect a different PO-line action than the explicit recovery target implies. These are disclosed contract/label disagreements, not counted as passes. The two earlier catalog regressions are also retained; the 6.2% impedance value exceeds the label's own 6.18125% tolerance ceiling.
+The remaining decision disagreements are not a safe target for score-driven changes: `granite-01` asks for four weeks of recovery despite a later handoff deadline, while the label keeps the baseline because it meets that deadline; `hollowbrook-01` labels a switch despite no alternate overall dimensions to check against the supplied site limits; and the expedite case `ironwood-02` labels the answer and maximum-recovery fields from the best existing-order expedite, while Pharos's milestone fields report the alternate-substitution scenario and its buyer action asks for a lower premium when the sourced net benefit is negative. Several labels also expect a different PO-line action than the explicit recovery target implies. These are disclosed contract/label disagreements, not counted as passes. The two earlier catalog regressions are also retained; the 6.2% impedance value exceeds the label's own 6.18125% tolerance ceiling. A later contract-alignment rerun resolved the seven `decide` cases; see [below](#contract-alignment-regression-post-hoc).
 
 ## Procedure for the next sealed evaluation
 
@@ -138,6 +138,19 @@ Score the buying decision with `buyer_action`, `buyer_plan_id` and `next_call_pa
 The unchanged Round 1 set was replayed from clean source at `82fcd76` and the input hash stayed stable. It matched **21/29 scenarios and 188/205 labels**, including **132/132 submittal fields**. On the legacy recovery labels, **30/45 checks** matched, up from **26/45**, with **0/7 full matches**. The next-call labels matched **7/7**. Legacy labels still mix substitute and overall schedule outcomes, use the baseline action field for some proposed actions, and expect a firm switch on the incomplete Hollowbrook evidence. The report retains those disagreements.
 
 The targeted contract tests cover the separate outcomes for Ironwood, Granite and Hollowbrook, plus the binding switchgear and rigging handoffs. They are development checks. Use the decomposed labels above for the next independent run. [Clean same-set report](../eval/results/blind-independent-round1-plan-separation-regression.json)
+
+### Contract-alignment regression (post-hoc)
+
+The same Round 1 set was replayed from clean source at `28f7063` after the recovery contract was aligned. It matched **28/29 scenarios and 203/205 labeled items** on the unchanged dataset hash: `check_submittal` **15/15, 132/132**; `decide` **7/7, 45/45**; `find_alternatives` **6/7, 26/28**. Decision groups were schedule **14/14**, buying **14/14**, next call **7/7** and PO actions **10/10**. The remaining miss is `larkspur-02`, where the label expects `needs_confirmation` for an offer at **6.2%** impedance but the stated tolerance upper bound is **6.18125%**; Pharos reports a deviation.
+
+This is a post-hoc regression, not a new independent accuracy score: the labels were visible while the contract was changed. The changes are semantic, not per-case patches:
+
+- `answer` and `milestone.max_recoverable_weeks` now report the best schedule plan; `substitute_answer` and `substitute_recovery_weeks` preserve substitution alone.
+- `recommended_option_id` names only a priced expedite or combined option under review; `buyer_plan_id` carries `keep`, `substitute`, an expedite ID or a combined ID.
+- Missing dimensions that the buyer's specification does not require are release checks, not schedule holds. A dated alternative route without remediation is firm; route-plus-remediation remains conditional.
+- `ranking` keeps a substituted baseline line instead of asking to expedite it.
+
+The [clean report](../eval/results/blind-independent-round1-contract-regression.json) records the commit, dataset digest and zero model calls. The frozen first run and every earlier regression remain unchanged. A new independently labeled set is still required before claiming generalization.
 
 ### Evidence audit regression
 
