@@ -10,45 +10,45 @@
   ],
   "substitution_cost": {
     "amount": 15000, "currency": "USD",
-    "source": "alternate.txt, synthetic quote T-17: USD 15,000 incremental premium for the alternate transformer"
+    "source": "alternate.txt, example quote T-17: USD 15,000 incremental premium for the alternate transformer"
   },
   "scope_requirements": {
     "SG": [
-      {"id": "freight", "item": "Transport to the jobsite", "source": "schedule.json, synthetic buyer scope S-1 line 1: transport to the jobsite required"},
-      {"id": "offload", "item": "Offload to staging", "source": "schedule.json, synthetic buyer scope S-1 line 2: offload to the staging area required"}
+      {"id": "freight", "item": "Transport to the jobsite", "source": "schedule.json, example buyer scope S-1 line 1: transport to the jobsite required"},
+      {"id": "offload", "item": "Offload to staging", "source": "schedule.json, example buyer scope S-1 line 2: offload to the staging area required"}
     ]
   },
   "options": [
     {
       "id": "freight-extra", "type": "expedite", "line": "SG", "new_week": 76,
       "description": "Rush switchgear with freight separately quoted",
-      "source": "schedule.json, synthetic SG-R1 clause 1: week 76 at site subject to buying freight",
-      "premium": {"amount": 8000, "currency": "USD", "source": "schedule.json, synthetic SG-R1 clause 2: USD 8,000 expedite premium before freight"},
+      "source": "schedule.json, example SG-R1 clause 1: week 76 at site subject to buying freight",
+      "premium": {"amount": 8000, "currency": "USD", "source": "schedule.json, example SG-R1 clause 2: USD 8,000 expedite premium before freight"},
       "scope": [
         {
-          "id": "freight", "status": "excluded", "source": "schedule.json, synthetic SG-R1 clause 3: freight excluded",
-          "add_on": {"price": {"amount": 38000, "currency": "USD", "source": "schedule.json, synthetic freight quote FR-8 clause 1: USD 38,000 transport at site by week 76"}, "ready_by_quoted_date": true}
+          "id": "freight", "status": "excluded", "source": "schedule.json, example SG-R1 clause 3: freight excluded",
+          "add_on": {"price": {"amount": 38000, "currency": "USD", "source": "schedule.json, example freight quote FR-8 clause 1: USD 38,000 transport at site by week 76"}, "ready_by_quoted_date": true}
         },
-        {"id": "offload", "status": "included", "source": "schedule.json, synthetic SG-R1 clause 4: offload to staging included"}
+        {"id": "offload", "status": "included", "source": "schedule.json, example SG-R1 clause 4: offload to staging included"}
       ]
     },
     {
       "id": "delivered", "type": "expedite", "line": "SG", "new_week": 77,
       "description": "Rush switchgear delivered and offloaded",
-      "source": "schedule.json, synthetic SG-R2 clause 1: delivered and offloaded at site in week 77",
-      "premium": {"amount": 27000, "currency": "USD", "source": "schedule.json, synthetic SG-R2 clause 2: USD 27,000 expedite premium"},
+      "source": "schedule.json, example SG-R2 clause 1: delivered and offloaded at site in week 77",
+      "premium": {"amount": 27000, "currency": "USD", "source": "schedule.json, example SG-R2 clause 2: USD 27,000 expedite premium"},
       "scope": [
-        {"id": "freight", "status": "included", "source": "schedule.json, synthetic SG-R2 clause 3: transport to jobsite included"},
-        {"id": "offload", "status": "included", "source": "schedule.json, synthetic SG-R2 clause 4: offload to staging included"}
+        {"id": "freight", "status": "included", "source": "schedule.json, example SG-R2 clause 3: transport to jobsite included"},
+        {"id": "offload", "status": "included", "source": "schedule.json, example SG-R2 clause 4: offload to staging included"}
       ]
     },
     {
       "id": "tentative", "type": "expedite", "line": "SG", "new_week": 75,
       "description": "Rush switchgear at a tentative carrier rate",
-      "source": "schedule.json, synthetic SG-R3 clause 1: tentative week 75",
-      "premium": {"amount": 3500, "currency": "USD", "source": "schedule.json, synthetic SG-R3 clause 2: USD 3,500 proposed premium"},
+      "source": "schedule.json, example SG-R3 clause 1: tentative week 75",
+      "premium": {"amount": 3500, "currency": "USD", "source": "schedule.json, example SG-R3 clause 2: USD 3,500 proposed premium"},
       "scope": [
-        {"id": "freight", "status": "qualified", "source": "schedule.json, synthetic SG-R3 clause 3: final freight rate subject to carrier confirmation"}
+        {"id": "freight", "status": "qualified", "source": "schedule.json, example SG-R3 clause 3: final freight rate subject to carrier confirmation"}
       ]
     }
   ]

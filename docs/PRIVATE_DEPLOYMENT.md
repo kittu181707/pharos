@@ -16,4 +16,4 @@ Ollama keeps the downloaded model in a second named volume and does not publish 
 
 HTTP package paths and library paths resolve within the bundled sample directory by default. For a private MCP deployment, `PHAROS_MCP_FILE_ROOT` can point to a dedicated read-only input directory. Stdio runs under the local caller’s file permissions. Documents are limited to 16 MiB, PDFs to 200 pages, and each case request to 64 documents.
 
-Reports use `null` for model fees when the provider omits a charge field. A local model run has no third-party model API fee. Use [the public PDF benchmark](REVIEW_EVIDENCE.md) to decide whether the extra runtime merits enabling it.
+Reports use `null` for model fees when the provider omits a charge field. A local model run has no third-party model API fee. Use [the public PDF benchmark](BLIND_EVAL.md#publisher-documents) to decide whether the extra runtime merits enabling it.

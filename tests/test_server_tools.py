@@ -49,7 +49,7 @@ class ServerTools(unittest.IsolatedAsyncioTestCase):
             found = await s.call_tool("discover_vendors", discovery)
             self.assertFalse(found.isError, found.content)
             discovered = json.loads(found.content[0].text)
-            self.assertEqual(discovered["candidates"][0]["legal_name"], "Northline Power Systems (synthetic)")
+            self.assertEqual(discovered["candidates"][0]["legal_name"], "Northline Power Systems")
             self.assertTrue(all(c["source_url"] for c in discovered["candidates"]))
             prequal = json.loads((ROOT / "samples/vendor/prequalification-request.json").read_text(encoding="utf-8"))
             scored = await s.call_tool("prequalify_vendor", prequal)

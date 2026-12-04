@@ -76,7 +76,7 @@ def test_scope_check_applies_to_the_substitute_on_its_own():
     assert first.buyer_action == "ask"
     substitute = next(o for o in first.options if o["id"] == "substitute")
     assert substitute["incremental_cost"] is None
-    assert first.next_call["party"] == "Demonstration Transformers (synthetic)"
+    assert first.next_call["party"] == "Demonstration Transformers"
     facts["schedule"]["substitution_scope"] = [{"id": "freight", "status": "included", "source": "T-17 page 4"}]
     clarified = core.decide_and_ask(CaseInput(case_id="alternate", project_facts=facts, expected_version=1), st)
     assert clarified.buyer_action == "switch"
