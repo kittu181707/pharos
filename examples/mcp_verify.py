@@ -15,6 +15,19 @@ def sample(path):
     return json.loads((ROOT / "samples" / path).read_text(encoding="utf-8"))
 
 
+def has_source_reference(value):
+    if isinstance(value, dict):
+        source_fields = {"source", "sources", "source_url", "evidence", "documents", "citations"}
+        return any(
+            (key in source_fields or key.endswith(("_source", "_sources", "_evidence"))) and item
+            or has_source_reference(item)
+            for key, item in value.items()
+        )
+    if isinstance(value, list):
+        return any(has_source_reference(item) for item in value)
+    return False
+
+
 async def verify():
     case = {"package_dir": "samples/buyer/target-tradeoff", "recovery_target_weeks": 2}
     day = {"value": 2, "source": "Project schedule, row 1"}
@@ -67,10 +80,24 @@ async def verify():
                 output = response.structuredContent or json.loads(response.content[0].text)
                 if "result" in output and "meta" not in output:
                     output = output["result"]
+                assert has_source_reference(output), (name, "No evidence reference in the sample response")
+                assert 0 <= output["confidence"] <= 1 and output["confidence_basis"], name
+                if name == "level_recovery_quote":
+                    assert isinstance(output["needs_human"], bool), name
+                    assert not output["needs_human"] or output["issues"], name
+                else:
+                    assert isinstance(output["needs_human"], list), name
+                assert output["limitations"], name
                 meta = output["meta"]
-                assert meta["model_calls"] == 0 and meta["cost_usd"] == 0, (name, meta)
+                assert meta["model_calls"] == 0 and meta["cost_usd"] == 0 and not meta["models_used"], (name, meta)
+                assert meta["latency_ms"] >= 0, (name, meta)
                 print(f"{name}: {meta['latency_ms']} ms, {meta['model_calls']} model calls, USD {meta['cost_usd']}")
-            response = await client.call_tool("check_elevator_load", fixtures["check_elevator_load"] | {"limit_kg": {}})
+            lift = fixtures["check_elevator_load"]
+            response = await client.call_tool("check_elevator_load", lift | {"additional_load_kg": None})
+            assert not response.isError, response.content
+            hold = response.structuredContent or json.loads(response.content[0].text)
+            assert hold["status"] == "needs_data" and hold["gross_kg"] is None and hold["needs_human"], hold
+            response = await client.call_tool("check_elevator_load", lift | {"limit_kg": {}})
             assert response.isError, "The service accepted an unsourced weight limit."
     print(f"{len(fixtures)}/{len(fixtures)} MCP tools passed.")
 

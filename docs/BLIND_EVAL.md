@@ -10,10 +10,20 @@
 | Round 1 same-set contract regression | 28/29 | 203/205 |
 | Round 2 first run, 11 public-record cases | 6/11 | 60/66 |
 | Round 2 same-set contract regression | 10/11 | 65/66 |
+| Track 03 fresh public-record holdout, 5 records | 7/9 | 47/50 |
 
 The historical first run split into 72 correct items, 44 abstentions, and 19 other mismatches. Round 1's same-set contract regression matched 132/132 submittal checks and 45/45 recovery checks. Its remaining mismatch is a 6.2% transformer impedance against a 6.18125% ceiling. The Round 2 suite was authored by an isolated AI agent using public procurement records. It scored 2/7 exact on recovery briefs and 4/4 on structured delivery risk. After reviewing the six disagreements, three general contract fixes were made without changing the labels or case inputs: a lead time anchored "after purchase order" now counts from order placement, an EXW or transport-excluded quote without transit is held for a transit time, and a keep plan reports zero recovery instead of a slower substitute's negative value or no milestone. A clean replay at `421f897` matched **6/7 recovery briefs and 47/48 brief items**, with schedule **29/29**, buying **14/14**, PO-line actions **2/2**, and next-call wording **2/3**. The remaining miss is Douglas next-call wording: the brief asks for the quoted lead time while the label expects the word "delivery". This is a same-set regression, not a new independent score. The buying labels cover keeping or asking under limited evidence. Practitioner adjudication and outcome calibration are still open.
 
 [Historical first run](../eval/results/blind-first-run.json) · [Round 1 first run](../eval/results/blind-independent-round1.json) · [Round 1 contract regression](../eval/results/blind-independent-round1-contract-regression.json) · [Round 2 provenance and assumptions](../eval/sealed/independent-round2/README.md) · [Round 2 first run](../eval/results/blind-independent-round2-first.json) · [Round 2 contract regression](../eval/results/blind-independent-round2-contract-regression.json) · [All raw reports](../eval/results/)
+
+## Track 03 fresh public-record holdout
+
+The [first report](../eval/results/blind-track03-public-records-first.json) matched **7/9 scenarios and 47/50 labeled checks**: recovery briefs **3/5 exact and 24/27 checks**; structured delivery risk **4/4 exact and 23/23 checks**. The cases used the tagged `f98ebac` engine unchanged and were committed before the first prediction at `bae5f53`. They use independent public records and hand-derived scenario expectations authored by the same assistant that reviewed Pharos. This is fresh evidence on normalized inputs, not a practitioner-labeled accuracy result.
+
+- **Newark**: Pharos matched the **9–11 week** recovery range but returned `ask` and no buyer plan instead of `switch` and `substitute`. It asked for missing impedance evidence. The public bid tab does not establish technical clearance.
+- **Greenville switchgear**: Pharos reported **10 weeks conservative** in the substitute plan and milestone while leaving `best_schedule_plan` empty because technical requirements were unverified. The label expected 10 weeks in the best plan. Both the label and the response called for a human check before switching.
+
+[Reproduce the run and inspect the source pages, assumptions and labels](../eval/sealed/track03-public-records/).
 
 ## Citation and compliance audit
 

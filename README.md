@@ -66,3 +66,5 @@ uv run --locked python examples/mcp_verify.py
 ```
 
 The expanded manufacturer probe matched **32/32 field-and-page checks** on five publisher PDFs. A separate replay verified **268/268 source citations** by hash, page, and quoted text. [Reproduce the checks and view frozen results](docs/BLIND_EVAL.md) · [Submission walkthrough](docs/SUBMISSION.md) · [MIT license](LICENSE)
+
+The [fresh Track 03 public-record holdout](docs/BLIND_EVAL.md#track-03-fresh-public-record-holdout) matched **7/9 scenarios and 47/50 checks** on the tagged engine. It uses normalized public inputs and reviewer-authored labels frozen before scoring.

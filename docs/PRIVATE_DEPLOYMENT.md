@@ -4,6 +4,8 @@ Run `docker compose up --build`. Open the workbench at `http://127.0.0.1:8000`, 
 
 With an existing image, use `docker compose up -d --no-build` for repeat starts. The default rules-only and local OCR paths make no external calls during inference. Image and dependency downloads are needed for the initial build.
 
+The tagged build passed all 14 MCP calls in a Linux Docker container with networking disabled. The native rules-only MCP replay was also checked on Windows 11 ARM64, a Snapdragon X X126100 CPU, and 16 GB RAM; it needs no model or GPU. These checks cover the default path. The local model benchmark below compares against the rules on the same PDFs; no cloud-model parity benchmark was run.
+
 To add local Qwen review assistance:
 
 ```sh
