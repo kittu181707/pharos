@@ -1,0 +1,90 @@
+[
+  {
+    "id": "r2-01-gering-receipt-clock",
+    "title": "Gering conversion transformer lot",
+    "source_url": "https://www.gering.org/sites/default/files/February%2024%2C%202025%20Council%20Packet%20%281%29.pdf#page=143",
+    "public_evidence": "February 24 staff compares Border States at 50–52 weeks and $617,562.78 with escalation against RESCO at 18–24 weeks and $674,969.93 fixed. Totals include tax. Staff recommends RESCO.",
+    "evaluation_assumptions": "Use week 52 as the conservative hypothetical reference. The 30-week objective and week-40 cutoff are evaluation inputs. The summary gives no dated RESCO start or explicit start event. No existing orders are asserted.",
+    "independent_decision": "The reference misses both constraints. The lead-time spread alone does not establish recovery. Ask RESCO about its clock start and delivered date."
+  },
+  {
+    "id": "r2-02-chelsea-drawing-approval",
+    "title": "Chelsea industrial substation transformer",
+    "source_url": "https://cms3.revize.com/revize/chelseami/Documents/Government/City%20Council/Agendas%20%26%20Minutes/2022/Packet/Complete%20Packet%2002_22_22_1.pdf#page=83",
+    "public_evidence": "February 17, 2022 OTC proposal 21171 REV1 states 50–52 weeks from drawing approval and lists separate freight, crane and assembly/field-testing prices. The council staff summary gives Delta Star at 74–80 weeks.",
+    "evaluation_assumptions": "Use Delta Star's conservative 80-week endpoint as the hypothetical reference. Week 0 is order release. The 25-week improvement objective and week-60 cutoff are evaluation inputs. Drawing approval and transit remain unknown.",
+    "independent_decision": "The PO does not start OTC's drawing-approval clock. Confirm the approval date and delivered lead time. The reference misses the cutoff by 20 weeks."
+  },
+  {
+    "id": "r2-03-douglas-stock-no-date",
+    "title": "Douglas 300-E units in stock",
+    "source_url": "https://www.cityofdouglasga.gov/DocumentCenter/View/12075/TAB-FY25-300-E-Pad-Mount-Transformers-Bid#page=1",
+    "public_evidence": "March 24, 2025 bid tab reports four 300-E units. Gresco lists stock and $74,060 total. ECB Solutions lists 14–16 weeks and $114,000 total.",
+    "evaluation_assumptions": "ECB's 16-week endpoint is the reference. The week-12 cutoff and 6-week target are evaluation inputs. No transit duration, dispatch slot or receipt date is supplied for Gresco.",
+    "independent_decision": "Stock does not establish when four units can be reserved, loaded and received. Ask for delivered readiness before replacing the reference."
+  },
+  {
+    "id": "r2-04-ri-ex-works",
+    "title": "Rhode Island mobile transformer receiving",
+    "source_url": "https://ripuc.ri.gov/sites/g/files/xkgbur841/files/2024-01/2348-RIE-Book3-ElecISR_12-20-23-bates.pdf",
+    "public_evidence": "Attachment DIV 2-31-3, printed page 84, reproduces Delta Star's November 9, 2023 budget estimate for a 30 MVA mobile transformer. It gives 100–110 weeks after receipt of order, ex works Lynchburg, subject to plant availability. Transport, installation, commissioning and field service are excluded.",
+    "evaluation_assumptions": "The reference order at week 125 and the week-120 deadline are evaluation fixtures. Week 0 represents order receipt for the alternate. No transport duration or binding price is asserted.",
+    "independent_decision": "The factory clock cannot date destination receiving. Confirm transportation, current plant availability and binding delivered terms. The only dated plan misses by five weeks."
+  },
+  {
+    "id": "r2-05-naperville-binding-other-order",
+    "title": "Naperville transformer inventory replenishment",
+    "source_url": "https://naperville.legistar.com/LegislationDetail.aspx?FullText=1&G=A3C0667C-247A-4300-AD02-03FAB1F3968C&GUID=E418230C-1019-4E3A-AFC6-7202FDF21A1F&ID=5724740&Options=&Search=",
+    "public_evidence": "Bid 22-189 lists WEG at 90–92 weeks for three-phase pad mounts only. Wesco reports 56–74 weeks for that lot and 100–126 weeks for the remaining transformers. Council approved Wesco in July 2022.",
+    "evaluation_assumptions": "Week 92 is the hypothetical pad-mount reference and week 126 is the other required lot's conservative date. Assume common week 0 and treat the pad-mount ranges as delivered intervals. Week 130 and eight weeks of improvement are evaluation inputs.",
+    "independent_decision": "The other lot controls joint handoff at week 126 under both scenarios. The hard deadline has four weeks of slack. Keep current orders."
+  },
+  {
+    "id": "r2-06-dover-no-acceleration",
+    "title": "Dover 25 kVA stock lot",
+    "source_url": "https://www.cityofdover.gov/media/Purchasing/Tabulations/FY%2026%20Info/26-0011WH%20Bid%20Tab.pdf#page=1",
+    "public_evidence": "Invitation 26-0011WH row 1 lists twelve 25 kVA, 240/120 units. PE Transformers lists one week in stock. PulseMac lists 13 weeks. This comparison uses bid timing only.",
+    "evaluation_assumptions": "Use PE's one-week bid endpoint as the dated evaluation reference and PulseMac as the candidate. The release is week 0 and the receiving cutoff week 4. Stock is assumed reserved and both intervals treated as delivered. No improvement target is supplied.",
+    "independent_decision": "The candidate is slower. The reference clears the hard deadline by three weeks. Keep the current order."
+  },
+  {
+    "id": "r2-07-san-antonio-withdrawal",
+    "title": "San Antonio airport mobile generator",
+    "source_url": "https://webapp1.sanantonio.gov/RFPFiles/IFB_5808_202509191051000.pdf#page=1",
+    "public_evidence": "Final bid tab 6100018855 shows Stewart & Stevenson awarded at $79,500 and 42 calendar days. Page 2 lists Boss JCB as withdrawn with its historical 30-day indication.",
+    "evaluation_assumptions": "The evaluation translates 42 calendar days to week 6 and checks a modeled week-7 receiving cutoff. The withdrawn bid remains context. No discretionary target is supplied.",
+    "independent_decision": "Exclude the withdrawn bid as a recovery path. Keep the awarded line with a week of slack."
+  },
+  {
+    "id": "r2-08-chatham-ats-gate",
+    "title": "Chatham County generator and transfer switch",
+    "source_url": "https://cms.chathamcountyga.gov/api/assets/purchasing-website/0fbffb68-b086-4537-8566-6105eb61df59?download=0#page=1",
+    "public_evidence": "Y-Delta gave a 14–18-week generator delivery window and 16–18 weeks for the transfer switch. The procurement includes purchase and installation of both.",
+    "evaluation_assumptions": "Compare conservative and favorable endpoints at a common modeled week 0. The four-week target is an evaluation input. These date ranges are not expedite quotes.",
+    "independent_decision": "The generator moves to week 14 but the ATS gates at week 16. Two weeks of improvement falls short of four."
+  },
+  {
+    "id": "r2-09-rancho-chargers-only",
+    "title": "Rancho Cucamonga charging equipment dependencies",
+    "source_url": "https://www.cleantransportationfunding.org/sites/default/files/agendas/2024-04/April_2024_MSRC_Agenda_For%20Web.pdf#page=60",
+    "public_evidence": "Contract ML18051 reports chargers already at the distributor, with transformer and switchgear needed to power them. Both electrical deliveries were expected late August or early September 2024. The city requested an extension.",
+    "evaluation_assumptions": "March 7, 2024 is modeled as week 0. September 6 is used as the conservative early September proxy and rounds up to week 27. Charger readiness moves from deferred receipt at week 27 to immediate staging at week 0. No actual day or staging commitment is asserted.",
+    "independent_decision": "Earlier charger staging does not move the shared milestone. Both electrical orders still gate at week 27."
+  },
+  {
+    "id": "r2-10-fremont-landing",
+    "title": "Fremont Substation A power transformer",
+    "source_url": "https://www.fremontne.gov/AgendaCenter/ViewFile/Agenda/_03252025-1816#page=41",
+    "public_evidence": "The Utility and Infrastructure Board's March 25, 2025 staff report recommends Virginia Transformer Corp. Staff lists Virginia at 45–50 weeks and Howard at 82 weeks. Evaluated totals include other cost factors.",
+    "evaluation_assumptions": "Compare Howard's 82 weeks with Virginia's conservative 50 weeks as on-site project weeks. The shared origin, week-55 cutoff and 30-week target are evaluation assumptions.",
+    "independent_decision": "The conservative proposed handoff at week 50 is 32 weeks earlier than week 82 and beats the modeled cutoff by five weeks."
+  },
+  {
+    "id": "r2-11-gardner-pad-and-outage",
+    "title": "Gardner substation transformer and pad",
+    "source_url": "https://cms2.revize.com/revize/gardnerks/Documents/Government/Boards%20and%20Commissions/Utility%20Advisory%20Commission/Agendas%20and%20Minutes/2023/Agenda/Agenda_utilityadvisorycommission_20231005.pdf#page=40",
+    "public_evidence": "The tentative utility schedule lists February 28, 2024 as transformer and breaker award, August 28, 2026 as transformer arrival, and August 31, 2026 as pad cure and move. It describes outage availability as a dependency for removal and construction.",
+    "evaluation_assumptions": "Round task dates upward from award. Delivery is week 131 and pad cure week 131. The counterfactual advances only the transformer to the pad-pour milestone at week 127. The outage is an open pad condition. No earlier supplier quote is asserted.",
+    "independent_decision": "Pad and outage still gate handoff despite earlier transformer readiness. The gain is zero and the plan remains conditional."
+  }
+]

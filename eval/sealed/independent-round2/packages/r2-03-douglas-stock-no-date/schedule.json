@@ -1,0 +1,23 @@
+{
+  "milestone": {
+    "name": "Douglas 300-E units in stock",
+    "install_test_weeks": 0,
+    "required_handoff_week": {
+      "value": 12,
+      "source": "Evaluation scenario cutoff"
+    }
+  },
+  "substituted_item": "300-E",
+  "substituted_item_label": "300-E",
+  "items": [
+    {
+      "id": "300-E",
+      "name": "300-E",
+      "baseline_arrival_week": 16,
+      "requires": true,
+      "vendor": "ECB Solutions"
+    }
+  ],
+  "order_release_week": 0,
+  "recovery_target_weeks": 6
+}

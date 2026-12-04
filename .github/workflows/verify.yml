@@ -47,10 +47,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: docker compose up --build --wait
-      - run: curl --fail --silent --show-error --retry 5 http://127.0.0.1:8000/api/health
+      - run: curl --fail --silent --show-error --retry 8 --retry-all-errors --retry-delay 1 http://127.0.0.1:8000/api/health
       - name: Verify the Compose MCP endpoint
         run: |
-          curl --fail --silent --show-error --retry 5 http://127.0.0.1:8808/mcp \
+          curl --fail --silent --show-error --retry 8 --retry-all-errors --retry-delay 1 http://127.0.0.1:8808/mcp \
             -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
             --data '{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"pharos-ci","version":"1"}}}' \
             -o /tmp/pharos-mcp-init.txt

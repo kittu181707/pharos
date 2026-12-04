@@ -1,0 +1,27 @@
+{
+  "po_lines": [
+    {
+      "line_id": "TX1",
+      "baseline": {
+        "week": 82,
+        "source": "Fremont March 25 bid tab, Howard"
+      },
+      "proposed": {
+        "week": 50,
+        "source": "Fremont March 25 bid tab, Virginia conservative endpoint"
+      }
+    }
+  ],
+  "post_handoff_weeks": {
+    "value": 0,
+    "source": "Evaluation receiving-only milestone"
+  },
+  "recovery_target_weeks": {
+    "value": 30,
+    "source": "Evaluation target"
+  },
+  "required_handoff_week": {
+    "value": 55,
+    "source": "Evaluation cutoff"
+  }
+}

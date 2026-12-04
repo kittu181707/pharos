@@ -1,0 +1,168 @@
+[
+  {
+    "id": "r2-01-gering-receipt-clock",
+    "package": "packages/r2-01-gering-receipt-clock",
+    "kind": "decide",
+    "expected": {
+      "buyer_action": "ask",
+      "buyer_plan_id": null,
+      "baseline_deadline_status": "not_met",
+      "baseline_target_status": "not_met",
+      "baseline_slack_weeks": -12
+    }
+  },
+  {
+    "id": "r2-02-chelsea-drawing-approval",
+    "package": "packages/r2-02-chelsea-drawing-approval",
+    "kind": "decide",
+    "expected": {
+      "substitute_answer": "needs_data",
+      "next_call_contains": [
+        "approval"
+      ],
+      "buyer_action": "ask",
+      "buyer_plan_id": null,
+      "baseline_deadline_status": "not_met",
+      "baseline_target_status": "not_met",
+      "baseline_slack_weeks": -20
+    }
+  },
+  {
+    "id": "r2-03-douglas-stock-no-date",
+    "package": "packages/r2-03-douglas-stock-no-date",
+    "kind": "decide",
+    "expected": {
+      "substitute_answer": "needs_data",
+      "next_call_contains": [
+        "delivery"
+      ],
+      "buyer_action": "ask",
+      "buyer_plan_id": null,
+      "baseline_deadline_status": "not_met",
+      "baseline_target_status": "not_met",
+      "baseline_slack_weeks": -4
+    }
+  },
+  {
+    "id": "r2-04-ri-ex-works",
+    "package": "packages/r2-04-ri-ex-works",
+    "kind": "decide",
+    "expected": {
+      "substitute_answer": "needs_data",
+      "next_call_contains": [
+        "transit"
+      ],
+      "buyer_action": "ask",
+      "buyer_plan_id": null,
+      "baseline_deadline_status": "not_met",
+      "baseline_target_status": "not_met",
+      "baseline_slack_weeks": -5
+    }
+  },
+  {
+    "id": "r2-05-naperville-binding-other-order",
+    "package": "packages/r2-05-naperville-binding-other-order",
+    "kind": "decide",
+    "expected": {
+      "buyer_action": "keep",
+      "buyer_plan_id": "keep",
+      "max_recoverable_weeks": 0,
+      "baseline_deadline_status": "met",
+      "baseline_target_status": "not_met",
+      "baseline_slack_weeks": 4
+    }
+  },
+  {
+    "id": "r2-06-dover-no-acceleration",
+    "package": "packages/r2-06-dover-no-acceleration",
+    "kind": "decide",
+    "expected": {
+      "best_plan_id": "keep",
+      "baseline_line_actions": {
+        "D25": "keep_order"
+      },
+      "buyer_action": "keep",
+      "buyer_plan_id": "keep",
+      "max_recoverable_weeks": 0,
+      "baseline_deadline_status": "met",
+      "baseline_target_status": "not_set",
+      "baseline_slack_weeks": 3
+    }
+  },
+  {
+    "id": "r2-07-san-antonio-withdrawal",
+    "package": "packages/r2-07-san-antonio-withdrawal",
+    "kind": "decide",
+    "expected": {
+      "best_plan_id": "keep",
+      "baseline_line_actions": {
+        "GEN": "keep_order"
+      },
+      "buyer_action": "keep",
+      "buyer_plan_id": "keep",
+      "max_recoverable_weeks": 0,
+      "baseline_deadline_status": "met",
+      "baseline_target_status": "not_set",
+      "baseline_slack_weeks": 1
+    }
+  },
+  {
+    "id": "r2-08-chatham-ats-gate",
+    "package": "packages/r2-08-chatham-ats-gate",
+    "kind": "assess_delivery_risk",
+    "expected": {
+      "potential_recovery_weeks": 2,
+      "handoff_week": 16,
+      "scenario_status": "on_stated_dates",
+      "controlling_lines": [
+        "ATS"
+      ],
+      "line_actions": {
+        "ATS": "seek_earlier_date"
+      }
+    }
+  },
+  {
+    "id": "r2-09-rancho-chargers-only",
+    "package": "packages/r2-09-rancho-chargers-only",
+    "kind": "assess_delivery_risk",
+    "expected": {
+      "potential_recovery_weeks": 0,
+      "handoff_week": 27,
+      "scenario_status": "on_stated_dates",
+      "controlling_lines": [
+        "SWGR",
+        "TX"
+      ]
+    }
+  },
+  {
+    "id": "r2-10-fremont-landing",
+    "package": "packages/r2-10-fremont-landing",
+    "kind": "assess_delivery_risk",
+    "expected": {
+      "potential_recovery_weeks": 32,
+      "handoff_week": 50,
+      "scenario_status": "on_stated_dates",
+      "controlling_lines": [
+        "TX1"
+      ]
+    }
+  },
+  {
+    "id": "r2-11-gardner-pad-and-outage",
+    "package": "packages/r2-11-gardner-pad-and-outage",
+    "kind": "assess_delivery_risk",
+    "expected": {
+      "potential_recovery_weeks": 0,
+      "handoff_week": 131,
+      "scenario_status": "conditional_on_open_items",
+      "controlling_lines": [
+        "PAD"
+      ],
+      "line_actions": {
+        "PAD": "resolve_condition"
+      }
+    }
+  }
+]
