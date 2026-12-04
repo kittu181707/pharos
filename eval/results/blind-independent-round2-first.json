@@ -1,0 +1,702 @@
+{
+  "label": "independent-round2-first",
+  "dataset_sha256": "70eaed5e21fd0a9def6baf0f597f7961b22f1a2b49f296266a7ebf454f042921",
+  "ran_at": "2026-12-04T13:56:42Z",
+  "fingerprint": {
+    "files": {
+      "__init__.py": "dc7915d269e710c3",
+      "api.py": "46e961559af0c0fe",
+      "bids.py": "64b6e788c84f2cb3",
+      "blind_eval.py": "08c7ef2f080fcdeb",
+      "checks.py": "f91ac24304de27c0",
+      "compare.py": "a22a9032d19d1731",
+      "context.py": "05fdcd871857c015",
+      "core.py": "7ad514b8aef8f94f",
+      "decide.py": "cbc4f7f0b285aefd",
+      "discovery.py": "141d4247f5b2bafb",
+      "evaluate.py": "8e34f4065755d07d",
+      "exposure.py": "db9279592fbad108",
+      "extract.py": "20890d029951240f",
+      "ingest.py": "0bd22f6ab59166a6",
+      "llm_extract.py": "9049e54cda4bab3b",
+      "mcp_server.py": "75d9d805511fa774",
+      "quote_intake.py": "46ccebe13b144b8c",
+      "recovery_options.py": "734943ce87e5f605",
+      "schedule.py": "7a20a8ff0d5e03e2",
+      "schemas.py": "f595f12b3fbe5911",
+      "scope.py": "a8c40f69e6049359",
+      "screen.py": "a9c0423bef593277",
+      "server.py": "3905a28dbae87320",
+      "stages.py": "0575a326262afc4e",
+      "store.py": "0dbc9ef82607cf93",
+      "tables.py": "53651740d6e46b8f",
+      "telemetry.py": "00cf27869c559bdf",
+      "units.py": "1924930ee2a1fb92",
+      "vendors.py": "3fa58883144740bc"
+    },
+    "commit": "c000ad1",
+    "source_clean": true
+  },
+  "source_changed_during_run": false,
+  "dataset_changed_during_run": false,
+  "totals": {
+    "scenarios": 11,
+    "scenarios_ok": 6,
+    "items": 66,
+    "items_ok": 60
+  },
+  "by_kind": {
+    "decide": {
+      "scenarios": 7,
+      "scenarios_ok": 2,
+      "items": 48,
+      "items_ok": 42
+    },
+    "assess_delivery_risk": {
+      "scenarios": 4,
+      "scenarios_ok": 4,
+      "items": 18,
+      "items_ok": 18
+    }
+  },
+  "by_package": {
+    "packages/r2-01-gering-receipt-clock": {
+      "scenarios": 1,
+      "scenarios_ok": 1,
+      "items": 5,
+      "items_ok": 5
+    },
+    "packages/r2-02-chelsea-drawing-approval": {
+      "scenarios": 1,
+      "scenarios_ok": 1,
+      "items": 7,
+      "items_ok": 7
+    },
+    "packages/r2-03-douglas-stock-no-date": {
+      "scenarios": 1,
+      "scenarios_ok": 0,
+      "items": 7,
+      "items_ok": 6
+    },
+    "packages/r2-04-ri-ex-works": {
+      "scenarios": 1,
+      "scenarios_ok": 0,
+      "items": 7,
+      "items_ok": 5
+    },
+    "packages/r2-05-naperville-binding-other-order": {
+      "scenarios": 1,
+      "scenarios_ok": 0,
+      "items": 6,
+      "items_ok": 5
+    },
+    "packages/r2-06-dover-no-acceleration": {
+      "scenarios": 1,
+      "scenarios_ok": 0,
+      "items": 8,
+      "items_ok": 7
+    },
+    "packages/r2-07-san-antonio-withdrawal": {
+      "scenarios": 1,
+      "scenarios_ok": 0,
+      "items": 8,
+      "items_ok": 7
+    },
+    "packages/r2-08-chatham-ats-gate": {
+      "scenarios": 1,
+      "scenarios_ok": 1,
+      "items": 5,
+      "items_ok": 5
+    },
+    "packages/r2-09-rancho-chargers-only": {
+      "scenarios": 1,
+      "scenarios_ok": 1,
+      "items": 4,
+      "items_ok": 4
+    },
+    "packages/r2-10-fremont-landing": {
+      "scenarios": 1,
+      "scenarios_ok": 1,
+      "items": 4,
+      "items_ok": 4
+    },
+    "packages/r2-11-gardner-pad-and-outage": {
+      "scenarios": 1,
+      "scenarios_ok": 1,
+      "items": 5,
+      "items_ok": 5
+    }
+  },
+  "decision_groups": {
+    "buying": {
+      "items": 14,
+      "items_ok": 14
+    },
+    "schedule": {
+      "items": 29,
+      "items_ok": 25
+    },
+    "next_call": {
+      "items": 3,
+      "items_ok": 1
+    },
+    "po_actions": {
+      "items": 2,
+      "items_ok": 2
+    }
+  },
+  "scenarios": [
+    {
+      "id": "r2-01-gering-receipt-clock",
+      "package": "packages/r2-01-gering-receipt-clock",
+      "kind": "decide",
+      "scenario_ok": true,
+      "items_ok": 5,
+      "items": 5,
+      "checks": {
+        "buyer_action": {
+          "expected": "ask",
+          "got": "ask",
+          "ok": true
+        },
+        "buyer_plan_id": {
+          "expected": null,
+          "got": null,
+          "ok": true
+        },
+        "baseline_deadline_status": {
+          "expected": "not_met",
+          "got": "not_met",
+          "ok": true
+        },
+        "baseline_target_status": {
+          "expected": "not_met",
+          "got": "not_met",
+          "ok": true
+        },
+        "baseline_slack_weeks": {
+          "expected": -12,
+          "got": -12.0,
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 46.43,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "r2-02-chelsea-drawing-approval",
+      "package": "packages/r2-02-chelsea-drawing-approval",
+      "kind": "decide",
+      "scenario_ok": true,
+      "items_ok": 7,
+      "items": 7,
+      "checks": {
+        "buyer_action": {
+          "expected": "ask",
+          "got": "ask",
+          "ok": true
+        },
+        "buyer_plan_id": {
+          "expected": null,
+          "got": null,
+          "ok": true
+        },
+        "substitute_answer": {
+          "expected": "needs_data",
+          "got": "needs_data",
+          "ok": true
+        },
+        "baseline_deadline_status": {
+          "expected": "not_met",
+          "got": "not_met",
+          "ok": true
+        },
+        "baseline_target_status": {
+          "expected": "not_met",
+          "got": "not_met",
+          "ok": true
+        },
+        "baseline_slack_weeks": {
+          "expected": -20,
+          "got": -20.0,
+          "ok": true
+        },
+        "next_call_contains": {
+          "expected": [
+            "approval"
+          ],
+          "got": "Confirm the drawing approval date before estimating milestone recovery.",
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 41.434,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "r2-03-douglas-stock-no-date",
+      "package": "packages/r2-03-douglas-stock-no-date",
+      "kind": "decide",
+      "scenario_ok": false,
+      "items_ok": 6,
+      "items": 7,
+      "checks": {
+        "buyer_action": {
+          "expected": "ask",
+          "got": "ask",
+          "ok": true
+        },
+        "buyer_plan_id": {
+          "expected": null,
+          "got": null,
+          "ok": true
+        },
+        "substitute_answer": {
+          "expected": "needs_data",
+          "got": "needs_data",
+          "ok": true
+        },
+        "baseline_deadline_status": {
+          "expected": "not_met",
+          "got": "not_met",
+          "ok": true
+        },
+        "baseline_target_status": {
+          "expected": "not_met",
+          "got": "not_met",
+          "ok": true
+        },
+        "baseline_slack_weeks": {
+          "expected": -4,
+          "got": -4.0,
+          "ok": true
+        },
+        "next_call_contains": {
+          "expected": [
+            "delivery"
+          ],
+          "got": "Please state the quoted lead time and whether it counts from order placement or from approved drawings.",
+          "ok": false
+        }
+      },
+      "meta": {
+        "latency_ms": 44.836,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "r2-04-ri-ex-works",
+      "package": "packages/r2-04-ri-ex-works",
+      "kind": "decide",
+      "scenario_ok": false,
+      "items_ok": 5,
+      "items": 7,
+      "checks": {
+        "buyer_action": {
+          "expected": "ask",
+          "got": "ask",
+          "ok": true
+        },
+        "buyer_plan_id": {
+          "expected": null,
+          "got": null,
+          "ok": true
+        },
+        "substitute_answer": {
+          "expected": "needs_data",
+          "got": "only_if",
+          "ok": false
+        },
+        "baseline_deadline_status": {
+          "expected": "not_met",
+          "got": "not_met",
+          "ok": true
+        },
+        "baseline_target_status": {
+          "expected": "not_met",
+          "got": "not_met",
+          "ok": true
+        },
+        "baseline_slack_weeks": {
+          "expected": -5,
+          "got": -5.0,
+          "ok": true
+        },
+        "next_call_contains": {
+          "expected": [
+            "transit"
+          ],
+          "got": "Please state the impedance (%Z) of the alternate at rated kVA and reference temperature, with the page it appears on.",
+          "ok": false
+        }
+      },
+      "meta": {
+        "latency_ms": 47.826,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "r2-05-naperville-binding-other-order",
+      "package": "packages/r2-05-naperville-binding-other-order",
+      "kind": "decide",
+      "scenario_ok": false,
+      "items_ok": 5,
+      "items": 6,
+      "checks": {
+        "max_recoverable_weeks": {
+          "expected": 0,
+          "got": null,
+          "ok": false
+        },
+        "buyer_action": {
+          "expected": "keep",
+          "got": "keep",
+          "ok": true
+        },
+        "buyer_plan_id": {
+          "expected": "keep",
+          "got": "keep",
+          "ok": true
+        },
+        "baseline_deadline_status": {
+          "expected": "met",
+          "got": "met",
+          "ok": true
+        },
+        "baseline_target_status": {
+          "expected": "not_met",
+          "got": "not_met",
+          "ok": true
+        },
+        "baseline_slack_weeks": {
+          "expected": 4,
+          "got": 4.0,
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 53.974,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "r2-06-dover-no-acceleration",
+      "package": "packages/r2-06-dover-no-acceleration",
+      "kind": "decide",
+      "scenario_ok": false,
+      "items_ok": 7,
+      "items": 8,
+      "checks": {
+        "max_recoverable_weeks": {
+          "expected": 0,
+          "got": null,
+          "ok": false
+        },
+        "baseline_action:D25": {
+          "expected": "keep_order",
+          "got": "keep_order",
+          "ok": true
+        },
+        "buyer_action": {
+          "expected": "keep",
+          "got": "keep",
+          "ok": true
+        },
+        "buyer_plan_id": {
+          "expected": "keep",
+          "got": "keep",
+          "ok": true
+        },
+        "best_plan_id": {
+          "expected": "keep",
+          "got": "keep",
+          "ok": true
+        },
+        "baseline_deadline_status": {
+          "expected": "met",
+          "got": "met",
+          "ok": true
+        },
+        "baseline_target_status": {
+          "expected": "not_set",
+          "got": "not_set",
+          "ok": true
+        },
+        "baseline_slack_weeks": {
+          "expected": 3,
+          "got": 3.0,
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 43.98,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "r2-07-san-antonio-withdrawal",
+      "package": "packages/r2-07-san-antonio-withdrawal",
+      "kind": "decide",
+      "scenario_ok": false,
+      "items_ok": 7,
+      "items": 8,
+      "checks": {
+        "max_recoverable_weeks": {
+          "expected": 0,
+          "got": null,
+          "ok": false
+        },
+        "baseline_action:GEN": {
+          "expected": "keep_order",
+          "got": "keep_order",
+          "ok": true
+        },
+        "buyer_action": {
+          "expected": "keep",
+          "got": "keep",
+          "ok": true
+        },
+        "buyer_plan_id": {
+          "expected": "keep",
+          "got": "keep",
+          "ok": true
+        },
+        "best_plan_id": {
+          "expected": "keep",
+          "got": "keep",
+          "ok": true
+        },
+        "baseline_deadline_status": {
+          "expected": "met",
+          "got": "met",
+          "ok": true
+        },
+        "baseline_target_status": {
+          "expected": "not_set",
+          "got": "not_set",
+          "ok": true
+        },
+        "baseline_slack_weeks": {
+          "expected": 1,
+          "got": 1.0,
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 41.139,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "r2-08-chatham-ats-gate",
+      "package": "packages/r2-08-chatham-ats-gate",
+      "kind": "assess_delivery_risk",
+      "scenario_ok": true,
+      "items_ok": 5,
+      "items": 5,
+      "meta": {
+        "latency_ms": 0.042,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      },
+      "checks": {
+        "action:ATS": {
+          "expected": "seek_earlier_date",
+          "got": "seek_earlier_date",
+          "ok": true
+        },
+        "potential_recovery_weeks": {
+          "expected": 2,
+          "got": 2,
+          "ok": true
+        },
+        "handoff_week": {
+          "expected": 16,
+          "got": 16,
+          "ok": true
+        },
+        "scenario_status": {
+          "expected": "on_stated_dates",
+          "got": "on_stated_dates",
+          "ok": true
+        },
+        "controlling_lines": {
+          "expected": [
+            "ATS"
+          ],
+          "got": [
+            "ATS"
+          ],
+          "ok": true
+        }
+      }
+    },
+    {
+      "id": "r2-09-rancho-chargers-only",
+      "package": "packages/r2-09-rancho-chargers-only",
+      "kind": "assess_delivery_risk",
+      "scenario_ok": true,
+      "items_ok": 4,
+      "items": 4,
+      "meta": {
+        "latency_ms": 0.041,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      },
+      "checks": {
+        "potential_recovery_weeks": {
+          "expected": 0,
+          "got": 0,
+          "ok": true
+        },
+        "handoff_week": {
+          "expected": 27,
+          "got": 27,
+          "ok": true
+        },
+        "scenario_status": {
+          "expected": "on_stated_dates",
+          "got": "on_stated_dates",
+          "ok": true
+        },
+        "controlling_lines": {
+          "expected": [
+            "SWGR",
+            "TX"
+          ],
+          "got": [
+            "SWGR",
+            "TX"
+          ],
+          "ok": true
+        }
+      }
+    },
+    {
+      "id": "r2-10-fremont-landing",
+      "package": "packages/r2-10-fremont-landing",
+      "kind": "assess_delivery_risk",
+      "scenario_ok": true,
+      "items_ok": 4,
+      "items": 4,
+      "meta": {
+        "latency_ms": 0.034,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      },
+      "checks": {
+        "potential_recovery_weeks": {
+          "expected": 32,
+          "got": 32,
+          "ok": true
+        },
+        "handoff_week": {
+          "expected": 50,
+          "got": 50,
+          "ok": true
+        },
+        "scenario_status": {
+          "expected": "on_stated_dates",
+          "got": "on_stated_dates",
+          "ok": true
+        },
+        "controlling_lines": {
+          "expected": [
+            "TX1"
+          ],
+          "got": [
+            "TX1"
+          ],
+          "ok": true
+        }
+      }
+    },
+    {
+      "id": "r2-11-gardner-pad-and-outage",
+      "package": "packages/r2-11-gardner-pad-and-outage",
+      "kind": "assess_delivery_risk",
+      "scenario_ok": true,
+      "items_ok": 5,
+      "items": 5,
+      "meta": {
+        "latency_ms": 0.098,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      },
+      "checks": {
+        "action:PAD": {
+          "expected": "resolve_condition",
+          "got": "resolve_condition",
+          "ok": true
+        },
+        "potential_recovery_weeks": {
+          "expected": 0,
+          "got": 0,
+          "ok": true
+        },
+        "handoff_week": {
+          "expected": 131,
+          "got": 131,
+          "ok": true
+        },
+        "scenario_status": {
+          "expected": "conditional_on_open_items",
+          "got": "conditional_on_open_items",
+          "ok": true
+        },
+        "controlling_lines": {
+          "expected": [
+            "PAD"
+          ],
+          "got": [
+            "PAD"
+          ],
+          "ok": true
+        }
+      }
+    }
+  ]
+}
