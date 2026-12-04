@@ -1,6 +1,8 @@
+import { ArrowRight, ArrowUpRight, CalendarDays, CircleDollarSign, ClipboardList, Clock3, Command, FileText, LayoutPanelLeft, Moon, Search, Sun, UsersRound, X } from "lucide-react";
+import type { RefObject } from "react";
 import type { PlanAssessment, PlanFit } from "./types";
 import type { BidEvidence, BidResult, PastedQuote, QuotePreview, VendorCandidate, VendorDiscoveryResult, VendorPrequalification } from "./api";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
 import type { BuyerSnapshot, SubmittalCheck, CompareResult, Decision, Evidence, FieldValue, Finding, Label, PageText, Sample, SavedCase } from "./types";
 
@@ -128,12 +130,12 @@ function FindingCard({ f, caseId, onOpen }: { f: Finding; caseId: string; onOpen
   const [open, setOpen] = useState(f.label === "conclusive");
   return (
     <article className={`card finding finding-${f.label}`}>
-      <header onClick={() => setOpen(!open)} className="finding-head" role="button" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && setOpen(!open)}>
+      <button type="button" className="finding-head" aria-expanded={open} onClick={() => setOpen(value => !value)}>
         <Chip label={f.label} />
         <span className="finding-title">{f.title}</span>
         <span className="muted">{f.topic}</span>
         <span className="muted">{open ? "▾" : "▸"}</span>
-      </header>
+      </button>
       <p className="summary">{f.summary}</p>
       {open && (
         <div className="finding-body">
@@ -453,8 +455,20 @@ function Overview({ d, onTarget }: { d: Decision; onTarget: (n: number) => Promi
   const [calculating, setCalculating] = useState(false);
   const [showAllOptions, setShowAllOptions] = useState(false);
   const allOptions = d.options ?? [];
+  const selectedOptionId = d.buyer_plan_id ?? d.recommended_option_id;
+  const plan = d.best_schedule_plan;
+  const price = allOptions.find(option => option.id === plan?.option_id)?.incremental_cost;
+  const best = plan?.recovery_weeks_best;
+  const conservative = plan?.recovery_weeks_conservative;
+  const recovery = best == null || conservative == null ? "Unconfirmed" :
+    best === conservative ? `${best} weeks` : `${conservative}–${best} weeks`;
+  const status = d.schedule_answer && d.schedule_answer !== "not_set" ? d.schedule_answer : null;
+  const actions: Record<string, string> = {
+    keep: "Keep the existing orders", switch: "Review the substitute", expedite: "Review the expedite",
+    switch_and_expedite: "Review the combined plan", ask: "Clarify before committing",
+  };
   const visibleOptions = allOptions.length <= 6 || showAllOptions ? allOptions : [...allOptions]
-    .sort((a, b) => Number(b.id === d.recommended_option_id) - Number(a.id === d.recommended_option_id)
+    .sort((a, b) => Number(b.id === selectedOptionId) - Number(a.id === selectedOptionId)
       || Number(!!b.meets_target) - Number(!!a.meets_target))
     .slice(0, 6);
   const recalculate = async () => {
@@ -465,89 +479,45 @@ function Overview({ d, onTarget }: { d: Decision; onTarget: (n: number) => Promi
   useEffect(() => setT(d.target_weeks != null ? String(d.target_weeks) : ""), [d.target_weeks, d.version]);
   return (
     <section aria-label="Decision">
-      <div className="card answer">
-        <div className="answer-top">
-          <strong>Schedule answer{d.schedule_answer && d.schedule_answer !== "not_set" ? ` · ${PLAN_STATUS[d.schedule_answer]}` : ""}</strong>
-          <label className="target">
-            Weeks we need to recover
-            <input type="number" min={0} value={t} onChange={(e) => setT(e.target.value)} />
-            <button type="button" disabled={calculating || t === "" || Number(t) < 0} onClick={recalculate}>
-              {calculating ? "Recalculating…" : "Recalculate"}
-            </button>
-          </label>
+      <dl className="decision-metrics">
+        <div className="card"><dt>Schedule fit <CalendarDays size={15} aria-hidden="true" /></dt><dd>{status ? PLAN_STATUS[status] : "No target set"}</dd></div>
+        <div className="card"><dt>Modeled recovery <Clock3 size={15} aria-hidden="true" /></dt><dd>{recovery}</dd></div>
+        <div className="card"><dt>Schedule plan cost <CircleDollarSign size={15} aria-hidden="true" /></dt><dd>{price ? fmtValue(price.amount, price.currency) :
+          plan?.option_id === "keep" ? "No new premium" : "Unconfirmed"}</dd></div>
+        <div className="card"><dt>Buyer action <ArrowRight size={15} aria-hidden="true" /></dt><dd>{actions[d.buyer_action || "ask"] ?? d.buyer_action}</dd></div>
+      </dl>
+      <div className="decision-grid">
+        <div className="card answer">
+          <div className="answer-top">
+            <h3>Schedule answer</h3>
+            <form className="target" onSubmit={(e) => { e.preventDefault(); void recalculate(); }}>
+              <label htmlFor="recovery-target">Weeks we need to recover</label>
+              <input id="recovery-target" type="number" min={0} value={t} onChange={(e) => setT(e.target.value)} />
+              <button type="submit" className="primary" disabled={calculating || t === "" || Number(t) < 0}>
+                {calculating ? "Recalculating…" : "Recalculate"}
+              </button>
+            </form>
+          </div>
+          <h2 className="headline">{d.headline}</h2>
+          {d.recommendation && <div className="buying-recommendation">
+            <h3>Buying recommendation</h3><p>{d.recommendation}</p>
+          </div>}
         </div>
-        <p className="headline">{d.headline}</p>
-        {d.recommendation && <><h3>Buying recommendation · {(d.buyer_action || "ask").replace(/_/g, " ")}</h3><p>{d.recommendation}</p></>}
-        {d.next_call && (
-          <p className="nextcall">
-            <strong>Call next:</strong> {d.next_call.party}. <span className="muted">{d.next_call.why}</span>
-          </p>
-        )}
+        <div className="card nextcall">
+          <h3>Next call</h3>
+          {d.next_call ? <><strong>{d.next_call.party}</strong><p>{d.next_call.why}</p></>
+            : <p className="muted">No follow-up call recorded for this decision.</p>}
+        </div>
       </div>
-      {d.baseline_plan && <div className="card">
-        <h3>Existing orders</h3><PlanDetails plan={d.baseline_plan} />
-      </div>}
-      <div className="card">
-        <h3>Substitution alone · {ANSWERS[d.answer]}</h3>
-        {d.substitute_headline && <p>{d.substitute_headline}</p>}
-        {d.substitute_plan && <PlanDetails plan={d.substitute_plan} lines={d.best_schedule_plan?.option_id !== "substitute"} />}
-      </div>
-      {d.best_schedule_plan && <div className="card">
-        <h3>Schedule plan · {d.best_schedule_plan.description}</h3>
-        <PlanDetails plan={d.best_schedule_plan} lines />
-        {d.best_schedule_plan.next_call && <p><strong>Schedule follow-up</strong>{" "}
-          {d.best_schedule_plan.next_call.party}. {d.best_schedule_plan.next_call.why}</p>}
-      </div>}
-      {visibleOptions.some(o => o.delay_exposure) && <div className="card">
-        <h3>What the recovery is worth at the contractual milestone</h3>
-        {visibleOptions.map(o => {
-          const e = o.delay_exposure;
-          if (!e) return null;
-          if (!e.best || !e.conservative || !e.term) return <p key={o.id}>{o.description}: {e.reason}</p>;
-          const range = (low: number | null, high: number | null, suffix: string) => {
-            if (low === null || high === null) return "not established";
-            return `${low.toLocaleString()}${low === high ? "" : ` to ${high.toLocaleString()}`} ${suffix}`;
-          };
-          return <section key={o.id}>
-            <strong>{o.description}</strong>{o.eligible_for_recommendation === false && " · compliance hold"}
-            <p>Incremental cost: {o.incremental_cost ? `${o.incremental_cost.amount.toLocaleString()} ${o.incremental_cost.currency} (${o.incremental_cost.sources.join("; ")})` : o.cost_note || "not documented"}.</p>
-            <p>Conditional exposure avoided: {range(e.conservative.gross_avoided, e.best.gross_avoided, e.term.currency)}.
-              {" "}Net benefit: {range(e.conservative.net_benefit, e.best.net_benefit, e.term.currency)}.
-              {" "}Return on incremental cost: {range(e.conservative.roi_percent, e.best.roi_percent, "%")}.</p>
-            <p className="muted">{e.term.milestone}, due week {e.term.due_week} · {e.term.source}. {e.reason}</p>
-          </section>;
-        })}
-      </div>}
-      {m && (
-        <div className="grid4">
-          <div className="stat"><span className="stat-n">{m.baseline_week ?? "—"}</span><span>baseline week for {m.name.toLowerCase()}</span></div>
-          <div className="stat"><span className="stat-n">{m.weeks_earlier_alternate_ships ?? "—"}</span><span>weeks earlier the alternate ships</span></div>
-          <div className="stat"><span className="stat-n">{m.max_recoverable_weeks ?? "—"}</span><span>most weeks the project can recover</span></div>
-          <div className="stat"><span className="stat-n">{m.controlling_item_alternate ?? "—"}</span><span>controls the milestone with the alternate</span></div>
-        </div>
-      )}
-      {d.requirements_to_hit_target.length > 0 && (
-        <div className="card">
-          <h3>To hit the target</h3>
-          <ul>
-            {d.requirements_to_hit_target.map((r, i) => (
-              <li key={i}>
-                <strong>{r.item}</strong> must be ready by week <strong>{r.must_be_ready_by_week}</strong> (now week {r.currently_week ?? "?"}
-                {r.owner ? `, owner: ${r.owner}` : ""})
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
       {allOptions.length > 0 && (
         <div className="card">
           <h3>Recovery options at the same milestone</h3>
           <div className="tablewrap"><table>
             <thead><tr><th>Option</th><th>Handoff week (best / conservative)</th><th>Weeks recovered (best / conservative)</th><th>Target</th><th>Cost</th></tr></thead>
             <tbody>{visibleOptions.map((o) => (
-              <tr key={o.id} className={d.recommended_option_id === o.id ? "preferred-option" : undefined}>
+              <tr key={o.id} className={selectedOptionId === o.id ? "preferred-option" : undefined}>
                 <td>{o.description}{o.owner ? <span className="muted"> · {o.owner}</span> : null}
-                  {d.recommended_option_id === o.id && <strong className="option-label"> {d.buyer_action === "ask" ? " · Investigate first" : " · Selected for buyer review"}</strong>}
+                  {selectedOptionId === o.id && <strong className="option-label"> {d.buyer_action === "ask" ? " · Investigate first" : " · Selected for buyer review"}</strong>}
                   {o.conditions.length > 0 && <ul>{o.conditions.map((c, i) => <li key={i}>{c}</li>)}</ul>}
                   {o.next_action && <p className="muted">{o.next_action}</p>}
                   {o.scope_reviews?.length ? <details>
@@ -580,6 +550,64 @@ function Overview({ d, onTarget }: { d: Decision; onTarget: (n: number) => Promi
             {showAllOptions ? "Show fewer options" : `Show all ${allOptions.length} options`}
           </button>}
         </div>
+      )}
+      {d.requirements_to_hit_target.length > 0 && (
+        <div className="card">
+          <h3>To hit the target</h3>
+          <ul>
+            {d.requirements_to_hit_target.map((r, i) => (
+              <li key={i}>
+                <strong>{r.item}</strong> must be ready by week <strong>{r.must_be_ready_by_week}</strong> (now week {r.currently_week ?? "?"}
+                {r.owner ? `, owner: ${r.owner}` : ""})
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {d.baseline_plan && <details className="card detail-card">
+        <summary>Existing orders</summary><PlanDetails plan={d.baseline_plan} />
+      </details>}
+      <details className="card detail-card">
+        <summary>Substitution alone · {ANSWERS[d.answer]}</summary>
+        {d.substitute_headline && <p>{d.substitute_headline}</p>}
+        {d.substitute_plan && <PlanDetails plan={d.substitute_plan} lines={d.best_schedule_plan?.option_id !== "substitute"} />}
+      </details>
+      {d.best_schedule_plan && <details className="card detail-card">
+        <summary>Schedule plan · {d.best_schedule_plan.description}</summary>
+        <PlanDetails plan={d.best_schedule_plan} lines />
+        {d.best_schedule_plan.next_call && <p><strong>Schedule follow-up</strong>{" "}
+          {d.best_schedule_plan.next_call.party}. {d.best_schedule_plan.next_call.why}</p>}
+      </details>}
+      {visibleOptions.some(o => o.delay_exposure) && <details className="card detail-card">
+        <summary>What the recovery is worth at the contractual milestone</summary>
+        {visibleOptions.map(o => {
+          const e = o.delay_exposure;
+          if (!e) return null;
+          if (!e.best || !e.conservative || !e.term) return <p key={o.id}>{o.description}: {e.reason}</p>;
+          const range = (low: number | null, high: number | null, suffix: string) => {
+            if (low === null || high === null) return "not established";
+            return `${low.toLocaleString()}${low === high ? "" : ` to ${high.toLocaleString()}`} ${suffix}`;
+          };
+          return <section key={o.id}>
+            <strong>{o.description}</strong>{o.eligible_for_recommendation === false && " · compliance hold"}
+            <p>Incremental cost: {o.incremental_cost ? `${o.incremental_cost.amount.toLocaleString()} ${o.incremental_cost.currency} (${o.incremental_cost.sources.join("; ")})` : o.cost_note || "not documented"}.</p>
+            <p>Conditional exposure avoided: {range(e.conservative.gross_avoided, e.best.gross_avoided, e.term.currency)}.
+              {" "}Net benefit: {range(e.conservative.net_benefit, e.best.net_benefit, e.term.currency)}.
+              {" "}Return on incremental cost: {range(e.conservative.roi_percent, e.best.roi_percent, "%")}.</p>
+            <p className="muted">{e.term.milestone}, due week {e.term.due_week} · {e.term.source}. {e.reason}</p>
+          </section>;
+        })}
+      </details>}
+      {m && (
+        <details className="card detail-card">
+          <summary>Substitution milestone metrics</summary>
+          <div className="grid4">
+          <div className="stat"><span className="stat-n">{m.baseline_week ?? "—"}</span><span>baseline week for {m.name.toLowerCase()}</span></div>
+          <div className="stat"><span className="stat-n">{m.weeks_earlier_alternate_ships ?? "—"}</span><span>weeks earlier the alternate ships</span></div>
+          <div className="stat"><span className="stat-n">{m.max_recoverable_weeks ?? "—"}</span><span>most weeks the project can recover</span></div>
+          <div className="stat"><span className="stat-n">{m.controlling_item_alternate ?? "—"}</span><span>controls the milestone with the alternate</span></div>
+          </div>
+        </details>
       )}
       {d.ranking && d.ranking.length > 0 && (
         <div className="card">
@@ -841,68 +869,94 @@ function History({ d, sampleId, onDecision, onError }: { d: Decision; sampleId: 
   );
 }
 
-function Start({ onDecision, onError, samples, recent }: {
+function openSample(sample: Sample, target = "", facts = "") {
+  const id = `ui-${sample.name}-${crypto.getRandomValues(new Uint32Array(2)).join("-")}`;
+  return api.fromSample(sample.id, id, target, facts);
+}
+
+function sampleTitle(sample: Sample) {
+  return sample.title.replace(/^Buyer demo: /i, "").replace(/^./, letter => letter.toUpperCase());
+}
+
+function Start({ onDecision, onError, samples, recent, activeSample, upload }: {
   onDecision: (d: Decision, sampleId: string | null) => void;
   onError: (m: string) => void;
   samples: Sample[];
   recent: SavedCase[];
+  activeSample: string | null;
+  upload: RefObject<HTMLDetailsElement>;
 }) {
-  const roles = ["spec", "original", "alternate", "logistics", "schedule"];
+  const roles = [
+    ["alternate", "Alternate submittal"],
+    ["schedule", "Project schedule"],
+    ["spec", "Buyer specification"],
+    ["original", "Original equipment"],
+    ["logistics", "Site and logistics constraints"],
+  ];
   const [files, setFiles] = useState<Record<string, File | undefined>>({});
   const [target, setTarget] = useState("");
   const [facts, setFacts] = useState("");
   const [busy, setBusy] = useState(false);
-  const bySet = useMemo(() => {
-    const m: Record<string, Sample[]> = {};
-    samples.forEach((s) => (m[s.set] = [...(m[s.set] ?? []), s]));
-    return m;
+  const otherSamples = useMemo(() => {
+    const groups: Record<string, Sample[]> = {};
+    samples.filter(s => s.set !== "buyer").forEach(s => (groups[s.set] = [...(groups[s.set] ?? []), s]));
+    return groups;
   }, [samples]);
   const go = (p: Promise<Decision>, sampleId: string | null) => {
     setBusy(true);
     p.then((d) => onDecision(d, sampleId)).catch((e) => onError(e.message)).finally(() => setBusy(false));
   };
   const submit = () => {
-    const list = roles.filter((r) => files[r]).map((r) => ({ file: files[r]!, role: r, revision: "" }));
-    if (!list.some((x) => x.role === "alternate" || x.role === "schedule")) {
+    const list = roles.map(([role]) => role).filter(role => files[role])
+      .map(role => ({ file: files[role]!, role, revision: "" }));
+    if (!list.some(({ role }) => role === "alternate" || role === "schedule")) {
       return onError("Upload an alternate submittal or a schedule with required PO lines.");
     }
     go(api.upload(list, target, facts), null);
   };
+  const sampleButton = (s: Sample) => (
+    <button key={s.id} className="sample" title={s.name} aria-current={activeSample === s.id ? "true" : undefined}
+      disabled={busy} onClick={() => go(openSample(s, target, facts), s.id)}>
+      <strong>{sampleTitle(s)}</strong><ArrowUpRight size={14} aria-hidden="true" />
+    </button>
+  );
   return (
-    <aside className="start">
-      <h2>Start a case</h2>
-      <label className="filerow">Weeks to recover (optional)<input type="number" min={0} value={target} onChange={(e) => setTarget(e.target.value)} /></label>
-      <label className="filerow">Project facts for this run (optional JSON)<textarea rows={3} value={facts} onChange={(e) => setFacts(e.target.value)} placeholder='{"elevator_capacity_kg": 3600}' /></label>
-      {recent.length > 0 && <details className="saved-cases">
+    <aside className="start" aria-label="Cases">
+      <h2>Cases</h2>
+      <details className="case-section" ref={upload}>
+        <summary>Upload documents</summary>
+        <p className="muted small">Start with an alternate submittal or a project schedule. Add the other files when available.</p>
+        {roles.map(([role, label]) => (
+          <label key={role} className="filerow">
+            {label}
+            <input type="file" onChange={(e) => setFiles({ ...files, [role]: e.target.files?.[0] })} />
+          </label>
+        ))}
+        <button type="button" className="primary" disabled={busy} onClick={submit}>{busy ? "Working…" : "Run recovery brief"}</button>
+      </details>
+      {recent.length > 0 && <details className="case-section">
         <summary>Open a saved case</summary>
-        {recent.map(({ id, title, version }) => <button key={id} className="sample" disabled={busy}
+        {recent.map(({ id, title, version }) => <button key={id} className="sample saved-sample" disabled={busy}
           onClick={() => go(api.openCase(id).then(record => record.decision), null)}>
-          <strong>{title || id}</strong>
-          <span>Version {version}</span>
+          <strong>{title || id}</strong><span>Version {version}</span>
         </button>)}
       </details>}
-      <h3>Sample packages</h3>
-      <p className="muted small">Synthetic documents; fictional vendors.</p>
-      {Object.entries(bySet).map(([set, list]) => (
-        <div key={set}>
-          <h4>{set}</h4>
-          {list.map((s) => (
-            <button key={s.id} className="sample" disabled={busy} onClick={() => go(api.fromSample(s.id, `ui-${s.name}-${crypto.getRandomValues(new Uint32Array(2)).join("-")}`, target, facts), s.id)}>
-              <strong>{s.name}</strong>
-              <span>{s.title}</span>
-            </button>
-          ))}
-        </div>
-      ))}
-      <h3>Your own documents</h3>
-      <p className="muted small">Upload a submittal or a project schedule. Scanned pages may have local OCR text to review.</p>
-      {roles.map((r) => (
-        <label key={r} className="filerow">
-          {r === "alternate" ? "alternate submittal" : r}
-          <input type="file" onChange={(e) => setFiles({ ...files, [r]: e.target.files?.[0] })} />
-        </label>
-      ))}
-      <button className="primary" disabled={busy} onClick={submit}>{busy ? "Working…" : "Run recovery brief"}</button>
+      <details className="case-section">
+        <summary>Run settings</summary>
+        <label className="filerow">Weeks to recover<input type="number" min={0} value={target} onChange={(e) => setTarget(e.target.value)} /></label>
+        <label className="filerow">Project facts (JSON)<textarea rows={3} value={facts} onChange={(e) => setFacts(e.target.value)} placeholder='{"elevator_capacity_kg": 3600}' /></label>
+      </details>
+      {samples.length > 0 && <section className="sample-section">
+        <h3>Sample packages</h3>
+        <p className="muted small">Synthetic documents and vendors.</p>
+        {samples.filter(s => s.set === "buyer").map(sampleButton)}
+        {Object.keys(otherSamples).length > 0 && <details className="case-section other-samples">
+          <summary>More samples</summary>
+          {Object.entries(otherSamples).map(([set, list]) => <div key={set}>
+            <h4>{set}</h4>{list.map(sampleButton)}
+          </div>)}
+        </details>}
+      </section>}
     </aside>
   );
 }
@@ -957,8 +1011,16 @@ function downloadBrief(decision: Decision) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+const WORKFLOWS = [
+  { id: "recovery", label: "Recovery brief", Icon: CalendarDays },
+  { id: "bids", label: "Bid leveling", Icon: ClipboardList },
+  { id: "vendor", label: "Vendor desk", Icon: UsersRound },
+] as const;
+
+type Workflow = typeof WORKFLOWS[number]["id"];
+
 export default function App() {
-  const [mode, setMode] = useState<"recovery" | "bids" | "vendor">("recovery");
+  const [mode, setMode] = useState<Workflow>("recovery");
   const [samples, setSamples] = useState<Sample[]>([]);
   const [recent, setRecent] = useState<SavedCase[]>([]);
   const [d, setD] = useState<Decision | null>(null);
@@ -966,6 +1028,54 @@ export default function App() {
   const [tab, setTab] = useState<"overview" | "findings" | "submittal" | "compare" | "queue" | "history">("overview");
   const [err, setErr] = useState("");
   const [viewer, setViewer] = useState<Evidence | null>(null);
+  const [openingDemo, setOpeningDemo] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [compact, setCompact] = useState(() => window.matchMedia("(max-width: 800px)").matches);
+  const [dark, setDark] = useState(() => {
+    const stored = window.localStorage.getItem("pharos-theme");
+    return stored ? stored === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+  });
+  const [search, setSearch] = useState("");
+  const upload = useRef<HTMLDetailsElement>(null);
+  const workspace = useRef<HTMLDivElement>(null);
+  const navigationToggle = useRef<HTMLButtonElement>(null);
+  const drawerClose = useRef<HTMLButtonElement>(null);
+  const commandDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    window.localStorage.setItem("pharos-theme", dark ? "dark" : "light");
+  }, [dark]);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 800px)");
+    const change = (event: MediaQueryListEvent) => {
+      setCompact(event.matches);
+      if (!event.matches) setDrawerOpen(false);
+    };
+    query.addEventListener("change", change);
+    return () => query.removeEventListener("change", change);
+  }, []);
+  useEffect(() => {
+    if (workspace.current) workspace.current.inert = drawerOpen;
+    if (drawerOpen) drawerClose.current?.focus();
+  }, [drawerOpen]);
+  const closeDrawer = useCallback(() => {
+    setDrawerOpen(false);
+    requestAnimationFrame(() => navigationToggle.current?.focus());
+  }, []);
+  useEffect(() => {
+    const onShortcut = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() === "k" && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        const dialog = commandDialog.current;
+        if (dialog?.open) dialog.close();
+        else dialog?.showModal();
+      }
+      if (event.key === "Escape" && drawerOpen) closeDrawer();
+    };
+    window.addEventListener("keydown", onShortcut);
+    return () => window.removeEventListener("keydown", onShortcut);
+  }, [closeDrawer, drawerOpen]);
   const refreshCases = useCallback(() => {
     api.cases().then(cases => setRecent(cases.filter(c => c.version != null).slice(0, 6))).catch(() => setRecent([]));
   }, []);
@@ -982,36 +1092,141 @@ export default function App() {
     setErr("");
     refreshCases();
   }, [refreshCases]);
+  const startDecision = (decision: Decision, sid: string | null) => {
+    onDecision(decision, sid);
+    setTab("overview");
+    setMode("recovery");
+    setDrawerOpen(false);
+  };
+  const selectWorkflow = (workflow: Workflow) => {
+    setMode(workflow);
+    setDrawerOpen(false);
+  };
+  const demonstration = samples.find(sample => sample.name === "target-tradeoff");
+  const selectedSample = samples.find(sample => sample.id === sampleId);
+  const title = selectedSample?.name === "target-tradeoff" ? "Transformer recovery" :
+    (selectedSample && sampleTitle(selectedSample)) || recent.find(record => record.id === d?.case_id)?.title || "Recovery brief";
+  const loadDemo = async (sample: Sample) => {
+    setOpeningDemo(true);
+    setMode("recovery");
+    try { startDecision(await openSample(sample), sample.id); }
+    catch (error) { setErr(error instanceof Error ? error.message : String(error)); }
+    finally { setOpeningDemo(false); }
+  };
+  const loadSaved = async (id: string) => {
+    try { startDecision((await api.openCase(id)).decision, null); }
+    catch (error) { setErr(error instanceof Error ? error.message : String(error)); }
+  };
+  const showUpload = () => {
+    setSidebarCollapsed(false);
+    if (compact) setDrawerOpen(true);
+    requestAnimationFrame(() => {
+      if (!upload.current) return;
+      upload.current.open = true;
+      upload.current.querySelector("summary")?.focus();
+    });
+  };
+  const toggleSidebar = () => {
+    if (compact) setDrawerOpen(open => !open);
+    else setSidebarCollapsed(collapsed => !collapsed);
+  };
+  const shownCommands = [
+    ...WORKFLOWS.map(workflow => ({ key: workflow.id, label: workflow.label, description: "Workspace", run: () => selectWorkflow(workflow.id) })),
+    ...samples.map(sample => ({ key: sample.id, label: sampleTitle(sample), description: "Sample case", run: () => void loadDemo(sample) })),
+    ...recent.map(record => ({ key: record.id, label: record.title || record.id, description: "Saved case", run: () => void loadSaved(record.id) })),
+  ].filter(command => `${command.label} ${command.description} ${command.key}`.toLowerCase().includes(search.trim().toLowerCase()));
   const tabs: [typeof tab, string][] = [["overview", "Overview"], ["findings", "Findings"], ["submittal", "Submittal check"], ["compare", "Compare"], ["queue", "Clarification queue"], ["history", "History"]];
   const counts = d ? { questions: d.vendor_questions.length + d.engineer_questions.length + d.readable_copy_requests.length } : null;
   return (
-    <div className="app">
-      <header className="top">
-        <h1>Pharos</h1>
-        <span className="muted">What does this substitute change, and how many weeks can the project really recover?</span>
-      </header>
-      <nav className="tabs" aria-label="Procurement workflow">
-        <button className={mode === "recovery" ? "active" : undefined} aria-pressed={mode === "recovery"} onClick={() => setMode("recovery")}>Recovery brief</button>
-        <button className={mode === "bids" ? "active" : undefined} aria-pressed={mode === "bids"} onClick={() => setMode("bids")}>Bid leveling</button>
-        <button className={mode === "vendor" ? "active" : undefined} aria-pressed={mode === "vendor"} onClick={() => setMode("vendor")}>Vendor desk</button>
-      </nav>
-      {err && <div className="error" role="alert">{err}</div>}
-      {mode === "vendor" ? <main><VendorDesk /></main> : mode === "bids" ? <main><BidDesk /></main> : <div className="layout">
-        <Start samples={samples} recent={recent} onDecision={(x, sid) => { onDecision(x, sid); setTab("overview"); }} onError={setErr} />
-        <main>
-          {!d && <div className="card empty"><h2>Pick a sample package or upload your documents</h2><p>Pharos compares the alternate with the specification and the original equipment, links each change to your project's constraints, and tells you how many weeks it can recover. It pre-screens only; it never approves engineering.</p></div>}
-          {d && (
+    <div className={`app${sidebarCollapsed ? " sidebar-collapsed" : ""}${drawerOpen ? " drawer-open" : ""}`}>
+      <a className="skip-link" href="#workspace-content">Skip to content</a>
+      {drawerOpen && <button type="button" tabIndex={-1} className="drawer-backdrop" onClick={closeDrawer} aria-label="Close navigation" />}
+      <aside id="workbench-sidebar" className="app-sidebar" aria-label="Workbench navigation"
+        role={drawerOpen ? "dialog" : undefined} aria-modal={drawerOpen || undefined}>
+        <div className="brand">
+          <span className="brand-mark"><Command size={18} aria-hidden="true" /></span>
+          <div><span className="wordmark">Pharos</span><span className="brand-label">Procurement workbench</span></div>
+          {drawerOpen && <button type="button" className="icon-button close-drawer" ref={drawerClose} onClick={closeDrawer}
+            aria-label="Close sidebar"><X size={18} aria-hidden="true" /></button>}
+        </div>
+        <nav className="workflow-nav" aria-label="Procurement workflow">
+          <p>Workspace</p>
+          {WORKFLOWS.map(({ id, label, Icon }) =>
+            <button key={id} type="button" aria-current={mode === id ? "page" : undefined} onClick={() => selectWorkflow(id)}>
+              <Icon size={16} aria-hidden="true" /> {label}
+            </button>)}
+        </nav>
+        {mode === "recovery" && <Start samples={samples} recent={recent} activeSample={sampleId} upload={upload}
+          onDecision={startDecision} onError={setErr} />}
+      </aside>
+      <div className="workspace" ref={workspace}>
+        <header className="top">
+          <button type="button" className="icon-button sidebar-toggle" ref={navigationToggle} aria-label="Toggle sidebar" aria-controls="workbench-sidebar"
+            aria-expanded={compact ? drawerOpen : !sidebarCollapsed} onClick={toggleSidebar}><LayoutPanelLeft size={17} aria-hidden="true" /></button>
+          <span className="top-label">{WORKFLOWS.find(workflow => workflow.id === mode)?.label}</span>
+          <div className="toolbar-actions">
+            <button type="button" className="search-button" aria-label="Search workbench" aria-keyshortcuts="Control+K Meta+K"
+              onClick={() => commandDialog.current?.showModal()}><Search size={16} aria-hidden="true" /><span>Search</span><kbd>Ctrl K</kbd></button>
+            <button type="button" className="icon-button" aria-label={dark ? "Use light theme" : "Use dark theme"}
+              onClick={() => setDark(value => !value)}>{dark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}</button>
+          </div>
+        </header>
+        <main id="workspace-content" className="workspace-main" tabIndex={-1}>
+          {err && <div className="error" role="alert">{err}</div>}
+          {mode === "vendor" && <VendorDesk />}
+          {mode === "bids" && <BidDesk />}
+          {mode === "recovery" && !d && <>
+            <div className="page-heading"><h1>Recovery brief</h1>
+              <p>Compare equipment options against your deadline and budget.</p></div>
+            <div className="launch-grid">
+              <section className="card empty">
+                <h2>Start a recovery case</h2>
+                <p>Check how much time an option can recover, what it costs, and who to call before committing.</p>
+                <div className="empty-actions">
+                  <button type="button" className="primary" disabled={!demonstration || openingDemo}
+                    onClick={() => demonstration && void loadDemo(demonstration)}>
+                    {openingDemo ? "Opening case…" : "Try a sample case"}
+                  </button>
+                  <button type="button" onClick={showUpload}><FileText size={15} aria-hidden="true" /> Use your documents</button>
+                </div>
+              </section>
+              <section className="card recent-card">
+                <h2>Recent cases</h2>
+                {recent.length ? recent.slice(0, 4).map(record => <button type="button" className="recent-row" key={record.id} onClick={() => void loadSaved(record.id)}>
+                  <FileText size={16} aria-hidden="true" /><strong>{record.title || record.id}</strong><span>v{record.version}</span>
+                </button>) : <p className="muted">Saved recovery briefs appear here after your first run.</p>}
+              </section>
+            </div>
+          </>}
+          {mode === "recovery" && d && (
             <>
-              <div className="caseline"><span><strong>{d.case_id}</strong> · version {d.version} · <span title={d.evidence_score_basis ?? undefined}>evidence score {d.confidence.toFixed(2)}</span></span>
-                <button type="button" onClick={() => downloadBrief(d)}>Download brief</button>
+              <div className="caseline">
+                <div>
+                  <h1>{title.charAt(0).toUpperCase() + title.slice(1)}</h1>
+                  <p className="case-meta" title={d.case_id}>Version {d.version}<span aria-hidden="true">·</span>
+                    <span title={d.evidence_score_basis ?? undefined}>Evidence score {d.confidence.toFixed(2)}</span></p>
+                </div>
+                <button type="button" className="primary" onClick={() => downloadBrief(d)}>Download brief</button>
               </div>
-              <nav className="tabs" role="tablist">
+              <nav className="tabs" role="tablist" aria-label="Case details" onKeyDown={(event) => {
+                const index = tabs.findIndex(([key]) => key === tab);
+                const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 :
+                  event.key === "ArrowRight" ? (index + 1) % tabs.length :
+                  event.key === "ArrowLeft" ? (index + tabs.length - 1) % tabs.length : null;
+                if (next === null) return;
+                event.preventDefault();
+                setTab(tabs[next][0]);
+                event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+              }}>
                 {tabs.map(([k, label]) => (
-                  <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "active" : undefined} onClick={() => setTab(k)}>
+                  <button key={k} id={`case-tab-${k}`} type="button" role="tab" aria-selected={tab === k}
+                    aria-controls="case-panel" tabIndex={tab === k ? 0 : -1}
+                    className={tab === k ? "active" : undefined} onClick={() => setTab(k)}>
                     {label}{k === "findings" ? ` (${d.findings.length})` : k === "queue" && counts ? ` (${counts.questions})` : ""}
                   </button>
                 ))}
               </nav>
+              <section id="case-panel" role="tabpanel" aria-labelledby={`case-tab-${tab}`}>
               {tab === "overview" && <>
                 <Overview d={d} onTarget={(n) => api.setTarget(d.case_id, n, d.version).then((x) => onDecision(x)).catch((e) => setErr(e.message))} />
                 {d.stage_path && <details className="card">
@@ -1042,6 +1257,7 @@ export default function App() {
               {tab === "compare" && <CompareTable caseId={d.case_id} key={`${d.case_id}-${d.version}`} />}
               {tab === "queue" && <Queue d={d} />}
               {tab === "history" && <History d={d} sampleId={sampleId} onDecision={(x) => onDecision(x)} onError={setErr} />}
+              </section>
               {d.meta && <footer className="muted small">Recovery brief: {d.meta.latency_ms.toLocaleString()} ms · {d.meta.model_calls} model calls
                 {d.meta.models_used.length > 0 && ` (${d.meta.models_used.join(", ")})`} · {d.meta.tokens ?? "unknown"} tokens · model API fees: {d.meta.cost_usd == null ? "not reported" : `$${d.meta.cost_usd} USD`}
                 {Object.entries(d.meta.guardrail_log ?? {}).map(([key, count]) => (
@@ -1051,7 +1267,20 @@ export default function App() {
             </>
           )}
         </main>
-      </div>}
+      </div>
+      <dialog className="command-dialog" ref={commandDialog} aria-label="Search workbench" onClose={() => setSearch("")}>
+        <div className="command-input"><Search size={17} aria-hidden="true" />
+          <input type="search" aria-label="Search cases and workflows" placeholder="Search cases and workflows…" value={search} onChange={event => setSearch(event.target.value)} />
+          <button type="button" className="icon-button" onClick={() => commandDialog.current?.close()}>Close</button>
+        </div>
+        <div className="command-results">
+          {shownCommands.length === 0 && <p>No matching cases or workflows.</p>}
+          {shownCommands.map(command => <button type="button" key={command.key} onClick={() => {
+            commandDialog.current?.close();
+            command.run();
+          }}><strong>{command.label}</strong><span>{command.description}</span></button>)}
+        </div>
+      </dialog>
       {viewer && d && mode === "recovery" && <PageViewer caseId={d.case_id} ev={viewer} onClose={() => setViewer(null)} />}
     </div>
   );
