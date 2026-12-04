@@ -6,7 +6,7 @@
   "max_candidates": 10,
   "registry": [
     {
-      "legal_name": "Northline Power Systems (synthetic)",
+      "legal_name": "Northline Power Systems",
       "website": "https://example.com/vendors/northline",
       "location": "Dallas, Texas, US",
       "categories": ["Medium-voltage dry-type transformers", "Pad-mounted transformers"],
@@ -27,7 +27,7 @@
       "certifications": [
         {
           "value": "ISO 9001",
-          "quote": "Quality management system certified to ISO 9001:2015; Holder: Northline Power Systems (synthetic)",
+          "quote": "Quality management system certified to ISO 9001:2015; Holder: Northline Power Systems",
           "source_url": "https://example.com/vendors/northline/certifications",
           "retrieved_at": "2026-11-18"
         }
@@ -36,7 +36,7 @@
       "retrieved_at": "2026-11-18"
     },
     {
-      "legal_name": "Gulf Coast Switchgear (synthetic)",
+      "legal_name": "Gulf Coast Switchgear",
       "website": "https://example.com/vendors/gulf-coast",
       "location": "Houston, Texas, US",
       "categories": ["Medium-voltage dry-type transformers"],
@@ -60,7 +60,7 @@
       "retrieved_at": "2026-11-12"
     },
     {
-      "legal_name": "Cascade Equipment Brokers (synthetic)",
+      "legal_name": "Cascade Equipment Brokers",
       "website": "https://example.com/vendors/cascade",
       "location": "Portland, Oregon, US",
       "categories": ["Medium-voltage dry-type transformers"],
@@ -90,7 +90,7 @@
       "retrieved_at": "2026-10-30"
     },
     {
-      "legal_name": "Uncited Transformer Trader (synthetic)",
+      "legal_name": "Uncited Transformer Trader",
       "location": "Austin, Texas, US",
       "categories": ["Medium-voltage dry-type transformers"],
       "capabilities": [
@@ -107,7 +107,7 @@
       ]
     },
     {
-      "legal_name": "Lone Star Components (synthetic)",
+      "legal_name": "Lone Star Components",
       "website": "https://example.com/vendors/lone-star",
       "location": "San Antonio, Texas, US",
       "categories": ["Medium-voltage dry-type transformers"],

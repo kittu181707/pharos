@@ -142,7 +142,7 @@ Vendor discovery reads a registry the caller supplies. It never searches the ope
   "certifications": ["ISO 9001"],
   "location": "Texas, US",
   "registry": [{
-    "legal_name": "Northline Power Systems (synthetic)",
+    "legal_name": "Northline Power Systems",
     "location": "Dallas, Texas, US",
     "categories": ["Dry-type transformers"],
     "source_url": "https://example.com/vendors/northline",

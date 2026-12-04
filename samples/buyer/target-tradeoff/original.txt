@@ -1,5 +1,5 @@
-Manufacturer: Demonstration Transformers (synthetic)
-Model: Demo-Original (synthetic)
+Manufacturer: Demonstration Transformers
+Model: TX-Original
 Revision: A
 Rated capacity: 2,500 kVA
 Voltage ratio: 13,800 V - 480Y/277 V
