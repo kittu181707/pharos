@@ -76,3 +76,16 @@ uv run --locked python eval/vendor_pdf_probe.py --manifest eval/manufacturer_rev
 curl -L -o .cache/review-evidence/scms.csv https://raw.githubusercontent.com/Tanzil-Ali-Rizvi/supply-chain-shipment-analyzer/fc226564bb149a15c5e55f4b7d9e7b07056d2f09/data/raw/SCMS_Delivery_History_Dataset_20150929.csv
 uv run --locked python eval/forecast_backtest.py .cache/review-evidence/scms.csv
 ```
+
+
+
+## Five manufacturer datasheets
+
+Three additional manufacturer PDFs now exercise an Acme multi-tap layout, an Acme 10 kVA layout and a Schneider 30 kVA sheet. Hand labels retain the expected source page and withhold a single scalar voltage where the data sheet lists multiple configurations. The expanded set matched **32/32 field-and-page checks**, including **17/17 on the three newly added PDFs**. These are development checks on publisher documents. [Pinned expanded manifest](../eval/manufacturer_review_manifest.json)
+
+```sh
+uv run --locked python scripts/fetch_public_docs.py --manifest eval/manufacturer_review_manifest.json --dest .cache/manufacturer-review
+uv run --locked python eval/vendor_pdf_probe.py --manifest eval/manufacturer_review_manifest.json --root .cache/manufacturer-review --expect-all
+```
+
+The original three-PDF probe reproduced **17/17** in an empty clone after supplying the SHA-256-verified Schneider copy. On the initial fresh download Schneider returned HTTP 403, and the two fetched vendor sheets passed **12/12** with the omitted file recorded.

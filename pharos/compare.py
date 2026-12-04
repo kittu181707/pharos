@@ -8,7 +8,7 @@ from typing import Any, Optional
 from . import units as U
 from .context import CaseContext
 from .extract import FIELD_LABELS, SPEC_DIRECTIVE, SPEC_OBLIGATION, spec_clause_view
-from .schemas import CompareResult, Difference, FieldComparison, FieldValue, SupplierGap
+from .schemas import SubmittalCheck, CompareResult, Difference, FieldComparison, FieldValue, SupplierGap
 
 COMMON_FIELDS = [
     "manufacturer",
@@ -380,8 +380,7 @@ def unassessed_requirements(spec_doc, assessed: list) -> list:
     return unresolved
 
 
-def check_submittal(ctx: CaseContext) -> "SubmittalCheck":
-    from .schemas import SubmittalCheck
+def check_submittal(ctx: CaseContext) -> SubmittalCheck:
 
     if not ctx.has("alternate"):
         raise ValueError("check_submittal needs an 'alternate' (supplier submittal) document")
