@@ -6,7 +6,7 @@ Run the workbench with `uv run --locked pharos-api` or start the private API and
 
 ## Try the buying decision
 
-Open the workbench with `uv run --locked pharos-api` and select **Buyer demo: two weeks for $15,000**. Change the target to **4** and click **Recalculate**. Pharos uses the same documents and stores the new brief as a second decision version.
+Open the workbench with `uv run --locked pharos-api` and click **Try a sample case**. Change the target to **4** and click **Recalculate**. Pharos uses the same documents and stores the new brief as a second decision version.
 
 | Buyer target | What to pursue | Why |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ uv run --locked python examples/judge_replay.py
 
 ### Compare delivered scope
 
-Open **Buyer demo: compare three expedite offers on delivered scope**. The $8,000 rush premium becomes $46,000 when the separately quoted freight is added. The $27,000 delivered offer reaches the four-week target, so the combined plan costs $42,000 including the transformer. At six weeks, the $61,000 combined plan becomes the comparable option that meets the deadline. The tentative offer stays visible with its missing scope and a request for confirmation.
+Open **Compare three expedite offers on delivered scope**. The $8,000 rush premium becomes $46,000 when the separately quoted freight is added. The $27,000 delivered offer reaches the four-week target, so the combined plan costs $42,000 including the transformer. At six weeks, the $61,000 combined plan becomes the comparable option that meets the deadline. The tentative offer stays visible with its missing scope and a request for confirmation.
 
 Open **Scope and price sources** in the options table to see each buyer requirement, supplier term and separately sourced adder. Eight targeted synthetic cohorts moved from 40/160 exact matches on the previous release to 160/160 on the same inputs. [Paired evaluation and limitations](docs/RECOVERY_SCOPE_EVAL.md)
 
