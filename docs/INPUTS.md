@@ -177,6 +177,8 @@ A milestone can also supply a sourced `required_handoff_week` as `{"value": 84, 
 
 ## Reading a recovery brief
 
+An evaluated requirement only covers its own clause. When a line states a supported rating and a separate obligation, any unevaluated obligation is cited separately and holds the substitution for review. The buyer's follow-up names the quoted requirement and its page.
+
 `headline` and `schedule_answer` summarize the dated schedule path. `baseline_plan` gives separate results for the hard handoff deadline and requested improvement. `substitute_plan` and `substitute_headline` describe substitution alone, including evidence holds. The legacy `answer`, `milestone` and `ranking` still describe the substitution and baseline views used by older clients.
 
 `best_schedule_plan` can be a conditional path or the closest dated option when every current offer falls short. Its line actions and schedule follow-up apply to that plan. Each action has its own deadline and recovery margin. Resolve a documented condition before treating the same line’s late date as firm. The dated existing orders remain visible even when the alternate cannot be assessed.

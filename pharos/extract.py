@@ -176,6 +176,60 @@ def _qualifier(line: str) -> Optional[str]:
 
 
 _EDITORIAL_DIVIDER = re.compile(r"\*{10,}")
+SPEC_OBLIGATION = re.compile(r"\b(?:shall|must|required(?: to)?|is mandatory|is prohibited|not permitted)\b", re.I)
+SPEC_DIRECTIVE = re.compile(
+    r"^(?:provide|include|supply|furnish|install|submit|deliver|have|meet|withstand|comply with|be equipped with)\b", re.I,
+)
+_SPEC_COORDINATOR = re.compile(r"(?:,\s*|\s+)(?:and|as well as|along with|plus)\s+", re.I)
+_SPEC_QUANTITY = re.compile(rf"\b{NUM}\s*(?:[a-zA-Z°]+|%)")
+
+
+def _split_spec_line(line: str) -> list[str]:
+    """Separate instructions without splitting a shared subject or a numeric range."""
+    separators = list(_SPEC_COORDINATOR.finditer(line))
+    parts = []
+    start = 0
+    for index, separator in enumerate(separators):
+        left = line[start:separator.start()].rstrip()
+        end = separators[index + 1].start() if index + 1 < len(separators) else len(line)
+        right = line[separator.end():end].strip()
+        if not (SPEC_OBLIGATION.search(left) or SPEC_DIRECTIVE.match(left) or _SPEC_QUANTITY.search(left)):
+            continue
+        if right and right[0].isalpha() and (SPEC_OBLIGATION.search(right) or SPEC_DIRECTIVE.match(right)):
+            parts.append(left)
+            start = separator.end()
+    return [*parts, line[start:]]
+
+
+def spec_clause_view(doc: ParsedDocument) -> ParsedDocument:
+    """Keep independent instructions on separate lines, cited in their native text."""
+    quote_map = dict(doc.quote_map)
+    pages = []
+    for page in doc.pages:
+        if page.status != "ok":
+            pages.append(page)
+            continue
+        lines = []
+        changed = False
+        for raw in page.text.splitlines():
+            line = raw.strip()
+            parts = _split_spec_line(line)
+            if len(parts) == 1:
+                lines.append(raw)
+                continue
+            if line in quote_map:
+                native_parts = _split_spec_line(quote_map[line])
+                if len(native_parts) != len(parts):
+                    lines.append(raw)
+                    continue
+                quote_map.update(zip(parts, native_parts))
+            lines.extend(parts)
+            changed = True
+        pages.append(page.model_copy(update={"text": "\n".join(lines), "raw_text": page.raw_text or page.text})
+                     if changed else page)
+    if all(page is original for page, original in zip(pages, doc.pages)):
+        return doc
+    return doc.model_copy(update={"pages": pages, "quote_map": quote_map})
 
 
 def _lines(doc: ParsedDocument) -> Iterable[tuple[int, str]]:
@@ -207,6 +261,7 @@ _KVA_RE = re.compile(rf"({NUM})((?:\s*/\s*(?:{NUM}))*)\s*(kVA|MVA)\b", re.I)
 _KVA_LABEL_FIRST = re.compile(rf"\b(kva|mva)\b\)?\s*(?:rating)?\s*[:=]\s*({NUM})", re.I)
 _CATALOG_CATEGORY = re.compile(r"^\s*(?:category|catalog(?:ue)? family|product family)\b", re.I)
 _KVA_EXCL = re.compile(r"\b(short[- ]circuit|fault|aic|sccr|withstand|no[- ]load|loss(?:es)?|inrush|bil)\b", re.I)
+_AUXILIARY_RATING = re.compile(r"\b(?:auxiliary|tertiary)\s+(?:winding|transformer)\b", re.I)
 _FORCED = re.compile(r"\b(ONAF|KNAF|OFAF|ODAF|FA|AF|forced|fan[- ]cooled|fans?)\b", re.I)
 _SELF = re.compile(r"\b(ONAN|KNAN|OA|AA|self[- ]cooled|natural)\b", re.I)
 
@@ -221,19 +276,20 @@ def scan_rated_kva(doc: ParsedDocument) -> list[Cand]:
         if _KVA_EXCL.search(s) or _CATALOG_CATEGORY.search(s):
             continue
         m = _KVA_RE.search(s)
+        labelled = None if m else _KVA_LABEL_FIRST.search(s)
+        match = m or labelled
+        if match and (_AUXILIARY_RATING.search(s, 0, match.start())
+                      or _AUXILIARY_RATING.match(s[match.end():].lstrip(" ("))):
+            continue  # A component rating is not the main unit rating.
         mv: Optional[float] = None
-        unit_txt = None
         if m:
             first = U.parse_number(m.group(1))
-            unit_txt = m.group(3)
             if first is not None:
-                mv = U.kva_from(first, unit_txt)
-        else:
-            m2 = _KVA_LABEL_FIRST.search(s)
-            if m2:
-                first = U.parse_number(m2.group(2))
-                if first is not None:
-                    mv = U.kva_from(first, m2.group(1))
+                mv = U.kva_from(first, m.group(3))
+        elif labelled:
+            first = U.parse_number(labelled.group(2))
+            if first is not None:
+                mv = U.kva_from(first, labelled.group(1))
         if mv is None:
             small_rating = _EXPLICIT_VA.fullmatch(s)
             raw_value = U.parse_number(small_rating[1]) if small_rating else None
@@ -1562,6 +1618,8 @@ def extract_document(doc: ParsedDocument, offered_model: Optional[str] = None) -
     if doc.role in {"spec", "original", "alternate", "library"}:
         from .tables import apply_model_view, apply_unit_columns
 
+        if doc.role == "spec":
+            doc = spec_clause_view(doc)
         doc = apply_unit_columns(doc)
         view = apply_model_view(doc, offered_model or _own_model(doc))
         fields = extract_equipment(view)

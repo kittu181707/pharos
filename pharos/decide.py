@@ -132,8 +132,15 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
     for procedure in (r for r in requirements if r.field.startswith("procedure:")):
         vendor_q.append(f"Provide the required substitution deviation list: {procedure.requirement_evidence[0].quote}")
     unfilled = [r.label for r in checks if r.basis == "unfilled project rating"]
-    compliance_holds = [f"{r.label}: {r.verdict} (required: {r.basis}; offered: {r.submittal_value})"
-                        for r in checks if r.verdict != "complies" and r.basis != "unfilled project rating"]
+    compliance_holds = []
+    for check in checks:
+        if check.verdict == "complies" or check.basis == "unfilled project rating":
+            continue
+        if check.field.startswith("unassessed:") and check.requirement_evidence:
+            evidence = check.requirement_evidence[0]
+            compliance_holds.append(f"Provide evidence for ‘{evidence.quote}’ ({evidence.document}, page {evidence.page})")
+        else:
+            compliance_holds.append(f"{check.label}: {check.verdict} (required: {check.basis}; offered: {check.submittal_value})")
     if not checks:
         compliance_holds.append("No supported buyer requirements were verified against the offer")
     for hold in compliance_holds:

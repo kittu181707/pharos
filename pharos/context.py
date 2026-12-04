@@ -138,7 +138,7 @@ def build_context(
     eq_type = facts.get("equipment_type") if facts.get("equipment_type") in {"transformer", "generator", "switchgear"} else X.detect_equipment_type(eq_docs)
 
     # Recalculate cached briefs when the recovery decision policy changes.
-    h = hashlib.sha256(b"pharos-recovery-v16\0")
+    h = hashlib.sha256(b"pharos-recovery-v17\0")
     h.update(json.dumps({r: [d.sha256, d.name, d.effective_revision] for r, d in docs.items()}, sort_keys=True).encode())
     h.update(json.dumps(facts, sort_keys=True).encode())
     h.update(json.dumps(eff_target).encode())

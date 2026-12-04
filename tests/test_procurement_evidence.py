@@ -1,4 +1,5 @@
 from datetime import date
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -150,6 +151,7 @@ def test_labeled_nonmodal_requirements_and_bare_table_rows_hold_the_offer():
         "Seismic qualification: IEEE 693",
         "Insulation class H",
         "Enclosure protection: IP55",
+        "Coil conductor material: copper",
         "Witness notification    14 business days",
     ]
     specification = "\n".join([
@@ -169,6 +171,66 @@ def test_labeled_nonmodal_requirements_and_bare_table_rows_hold_the_offer():
         " ".join(line.split()) for line in requirements
     ]
     assert all(row.verdict == "needs_review" and row.requirement_evidence[0].verified for row in held)
+
+
+@pytest.mark.parametrize("tail,clause", [
+    (" and an auxiliary winding shall be supplied.", "an auxiliary winding shall be supplied."),
+    (", and the supplier must provide an auxiliary winding.", "the supplier must provide an auxiliary winding."),
+    (" and provide an auxiliary winding.", "provide an auxiliary winding."),
+    (" and have a 1500 kVA auxiliary winding.", "have a 1500 kVA auxiliary winding."),
+])
+def test_cited_rating_does_not_clear_another_obligation_in_the_same_sentence(tail, clause):
+    result = core.check_submittal(CaseInput(documents=[
+        DocumentInput(role="spec", text="Transformer rating: 1500 kVA" + tail),
+        DocumentInput(role="alternate", text="Transformer rating: 1500 kVA"),
+    ]), Store(":memory:"))
+    rating, hold = result.requirements
+    assert rating.verdict == "complies"
+    assert rating.requirement_evidence[0].quote == "Transformer rating: 1500 kVA"
+    assert hold.verdict == "needs_review"
+    assert (hold.requirement_evidence[0].quote, hold.requirement_evidence[0].verified) == (clause, True)
+
+
+def test_two_assessed_obligations_on_one_line_keep_their_own_qualifiers_and_quotes():
+    result = core.check_submittal(CaseInput(documents=[
+        DocumentInput(role="spec", text="Transformer rating shall be 1500 kVA and total losses must be at most 14 kW."),
+        DocumentInput(role="alternate", text="Transformer rating: 1400 kVA\nTotal losses: 12 kW"),
+    ]), Store(":memory:"))
+    assert {row.field: row.verdict for row in result.requirements} == {
+        "rated_kva": "deviates", "heat_loss_kw": "complies",
+    }
+
+
+def test_combined_spec_clause_preserves_native_decimal_citations():
+    clause = "Die auxiliary winding shall be supplied at 5,5 A."
+    result = core.check_submittal(CaseInput(documents=[
+        DocumentInput(role="spec", text=f"Transformer rated power: 1.500 kVA and {clause}\nImpedance 5,75 %"),
+        DocumentInput(role="alternate", text="Transformer rated power: 1500 kVA\nImpedance 5.75 %"),
+    ]), Store(":memory:"))
+    checks = {row.field: row for row in result.requirements}
+    assert checks["rated_kva"].verdict == "complies"
+    assert checks["rated_kva"].requirement_evidence[0].quote == "Transformer rated power: 1.500 kVA"
+    hold = next(row for row in result.requirements if row.field.startswith("unassessed:"))
+    assert hold.requirement_evidence[0].quote == clause and hold.requirement_evidence[0].verified
+
+
+def test_unassessed_compound_clause_blocks_purchase_and_library_support():
+    package = Path(__file__).resolve().parents[1] / "samples" / "buyer" / "target-tradeoff"
+    clause = "an auxiliary winding shall be supplied."
+    spec = (package / "spec.txt").read_text(encoding="utf-8").replace("2,500 kVA", f"2,500 kVA and {clause}")
+    buyer = DocumentInput(role="spec", name="spec.txt", text=spec)
+    documents = [buyer] + [
+        DocumentInput(role=role, path=str(package / f"{role}.{extension}"))
+        for role, extension in [("alternate", "txt"), ("original", "txt"), ("logistics", "txt"), ("schedule", "json")]
+    ]
+    result = core.decide_and_ask(CaseInput(recovery_target_weeks=2, documents=documents), Store(":memory:"))
+    assert result.buyer_action == "ask" and result.buyer_plan_id is None
+    assert clause in result.next_call["why"] and "spec.txt, page 1" in result.next_call["why"]
+    assert not next(option for option in result.options if option["id"] == "substitute")["eligible_for_recommendation"]
+
+    library = DocumentInput(role="library", name="offer.csv", text="model,rated_kva,impedance_pct\nA-2500,2500,5.00\n")
+    alternatives = core.find_alternatives(CaseInput(documents=[buyer, library]), Store(":memory:"))
+    assert alternatives.none_supported and alternatives.candidates[0].verdict == "needs_confirmation"
 
 
 @pytest.mark.parametrize("excerpt", [
