@@ -158,6 +158,8 @@ def test_lead_time_and_start_condition():
     assert d["lead_time_weeks"].value == 30 and d["lead_time_start"].value == "order"
     d = X.extract_document(doc("Delivery: 36 weeks after approved drawings"))
     assert d["lead_time_start"].value == "approval"
+    d = X.extract_document(doc("Lead time: 13 weeks after purchase order"))
+    assert d["lead_time_weeks"].value == 13 and d["lead_time_start"].value == "order"
     d = X.extract_document(doc("Delivery: ex-works 26 weeks"))
     assert d["lead_time_weeks"].value == 26 and d["lead_time_start"].status == "not_stated"
     d = X.extract_document(doc("Delivery (ex-works) 9 months after approved submittals"))

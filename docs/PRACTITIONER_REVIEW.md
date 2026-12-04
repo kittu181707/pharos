@@ -18,7 +18,7 @@ Record date, reviewer role, package hash or repository SHA, and any conflicts or
 
 ## Fresh independent buying decisions
 
-Have a labeler who did not tune the rules select 10–15 unfamiliar packages and define the expected action, controlling PO lines, conservative recovery, owner and evidence requirements before seeing any predictions. Include a firm original-order expedite with a blocked alternate, keep with slack, a tightening deadline, competing expedites, scope and currency conflicts, quote expiry, and at least one unfamiliar public manufacturer layout. Keep the label files outside model inputs. Use the [sealed run instructions](BLIND_EVAL.md#procedure-for-the-next-sealed-evaluation).
+Have a labeler who did not tune the rules select 10–15 unfamiliar packages and define the expected action, controlling PO lines, conservative recovery, owner and evidence requirements before seeing any predictions. Include a firm original-order expedite with a blocked alternate, keep with slack, a tightening deadline, competing expedites, scope and currency conflicts, quote expiry, and at least one unfamiliar public manufacturer layout. Keep the label files outside model inputs. Use the [sealed run instructions](BLIND_EVAL.md#procedure-for-the-next-sealed-evaluation). The 11-case Round 2 set has now been scored: 6/11 on the first run and 10/11 in a post-hoc regression. The open task is independent practitioner adjudication of those labels and the next-call wording, not another model-authored label pass.
 
 ## Adjudicate the seven archived recovery cases
 

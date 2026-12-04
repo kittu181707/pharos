@@ -301,6 +301,16 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         order_wk = _num(sched.get("order_release_week"))
         appr = _num(sched.get("submittal_approval_weeks"))
         transit = _num(sched.get("transit_weeks"))
+        alt_text = " ".join(page.text for page in ctx.docs["alternate"].pages) if "alternate" in ctx.docs else ""
+        if transit is None and re.search(
+            r"\bexw\b|\bex[- ]works?\b|\b(?:transport|freight|carriage)\s+(?:is\s+)?(?:excluded|not\s+included)\b",
+            alt_text,
+            re.I,
+        ):
+            timing_question = ("The alternate excludes transport and no transit duration is supplied. "
+                               "Please state the transit time from the supplier's facility to the site, with its source.")
+            vendor_q.append(timing_question)
+            timing_hold = f"Cannot say how many weeks this swap recovers. {timing_question}"
         lt_min = float((lt.detail or {}).get("min", lt.value))
         lt_max = float((lt.detail or {}).get("max", lt.value))
         start = st.value if st.status == "documented" else None
@@ -948,24 +958,42 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
 
     substitute_answer = answer
     substitute_recovery_weeks = milestone.max_recoverable_weeks if milestone else None
-    if best_schedule_plan is not None and best_option is not None and best_option is not baseline_option:
-        status = (best_schedule_plan.requested_target_status if target is not None
-                  else best_schedule_plan.hard_deadline_status if deadline is not None else None)
-        if status == "met":
-            answer = "yes"
-        elif status == "conditional":
-            answer = "only_if"
-        elif status == "not_met":
-            answer = "no_not_alone" if substitute_answer == "no_not_alone" else "no"
-        elif status == "needs_data":
-            answer = "needs_data"
-        if milestone is not None:
+    if best_schedule_plan is not None and best_option is not None:
+        if best_option is not baseline_option:
+            status = (best_schedule_plan.requested_target_status if target is not None
+                      else best_schedule_plan.hard_deadline_status if deadline is not None else None)
+            if status == "met":
+                answer = "yes"
+            elif status == "conditional":
+                answer = "only_if"
+            elif status == "not_met":
+                answer = "no_not_alone" if substitute_answer == "no_not_alone" else "no"
+            elif status == "needs_data":
+                answer = "needs_data"
+        controllers = (best_option.get("controlling_lines_conservative")
+                       if best_option is not baseline_option else baseline_risk.baseline.controlling_line_ids) or []
+        controller_text = ", ".join(names[i] for i in controllers) or sub_name
+        if milestone is None:
+            milestone = MilestoneResult(
+                name=ms_name, baseline_week=baseline_ms,
+                alternate_week_best=best_schedule_plan.handoff_week_best,
+                alternate_week_conservative=best_schedule_plan.handoff_week_conservative,
+                max_recoverable_weeks=best_schedule_plan.recovery_weeks_best,
+                conservative_recoverable_weeks=best_schedule_plan.recovery_weeks_conservative,
+                weeks_earlier_alternate_ships=0.0,
+                controlling_item_baseline=controller_text,
+                controlling_item_alternate=controller_text,
+                install_test_weeks=install_test,
+            )
+        else:
             milestone.max_recoverable_weeks = best_schedule_plan.recovery_weeks_best
             milestone.conservative_recoverable_weeks = best_schedule_plan.recovery_weeks_conservative
             milestone.alternate_week_best = best_schedule_plan.handoff_week_best
             milestone.alternate_week_conservative = best_schedule_plan.handoff_week_conservative
-            controllers = best_option.get("controlling_lines_conservative") or []
-            milestone.controlling_item_alternate = ", ".join(names[i] for i in controllers) or milestone.controlling_item_alternate
+            milestone.controlling_item_alternate = controller_text or milestone.controlling_item_alternate
+            if best_option is baseline_option:
+                milestone.weeks_earlier_alternate_ships = 0.0
+        if best_option is not baseline_option:
             quotes = best_option.get("quote_dates") or []
             if len(quotes) == 1 and quotes[0]["line_id"] in baseline:
                 milestone.weeks_earlier_alternate_ships = baseline[quotes[0]["line_id"]] - quotes[0]["best"]["week"]

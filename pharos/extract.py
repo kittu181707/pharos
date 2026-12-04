@@ -844,7 +844,7 @@ _LT_SKIP = re.compile(r"\b(transit|installation|commissioning|erection|site\s+wo
 _CLAUSE_SPLIT = re.compile(r";|(?<=[a-z0-9])\.\s+(?=[A-Z])")
 _LT_VAL = re.compile(rf"({NUM})\s*(?:(?:-|–|—|to)\s*({NUM})\s*)?(weeks?|wks?|wk|days?|months?|mos?)\b", re.I)
 _START_ORDER = re.compile(
-    r"\b(aro|(?:after|from|upon)\s+receipt\s+of\s+(?:(?:purchase\s+)?order|po)|from\s+(?:po|p\.o\.|purchase\s+order|order)(?:\s+(?:placement|release|receipt))?|after\s+(?:po|order)\b|from\s+order\s+release|after\s+order\s+(?:placement|release|confirmation))",
+    r"\b(aro|(?:after|from|upon)\s+receipt\s+of\s+(?:(?:purchase\s+)?order|po)|from\s+(?:po|p\.o\.|purchase\s+order|order)(?:\s+(?:placement|release|receipt))?|after\s+(?:purchase\s+order|po|order)\b|from\s+order\s+release|after\s+order\s+(?:placement|release|confirmation))",
     re.I,
 )
 _START_APPR = re.compile(

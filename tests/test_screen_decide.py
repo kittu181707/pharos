@@ -189,6 +189,38 @@ def test_lead_time_from_approval_adds_approval_duration():
     assert res.milestone.weeks_earlier_alternate_ships == 82 - 40
 
 
+def test_a_later_alternate_keeps_the_baseline_and_reports_zero_recovery():
+    stock = {"milestone": {"name": "Stock lot", "install_test_weeks": 0,
+                            "required_handoff_week": {"value": 4, "source": "Test cutoff"}},
+             "substituted_item": "D25", "order_release_week": 0,
+             "items": [{"id": "D25", "name": "D25", "baseline_arrival_week": 1}]}
+    alt = BASE_ALT.replace("30 weeks ARO", "13 weeks after purchase order")
+    res, _ = run(alt=alt, original=ORIG_SAME, spec=SPEC.replace("5.75", "5.00"), schedule=stock)
+    assert res.buyer_action == "keep" and res.buyer_plan_id == "keep"
+    assert res.milestone.max_recoverable_weeks == 0
+    assert res.substitute_recovery_weeks == -12
+
+
+def test_an_undated_alternate_still_reports_the_keep_plan_at_zero():
+    stock = {"milestone": {"name": "Stock lot", "install_test_weeks": 0,
+                            "required_handoff_week": {"value": 7, "source": "Test cutoff"}},
+             "substituted_item": "GEN",
+             "items": [{"id": "GEN", "name": "GEN", "baseline_arrival_week": 6}]}
+    alt = BASE_ALT.replace("Lead time: 30 weeks ARO\n", "")
+    res, _ = run(alt=alt, original=ORIG_SAME, spec=SPEC.replace("5.75", "5.00"), schedule=stock)
+    assert res.buyer_action == "keep" and res.milestone.max_recoverable_weeks == 0
+    assert res.substitute_recovery_weeks is None
+
+
+def test_excluded_transport_without_a_transit_time_holds_the_substitute():
+    alt = BASE_ALT.replace("Lead time: 30 weeks ARO",
+                           "Lead time: 100 weeks after receipt of order\nIncoterms EXW.")
+    res, _ = run(alt=alt, original=ORIG_SAME, spec=SPEC.replace("5.75", "5.00"),
+                 schedule=switchgear(10), target=10)
+    assert res.substitute_answer == "needs_data"
+    assert "transit" in res.next_call["why"].lower()
+
+
 def test_undated_approval_keeps_relative_interval_and_requests_the_date():
     s = switchgear(60)
     del s["submittal_approval_weeks"]
