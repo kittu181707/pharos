@@ -1,0 +1,22 @@
+{
+  "milestone": {
+    "name": "Gering conversion transformer lot",
+    "install_test_weeks": 0,
+    "required_handoff_week": {
+      "value": 40,
+      "source": "Evaluation scenario cutoff"
+    }
+  },
+  "substituted_item": "TXLOT",
+  "substituted_item_label": "TXLOT",
+  "items": [
+    {
+      "id": "TXLOT",
+      "name": "TXLOT",
+      "baseline_arrival_week": 52,
+      "requires": true,
+      "vendor": "Border States"
+    }
+  ],
+  "recovery_target_weeks": 30
+}

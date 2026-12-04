@@ -13,6 +13,8 @@ Open the workbench with `uv run --locked pharos-api` and select **Buyer demo: tw
 | 2 weeks | $15,000 transformer substitution | Meets the target on conservative dates. The $42,000 expedite premium buys four additional modeled weeks and adds a factory-slot condition. |
 | 4 weeks | Call the switchgear vendor about the $57,000 combined option | The swap alone recovers two weeks. The combined path could recover six if the slot is confirmed. Its $50,000 maximum modeled contract benefit is $7,000 below its cost. |
 
+![Pharos recovery workbench showing the two-week transformer substitution and competing recovery options](docs/images/recovery-workbench.png)
+
 The [synthetic case](samples/buyer/target-tradeoff/) contains the spec, both equipment records, site constraints and cited quotes. Buyer guidance uses the lowest documented comparable cost among options that clear the compliance gate and meet the target on conservative dates with no unresolved conditions. If those prices are incomplete or in different currencies, the brief asks procurement for comparable quotes.
 
 For competing expedite quotes, Pharos compares one offer per PO line and adds a premium only where the line would miss that plan's handoff cutoff. [Schedule inputs and quote ranges](docs/INPUTS.md#competing-expedite-quotes). Open a saved case to continue after a reload, or select **Download brief** to hand off the version, quotes and next call.
@@ -57,12 +59,9 @@ Seven specialist jobs, 14 callable tools, one evidence contract. Every output re
 | Vendor pre-qualification | `prequalify_vendor` | Criterion-by-criterion packet review: legal registration, licensing, insurance, safety, financial standing, litigation and capacity, each with evidence or `needs_data` |
 | Recovery decision | `recovery_brief` | Options (substitute / expedite / combined) compared at the same milestone with sourced costs only, PO lines ranked by effect, a target-aware recommendation and drafted questions |
 
-`recovery_brief` runs the document path end to end. A schedule gain is not an authorization to switch: `requirement_checks` and each option's `eligible_for_recommendation` report the compliance gate.
+A schedule gain is not an authorization to switch: `requirement_checks` and each option's `eligible_for_recommendation` report the compliance gate. Incomplete prices return `incremental_cost: null` and separately cited `known_cost_components`. With an undated release or required drawing approval, the brief asks for the anchor rather than quoting a calendar week. Confidence reports evidence completeness, while outcome probabilities require separate calibration.
 
-A schedule gain is not an authorization to switch: `requirement_checks` and each option's `eligible_for_recommendation` report the compliance gate. Incomplete prices return `incremental_cost: null` and separately cited `known_cost_components`. With an undated release or required drawing approval, the brief asks for the anchor rather than quoting a calendar week. Standalone schedule/arrival scores describe input completeness, not the probability a supplier will deliver.
-
-**Worked example.** Transformer baseline week 82, alternate week 30, switchgear week 80, buyer needs 4 weeks: only **2** are recoverable and switchgear must be ready by
-**week 78**. If switchgear is week 85 it controls both schedules and the swap gains **zero**.
+[Calculator walkthroughs](docs/CALCULATORS.md) · [Architecture and data flow](ARCHITECTURE.md)
 
 ## Run
 
@@ -91,6 +90,15 @@ uv run --locked python examples/mcp_client_demo.py samples/dev/dev-02-birch 4 --
 
 This example uses disclosed synthetic inputs. The same `examples/delay-exposure.json` can be pasted into **Project facts** in the workbench before opening Birch. It models **one** late week at USD 25,000 versus a USD 30,000 premium: even if the schedule improves by 22 weeks, the conditional net benefit under that clause is **−USD 5,000**. The recommendation still respects technical holds. See [contract term inputs](docs/INPUTS.md#optional-delay-exposure).
 
+## Models, cost and speed
+
+| Execution path | Benchmark | Correct | Median tool time | Model calls / tokens | Model API fees |
+| --- | --- | ---: | ---: | ---: | --- |
+| Rules, default | Original three manufacturer PDFs | 17/17 | 131 ms per PDF | 0 / 0 | USD 0 |
+| Rules plus local Qwen2.5 0.5B review | Same three PDFs | 17/17 | 10.74 s per PDF | 3 / 2,075 total | USD 0 via local inference |
+
+The paired review model yielded zero additional verified proposals. Timings describe that published Windows development run, excluding transport. Local compute and electricity were unmeasured. [Raw runs and limitations](docs/REVIEW_EVIDENCE.md#public-manufacturer-pdfs)
+
 Successful specialist and recovery calls return `meta`: elapsed tool wall time in milliseconds (excluding transport), attempted model calls, model IDs, tokens, and model API fees in USD. Values aggregate across documents and nested checks for the **current call**, including a reused decision; historic documents are not re-billed by reading a stored JSON record. With no model calls, tokens and fees are zero. If a provider doesn't report complete usage or an explicit USD fee, the corresponding total is `null`, not a guessed price. This is not a measure of local compute costs. The workbench footer shows the brief's live run metadata.
 
 ## Evidence and honesty
@@ -100,6 +108,7 @@ Successful specialist and recovery calls return `meta`: elapsed tool wall time i
 - The historical frozen blind run scored 5/27 full scenarios. The 135 item labels split into **72 correct, 44 abstentions, and 19 other mismatches**. Zero submittal items produced false compliance, and five catalog candidates contradicted explicit labels. [Audit method and original results](docs/BLIND_EVAL.md#historical-item-audit).
 - The tuned regression remains **21/27 scenarios and 127/135 items**. [Published misses](docs/BLIND_EVAL.md#failures-that-remain-and-why-we-did-not-fix-them).
 - A second, independently authored synthetic set scored **16/29 scenarios and 148/205 items** before fixes. A clean post-hoc contract-alignment regression on the same set scored **28/29 and 203/205**: submittal checks matched **132/132 items** with no false compliance verdicts, and decision briefs matched **7/7 scenarios and 45/45 items**. The only remaining miss is a **6.2%** impedance offer against a **6.18125%** tolerance ceiling. The frozen run and every earlier regression remain published; this is a same-set regression, not a new independent score. [Frozen results and remaining misses](docs/BLIND_EVAL.md#contract-alignment-regression-post-hoc).
+- The fresh Round 2 sealed run matched **6/11 scenarios and 60/66 labeled items** on independently AI-authored cases based on public records. Recovery briefs matched **2/7 exact**, and structured delivery risk matched **4/4 exact**. [Frozen inputs, scope and misses](docs/BLIND_EVAL.md#round-2-fresh-sealed-recovery-run)
 - A generated wording stress test renders the same numbers with different units, qualifiers and row orders. It found **289 wrong-direction answers** on "shall not exceed" phrasings, all fixed; the current build returns the expected verdict on **9,600/9,600 generated items** with no refusals. This measures wording robustness, not field accuracy. [Method and before/after numbers](docs/BLIND_EVAL.md#wording-robustness-generated-not-an-accuracy-score).
 - On the frozen first run, when Pharos answered a submittal field with a definite verdict instead of refusing, it was right **42/46 (91.3 %)**; the tuned run answered 84/95 with no wrong verdict. [Split](docs/BLIND_EVAL.md#precision-when-answering-separately-from-refusals).
 - Three hash-pinned vendor PDFs exposed four misses in 17 field checks. The development retest scored **17/17** after two layout fixes. A local Qwen2.5 run yielded the same score and no verified additional proposals. [Per-file scores and latency](docs/REVIEW_EVIDENCE.md).
@@ -107,68 +116,25 @@ Successful specialist and recovery calls return `meta`: elapsed tool wall time i
 - A first run on [UFGS 26 11 16](docs/BLIND_EVAL.md#public-guide-specification-probe) exposed project voltage examples in editor notes. Pharos now treats explicit blank project ratings as human-review holds.
 - Documents in the samples are synthetic with fictional vendors. No confidential data.
 
-## The calculators (no documents needed)
-
-**`assess_delivery_risk`** ranks PO lines required together at one handoff and compares the current schedule with a vendor revision or proposed substitution. Example arguments (illustrative references):
-
-```json
-{
-  "po_lines": [
-    {
-      "line_id": "transformer",
-      "baseline": {"week": 82, "source": "PO-17 rev A, line 1"},
-      "proposed": {
-        "week": 30,
-        "source": "Substitution quote rev B, page 2",
-        "open_conditions": [{"description": "Confirm transport route", "source": "Logistics register, item 4"}]
-      }
-    },
-    {"line_id": "switchgear", "baseline": {"week": 80, "source": "PO-25 rev C, line 3"}}
-  ],
-  "post_handoff_weeks": {"value": 2, "source": "Schedule, install and test activity 9"},
-  "recovery_target_weeks": {"value": 4, "source": "Package manager's recovery brief, page 1"}
-}
-```
-
-On the supplied dates, baseline completion is **week 84** (`max(82, 80) + 2`). The proposed completion is **conditionally week 82** (`max(30, 80) + 2`). Potential recovery is **two weeks**, so the four-week target is `not_met` even if the route is confirmed. The proposed ranking puts switchgear first with action `seek_earlier_date`: both items would have to be ready by **week 78**. The transformer still has a separate `resolve_condition` action. Change the switchgear baseline to week 85 and it controls both schedules: potential recovery becomes **zero**.
-
-- **Inputs:** use unique PO-line IDs, nonnegative whole readiness weeks with the same origin, and the same fixed post-handoff duration in both scenarios. Readiness means ready at the handoff, not shipped. Include only lines required at this joint handoff. This is not a general multi-stage critical-path engine.
-- **Revisions:** omit `proposed` for unchanged lines. To withdraw a date, supply a proposed record with `week: null` and its source. A proposed record replaces the whole baseline readiness record for that line: include conditions that still apply. With no revisions the tool returns baseline triage only.
-- **Slack and actions:** `float_to_handoff_weeks` is how far a line can slip before the scenario handoff moves. `margin_to_deadline_weeks` is relative to the earlier of an optional `required_handoff_week` and the handoff needed for the recovery target. Negative margin calls for an earlier date, even on a line with positive float. `keep_order` is a schedule-only recommendation. For example, with a week-82 handoff, a change from week 70 to 75 is five weeks late versus the prior promise but still has seven weeks of slack.
-- **Uncertainty and ties:** undated lines are listed first for follow-up; an incomplete scenario has no milestone or controlling-line claim. Known dates are ordered latest first, with all ties retained and IDs breaking display ties. Open conditions make calculated dates conditional. If the baseline itself is uncertain, any computed delta is a what-if comparison and the recovery-target verdict is `needs_data`. A recovery target compares the two milestones, independently of the absolute need-by date. Negative recovery means the revision makes completion later.
-
-**`check_elevator_load`** compares a single lift with its documented payload limit in kilograms. Example arguments (illustrative references):
-
-```json
-{
-  "section_kg": {"value": 2100, "source": "Packing list rev B, row 2"},
-  "limit_kg": {"value": 3600, "source": "Logistics plan rev A, page 3"}
-}
-```
-
-This returns `needs_data`: section weight alone cannot clear the lift. Supply `additional_load_kg` for **all** other payload, or `documented_gross_kg` for the **entire** lift. A known overweight section fails even without rigging data. A documented gross is never added to rigging again. Conflicting totals return `needs_review`. A result of `within_weight_limit` concerns only this weight comparison, not route or installation approval.
-
-**`estimate_arrival`** evaluates a vendor-quoted production interval starting at drawing approval, followed by transit. Example arguments:
-
-```json
-{
-  "quoted_production_weeks": {"minimum": 22, "maximum": 24, "source": "Quote rev C, page 2"},
-  "transit_weeks": {"value": 2, "source": "Freight terms, row 1"},
-  "approval_week": {"value": 6, "source": "Schedule rev A, row 17"}
-}
-```
-
-The structured result gives **24–26 weeks after approval**, or **project weeks 30–32** on this calendar. Omit `approval_week` when it is unknown: the relative interval remains valid, `onsite_week_range` is null and the result requests the approval date. All weeks are nonnegative whole weeks with one origin. These are conditional quote bounds. Five distinct comparable deliveries can add an observed range. With at least nine, Pharos can also report a nominal 90% upper arrival bound, its rank, assumptions and source rows. The forecast is conditional on comparability and does not establish a delivery commitment.
-
 ## Verify
 
 ```sh
+uv run --locked ruff check pharos tests eval examples scripts
 uv run --locked python -m pytest -q            # unit, interface and regression tests
 uv run --locked python examples/mcp_verify.py   # independent MCP client calls all 14 tools
 uv run --locked python eval/audit_procurement.py # citation and decision metrics on the sealed regression
 uv run --locked python -m unittest discover -s tests -v   # the calculators' original fixtures
 uv run --locked pharos-blind --label rerun     # score the blind set (first-run file is never overwritten)
 ```
+
+Fetch the publisher PDFs before running the public-document checks.
+
+```sh
+uv run --locked python scripts/fetch_public_docs.py --allow-blocked schneider-470r480.pdf
+uv run --locked python eval/vendor_pdf_probe.py --expect-all --allow-missing schneider-470r480.pdf
+```
+
+With all three PDFs the original probe scores 17 checks. If Schneider returns HTTP 403, the probe reports the omitted file and scores 12 checks. A previously downloaded copy can be used if its SHA-256 matches the manifest. [Expanded five-PDF probe](docs/REVIEW_EVIDENCE.md#five-manufacturer-datasheets)
 
 The calculators' fixtures in `tests/fixtures/pharos_development_cases.json` are development checks, not blind results.
 

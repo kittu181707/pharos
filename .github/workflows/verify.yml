@@ -20,6 +20,7 @@ jobs:
           cache-dependency-path: ui/package-lock.json
       - run: pipx install uv
       - run: uv sync --locked
+      - run: uv run --locked ruff check pharos tests eval examples scripts
       - uses: actions/cache@v4
         with:
           path: .cache/public_docs
@@ -28,6 +29,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-eng fonts-dejavu-core
       - run: uv run --locked pytest -q
       - run: uv run --locked python eval/audit_blind.py
+      - run: uv run --locked python eval/prepare_round2.py .cache/round2-ci
       - run: uv run --locked python eval/audit_procurement.py
       - run: uv run --locked python eval/vendor_pdf_probe.py --expect-all --allow-missing schneider-470r480.pdf
       - run: uv run --locked python scripts/export_schemas.py && git diff --exit-code -- schemas
@@ -45,18 +47,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: docker build -t pharos:ci .
-      - run: docker run --rm --network none -v "$PWD/examples/mcp_verify.py:/tmp/mcp_verify.py:ro" pharos:ci python /tmp/mcp_verify.py
-      - run: |
-          docker run -d --name pharos-ci -p 8000:8000 pharos:ci
-          for attempt in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8000/api/health > /tmp/pharos-health.json; then
-              cat /tmp/pharos-health.json
-              exit 0
-            fi
-            sleep 2
-          done
-          docker logs pharos-ci
-          exit 1
+      - run: docker compose up --build --wait
+      - run: curl --fail --silent --show-error --retry 8 --retry-all-errors --retry-delay 1 http://127.0.0.1:8000/api/health
+      - name: Verify the Compose MCP endpoint
+        run: |
+          curl --fail --silent --show-error --retry 8 --retry-all-errors --retry-delay 1 http://127.0.0.1:8808/mcp \
+            -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+            --data '{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"pharos-ci","version":"1"}}}' \
+            -o /tmp/pharos-mcp-init.txt
+          grep -F '"serverInfo"' /tmp/pharos-mcp-init.txt
+      - run: docker run --rm --network none -v "$PWD/examples/mcp_verify.py:/tmp/mcp_verify.py:ro" pharos:local python /tmp/mcp_verify.py
       - if: always()
-        run: docker rm -f pharos-ci || true
+        run: docker compose down

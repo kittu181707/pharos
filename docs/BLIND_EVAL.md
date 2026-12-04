@@ -178,3 +178,28 @@ The [clean replay](../eval/results/blind-requirements-real-documents-regression.
 ### Public utility procurement schedule checks
 
 The [first replay](../eval/results/blind-public-procurement-schedule-first.json) matched **14/14 checks across four scenarios** from three public utility records. The transcribed inputs and source-derived expectations were committed at `f9d949f` before scoring. Pharos recovered the Harbor Springs bid lead-time gap of **119–176 weeks**, flagged Austin's normal timeline as **about 13 weeks late**, and kept Chelan's **88-week** estimate conditional on resolving procurement terms. See the [source links, inputs and assumptions](../eval/public-procurement/). This measures schedule reasoning on structured transcriptions. It does not measure document extraction, vendor selection, or the full buying decision.
+
+
+
+### Round 2 fresh sealed recovery run
+
+An isolated AI author prepared eleven cases from eleven public procurement and utility records. The [author freeze and provenance](../eval/sealed/independent-round2/README.md) record what the sources establish, where a counterfactual was used, and the labeling disclosure. The runner verified the author hashes before opening the frozen case inputs for scoring. The [first report](../eval/results/blind-independent-round2-first.json) ran once with `--require-clean` at `c000ad1`.
+
+| Scope | Exact scenarios | Labeled items |
+| --- | ---: | ---: |
+| Recovery briefs | 2/7 | 42/48 |
+| Structured delivery risk | 4/4 | 18/18 |
+| Total | 6/11 | 60/66 |
+
+On the seven recovery briefs, results were **25/29 schedule**, **14/14 buying**, **2/2 PO-line actions**, and **1/3 next-call wording**. The buying labels exercise keeping and asking under limited evidence. The dataset lacks a fully priced award decision, and nobody performed practitioner adjudication.
+
+- Douglas asked for quote timing in general. The label expected a question naming delivery.
+- The Rhode Island EXW case returned a conditional substitute outcome and led with an impedance question. The label required a data hold and a question about transit.
+- Naperville, Dover, and San Antonio expected a zero-week recovery value. The brief withheld a numerical delta without a fully dated feasible substitute.
+
+The report preserves all six disagreements. Round 1 remains separately reported, including the Larkspur impedance miss. This Round 2 result measures normalized public-record cases, with a small and narrowly scoped label set. It does not calibrate the evidence scores or establish live buying accuracy.
+
+```sh
+uv run --locked python eval/prepare_round2.py .cache/round2-local
+uv run --locked pharos-blind --dataset .cache/round2-local --label round2-local-replay --require-clean
+```

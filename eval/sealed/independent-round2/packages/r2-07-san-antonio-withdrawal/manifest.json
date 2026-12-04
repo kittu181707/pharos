@@ -1,0 +1,22 @@
+{
+  "id": "r2-07-san-antonio-withdrawal",
+  "title": "San Antonio airport mobile generator",
+  "documents": [
+    {
+      "role": "spec",
+      "path": "spec.txt"
+    },
+    {
+      "role": "original",
+      "path": "original.txt"
+    },
+    {
+      "role": "alternate",
+      "path": "alternate.txt"
+    },
+    {
+      "role": "schedule",
+      "path": "schedule.json"
+    }
+  ]
+}

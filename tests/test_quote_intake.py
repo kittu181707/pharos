@@ -103,3 +103,23 @@ def test_open_baseline_condition_blocks_keep_even_with_calendar_slack():
     brief, _ = run(schedule=schedule)
     assert brief.buyer_action == "ask" and brief.recommended_option_id is None
     assert brief.next_call["party"] == "Switchgear vendor"
+
+
+def test_forwarded_free_form_email_asks_for_terms_before_import():
+    brief, store = run(alt=BASE_ALT.replace("Lead time: 30 weeks ARO", ""), target=2)
+    email = """Hi, production might pull this forward to the end of May if the factory clears it.
+We could probably get the unit on a truck then. Freight is separate and 5k is a ballpark.
+Pricing is subject to review on Friday. Do you want us to reserve the slot?
+--- Forwarded from the prior discussion ---
+We were targeting early June. The production manager still needs to approve the release."""
+    quote = {"source": "Forwarded supplier thread", "line_id": "T1", "text": email}
+    preview = preview_expedite(ExpediteIntake(**quote))
+    assert preview.status == "needs_data"
+    assert preview.option is None and preview.citations == {}
+    assert set(preview.issues) == {"readiness", "premium", "validity", "conditions"}
+    assert len(preview.needs_human) == 4
+    with pytest.raises(ValueError, match="Resolve the quote preview issues"):
+        core.import_expedite(brief.case_id, ExpediteImport(
+            **quote, expected_version=brief.version, decision_as_of="2026-12-06", reviewed_full_quote=True,
+        ), store)
+    assert store.latest_decision(brief.case_id)["version"] == brief.version

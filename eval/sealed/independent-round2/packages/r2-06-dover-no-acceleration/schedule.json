@@ -1,0 +1,22 @@
+{
+  "milestone": {
+    "name": "Dover 25 kVA stock lot",
+    "install_test_weeks": 0,
+    "required_handoff_week": {
+      "value": 4,
+      "source": "Evaluation scenario cutoff"
+    }
+  },
+  "substituted_item": "D25",
+  "substituted_item_label": "D25",
+  "items": [
+    {
+      "id": "D25",
+      "name": "D25",
+      "baseline_arrival_week": 1,
+      "requires": true,
+      "vendor": "PE Transformers"
+    }
+  ],
+  "order_release_week": 0
+}
