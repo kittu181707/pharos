@@ -81,4 +81,5 @@ def test_target_change_records_the_actual_commercial_decision():
     assert current.target_weeks == 4 and current.price.amount == 57000
     assert current.next_call["party"] == "Switchgear vendor" and current.action == "ask"
     saved = st.get_decision(CASE, first.version)
-    assert saved["target_weeks"] == 2 and saved["recommended_option_id"] == "substitute"
+    assert saved["target_weeks"] == 2 and saved["buyer_plan_id"] == "substitute"
+    assert saved["recommended_option_id"] is None

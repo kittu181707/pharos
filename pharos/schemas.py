@@ -322,14 +322,16 @@ class DecisionResult(ToolOutput):
     inputs_hash: str
     requirement_checks: list[RequirementCheck] = Field(default_factory=list)
     target_weeks: Optional[float] = None
-    answer: Answer
+    answer: Answer = Field(description="Best available schedule plan against the requested target or hard deadline.")
     headline: str
+    substitute_answer: Answer | None = Field(default=None, description="Answer for the substitution alone, without an existing-order expedite.")
+    substitute_recovery_weeks: float | None = Field(default=None, description="Modeled weeks recovered by the substitution alone; negative means later than baseline.")
     substitute_headline: str | None = None
-    schedule_answer: PlanFit | None = None
-    buyer_plan_id: str | None = None
+    schedule_answer: PlanFit | None = Field(default=None, description="Best plan's worst fit across the hard deadline and requested recovery.")
+    buyer_plan_id: str | None = Field(default=None, description="Overall plan to pursue when the buyer action is not ask: keep, substitute, expedite or combined ID.")
     baseline_plan: PlanAssessment | None = None
     substitute_plan: PlanAssessment | None = None
-    best_schedule_plan: PlanAssessment | None = None
+    best_schedule_plan: PlanAssessment | None = Field(default=None, description="Best dated schedule path, including a conditional or closest option when no offer fully meets the target.")
     milestone: Optional[MilestoneResult] = None
     conditions: list[str] = Field(default_factory=list)
     requirements_to_hit_target: list[Requirement] = Field(default_factory=list)
@@ -351,7 +353,7 @@ class DecisionResult(ToolOutput):
     options: list[dict[str, Any]] = Field(default_factory=list)  # recovery options compared at the same milestone
     ranking: list[dict[str, Any]] = Field(default_factory=list)  # PO lines ordered by effect on the milestone
     recommendation: Optional[str] = None
-    recommended_option_id: Optional[str] = None  # preferred for schedule review, not authorization to buy
+    recommended_option_id: Optional[str] = Field(default=None, description="Priced expedite or combined option under review; null for keep and substitute paths. Not authorization to buy.")
     buyer_action: Literal["ask", "keep", "switch", "expedite", "switch_and_expedite"] = "ask"
     arrival: Optional[dict[str, Any]] = None
     stage_path: StagePlan | None = None

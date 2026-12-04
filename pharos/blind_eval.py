@@ -130,7 +130,7 @@ def run_scenario(d: Path, lab: dict[str, Any]) -> dict[str, Any]:
             schedule_answer=res.schedule_answer, buyer_plan_id=res.buyer_plan_id,
             best_plan_id=res.best_schedule_plan.option_id if res.best_schedule_plan else None,
             best_plan_recovery_weeks=res.best_schedule_plan.recovery_weeks_conservative if res.best_schedule_plan else None,
-            substitute_answer=res.answer, substitute_recovery_weeks=mx,
+            substitute_answer=res.substitute_answer, substitute_recovery_weeks=res.substitute_recovery_weeks,
             baseline_deadline_status=base.hard_deadline_status if base else None,
             baseline_target_status=base.requested_target_status if base else None,
             baseline_slack_weeks=base.hard_deadline_slack_weeks if base else None,

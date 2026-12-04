@@ -29,7 +29,9 @@ async def replay() -> dict:
         for target, action, premium in [(2, "switch", 15_000), (4, "ask", 57_000)]:
             brief = await call("recovery_brief", {"package_dir": "samples/buyer/target-tradeoff",
                                                   "case_id": "judge-replay", "recovery_target_weeks": target})
-            selected = next(option for option in brief["options"] if option["id"] == brief["recommended_option_id"])
+            plan_id = (brief.get("buyer_plan_id") or brief.get("recommended_option_id")
+                       or (brief.get("best_schedule_plan") or {}).get("option_id"))
+            selected = next(option for option in brief["options"] if option["id"] == plan_id)
             assert brief["buyer_action"] == action and selected["incremental_cost"]["amount"] == premium
             assert brief["meta"]["model_calls"] == 0 and brief["meta"]["cost_usd"] == 0
             decisions.append({"target_weeks": target, "buyer_action": action,

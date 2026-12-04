@@ -40,13 +40,13 @@ def test_unstated_alternate_lead_time_calls_the_named_supplier():
     assert "lead time" in result.next_call["why"].lower()
 
 
-def test_open_submittal_finding_routes_the_selected_substitute_followup():
+def test_unrequired_dimensions_are_a_release_check_not_a_schedule_hold():
     alt = BASE_ALT.replace("Overall dimensions (L x W x H): 2,100 x 1,500 x 2,200 mm\n", "")
     result = decide(alt=alt)
-    assert result.buyer_action == "ask"
-    assert result.recommended_option_id == "substitute"
+    assert result.buyer_action == "switch" and result.buyer_plan_id == "substitute"
+    assert result.recommended_option_id is None
     assert result.next_call["party"] == "Test Vendor (synthetic)"
-    assert "footprint" in result.next_call["why"].lower()
+    assert "dimensions" in result.next_call["why"].lower()
 
 
 def test_alternative_route_followup_names_the_cited_rigging_supplier():
@@ -64,6 +64,7 @@ def test_alternative_route_followup_names_the_cited_rigging_supplier():
     }]
     logistics = "Freight elevator capacity 3,000 kg\nRigging and handling equipment weight per lift 300 kg\n"
     result = decide(logistics=logistics, schedule=schedule)
-    assert result.recommended_option_id == "substitute"
+    assert result.best_schedule_plan.option_id == "substitute"
+    assert result.buyer_action == "ask" and result.buyer_plan_id is None
     assert result.next_call["party"] == "Summit Rigging"
     assert "week 38" in result.next_call["why"]

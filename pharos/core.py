@@ -202,7 +202,8 @@ def _signature(f: dict[str, Any]) -> str:
 
 
 def _buyer_snapshot(brief: dict[str, Any]) -> BuyerSnapshot:
-    selected = brief.get("recommended_option_id")
+    selected = (brief.get("buyer_plan_id") or (brief.get("best_schedule_plan") or {}).get("option_id")
+                or brief.get("recommended_option_id"))
     option = next((o for o in brief.get("options", []) if o["id"] == selected), {})
     return BuyerSnapshot(
         target_weeks=brief.get("target_weeks"),

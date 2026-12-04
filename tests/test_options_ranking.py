@@ -47,8 +47,8 @@ def test_the_substitution_is_always_an_option_and_reports_its_recovery():
 def test_zero_recovery_target_keeps_the_existing_orders():
     res = go(target=0)
     assert res.answer == "yes"
-    assert res.buyer_action == "keep"
-    assert res.recommended_option_id == "keep"
+    assert res.buyer_action == "keep" and res.buyer_plan_id == "keep"
+    assert res.recommended_option_id is None
     assert res.next_call is None
     assert res.recommendation.startswith("Keep the existing orders")
     assert "Set a recovery target" not in res.recommendation
@@ -82,7 +82,8 @@ def test_substitute_plus_expedite_reaches_the_target_and_is_recommended_with_its
 def test_two_week_target_prefers_the_cleared_lower_cost_substitution():
     premium = {"amount": 15000, "currency": "USD", "source": "Alternate p3"}
     res = go(target=2, schedule=sched(options=[EXPEDITE], substitution_cost=premium))
-    assert res.recommended_option_id == "substitute" and res.buyer_action == "switch"
+    assert res.buyer_plan_id == "substitute" and res.recommended_option_id is None
+    assert res.buyer_action == "switch"
     assert opt(res, "substitute+expedite")["meets_target"] is True
     assert "+42,000.00 USD" in res.recommendation
     assert "4 more weeks" in res.recommendation
@@ -101,7 +102,7 @@ def test_ambiguous_prices_between_condition_free_options_are_a_procurement_quest
 def test_a_more_expensive_firm_option_is_not_preferred_for_surplus_weeks():
     premium = {"amount": 15000, "currency": "USD", "source": "Alternate p3"}
     res = go(target=2, schedule=sched(options=[{**EXPEDITE, "conditions": []}], substitution_cost=premium))
-    assert res.recommended_option_id == "substitute"
+    assert res.buyer_plan_id == "substitute" and res.recommended_option_id is None
     assert opt(res, "substitute+expedite")["target_status"] == "met_on_stated_dates"
 
 
@@ -312,7 +313,9 @@ def test_the_ranking_marks_what_must_be_earlier_to_reach_a_target():
     res = go(target=4)
     rows = {r["line_id"]: r for r in res.ranking}
     assert rows["SG"]["action"] == "seek_earlier_date" and rows["SG"]["margin_to_deadline_weeks"] == -2   # due 80, needed by 78: negative margin means earlier
-    assert rows["T1"]["action"] == "seek_earlier_date" and rows["T1"]["margin_to_deadline_weeks"] == -4
+    # The substitute replaces T1, so the old order does not need a new date even though the baseline is late.
+    assert res.best_schedule_plan.option_id == "substitute"
+    assert rows["T1"]["action"] == "keep_order" and rows["T1"]["margin_to_deadline_weeks"] == -4
 
 
 def test_the_arrival_window_is_part_of_the_brief():

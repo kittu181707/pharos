@@ -32,7 +32,7 @@ def test_workbench_can_review_and_add_a_quote_after_an_alternate_is_held(monkeyp
     applied = client.post("/api/cases/intake/expedites", json=body)
     assert applied.status_code == 200, applied.text
     brief = applied.json()
-    assert brief["answer"] == "needs_data" and brief["buyer_action"] == "expedite"
+    assert brief["answer"] == "yes" and brief["buyer_action"] == "expedite"
     assert brief["next_call"]["party"] == "Transformer T1"
     selected = next(o for o in brief["options"] if o["id"] == brief["recommended_option_id"])
     assert selected["incremental_cost"]["amount"] == 5000 and selected["recovery_weeks_conservative"] == 2
@@ -80,7 +80,8 @@ def test_keeps_existing_order_with_documented_handoff_slack():
     schedule["milestone"]["required_handoff_week"] = {"value": 84, "source": "Master schedule, week 84"}
     brief, _ = run(alt=BASE_ALT.replace("Lead time: 30 weeks ARO", ""), schedule=schedule)
     assert brief.answer == "needs_data"
-    assert brief.buyer_action == "keep" and brief.recommended_option_id == "keep"
+    assert brief.buyer_action == "keep" and brief.buyer_plan_id == "keep"
+    assert brief.recommended_option_id is None
     assert "2 week(s)" in brief.recommendation and brief.next_call is None
 
 

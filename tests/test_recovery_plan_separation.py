@@ -18,7 +18,8 @@ def lines(plan):
 
 def test_ironwood_separates_slower_substitute_from_uneconomic_expedite():
     result = brief("ironwood-02")
-    assert result.answer == "no" and result.milestone.max_recoverable_weeks == -20
+    assert result.answer == "yes" and result.milestone.max_recoverable_weeks == 12
+    assert result.substitute_answer == "no" and result.substitute_recovery_weeks == -20
     assert result.substitute_plan.recovery_weeks_best == -20
     assert result.schedule_answer == "met" and result.best_schedule_plan.option_id == "t1-rush"
     assert result.best_schedule_plan.recovery_weeks_conservative == 12
@@ -34,7 +35,8 @@ def test_granite_keeps_deadline_slack_separate_from_requested_recovery():
     assert baseline.requested_target_status == "not_met"
     assert lines(baseline)["T1"].action == "keep_order"
     assert lines(baseline)["T1"].recovery_target_margin_weeks == -4
-    assert result.best_schedule_plan.requested_target_status == "conditional" and result.buyer_action == "keep"
+    assert result.best_schedule_plan.requested_target_status == "met" and result.buyer_action == "keep"
+    assert result.answer == "yes" and result.milestone.max_recoverable_weeks == 8
     assert result.next_call is None
 
 
@@ -69,8 +71,9 @@ def test_independent_schedule_fields_keep_elevator_clearance_and_other_holds_sep
     states = {f.key: f.label for f in guarded.findings}
     assert states["weight:elevator"] == "cleared"
     assert all(states[key] == "not_stated" for key in ("dims:door", "dims:ceiling", "weight:slab"))
-    assert guarded.answer == "only_if" and guarded.schedule_answer == "conditional"
-    assert guarded.buyer_action == "ask" and guarded.buyer_plan_id is None
+    assert guarded.answer == "yes" and guarded.schedule_answer == "met"
+    assert guarded.buyer_action == "switch" and guarded.buyer_plan_id == "substitute"
+    assert any("dimensions" in condition.lower() for condition in guarded.conditions)
     route = brief("juniper-01")
     assert route.schedule_answer == "conditional"
     assert lines(route.best_schedule_plan)["T1"].action == "resolve_condition"
@@ -78,7 +81,8 @@ def test_independent_schedule_fields_keep_elevator_clearance_and_other_holds_sep
 
 
 def test_evaluator_scores_the_new_axes_without_reinterpreting_legacy_labels():
-    expected = {"answer": "no", "max_recoverable_weeks": -20, "schedule_answer": "met",
+    expected = {"answer": "yes", "max_recoverable_weeks": 12,
+                "substitute_answer": "no", "substitute_recovery_weeks": -20, "schedule_answer": "met",
                 "best_plan_id": "t1-rush", "best_plan_recovery_weeks": 12, "buyer_action": "keep",
                 "buyer_plan_id": "keep", "proposed_line_actions": {"T1": "confirm_date"}, "next_call_party": None}
     label = {"kind": "decide", "expected": expected}

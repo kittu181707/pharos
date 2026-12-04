@@ -124,7 +124,8 @@ def test_buyer_sample_revises_only_the_target_and_preserves_quote_trace(client):
     second = client.post("/api/tools/decide", json={"case_id": "buyer", "recovery_target_weeks": 4}).json()
     assert first["version"] == 1 and second["version"] == 2
     assert first["documents"] == second["documents"]
-    assert first["target_weeks"] == 2 and first["recommended_option_id"] == "substitute"
+    assert first["target_weeks"] == 2 and first["buyer_plan_id"] == "substitute"
+    assert first["recommended_option_id"] is None
     assert second["recommended_option_id"] == "substitute+expedite" and second["buyer_action"] == "ask"
     assert "SG-42" in second["next_call"]["why"]
     options = {option["id"]: option for option in second["options"]}

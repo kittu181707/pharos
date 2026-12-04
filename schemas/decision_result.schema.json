@@ -1276,6 +1276,7 @@
       "title": "Target Weeks"
     },
     "answer": {
+      "description": "Best available schedule plan against the requested target or hard deadline.",
       "enum": [
         "yes",
         "only_if",
@@ -1290,6 +1291,40 @@
     "headline": {
       "title": "Headline",
       "type": "string"
+    },
+    "substitute_answer": {
+      "anyOf": [
+        {
+          "enum": [
+            "yes",
+            "only_if",
+            "no_not_alone",
+            "no",
+            "needs_data",
+            "no_target"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Answer for the substitution alone, without an existing-order expedite.",
+      "title": "Substitute Answer"
+    },
+    "substitute_recovery_weeks": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Modeled weeks recovered by the substitution alone; negative means later than baseline.",
+      "title": "Substitute Recovery Weeks"
     },
     "substitute_headline": {
       "anyOf": [
@@ -1320,6 +1355,7 @@
         }
       ],
       "default": null,
+      "description": "Best plan's worst fit across the hard deadline and requested recovery.",
       "title": "Schedule Answer"
     },
     "buyer_plan_id": {
@@ -1332,6 +1368,7 @@
         }
       ],
       "default": null,
+      "description": "Overall plan to pursue when the buyer action is not ask: keep, substitute, expedite or combined ID.",
       "title": "Buyer Plan Id"
     },
     "baseline_plan": {
@@ -1365,7 +1402,8 @@
           "type": "null"
         }
       ],
-      "default": null
+      "default": null,
+      "description": "Best dated schedule path, including a conditional or closest option when no offer fully meets the target."
     },
     "milestone": {
       "anyOf": [
@@ -1542,6 +1580,7 @@
         }
       ],
       "default": null,
+      "description": "Priced expedite or combined option under review; null for keep and substitute paths. Not authorization to buy.",
       "title": "Recommended Option Id"
     },
     "buyer_action": {
