@@ -1,0 +1,8 @@
+{
+  "po_lines": [{
+    "line_id": "transformer",
+    "baseline": {"week": 246, "source": "APPA, June 12 2024, Niagara Transformer lead time: 194–246 weeks (late bound)"},
+    "proposed": {"week": 70, "source": "APPA, June 12 2024, Virginia Transformer lead time: 70–75 weeks (early bound)"}
+  }],
+  "post_handoff_weeks": {"value": 0, "source": "Replay scope: compare quoted equipment lead times only"}
+}

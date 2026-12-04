@@ -86,3 +86,14 @@ def test_evaluator_scores_the_new_axes_without_reinterpreting_legacy_labels():
     assert checks.keys() == blind_eval._expected_checks(label).keys()
     assert all(check["ok"] for check in checks.values()), checks
     assert {blind_eval._decision_group(key) for key in checks} == {"schedule", "buying", "po_actions", "next_call"}
+
+
+def test_evaluator_distinguishes_a_correct_contact_from_the_wrong_question():
+    expected = {"next_call_party": "Summit Rigging", "next_call_contains": ["roof hatch", "week 3"],
+                "plan_next_call_contains": ["ROOF  hatch", "week 38"]}
+    label = {"kind": "decide", "expected": expected}
+    checks = blind_eval.run_scenario(CASES / "juniper-01", label)["checks"]
+    assert checks.keys() == blind_eval._expected_checks(label).keys()
+    assert checks["next_call_party"]["ok"]
+    assert not checks["next_call_contains"]["ok"]
+    assert checks["plan_next_call_contains"]["ok"]

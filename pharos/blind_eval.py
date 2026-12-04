@@ -56,8 +56,11 @@ DECISION_GROUPS = {
                  "best_plan_id", "best_plan_recovery_weeks", "substitute_answer", "substitute_recovery_weeks",
                  "baseline_deadline_status", "baseline_target_status", "baseline_slack_weeks"),
     "buying": ("buyer_action", "recommended_option_id", "buyer_plan_id"),
-    "next_call": ("next_call_party", "plan_next_call_party"),
+    "next_call": ("next_call_party", "plan_next_call_party", "next_call_contains", "plan_next_call_contains"),
 }
+
+RISK_FIELDS = ("potential_recovery_weeks", "handoff_week", "scenario_status", "controlling_lines")
+CALL_TEXT_FIELDS = ("next_call_contains", "plan_next_call_contains")
 
 
 def _decision_group(key: str) -> str:
@@ -78,7 +81,23 @@ def _expected_checks(lab: dict) -> dict:
         checks.update({key: exp[key] for fields in DECISION_GROUPS.values() for key in fields if key in exp})
         for prefix in ("proposed", "baseline", "substitute"):
             checks.update({f"{prefix}_action:{line}": action for line, action in exp.get(f"{prefix}_line_actions", {}).items()})
+        for key in CALL_TEXT_FIELDS:
+            if key in exp:
+                phrases = exp[key]
+                if not isinstance(phrases, list) or not phrases or any(not isinstance(p, str) or not p.strip() for p in phrases):
+                    raise ValueError(f"{key} must list one or more nonempty phrases.")
+    if kind == 'assess_delivery_risk':
+        checks.update({key: exp[key] for key in RISK_FIELDS if key in exp})
+        checks.update({f"margin:{line}": margin for line, margin in exp.get("line_deadline_margins", {}).items()})
     return checks
+
+
+def _call_contains(text: str | None, phrases: list[str]) -> bool:
+    if not text:
+        return False
+    words = " ".join(text.casefold().split())
+    return all(re.search(rf"(?<!\w){re.escape(' '.join(phrase.casefold().split()))}(?!\w)", words)
+               for phrase in phrases)
 
 
 def run_scenario(d: Path, lab: dict[str, Any]) -> dict[str, Any]:
@@ -116,6 +135,8 @@ def run_scenario(d: Path, lab: dict[str, Any]) -> dict[str, Any]:
             baseline_target_status=base.requested_target_status if base else None,
             baseline_slack_weeks=base.hard_deadline_slack_weeks if base else None,
             plan_next_call_party=(proposed.next_call or {}).get("party") if proposed else None,
+            next_call_contains=(res.next_call or {}).get("why"),
+            plan_next_call_contains=(proposed.next_call or {}).get("why") if proposed else None,
         )
         for prefix, plan in (("proposed", proposed), ("baseline", base), ("substitute", res.substitute_plan)):
             actions = {row.line_id: row.action for row in plan.line_actions} if plan else {}
@@ -124,7 +145,8 @@ def run_scenario(d: Path, lab: dict[str, Any]) -> dict[str, Any]:
         for key, got in observed.items():
             if key in exp:
                 want = sorted(exp[key]) if key == "controlling_lines" else exp[key]
-                checks[key] = {"expected": want, "got": got, "ok": got == want}
+                checks[key] = {"expected": want, "got": got,
+                               "ok": _call_contains(got, want) if key in CALL_TEXT_FIELDS else got == want}
         actions = {row["line_id"]: row["action"] for row in res.ranking}
         for line, want in exp.get("line_actions", {}).items():
             checks[f"action:{line}"] = {"expected": want, "got": actions.get(line), "ok": actions.get(line) == want}
@@ -134,9 +156,21 @@ def run_scenario(d: Path, lab: dict[str, Any]) -> dict[str, Any]:
         lines = [PurchaseOrderLine.model_validate(line) for line in request.pop("po_lines")]
         result = assess_delivery_risk(lines, **{key: WeekFact.model_validate(value) for key, value in request.items() if value is not None})
         scenario = result.proposed or result.baseline
-        actions = {row.line_id: row.action for row in scenario.lines_by_urgency}
-        return {"meta": result.meta.model_dump(), "checks": {f"action:{line}": {"expected": want, "got": actions.get(line), "ok": actions.get(line) == want}
-                           for line, want in exp["line_actions"].items()}}
+        observed = {
+            "potential_recovery_weeks": result.potential_recovery_weeks,
+            "handoff_week": scenario.handoff_week,
+            "scenario_status": scenario.status,
+            "controlling_lines": scenario.controlling_line_ids,
+            **{f"action:{row.line_id}": row.action for row in scenario.lines_by_urgency},
+            **{f"margin:{row.line_id}": row.margin_to_deadline_weeks for row in scenario.lines_by_urgency},
+        }
+        expected = _expected_checks(lab)
+        if "controlling_lines" in expected:
+            expected["controlling_lines"] = sorted(expected["controlling_lines"])
+        return {"meta": result.meta.model_dump(), "checks": {
+            key: {"expected": want, "got": observed.get(key), "ok": key in observed and observed[key] == want}
+            for key, want in expected.items()
+        }}
     if kind == "find_alternatives":
         res = core.find_alternatives(CaseInput(documents=_docs(d)), st)
         by: dict[str, set[str]] = {"supported": set(), "falls_short": set(), "needs_confirmation": set()}

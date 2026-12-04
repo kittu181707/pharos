@@ -1,0 +1,14 @@
+{
+  "po_lines": [{
+    "line_id": "circuit-breakers",
+    "baseline": {
+      "week": 88,
+      "source": "Cashmere Valley Record, Nov 19 2026: staff reported a manufacturer planning estimate of 88 weeks; relative to hypothetical release",
+      "open_conditions": [{
+        "description": "Resolve the sourcing exceptions and proposed price adjustments before relying on a new negotiated order",
+        "source": "Cashmere Valley Record, Nov 19 2026: commissioners rejected the sole bid and authorized negotiations"
+      }]
+    }
+  }],
+  "post_handoff_weeks": {"value": 0, "source": "Replay scope: equipment delivery only"}
+}

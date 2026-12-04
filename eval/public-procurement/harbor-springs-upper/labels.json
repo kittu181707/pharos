@@ -1,0 +1,10 @@
+{
+  "id": "harbor-springs-upper",
+  "package": "Harbor Springs",
+  "kind": "assess_delivery_risk",
+  "expected": {
+    "potential_recovery_weeks": 176,
+    "handoff_week": 70,
+    "controlling_lines": ["transformer"]
+  }
+}

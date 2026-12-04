@@ -1,0 +1,15 @@
+# Public procurement schedule checks
+
+Public utility records supply the lead times, need-by dates and documented decisions. The Pharos inputs are structured transcriptions; the `labels.json` files contain the source-derived expectations and are kept out of the tool request. Cases and labels were recorded before the replay. They measure the delivery-risk specialist on real records, with no claim that Pharos independently picked the actual awards or validated a live purchase order.
+
+Run from the repository root with the model review disabled:
+
+```sh
+uv run --locked pharos-blind --dataset eval/public-procurement --label public-procurement-schedule-first --require-clean
+```
+
+- **Harbor Springs · June 2024.** [APPA's account of the council decision](https://publicpower.org/periodical/article/shorter-lead-time-cited-harbor-springs-mich-city-councils-approval-transformer-bid) gives 70–75 weeks for Virginia Transformer and 194–246 weeks for Niagara Transformer. The council selected the faster offer. Treat Niagara as the comparison bid, not an existing purchase order. With the same assumed quote origin, the lead-time advantage spans **119–176 weeks** (`194 − 75`, `246 − 70`). Two endpoint requests check those bounds on the transformer line only. No calendar delivery or site milestone is inferred. The [City solicitation](https://cityofharborsprings.com/substation-transformer-bid-documents) documents the project scope and original requested date; the public summary does not establish a common PO release date.
+- **Austin Energy · August 2005.** The [City's council backup, p. 1](https://services.austintexas.gov/edims/document.cfm?id=77625) states that normal procurement would deliver in mid-February 2006 against a mid-November 2005 need, and documents the resulting expedited solicitation. Set week 0 to the stated mid-November deadline and round the three-month gap to **about 13 weeks**. The check asks whether Pharos catches the late normal timeline. It does not infer an exact delivery date or evaluate the supplier selected by the city.
+- **Chelan PUD · November 2026.** [Cashmere Valley Record's account of the commission meeting](https://cashmerevalleyrecord.com/stories/pud-faces-88-week-equipment-wait-as-sourcing-questions-complicate-projects,196472) reports an **88-week planning estimate** and the board's rejection of the sole bid due to sourcing exceptions and optional-unit price adjustment terms. Model the 88 weeks as conditional on a new negotiated purchase, relative to its hypothetical release. The checks verify a conditional date and an instruction to resolve the open terms. They do not test whether Pharos could discover those exceptions in the underlying bid, which is outside this transcription.
+
+All requests end at equipment handoff: `post_handoff_weeks: 0` means downstream work is out of scope, rather than a claim that installation is instantaneous. Four scenarios represent **three procurement records**, because the Harbor Springs endpoints share one record. Full buying-decision accuracy and time saved remain subject to the [independent practitioner protocol](../../docs/PRACTITIONER_REVIEW.md).
