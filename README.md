@@ -1,63 +1,83 @@
 # Pharos
 
-**Spend only what the recovery target requires.**
+**A procurement workbench and MCP specialist suite for construction equipment.**
 
-Pharos is a procurement workbench and MCP specialist suite for construction equipment. It turns specifications, submittals, supplier quotes, and purchase-order dates into a buying brief that tells you what to pursue, what it costs, and whom to call. The workbench, API, and Amber-compatible MCP server share one decision engine.
+Pharos turns specifications, submittals, supplier quotes, and purchase-order dates into a buying brief: which option meets the schedule target, what it costs, which order controls the handoff, and whom to call next. The workbench, API, and MCP server share one Python decision engine.
 
-![Pharos workbench showing the recovery recommendation, cost, controlling equipment, and options for a two-week target](docs/images/recovery-workbench.png)
+Kaya AI Grand Challenge · Track 03: Vertical Agents · [Submission build](https://github.com/kittu181707/pharos/releases/tag/v0.2.0-kaya-track03)
 
-## Try the buying decision
+![Pharos workbench showing the recommendation, cost, controlling equipment, and options for a two-week recovery target](docs/images/recovery-workbench.png)
 
-Clone the repository and run this from its root with [uv](https://docs.astral.sh/uv/) installed.
+## Quick start
+
+With [uv](https://docs.astral.sh/uv/) installed:
 
 ```sh
+git clone https://github.com/kittu181707/pharos.git
+cd pharos
 uv run --locked pharos-api
 ```
 
-Open [the local workbench](http://127.0.0.1:8000), choose **Try a sample case**, and then change **Weeks to recover** from 2 to 4. Recalculate to save a second version of the brief. The [worked example](samples/buyer/target-tradeoff/) includes the source documents and schedule.
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000) and choose **Try a sample case**. The default path uses no model or API key.
 
-| Recovery target | Buyer action | Commercial result |
-| --- | --- | --- |
-| 2 weeks | Pursue the transformer substitution. | **$15,000** meets the target on conservative dates. |
-| 4 weeks | Ask the switchgear vendor to confirm the factory slot. | The **$57,000** combined plan could recover six weeks. Maximum modeled avoided delay exposure is **$50,000**, leaving a **$7,000** gap. |
+### Try the buying decision
 
-The second option costs **$42,000** more. Pharos shows when the buyer needs to investigate it and what evidence would support the decision. Open **Findings** to see source pages, or download either version of the brief with its next call.
+In the [synthetic data hall case](samples/buyer/target-tradeoff/), change only **Weeks to recover** from 2 to 4 and recalculate:
 
-## What buyers can do
+- **2 weeks:** The **$15,000** transformer substitution meets the target on conservative dates. Switchgear controls the handoff.
+- **4 weeks:** Ask the switchgear vendor to confirm the factory slot. The **$57,000** combined plan could recover **6 weeks** if confirmed. It costs **$7,000** more than the **$50,000** in modeled delay costs it could avoid.
 
-- **Check a submittal or substitution.** Compare equipment to project requirements, screen site constraints, and route open items to the engineer or supplier.
-- **Compare delivered bids.** Normalize scope and exclusions, re-add bid totals, and show separately sourced costs for missing scope. Preview terms from a vendor email before saving a quote.
-- **Find and qualify vendors.** Screen a supplied registry and evidence packet against project criteria, including licensing, insurance, capacity, and documented claims.
-- **Plan recovery.** Compare existing orders, substitutions, and expedite offers at the same handoff. See conservative dates, controlling PO lines, contract exposure, and the next action.
+Open **Findings** for source citations and **History** to compare the two versions. Download either brief for handoff.
 
-[Specialist guide](docs/SPECIALISTS.md) · [Input formats](docs/INPUTS.md) · [Architecture](ARCHITECTURE.md)
+## Specialist tools
 
-## Connect Amber or replay locally
+Seven specialist jobs share **14 MCP tools** and **20 JSON schemas**. Tool responses include structured results, source references, evidence confidence, and human handoff details.
 
-Run the same workflow through an independent MCP client. It checks the two buying decisions and audits five competing bids.
+- **Compliance:** Compare supplier submittals against project requirements and cite both documents.
+- **Discovery:** Screen products from a supplied catalog and suppliers from a supplied registry.
+- **Change impact:** Check substitution effects on site constraints and draft follow-up questions.
+- **Delivery risk:** Rank controlling purchase orders, calculate arrival ranges, and model dependencies.
+- **Bid leveling:** Re-add totals, compare delivered scope, and flag exclusions or qualifications.
+- **Vendor pre-qualification:** Review licensing, insurance, safety, financial, legal, and capacity evidence.
+- **Recovery planning:** Compare existing orders, substitutions, and expedite offers against a common milestone.
 
-```sh
-uv run --locked python examples/judge_replay.py
-```
+[Tool guide](docs/SPECIALISTS.md) · [MCP registry](docs/TOOL_REGISTRY.json) · [Input formats](docs/INPUTS.md) · [Architecture](ARCHITECTURE.md)
 
-For an MCP client using stdio, configure this command with the repository as its working directory.
+## Connect an MCP client
+
+For **stdio**, configure Amber or another MCP client to launch this command from the repository root:
 
 ```sh
 uv run --locked python -m pharos.server
 ```
 
-`docker compose up --build` brings up the [workbench](http://127.0.0.1:8000) and Streamable HTTP MCP at `http://127.0.0.1:8808/mcp`. The default path runs locally without a model or API key. [Deployment guide](docs/PRIVATE_DEPLOYMENT.md) · [14-tool registry](docs/TOOL_REGISTRY.json)
+For **Streamable HTTP**, run `docker compose up --build`. The workbench is at [localhost:8000](http://127.0.0.1:8000), and the MCP endpoint is `http://127.0.0.1:8808/mcp`. See [private deployment](docs/PRIVATE_DEPLOYMENT.md).
 
-## Models, cost and speed
+Replay both buying decisions and a five-bid comparison through an independent MCP client:
 
-| Path | Original three manufacturer PDFs | Median tool time per PDF | Model calls / total tokens | Model API fees |
-| --- | ---: | ---: | ---: | ---: |
-| Rules, default | 17/17 | 131 ms | 0 / 0 | $0 |
-| Rules plus local Qwen2.5 0.5B review | 17/17 | 10.74 s | 3 / 2,075 | $0 in third-party charges |
+```sh
+uv run --locked python examples/judge_replay.py
+```
 
-These timings measure tool execution on the benchmark laptop. Each run returns live latency and model usage. Evidence confidence describes how complete and well supported the inputs are. Outcome probabilities require separate calibration. The independent Round 2 set scored **6/11 scenarios and 60/66 items** on its first run; a labeled post-hoc regression on the unchanged set scored **10/11 and 65/66**. [Benchmark and evidence details](docs/BLIND_EVAL.md)
+## Measured results
 
-## Verify
+- **Fresh public-record holdout:** **7/9** exact scenarios and **47/50** labeled checks across five public purchasing records.
+- **Independently authored evaluations:** Round 1 first run **16/29** scenarios and **148/205** checks; Round 2 first run **6/11** and **60/66**. The post-hoc same-set regressions reached **28/29** and **203/205** for Round 1, and **10/11** and **65/66** for Round 2.
+- **Publisher PDFs and citations:** **32/32** field-and-page checks across five PDFs; **268/268** source citations verified by hash, page, and quoted text in a separate audit.
+- **[GitHub CI](https://github.com/kittu181707/pharos/actions/runs/47365194960):** **339 tests passed**, 1 skipped, and **14/14 MCP tools** passed both directly and in a network-disabled Docker container.
+
+[Evaluation reports and reproduction commands](docs/BLIND_EVAL.md) · [Data provenance](docs/DATA.md)
+
+### Models, cost, and response time
+
+On the original three manufacturer PDFs, both paths matched **17/17** field checks:
+
+- **Default rules:** **131 ms** median tool time per PDF, **0** model calls, **$0** in model API fees.
+- **Optional local Qwen2.5 0.5B via Ollama:** **10.74 s** median per PDF, **3** calls and **2,075** tokens across the benchmark, **$0** in third-party model API fees.
+
+Each tool response reports its own runtime and model usage. [Benchmark details](docs/BLIND_EVAL.md#publisher-documents)
+
+## Run the checks
 
 ```sh
 uv sync --locked
@@ -65,6 +85,4 @@ uv run --locked python -m pytest -q
 uv run --locked python examples/mcp_verify.py
 ```
 
-The expanded manufacturer probe matched **32/32 field-and-page checks** on five publisher PDFs. A separate replay verified **268/268 source citations** by hash, page, and quoted text. [Reproduce the checks and view frozen results](docs/BLIND_EVAL.md) · [Submission walkthrough](docs/SUBMISSION.md) · [MIT license](LICENSE)
-
-The [fresh Track 03 public-record holdout](docs/BLIND_EVAL.md#track-03-fresh-public-record-holdout) matched **7/9 scenarios and 47/50 checks** on the tagged engine. It uses normalized public inputs and reviewer-authored labels frozen before scoring.
+[Submission walkthrough](docs/SUBMISSION.md) · [MIT license](LICENSE)
