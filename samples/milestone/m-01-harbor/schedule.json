@@ -5,6 +5,7 @@
   },
   "order_release_week": 0,
   "submittal_approval_weeks": 6,
+  "transit_weeks": 0,
   "substituted_item": "T1",
   "substituted_item_label": "transformer",
   "items": [

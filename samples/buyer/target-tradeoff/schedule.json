@@ -11,7 +11,7 @@
   "substitution_cost": {
     "amount": 15000,
     "currency": "USD",
-    "source": "alternate.txt, synthetic quote T-17: USD 15,000 incremental premium for the alternate transformer"
+    "source": "alternate.txt, example quote T-17: USD 15,000 incremental premium for the alternate transformer"
   },
   "options": [
     {
@@ -20,10 +20,10 @@
       "description": "Expedite the switchgear",
       "line": "SG",
       "new_week": 76,
-      "source": "schedule.json, synthetic quote SG-42: switchgear on site in week 76 subject to factory slot confirmation",
-      "premium": {"amount": 42000, "currency": "USD", "source": "schedule.json, synthetic quote SG-42: USD 42,000 premium for week 76"},
+      "source": "schedule.json, example quote SG-42: switchgear on site in week 76 subject to factory slot confirmation",
+      "premium": {"amount": 42000, "currency": "USD", "source": "schedule.json, example quote SG-42: USD 42,000 premium for week 76"},
       "conditions": [
-        {"description": "Factory slot confirmation in writing", "source": "schedule.json, synthetic quote SG-42"}
+        {"description": "Factory slot confirmation in writing", "source": "schedule.json, example quote SG-42"}
       ]
     }
   ],
@@ -33,6 +33,6 @@
     "due_week": 90,
     "amount": 25000,
     "currency": "USD",
-    "source": "schedule.json, synthetic agreement clause 8.2: USD 25,000 per late project week after energization week 90, uncapped"
+    "source": "schedule.json, example agreement clause 8.2: USD 25,000 per late project week after energization week 90, uncapped"
   }
 }

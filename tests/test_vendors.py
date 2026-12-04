@@ -27,15 +27,15 @@ def test_discovery_shortlists_only_sourced_registry_entries():
     sample = discovery_request()
     result = discover_vendors(sample)
     assert result.status == "candidates_found" and not result.none_found
-    assert [c.legal_name for c in result.candidates] == ["Northline Power Systems (synthetic)"]
+    assert [c.legal_name for c in result.candidates] == ["Northline Power Systems"]
     candidate = result.candidates[0]
     assert candidate.source_url and candidate.retrieved_at
     assert {claim.value for claim in candidate.matched_capabilities} == {"5 MVA dry-type transformers", "UL listed"}
     assert all(claim.quote and claim.source_url for claim in candidate.matched_capabilities)
     reasons = {entry.legal_name: entry.reason for entry in result.excluded}
-    assert "No source URL" in reasons["Uncited Transformer Trader (synthetic)"]
-    assert "UL listed" in reasons["Gulf Coast Switchgear (synthetic)"]
-    assert "Location" in reasons["Cascade Equipment Brokers (synthetic)"]
+    assert "No source URL" in reasons["Uncited Transformer Trader"]
+    assert "UL listed" in reasons["Gulf Coast Switchgear"]
+    assert "Location" in reasons["Cascade Equipment Brokers"]
     assert result.confidence > 0 and "buyer-supplied" in result.confidence_basis
     assert result.needs_human and result.limitations
 
@@ -65,7 +65,7 @@ def test_discovery_rejects_a_claim_whose_quote_does_not_evidence_it():
     result = discover_vendors(sample)
     assert result.status == "none_found"
     reasons = {entry.legal_name: entry.reason for entry in result.excluded}
-    assert "does not evidence" in reasons["Northline Power Systems (synthetic)"]
+    assert "does not evidence" in reasons["Northline Power Systems"]
 
 
 def test_discovery_normalizes_decimal_units_in_quotes():
@@ -73,7 +73,7 @@ def test_discovery_normalizes_decimal_units_in_quotes():
     northline = next(entry for entry in sample.registry if entry.legal_name.startswith("Northline"))
     northline.capabilities[0].quote = "Dry-type transformer line rated from 500 kVA to 5.0 MVA."
     result = discover_vendors(sample)
-    assert [candidate.legal_name for candidate in result.candidates] == ["Northline Power Systems (synthetic)"]
+    assert [candidate.legal_name for candidate in result.candidates] == ["Northline Power Systems"]
 
 
 def test_discovery_orders_by_freshness_and_discloses_truncation():
@@ -174,7 +174,7 @@ def test_vendor_tools_are_exposed_over_the_api_with_the_shared_review_block():
     discovery = client.post("/api/tools/discover-vendors", json=client.get("/api/samples/vendor-discovery").json())
     assert discovery.status_code == 200, discovery.text
     payload = discovery.json()
-    assert payload["candidates"][0]["legal_name"] == "Northline Power Systems (synthetic)"
+    assert payload["candidates"][0]["legal_name"] == "Northline Power Systems"
     for key in ("confidence", "confidence_basis", "needs_human", "limitations"):
         assert key in payload
 

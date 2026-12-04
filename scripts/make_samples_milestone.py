@@ -23,7 +23,9 @@ def main() -> None:
                dims=(2108.2, 1498.6, 2209.8), sections=[("core and coil", 4100.4)], total_kg=6713.2, heat_kw=11.9, lead_max=39.0, start="approval",
                disp={"pri": "12.47 kV", "size": "L 83 x W 59 x H 87", "heaviest": "9,040", "total": "14,800", "lead": "9 months after approved submittals"})
     alt_b = {**alt, "rev": "D", "sections": [("core and coil", 2721.6)], "disp": {**alt["disp"], "heaviest": "6,000"}}
+    # Both synthetic packages assume same-week transit so the exercises isolate the handoff constraints.
     sched = {"milestone": {"name": "Energization", "install_test_weeks": 10}, "order_release_week": 0, "submittal_approval_weeks": 6,
+             "transit_weeks": 0,
              "substituted_item": "T1", "substituted_item_label": "transformer",
              "items": [{"id": "T1", "name": "Main transformer T1", "baseline_arrival_week": 70, "requires": True},
                        {"id": "SG1", "name": "Switchgear lineup SG-1", "arrival_week": 72, "vendor": "Switchgear vendor", "requires": True}]}
@@ -54,6 +56,7 @@ def main() -> None:
                           dims=(2050, 1420, 2150), sections=[("heaviest", 3950)], total_kg=7400, heat_kw=13.2, lead_max=26, start=None)
     alt_rev = {**alt_unreadable, "rev": "3", "z_pct": 5.75, "start": "order"}
     sched = {"milestone": {"name": "Energization", "install_test_weeks": 12}, "order_release_week": 0, "submittal_approval_weeks": 4,
+             "transit_weeks": 0,
              "substituted_item": "T1", "substituted_item_label": "transformer",
              "items": [{"id": "T1", "name": "Main transformer T1", "baseline_arrival_week": 88, "requires": True},
                        {"id": "SG1", "name": "Switchgear lineup SG-1", "arrival_week": 60, "vendor": "Switchgear vendor", "requires": True}]}

@@ -328,7 +328,7 @@ function VendorDesk() {
     <div className="card">
       <h2>Vendor pre-qualification</h2>
       <p>Scores a supplied evidence packet on legal registration, licensing, insurance, safety, financial standing, litigation and capacity. Missing evidence is a request, not a pass.</p>
-      <button type="button" disabled={busy !== null} onClick={() => void runPrequal(true)}>Run synthetic packet sample</button>
+      <button type="button" disabled={busy !== null} onClick={() => void runPrequal(true)}>Run example packet</button>
       <details>
         <summary>Use your own vendor packet JSON</summary>
         <label className="field">Pre-qualification request JSON
@@ -948,7 +948,7 @@ function Start({ onDecision, onError, samples, recent, activeSample, upload }: {
       </details>
       {samples.length > 0 && <section className="sample-section">
         <h3>Sample packages</h3>
-        <p className="muted small">Synthetic documents and vendors.</p>
+        <p className="muted small">Illustrative cases.</p>
         {samples.filter(s => s.set === "buyer").map(sampleButton)}
         {Object.keys(otherSamples).length > 0 && <details className="case-section other-samples">
           <summary>More samples</summary>
