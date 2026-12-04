@@ -492,7 +492,7 @@ function Overview({ d, onTarget }: { d: Decision; onTarget: (n: number) => Promi
             <h3>Schedule answer</h3>
             <form className="target" onSubmit={(e) => { e.preventDefault(); void recalculate(); }}>
               <label htmlFor="recovery-target">Weeks we need to recover</label>
-              <input id="recovery-target" type="number" min={0} value={t} onChange={(e) => setT(e.target.value)} />
+              <input id="recovery-target" type="number" min={0} step="any" value={t} onChange={(e) => setT(e.target.value)} />
               <button type="submit" className="primary" disabled={calculating || t === "" || Number(t) < 0}>
                 {calculating ? "Recalculating…" : "Recalculate"}
               </button>
@@ -943,7 +943,7 @@ function Start({ onDecision, onError, samples, recent, activeSample, upload }: {
       </details>}
       <details className="case-section">
         <summary>Run settings</summary>
-        <label className="filerow">Weeks to recover<input type="number" min={0} value={target} onChange={(e) => setTarget(e.target.value)} /></label>
+        <label className="filerow">Weeks to recover<input type="number" min={0} step="any" value={target} onChange={(e) => setTarget(e.target.value)} /></label>
         <label className="filerow">Project facts (JSON)<textarea rows={3} value={facts} onChange={(e) => setFacts(e.target.value)} placeholder='{"elevator_capacity_kg": 3600}' /></label>
       </details>
       {samples.length > 0 && <section className="sample-section">
