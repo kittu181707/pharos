@@ -60,6 +60,8 @@ curl -fsS https://pharos-five-delta.vercel.app/api/samples
 
 The health response lists the 14 tools. The sample response lists the bundled cases. A first sample request returns a complete decision with `model_calls: 0` and `cost_usd: 0.0`.
 
+The hosted build from `05d44b3` was replayed on December 5, 2026: all 11 bundled samples opened, a target update survived a fresh function instance, and citation pages and bid leveling returned from the hosted API. CI on that commit passed **340 tests** and the network-disabled MCP replay.
+
 ## Limits
 
 - Vercel Functions have request duration and bundle-size limits. The default rules path is fast; large uploads and the optional local model are better suited to the Compose deployment.

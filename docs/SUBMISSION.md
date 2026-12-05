@@ -21,6 +21,7 @@ A shared Python engine supports the React workbench, FastAPI, and Amber-compatib
 ### What we verified
 
 - An independent MCP client exercises **all 14 tools**.
+- CI on the deployment commit passed **340 tests**, and the hosted Vercel build served the workbench, all 11 bundled samples, a target update, a citation page and bid leveling.
 - A probe on five publisher PDFs matched **32/32** expected fields and pages.
 - The citation audit matched **268/268** citations to source hash, page, and quote text.
 - On the original paired manufacturer benchmark, the rules path scored **17/17** at **131 ms median per PDF**, with **$0 in model API fees**.
@@ -47,7 +48,7 @@ uv run --locked python examples/judge_replay.py
 | Tagline | Spend only what the recovery target requires. |
 | Track and division | Track 03 · Vertical Agents · Students |
 | Challenge | Equipment procurement, bid leveling, and schedule recovery |
-| Built with | Python, FastAPI, SQLite, React, TypeScript, MCP, Docker |
+| Built with | Python, FastAPI, SQLite, React, TypeScript, MCP, Docker, Vercel |
 | Source link | [Pharos on GitHub](https://github.com/kittu181707/pharos) |
 | Live demo | [Hosted workbench](https://pharos-five-delta.vercel.app) (sample state is ephemeral; see [deployment notes](DEPLOY_VERCEL.md)) |
 | Team fields | Names and college affiliations of the confirmed team |

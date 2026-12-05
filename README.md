@@ -66,7 +66,7 @@ uv run --locked python examples/judge_replay.py
 - **Fresh public-record holdout:** **7/9** exact scenarios and **47/50** labeled checks across five public purchasing records.
 - **Independently authored evaluations:** Round 1 first run **16/29** scenarios and **148/205** checks; Round 2 first run **6/11** and **60/66**. The post-hoc same-set regressions reached **28/29** and **203/205** for Round 1, and **10/11** and **65/66** for Round 2.
 - **Publisher PDFs and citations:** **32/32** field-and-page checks across five PDFs; **268/268** source citations verified by hash, page, and quoted text in a separate audit.
-- **[GitHub CI](https://github.com/kittu181707/pharos/actions/runs/47365194960):** **339 tests passed**, 1 skipped, and **14/14 MCP tools** passed both directly and in a network-disabled Docker container.
+- **[GitHub CI](https://github.com/kittu181707/pharos/actions/runs/47477514676):** **340 tests passed**, 1 skipped, and **14/14 MCP tools** passed both directly and in a network-disabled Docker container.
 
 [Evaluation reports and reproduction commands](docs/BLIND_EVAL.md) · [Data provenance](docs/DATA.md)
 
