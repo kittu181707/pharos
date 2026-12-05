@@ -19,3 +19,5 @@ ui/node_modules/
 /docs/media/
 /docs/*.pptx
 /docs/Pharos-judge-deck.pdf
+
+.vercel

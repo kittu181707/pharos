@@ -27,7 +27,7 @@ A shared Python engine supports the React workbench, FastAPI, and Amber-compatib
 - On an independent Round 2 set built from 11 public records, the first run matched **6/11 scenarios and 60/66 items**. A clean post-hoc regression on the unchanged set matched **10/11 and 65/66** after three general fixes; the remaining miss is next-call wording. [Round 2 reports](BLIND_EVAL.md#published-runs).
 - A separate holdout sourced from five public purchasing records matched **7/9 scenarios and 47/50 checks** on the tagged engine. The case author also reviewed Pharos; the labels were frozen before the run and were not practitioner-adjudicated. [Scope, misses and reproduction](BLIND_EVAL.md#track-03-fresh-public-record-holdout).
 
-[Repository](https://github.com/kittu181707/pharos) · [Run locally](../README.md#try-the-buying-decision) · [Evidence and reproducibility](BLIND_EVAL.md)
+[Repository](https://github.com/kittu181707/pharos) · [Hosted workbench](https://pharos-five-delta.vercel.app) · [Run locally](../README.md#try-the-buying-decision) · [Evidence and reproducibility](BLIND_EVAL.md)
 
 ## Walkthrough
 
@@ -49,6 +49,7 @@ uv run --locked python examples/judge_replay.py
 | Challenge | Equipment procurement, bid leveling, and schedule recovery |
 | Built with | Python, FastAPI, SQLite, React, TypeScript, MCP, Docker |
 | Source link | [Pharos on GitHub](https://github.com/kittu181707/pharos) |
+| Live demo | [Hosted workbench](https://pharos-five-delta.vercel.app) (sample state is ephemeral; see [deployment notes](DEPLOY_VERCEL.md)) |
 | Team fields | Names and college affiliations of the confirmed team |
 | Video and pitch | Judge-accessible video URL (up to 5 minutes) and 8–10-slide deck from the team |
 
@@ -75,6 +76,7 @@ uv run --locked python examples/judge_replay.py
 ### Final upload
 
 - [x] Track 03, equipment procurement and recovery challenge, public source repository, and setup instructions are ready.
+- [x] Hosted Vercel workbench is public and the health, sample, target-update, citation, and bid-leveling paths were replayed against it.
 - [ ] Confirm the Students division in Devpost and add the real team names and college affiliations to the portal and title slide.
 - [ ] Use the 10-slide pitch for submission. The 11-slide extended judge deck is a walkthrough aid.
 - [ ] Upload the 2:01 captioned demo and verify that judges can play its URL without signing in. Publish and submit the Devpost entry by December 6, 2026, 11:45 p.m. IST.

@@ -1,5 +1,7 @@
 # Private deployment
 
+For a public workbench demo on Vercel, see [Hosted workbench on Vercel](DEPLOY_VERCEL.md). Use this Compose stack when you need durable case state, MCP over HTTP, or local OCR.
+
 Run `docker compose up --build`. Open the workbench at `http://127.0.0.1:8000`, or connect Amber through Streamable HTTP at `http://127.0.0.1:8808/mcp`. Both services use the same named SQLite volume. The image bundles the workbench, sample packages and Tesseract. The port bindings are loopback-only. Set `PHAROS_HTTP_PORT` or `PHAROS_MCP_PORT` to choose vacant host ports.
 
 With an existing image, use `docker compose up -d --no-build` for repeat starts. The default rules-only and local OCR paths make no external calls during inference. Image and dependency downloads are needed for the initial build.

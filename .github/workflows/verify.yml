@@ -20,7 +20,7 @@ jobs:
           cache-dependency-path: ui/package-lock.json
       - run: pipx install uv
       - run: uv sync --locked
-      - run: uv run --locked ruff check pharos tests eval examples scripts
+      - run: uv run --locked ruff check pharos tests eval examples scripts api
       - uses: actions/cache@v4
         with:
           path: .cache/public_docs

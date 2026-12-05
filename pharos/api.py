@@ -4,12 +4,13 @@ from __future__ import annotations
 import base64
 import json
 import os
-from importlib.metadata import version
+from dataclasses import dataclass
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any, Literal, Optional
 
 import uvicorn
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -32,7 +33,12 @@ ROOT = Path(__file__).resolve().parent.parent
 SAMPLES = ROOT / "samples"
 UI_DIST = ROOT / "ui" / "dist"
 
-app = FastAPI(title="Pharos", version=version("pharos"), description="Substitution decision tools: workbench API")
+try:
+    _VERSION = version("pharos")
+except PackageNotFoundError:  # Vercel can import the source tree without installing the distribution.
+    _VERSION = "0.2.0"
+
+app = FastAPI(title="Pharos", version=_VERSION, description="Substitution decision tools: workbench API")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"], allow_methods=["*"], allow_headers=["*"])
 
 
@@ -56,6 +62,93 @@ def _guard(inp: CaseInput) -> CaseInput:
 
 def _err(exc: Exception) -> HTTPException:
     return HTTPException(409 if isinstance(exc, core.CaseVersionConflict) else 400, str(exc))
+
+
+@dataclass(frozen=True)
+class DemoHints:
+    """Sample identity for a hosted demo whose function instances do not share /tmp."""
+
+    sample: Optional[str] = None
+    target: Optional[float] = None
+
+
+def _demo_hints(
+    x_pharos_sample: Optional[str] = Header(default=None, alias="X-Pharos-Sample"),
+    x_pharos_target: Optional[str] = Header(default=None, alias="X-Pharos-Target"),
+) -> DemoHints:
+    target = None
+    if x_pharos_target:
+        try:
+            target = float(x_pharos_target)
+        except ValueError:
+            pass
+    return DemoHints(sample=x_pharos_sample, target=target)
+
+
+def _demo_enabled() -> bool:
+    return os.environ.get("PHAROS_DEMO_REHYDRATE") == "1"
+
+
+def _sample_target(case_id: str, prefix: str) -> Optional[float]:
+    """Read an optional target from a UI case id such as ui-target-tradeoff-t4-123-456."""
+    tail = case_id[len(prefix):]
+    if not tail.startswith("t"):
+        return None
+    value = tail[1:].split("-", 1)[0]
+    try:
+        return float(value)
+    except ValueError:
+        return None
+
+
+def _demo_package(case_id: Optional[str], hints: DemoHints) -> Optional[tuple[Path, Optional[float]]]:
+    if not _demo_enabled() or not case_id:
+        return None
+    if hints.sample:
+        pkg = (SAMPLES / hints.sample).resolve()
+        if _inside(pkg, SAMPLES) and (pkg / "manifest.json").exists():
+            return pkg, hints.target
+    if not case_id.startswith("ui-"):
+        return None
+    for set_dir in sorted(SAMPLES.iterdir()):
+        if not set_dir.is_dir():
+            continue
+        for pkg in sorted(set_dir.iterdir()):
+            prefix = f"ui-{pkg.name}-"
+            if case_id.startswith(prefix) and (pkg / "manifest.json").exists():
+                return pkg, hints.target if hints.target is not None else _sample_target(case_id, prefix)
+    return None
+
+
+def _demo_input(inp: CaseInput, hints: DemoHints) -> CaseInput:
+    """Attach a bundled sample when a fresh Vercel instance has not seen this case yet."""
+    if (not _demo_enabled() or not inp.case_id or inp.package_dir or inp.documents
+            or inp.revised_documents or core.get_store().case_exists(inp.case_id)):
+        return inp
+    found = _demo_package(inp.case_id, hints)
+    if found is None:
+        return inp
+    pkg, target = found
+    updates: dict[str, Any] = {"package_dir": str(pkg), "expected_version": None}
+    if inp.recovery_target_weeks is None and target is not None:
+        updates["recovery_target_weeks"] = target
+    return inp.model_copy(update=updates)
+
+
+def _ensure_demo_case(case_id: str, hints: DemoHints, *, decide: bool = False) -> None:
+    if not _demo_enabled() or core.get_store().case_exists(case_id):
+        return
+    found = _demo_package(case_id, hints)
+    if found is None:
+        return
+    pkg, target = found
+    inp = CaseInput(case_id=case_id, package_dir=str(pkg),
+                    recovery_target_weeks=hints.target if hints.target is not None else target)
+    if decide:
+        core.decide_and_ask(_guard(inp))
+    else:
+        with core.prepare_case(_guard(inp), core.get_store()):
+            pass
 
 
 def _project_facts(raw: Optional[str]) -> dict | None:
@@ -190,7 +283,9 @@ def tool_prequalify_vendor(inp: PrequalificationRequest) -> VendorPrequalificati
 
 
 @app.post("/api/cases/{case_id}/expedites")
-def tool_import_expedite(case_id: str, inp: ExpediteImport):
+def tool_import_expedite(case_id: str, inp: ExpediteImport,
+                        hints: DemoHints = Depends(_demo_hints)):
+    _ensure_demo_case(case_id, hints, decide=True)
     try:
         return core.import_expedite(case_id, inp)
     except ValueError as exc:
@@ -218,41 +313,41 @@ def samples() -> list[dict[str, Any]]:
 
 
 @app.post("/api/tools/compare")
-def tool_compare(inp: CaseInput) -> Any:
+def tool_compare(inp: CaseInput, hints: DemoHints = Depends(_demo_hints)) -> Any:
     try:
-        return core.compare_substitution(_guard(inp)).model_dump(mode="json")
+        return core.compare_substitution(_guard(_demo_input(inp, hints))).model_dump(mode="json")
     except (ValueError, FileNotFoundError) as exc:
         raise _err(exc)
 
 
 @app.post("/api/tools/screen")
-def tool_screen(inp: CaseInput) -> Any:
+def tool_screen(inp: CaseInput, hints: DemoHints = Depends(_demo_hints)) -> Any:
     try:
-        return core.screen_consequences(_guard(inp)).model_dump(mode="json")
+        return core.screen_consequences(_guard(_demo_input(inp, hints))).model_dump(mode="json")
     except (ValueError, FileNotFoundError) as exc:
         raise _err(exc)
 
 
 @app.post("/api/tools/check-submittal")
-def tool_check_submittal(inp: CaseInput) -> Any:
+def tool_check_submittal(inp: CaseInput, hints: DemoHints = Depends(_demo_hints)) -> Any:
     try:
-        return core.check_submittal(_guard(inp)).model_dump(mode="json")
+        return core.check_submittal(_guard(_demo_input(inp, hints))).model_dump(mode="json")
     except (ValueError, FileNotFoundError) as exc:
         raise _err(exc)
 
 
 @app.post("/api/tools/find-alternatives")
-def tool_find_alternatives(inp: CaseInput) -> Any:
+def tool_find_alternatives(inp: CaseInput, hints: DemoHints = Depends(_demo_hints)) -> Any:
     try:
-        return core.find_alternatives(_guard(inp)).model_dump(mode="json")
+        return core.find_alternatives(_guard(_demo_input(inp, hints))).model_dump(mode="json")
     except (ValueError, FileNotFoundError) as exc:
         raise _err(exc)
 
 
 @app.post("/api/tools/decide")
-def tool_decide(inp: CaseInput) -> Any:
+def tool_decide(inp: CaseInput, hints: DemoHints = Depends(_demo_hints)) -> Any:
     try:
-        return core.decide_and_ask(_guard(inp)).model_dump(mode="json")
+        return core.decide_and_ask(_guard(_demo_input(inp, hints))).model_dump(mode="json")
     except (ValueError, FileNotFoundError) as exc:
         raise _err(exc)
 
@@ -272,7 +367,8 @@ def from_sample(sample_id: str = Form(...), case_id: Optional[str] = Form(None),
 
 @app.post("/api/cases/{case_id}/apply-sample-revision")
 def apply_sample_revision(case_id: str, sample_id: str = Form(...), label: str = Form(...),
-                          expected_version: Optional[int] = Form(None, ge=0)) -> Any:
+                          expected_version: Optional[int] = Form(None, ge=0),
+                          hints: DemoHints = Depends(_demo_hints)) -> Any:
     pkg = (SAMPLES / sample_id).resolve()
     if not _inside(pkg, SAMPLES) or not (pkg / "manifest.json").exists():
         raise HTTPException(404, "unknown sample package")
@@ -283,6 +379,7 @@ def apply_sample_revision(case_id: str, sample_id: str = Form(...), label: str =
     rev = next((r for r in manifest.get("revisions", []) if r["label"] == label), None)
     if rev is None:
         raise HTTPException(404, "unknown revision")
+    _ensure_demo_case(case_id, hints, decide=True)
     if not core.get_store().case_exists(case_id):
         raise HTTPException(404, "unknown case")
     docs = [DocumentInput(**{**d, "path": str(pkg / d["path"])}) for d in rev["documents"]]
@@ -326,9 +423,11 @@ async def upload(
 
 @app.post("/api/cases/{case_id}/revise")
 async def revise(case_id: str, file: UploadFile = File(...), role: str = Form("alternate"),
-                 revision: Optional[str] = Form(None), expected_version: Optional[int] = Form(None, ge=0)) -> Any:
+                 revision: Optional[str] = Form(None), expected_version: Optional[int] = Form(None, ge=0),
+                 hints: DemoHints = Depends(_demo_hints)) -> Any:
     if role not in {"spec", "original", "alternate", "logistics", "schedule"}:
         raise HTTPException(400, f"unknown role '{role}'")
+    _ensure_demo_case(case_id, hints, decide=True)
     data = await file.read(MAX_DOCUMENT_BYTES + 1)
     if len(data) > MAX_DOCUMENT_BYTES:
         raise HTTPException(413, "Document exceeds the file size limit.")
@@ -346,7 +445,8 @@ def list_cases() -> Any:
 
 
 @app.get("/api/cases/{case_id}")
-def get_case(case_id: str) -> Any:
+def get_case(case_id: str, hints: DemoHints = Depends(_demo_hints)) -> Any:
+    _ensure_demo_case(case_id, hints, decide=True)
     st = core.get_store()
     with st.transaction(write=False):
         latest = st.latest_decision(case_id)
@@ -364,8 +464,9 @@ class ClarificationUpdate(BaseModel):
 
 
 @app.get("/api/cases/{case_id}/clarifications")
-def get_clarifications(case_id: str) -> Any:
+def get_clarifications(case_id: str, hints: DemoHints = Depends(_demo_hints)) -> Any:
     """The clarification queue of the latest decision, with the saved sent/not-sent state of each question."""
+    _ensure_demo_case(case_id, hints, decide=True)
     st = core.get_store()
     latest = st.latest_decision(case_id)
     if latest is None:
@@ -380,7 +481,9 @@ def get_clarifications(case_id: str) -> Any:
 
 
 @app.post("/api/cases/{case_id}/clarifications")
-def update_clarification(case_id: str, body: ClarificationUpdate) -> Any:
+def update_clarification(case_id: str, body: ClarificationUpdate,
+                        hints: DemoHints = Depends(_demo_hints)) -> Any:
+    _ensure_demo_case(case_id, hints, decide=True)
     st = core.get_store()
     if not st.case_exists(case_id):
         raise HTTPException(404, "unknown case")
@@ -388,7 +491,8 @@ def update_clarification(case_id: str, body: ClarificationUpdate) -> Any:
 
 
 @app.get("/api/cases/{case_id}/versions/{version}")
-def get_version(case_id: str, version: int) -> Any:
+def get_version(case_id: str, version: int, hints: DemoHints = Depends(_demo_hints)) -> Any:
+    _ensure_demo_case(case_id, hints, decide=True)
     d = core.get_store().get_decision(case_id, version)
     if d is None:
         raise HTTPException(404, "unknown version")
@@ -396,7 +500,8 @@ def get_version(case_id: str, version: int) -> Any:
 
 
 @app.get("/api/cases/{case_id}/compare")
-def case_compare(case_id: str) -> Any:
+def case_compare(case_id: str, hints: DemoHints = Depends(_demo_hints)) -> Any:
+    _ensure_demo_case(case_id, hints)
     try:
         return core.compare_substitution(CaseInput(case_id=case_id)).model_dump(mode="json")
     except ValueError as exc:
@@ -404,7 +509,8 @@ def case_compare(case_id: str) -> Any:
 
 
 @app.get("/api/cases/{case_id}/screen")
-def case_screen(case_id: str) -> Any:
+def case_screen(case_id: str, hints: DemoHints = Depends(_demo_hints)) -> Any:
+    _ensure_demo_case(case_id, hints)
     try:
         return core.screen_consequences(CaseInput(case_id=case_id)).model_dump(mode="json")
     except ValueError as exc:
@@ -412,7 +518,8 @@ def case_screen(case_id: str) -> Any:
 
 
 @app.get("/api/cases/{case_id}/page")
-def case_page(case_id: str, sha: str, page: int) -> Any:
+def case_page(case_id: str, sha: str, page: int, hints: DemoHints = Depends(_demo_hints)) -> Any:
+    _ensure_demo_case(case_id, hints)
     p = core.get_store().get_page(case_id, sha, page)
     if p is None:
         raise HTTPException(404, "page not found")

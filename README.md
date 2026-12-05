@@ -20,6 +20,8 @@ uv run --locked pharos-api
 
 Open [http://127.0.0.1:8000](http://127.0.0.1:8000) and choose **Try a sample case**. The default path uses no model or API key.
 
+The [hosted workbench](https://pharos-five-delta.vercel.app) runs the same sample flow without a local install. Its state is per Vercel Function instance and resets on cold starts; use the local or Docker deployment for durable cases. [Vercel deployment notes](docs/DEPLOY_VERCEL.md).
+
 ### Try the buying decision
 
 In the [synthetic data hall case](samples/buyer/target-tradeoff/), change only **Weeks to recover** from 2 to 4 and recalculate:
