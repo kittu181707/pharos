@@ -1,4 +1,6 @@
 """The hosted Vercel build can rebuild a bundled sample on a fresh function instance."""
+import re
+
 from fastapi.testclient import TestClient
 
 from pharos import core
@@ -42,3 +44,21 @@ def test_sample_case_rehydrates_after_the_function_instance_changes(monkeypatch,
         assert updated.json()["meta"]["model_calls"] == 0
     finally:
         core.set_default_store(None)
+
+
+def test_stale_entry_asset_serves_the_current_bundle():
+    """A cached index.html can name a bundle that the new deploy removed."""
+    client = TestClient(app)
+    index = client.get("/")
+    assert index.status_code == 200
+    assert index.headers["cache-control"] == "no-store"
+
+    match = re.search(r'/assets/(index-[A-Za-z0-9_-]+\.js)', index.text)
+    assert match is not None
+    current = client.get(f"/assets/{match.group(1)}")
+    assert current.status_code == 200
+
+    stale = client.get("/assets/index-dRmRNSs5.js")
+    assert stale.status_code == 200
+    assert stale.headers["content-type"].startswith("text/javascript")
+    assert stale.content == current.content

@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import re
 from dataclasses import dataclass
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
@@ -526,7 +527,42 @@ def case_page(case_id: str, sha: str, page: int, hints: DemoHints = Depends(_dem
     return p
 
 
+def _current_ui_asset(suffix: str) -> Optional[Path]:
+    """Find the entry asset named by the current build.
+
+    A browser can keep an old index.html after a deploy. That HTML points at a
+    content-hashed bundle that no longer exists. Serving the current entry from
+    the stale URL keeps the workbench usable until the HTML cache refreshes.
+    """
+    index = UI_DIST / "index.html"
+    if not index.is_file():
+        return None
+    match = re.search(rf"/assets/(index-[A-Za-z0-9_-]+\.{suffix})", index.read_text(encoding="utf-8"))
+    if match is None:
+        return None
+    asset = UI_DIST / "assets" / match.group(1)
+    return asset if asset.is_file() else None
+
+
 if UI_DIST.exists():
+    @app.get("/assets/index-{name}.js", include_in_schema=False)
+    def legacy_asset_js(name: str) -> Any:
+        requested = UI_DIST / "assets" / f"index-{name}.js"
+        asset = requested if requested.is_file() else _current_ui_asset("js")
+        if asset is None:
+            raise HTTPException(404, "asset not found")
+        return FileResponse(asset, media_type="text/javascript",
+                            headers={"Cache-Control": "public, max-age=0, must-revalidate"})
+
+    @app.get("/assets/index-{name}.css", include_in_schema=False)
+    def legacy_asset_css(name: str) -> Any:
+        requested = UI_DIST / "assets" / f"index-{name}.css"
+        asset = requested if requested.is_file() else _current_ui_asset("css")
+        if asset is None:
+            raise HTTPException(404, "asset not found")
+        return FileResponse(asset, media_type="text/css",
+                            headers={"Cache-Control": "public, max-age=0, must-revalidate"})
+
     app.mount("/assets", StaticFiles(directory=UI_DIST / "assets"), name="assets")
 
     @app.get("/{path:path}", include_in_schema=False)
@@ -534,7 +570,7 @@ if UI_DIST.exists():
         f = (UI_DIST / path).resolve()
         if path and _inside(f, UI_DIST) and f.is_file():
             return FileResponse(f)
-        return FileResponse(UI_DIST / "index.html")
+        return FileResponse(UI_DIST / "index.html", headers={"Cache-Control": "no-store"})
 else:
 
     @app.get("/", include_in_schema=False)
