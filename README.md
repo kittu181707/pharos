@@ -97,7 +97,7 @@ Pharos was evaluated on 49 held-out scenarios. It returned the expected decision
 
 The bundled cases are synthetic. The public-record evaluations use normalized public purchasing records.
 
-The default path makes zero model calls and no external network requests. On the bundled package, median tool time is 15.6 ms (23.8 ms p95); a 50-page public spec takes about 4.1 s. The optional local Qwen2.5 0.5B review takes 10.74 s median per PDF, uses 3 calls and 2,075 tokens across the three-PDF benchmark, and adds no third-party model API fees. Every response reports its own latency, model calls, tokens, and fees.
+**Cost and response time per run.** The default path is a deterministic Python engine with no model calls and **$0.00 in model or API fees**. No API key or paid model service is used; the remaining cost is ordinary local compute. On the bundled package, median tool time is **15.6 ms** (23.8 ms p95); a 50-page public spec takes about **4.1 s**. The optional local Qwen2.5 0.5B review takes **10.74 s** median per PDF, uses **3 calls and 2,075 tokens** across the three-PDF benchmark, and also has **$0** third-party model fees. Every response reports its own latency, model calls, tokens, and fees.
 
 [Evaluation method and reports](docs/BLIND_EVAL.md)
 
