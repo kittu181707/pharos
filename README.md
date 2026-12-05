@@ -4,7 +4,7 @@
 
 Pharos turns specifications, submittals, supplier quotes, and purchase-order dates into a buying brief: which option meets the schedule target, what it costs, which order controls the handoff, and whom to call next. The workbench, API, and MCP server share one Python decision engine.
 
-Kaya AI Grand Challenge · Track 03: Vertical Agents · [Submission build](https://github.com/kittu181707/pharos/releases/tag/v0.2.0-kaya-track03)
+[**Live demo**](https://pharos-five-delta.vercel.app) · Kaya AI Grand Challenge · Track 03: Vertical Agents · [Submission build](https://github.com/kittu181707/pharos/releases/tag/v0.2.0-kaya-track03)
 
 ![Pharos workbench showing the recommendation, cost, controlling equipment, and options for a two-week recovery target](docs/images/recovery-workbench.png)
 

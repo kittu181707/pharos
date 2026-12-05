@@ -1,6 +1,10 @@
 .venv/
 __pycache__/
 .pytest_cache/
+.ruff_cache/
+.DS_Store
+Thumbs.db
+*.log
 
 # Pharos local state
 data/

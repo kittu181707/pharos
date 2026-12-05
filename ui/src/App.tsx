@@ -1032,10 +1032,10 @@ export default function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [compact, setCompact] = useState(() => window.matchMedia("(max-width: 800px)").matches);
-  const [dark, setDark] = useState(() => {
-    const stored = window.localStorage.getItem("pharos-theme");
-    return stored ? stored === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
-  });
+  // Light is the first-visit default; a saved dark preference still wins.
+  const [dark, setDark] = useState(
+    () => window.localStorage.getItem("pharos-theme") === "dark",
+  );
   const [search, setSearch] = useState("");
   const upload = useRef<HTMLDetailsElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
