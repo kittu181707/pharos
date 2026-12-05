@@ -41,6 +41,30 @@ const STATUS_TEXT: Record<FieldValue["status"], string> = {
   conflicting: "conflicting",
 };
 
+function storedTheme(): boolean {
+  try {
+    return window.localStorage.getItem("pharos-theme") === "dark";
+  } catch {
+    return false;
+  }
+}
+
+function rememberTheme(dark: boolean): void {
+  try {
+    window.localStorage.setItem("pharos-theme", dark ? "dark" : "light");
+  } catch {
+    // Some embedded or private browsers block storage; the theme still applies for this page.
+  }
+}
+
+function prefersCompactLayout(): boolean {
+  try {
+    return window.matchMedia("(max-width: 800px)").matches;
+  } catch {
+    return false;
+  }
+}
+
 function Chip({ label }: { label: Label }) {
   const l = LABELS[label];
   return (
@@ -1031,11 +1055,9 @@ export default function App() {
   const [openingDemo, setOpeningDemo] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [compact, setCompact] = useState(() => window.matchMedia("(max-width: 800px)").matches);
+  const [compact, setCompact] = useState(prefersCompactLayout);
   // Light is the first-visit default; a saved dark preference still wins.
-  const [dark, setDark] = useState(
-    () => window.localStorage.getItem("pharos-theme") === "dark",
-  );
+  const [dark, setDark] = useState(storedTheme);
   const [search, setSearch] = useState("");
   const upload = useRef<HTMLDetailsElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
@@ -1044,10 +1066,15 @@ export default function App() {
   const commandDialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
-    window.localStorage.setItem("pharos-theme", dark ? "dark" : "light");
+    rememberTheme(dark);
   }, [dark]);
   useEffect(() => {
-    const query = window.matchMedia("(max-width: 800px)");
+    let query: MediaQueryList;
+    try {
+      query = window.matchMedia("(max-width: 800px)");
+    } catch {
+      return;
+    }
     const change = (event: MediaQueryListEvent) => {
       setCompact(event.matches);
       if (!event.matches) setDrawerOpen(false);
