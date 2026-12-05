@@ -29,7 +29,7 @@ The workbench keeps each target as a version, so a buyer can change one assumpti
 
 ### A worked decision
 
-In the data hall case, the buyer needs two weeks. The alternate transformer costs **$15,000** more and recovers **two weeks** on conservative dates. Switchgear still controls the handoff at week 80, so the substitution is enough.
+In the data hall case, the buyer needs two weeks. The alternate transformer costs **$15,000** more and recovers **two weeks** on conservative dates. Switchgear becomes the controlling handoff at week 80, so the substitution recovers the two weeks the target needs.
 
 Change only the target to four weeks. The combined transformer and switchgear expedite costs **$57,000** and could recover **six weeks** if the vendor confirms the factory slot. The contract makes only **$50,000** of delay exposure avoidable, so the buyer sees a **$7,000** gap before committing. The next call is the switchgear vendor, with the exact condition to confirm in writing.
 
@@ -97,7 +97,7 @@ Pharos was evaluated on 49 held-out scenarios. It returned the expected decision
 
 The bundled cases are synthetic. The public-record evaluations use normalized public purchasing records.
 
-The default path makes zero model calls and no network requests. On the bundled package, median tool time is 15.6 ms (23.8 ms p95); a 50-page public spec takes about 4.1 s. The optional local Qwen2.5 0.5B review takes 10.74 s median per PDF, uses 3 calls and 2,075 tokens across the three-PDF benchmark, and adds no third-party model API fees. Every response reports its own latency, model calls, tokens, and fees.
+The default path makes zero model calls and no external network requests. On the bundled package, median tool time is 15.6 ms (23.8 ms p95); a 50-page public spec takes about 4.1 s. The optional local Qwen2.5 0.5B review takes 10.74 s median per PDF, uses 3 calls and 2,075 tokens across the three-PDF benchmark, and adds no third-party model API fees. Every response reports its own latency, model calls, tokens, and fees.
 
 [Evaluation method and reports](docs/BLIND_EVAL.md)
 
