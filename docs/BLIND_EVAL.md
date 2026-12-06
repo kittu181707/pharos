@@ -11,6 +11,7 @@
 | Round 2 first run, 11 public-record cases | 6/11 | 60/66 |
 | Round 2 same-set contract regression | 10/11 | 65/66 |
 | Track 03 fresh public-record holdout, 5 records | 7/9 | 47/50 |
+| Track 03 same-set contract regression | 9/9 | 50/50 |
 
 The historical first run split into 72 correct items, 44 abstentions, and 19 other mismatches. Round 1's same-set contract regression matched 132/132 submittal checks and 45/45 recovery checks. Its remaining mismatch is a 6.2% transformer impedance against a 6.18125% ceiling. The Round 2 suite was authored by an isolated AI agent using public procurement records. It scored 2/7 exact on recovery briefs and 4/4 on structured delivery risk. After reviewing the six disagreements, three general contract fixes were made without changing the labels or case inputs: a lead time anchored "after purchase order" now counts from order placement, an EXW or transport-excluded quote without transit is held for a transit time, and a keep plan reports zero recovery instead of a slower substitute's negative value or no milestone. A clean replay at `421f897` matched **6/7 recovery briefs and 47/48 brief items**, with schedule **29/29**, buying **14/14**, PO-line actions **2/2**, and next-call wording **2/3**. The remaining miss is Douglas next-call wording: the brief asks for the quoted lead time while the label expects the word "delivery". This is a same-set regression, not a new independent score. The buying labels cover keeping or asking under limited evidence. Practitioner adjudication and outcome calibration are still open.
 
@@ -22,6 +23,8 @@ The [first report](../eval/results/blind-track03-public-records-first.json) matc
 
 - **Newark**: Pharos matched the **9–11 week** recovery range but returned `ask` and no buyer plan instead of `switch` and `substitute`. It asked for missing impedance evidence. The public bid tab does not establish technical clearance.
 - **Greenville switchgear**: Pharos reported **10 weeks conservative** in the substitute plan and milestone while leaving `best_schedule_plan` empty because technical requirements were unverified. The label expected 10 weeks in the best plan. Both the label and the response called for a human check before switching.
+
+After reviewing the two disagreements, two general contract fixes were made without changing the labels or case inputs: an impedance (or reactance) value that the alternate omits, when neither the specification nor the original documents one, stays a vendor request but becomes a verify-before-release item instead of a blocking condition (a documented requirement or baseline still blocks); and when every improving option is on a compliance hold, the best held option is still reported as the schedule plan while the hold keeps it out of the buyer recommendation. A clean replay at `ccc0c54` [matched **9/9 scenarios and 50/50 checks**](../eval/results/blind-track03-public-records-contract-regression.json). Every other evaluation set scored exactly as before. This is a same-set regression, not a new independent score; regression tests for both rules are in `tests/test_decision_contract_fixes.py`.
 
 [Reproduce the run and inspect the source pages, assumptions and labels](../eval/sealed/track03-public-records/).
 

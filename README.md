@@ -83,12 +83,12 @@ Discovery ranks only the catalog or registry the buyer supplies; it does not sea
 
 ## Results
 
-Pharos was evaluated on 49 held-out scenarios. It returned the expected decision on 29 and matched 255 of 321 labeled checks. The final public-record holdout matched 7 of 9 scenarios and 47 of 50 checks.
+Pharos was evaluated on 49 held-out scenarios. It returned the expected decision on 29 and matched 255 of 321 labeled checks. The final public-record holdout matched 7 of 9 scenarios and 47 of 50 checks on its first run; after two general contract fixes, with labels and inputs unchanged, it matches **9 of 9 scenarios and 50 of 50 checks** with no regression on any other set.
 
 | Evidence | Result |
 | --- | --- |
 | All held-out scenarios | 29/49 exact decisions, 255/321 labeled checks |
-| Final public-record holdout | 7/9 exact decisions, 47/50 labeled checks |
+| Final public-record holdout | first run 7/9 exact, 47/50 checks; after two general fixes **9/9, 50/50** (same-set regression) |
 | Source citations | 268/268 verified by hash, page, and quote |
 | Publisher documents | 32/32 fields and pages across five PDFs |
 | Submittal checks | 132 labeled checks, zero false approvals or rejections |

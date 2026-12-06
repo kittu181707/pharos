@@ -20,7 +20,7 @@ A shared Python engine supports the React workbench, FastAPI, and Amber-compatib
 
 ### What we verified
 
-- Pharos returned **29 exact decisions and 255/321 labeled checks across 49 held-out scenarios**. The final public-record holdout matched **7/9 scenarios and 47/50 checks**.
+- Pharos returned **29 exact decisions and 255/321 labeled checks across 49 held-out scenarios**. The final public-record holdout matched **7/9 scenarios and 47/50 checks** on its first run, and **9/9 and 50/50** after two general fixes (same-set regression, no change to labels or inputs, no regression elsewhere).
 - The citation audit matched **268/268** citations to source hash, page, and quote text. A probe on five publisher PDFs matched **32/32** expected fields and pages.
 - **132** labeled submittal checks produced zero false approvals and zero false rejections.
 - CI passed **340 tests** with one skipped, and an independent MCP client exercised **14/14 tools** with networking disabled.
