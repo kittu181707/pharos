@@ -4,7 +4,7 @@
 
 **Kaya AI Grand Challenge · Track 03: Vertical Agents · Students division**
 
-**[Live workbench](https://pharos-five-delta.vercel.app)** · **[Demo video (4:57)](#demo-video)** · **[Evaluation](docs/EVALUATION.md)** · **[Tool contracts](docs/SPECIALISTS.md)**
+**[Live workbench](https://pharos-five-delta.vercel.app)** · **[Demo video (4:57)](https://www.youtube.com/watch?v=V7tdCIW-b28)** · **[Evaluation](docs/EVALUATION.md)** · **[Tool contracts](docs/SPECIALISTS.md)**
 
 [![Verify Pharos](https://github.com/kittu181707/pharos/actions/workflows/verify.yml/badge.svg)](https://github.com/kittu181707/pharos/actions/workflows/verify.yml)
 ![Tests](https://img.shields.io/badge/tests-344%20passed-brightgreen)
@@ -96,6 +96,8 @@ One deterministic Python engine serves the workbench, the REST API and the MCP s
 Method, every report and the commands to reproduce them: [docs/EVALUATION.md](docs/EVALUATION.md).
 
 ## Demo video
+
+[![Watch the 4:57 Pharos demo on YouTube](https://img.youtube.com/vi/V7tdCIW-b28/maxresdefault.jpg)](https://www.youtube.com/watch?v=V7tdCIW-b28)
 
 The 4:57 walkthrough uploads a real project package, reads the answer and its sources, applies a vendor revision, levels five bids, vets vendors, and calls the same tools over MCP.
 
