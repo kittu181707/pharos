@@ -126,7 +126,8 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
     findings = screen_res.findings
     settled = [f.key for f in findings if f.label in {"conclusive", "cleared"}]
     open_keys = [f.key for f in findings if f.label not in {"conclusive", "cleared"}]
-    verification_findings = [f for f in findings if f.topic == "physical" and f.label in {"not_stated", "could_not_read"}]
+    verification_findings = [f for f in findings if (f.topic == "physical" and f.label in {"not_stated", "could_not_read"})
+                             or _unanchored_electrical_gap(ctx, f)]
     verification_keys = {f.key for f in verification_findings}
     vendor_q, eng_q, copy_q = _collect_questions(findings)
     requirements = compliance.requirements if compliance else []
@@ -911,9 +912,12 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
     if best_option is not None:
         scenario = baseline_risk.baseline if best_option is baseline_option else option_scenarios.get(best_option["id"])
         best_schedule_plan = assess(best_option, scenario)
-        if best_option is not baseline_option:
+        held = not best_option.get("eligible_for_recommendation", True)  # reported for schedule only
+        if best_option is not baseline_option and not held:
             headline = _schedule_headline(best_schedule_plan, best_option)
-        if buyer_action == "ask" and recommended_plan_id != "keep" and open_line is None:
+        if held:
+            pass  # the compliance hold keeps its own headline and next call
+        elif buyer_action == "ask" and recommended_plan_id != "keep" and open_line is None:
             # Resolve open substitution evidence before pricing that path.
             if (selected is not None and selected["incremental_cost"] is None
                     and (selected["type"] == "expedite" or not sub_conditions)):
@@ -1038,10 +1042,30 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
     )
 
 
+_ELECTRICAL_FIELDS = {"electrical:impedance": "impedance_pct", "electrical:reactance": "xd_subtransient_pct"}
+
+
+def _unanchored_electrical_gap(ctx: CaseContext, f) -> bool:
+    """An electrical value the alternate does not state, with no specification requirement and no original
+    value to compare against. It is still requested from the vendor, but as a verify-before-release item:
+    there is no documented requirement it could fail and no documented value it could have changed from."""
+    name = _ELECTRICAL_FIELDS.get(f.key)
+    if name is None or f.topic != "electrical" or f.label != "not_stated":
+        return False
+    return ctx.f("spec", name).status != "documented" and ctx.f("original", name).status != "documented"
+
+
 def _schedule_candidate(options: list[dict], target: int) -> dict | None:
-    """Surface an improving schedule path even when its purchase price is unresolved."""
+    """Surface an improving schedule path even when its purchase price is unresolved.
+
+    The schedule-best plan answers a schedule question. When every improving option is on a compliance
+    hold, the best held option is still reported as the schedule plan; the hold keeps it out of the
+    buyer recommendation (eligible_for_recommendation stays False and buyer_plan_id stays empty)."""
     eligible = [o for o in options if o["eligible_for_recommendation"] and o["type"] != "keep"
                 and o["recovery_weeks_best"] is not None and o["recovery_weeks_best"] > 0]
+    if not eligible:
+        eligible = [o for o in options if o.get("target_status") == "compliance_hold" and o["type"] != "keep"
+                    and o["recovery_weeks_best"] is not None and o["recovery_weeks_best"] > 0]
     if not eligible or not target:
         return None
     return min(eligible, key=lambda o: (
