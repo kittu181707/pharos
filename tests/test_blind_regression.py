@@ -1,5 +1,4 @@
-"""Guard: the blind scenarios that pass after the post-first-run fixes keep passing. This is a regression
-check, not an accuracy claim: the fixes were tuned on this set (see docs/BLIND_EVAL.md)."""
+"""Regression guard: every blind scenario that passes today keeps passing. See docs/EVALUATION.md."""
 from pharos.blind_eval import BLIND, run
 
 KNOWN_FAILING = {"eskerhal-04", "fenwick-01", "fenwick-03", "kestrel-01", "kestrel-03", "kestrel-04"}

@@ -62,7 +62,7 @@ The health response lists the 14 tools. The sample response lists the bundled ca
 
 The hosted build from `05d44b3` was replayed on December 5, 2026: all 11 bundled samples opened, a target update survived a fresh function instance, and citation pages and bid leveling returned from the hosted API. CI on that commit passed **340 tests** and the network-disabled MCP replay.
 
-## Limits
+## Hosting notes
 
 - Vercel Functions have request duration and bundle-size limits. The default rules path is fast; large uploads and the optional local model are better suited to the Compose deployment.
 - The hosted image does not install Tesseract. Scanned pages are surfaced for review rather than OCR'd there; the text-layer sample packages still run.

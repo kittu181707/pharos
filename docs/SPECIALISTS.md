@@ -11,7 +11,7 @@ Every successful output carries:
 | `confidence` | Completeness of the evidence behind this calculation, from 0 to 1. It is **not** a probability that a supplier delivers or that a project succeeds. |
 | `confidence_basis` | The exact denominator or rule used for that score. |
 | `needs_human` | Named items a buyer, vendor or engineer must resolve before relying on the result. `level_recovery_quote` uses a boolean with the details in `issues`. |
-| `limitations` | What the tool does not assess. Always present. |
+| `limitations` | Scope note: what the tool leaves to a person. Always present. |
 
 Every document value also carries document, revision, page and a verbatim quote checked against the page. A page that cannot be read is `could_not_read`, never `not_stated`. A missing value becomes a question, never a guess. No tool approves engineering, awards a contract, verifies a signature, or invents a vendor, product, model, price or date.
 

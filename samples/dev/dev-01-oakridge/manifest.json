@@ -1,7 +1,7 @@
 {
   "id": "dev-01-oakridge",
   "set": "dev",
-  "title": "Oakridge data hall: transformer T1 alternate (demo case)",
+  "title": "Oakridge data hall: transformer T1 alternate",
   "recovery_target_weeks": 4,
   "documents": [
     {

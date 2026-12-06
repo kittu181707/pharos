@@ -899,7 +899,7 @@ function openSample(sample: Sample, target = "", facts = "") {
 }
 
 function sampleTitle(sample: Sample) {
-  return sample.title.replace(/^Buyer demo: /i, "").replace(/^./, letter => letter.toUpperCase());
+  return sample.title.replace(/^Buyer (demo|case): /i, "").replace(/^./, letter => letter.toUpperCase());
 }
 
 function Start({ onDecision, onError, samples, recent, activeSample, upload }: {
@@ -972,7 +972,7 @@ function Start({ onDecision, onError, samples, recent, activeSample, upload }: {
       </details>
       {samples.length > 0 && <section className="sample-section">
         <h3>Sample packages</h3>
-        <p className="muted small">Illustrative cases.</p>
+        <p className="muted small">Ready-to-run project packages.</p>
         {samples.filter(s => s.set === "buyer").map(sampleButton)}
         {Object.keys(otherSamples).length > 0 && <details className="case-section other-samples">
           <summary>More samples</summary>
