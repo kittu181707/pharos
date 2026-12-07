@@ -41,6 +41,7 @@ speech = [
 ]
 vision = [
     "mediapipe==0.10.32",
+    "opencv-python-headless>=4.9,<6",
     "pillow>=10",
 ]
 media = [
