@@ -5,13 +5,13 @@
 **Kaya AI Grand Challenge · Track 03: Vertical Agents · Students division**
 
 [![Verify Pharos](https://github.com/kittu181707/pharos/actions/workflows/verify.yml/badge.svg)](https://github.com/kittu181707/pharos/actions/workflows/verify.yml)
-![MCP tools](https://img.shields.io/badge/MCP%20tools-22-1f4fd8)
-![Tests](https://img.shields.io/badge/tests-1626%20collected-brightgreen)
+![MCP tools](https://img.shields.io/badge/MCP%20tools-25-1f4fd8)
+![Tests](https://img.shields.io/badge/tests-1645%20collected-brightgreen)
 ![Model cost](https://img.shields.io/badge/model%20cost-%240%20per%20run-success)
 ![Python](https://img.shields.io/badge/python-3.12%2B-3776ab)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
-Pharos is a suite of deterministic procurement specialists exposed as **22 MCP tools** (`pharos.server`) and **57 FastAPI routes** (`pharos.api`). Every number carries a verified document, page, and verbatim quote; every answer carries a confidence score and explicit `needs_human` handoff; and the default path runs offline at **$0** in model fees.
+Pharos is a suite of deterministic procurement specialists exposed as **25 MCP tools** (`pharos.server`) and **60 FastAPI routes** (`pharos.api`). Every number carries a verified document, page, and verbatim quote; every answer carries a confidence score and explicit `needs_human` handoff; and the default path runs offline at **$0** in model fees.
 
 ![Pharos recovery brief: the answer, the controlling equipment, the recovery options and the next call, from five uploaded project documents](docs/images/recovery-brief.jpg)
 
@@ -33,7 +33,7 @@ Pharos is a suite of deterministic procurement specialists exposed as **22 MCP t
 
 | Feature | Summary | Documentation |
 | --- | --- | --- |
-| **Specialists & tool contracts** | 22 MCP tools and 20 JSON Schemas across compliance, discovery, schedule, bids, vendors, and recovery | [`docs/SPECIALISTS.md`](docs/SPECIALISTS.md) · [`docs/TOOL_REGISTRY.json`](docs/TOOL_REGISTRY.json) |
+| **Specialists & tool contracts** | 25 MCP tools and 20 JSON Schemas across compliance, discovery, schedule, bids, vendors, and recovery | [`docs/SPECIALISTS.md`](docs/SPECIALISTS.md) · [`docs/TOOL_REGISTRY.json`](docs/TOOL_REGISTRY.json) |
 | **End-to-end pipeline** | Chained specialist handoff from raw documents to `recovery_brief` | [`docs/HANDOFF_PIPELINE.md`](docs/HANDOFF_PIPELINE.md) |
 | **MCP server & compliance** | `stdio` and Streamable HTTP (`0.3.0`) with bearer auth, idempotency keys, and structured errors | [`docs/TRACK03_COMPLIANCE.md`](docs/TRACK03_COMPLIANCE.md) · [`docs/TRACK03_JD_MATRIX.md`](docs/TRACK03_JD_MATRIX.md) |
 | **Local model extraction** | Optional offline open-weight review (`qwen2.5:0.5b` / `ministral-3b` / `qwen2.5:7b`) with deterministic quote verification | [`docs/HYBRID_EXTRACTION.md`](docs/HYBRID_EXTRACTION.md) · [`docs/HYBRID_STAGE_PROFILE.md`](docs/HYBRID_STAGE_PROFILE.md) |
@@ -58,10 +58,11 @@ Pharos is a suite of deterministic procurement specialists exposed as **22 MCP t
 | **Independently authored Round 1 suite** | **28 / 29** scenarios (**99.51%**, **0** false approvals) | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |
 | **Citation audit** | **269 / 269** (**100.00%** citation coverage) | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |
 | **Submittal stress & false-approval checks** | **300 / 300** stress (**0** false approvals); **131 / 132** labeled checks (**99.24%**, **0** false approvals) | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |
-| **MCP stdio contract replay** | **38 / 38** (**100.00%**) | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |
+| **MCP stdio contract replay** | **41 / 41** (**100.00%**) | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |
+| **Extended benchmark & tool latency** | **8 / 8** extended (**100.00%**); **520 / 520** latency checks across **25** tools | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |
 | **USAID SCMS walk-forward calibration (`n = 1,642`)** | Interval coverage **0.71 → 0.82** (`0.7083` → `0.8246`, P50 MAE `0.1706` wks) | [`eval/results/lead_time_scms_backtest.json`](eval/results/lead_time_scms_backtest.json) |
 | **Real Wikimedia job-site video (`2.0 fps`, i7-1355U)** | **1.58–1.99 fps**, `10` tracks on loading bay clip (`0` fabricated labels) | [`eval/results/video_tracking_real.json`](eval/results/video_tracking_real.json) |
-| **Automated test suite (`pytest --collect-only -q`)** | **1,626** tests collected | [`tests/`](tests/) |
+| **Automated test suite (`pytest --collect-only -q`)** | **1,645** tests collected | [`tests/`](tests/) |
 
 ---
 
