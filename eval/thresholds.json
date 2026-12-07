@@ -8,5 +8,6 @@
   "range-guard-controls": {"min_cases": 6, "min_accuracy": 1},
   "schedule-simulation": {"min_cases": 8, "min_accuracy": 1},
   "schedule-scale": {"min_cases": 3, "min_accuracy": 1},
-  "bid-level-scale": {"min_cases": 1, "min_accuracy": 1}
+  "bid-level-scale": {"min_cases": 1, "min_accuracy": 1},
+  "tool-latency": {"min_cases": 23, "min_accuracy": 1, "max_model_calls": 0, "max_cost_usd": 0}
 }
