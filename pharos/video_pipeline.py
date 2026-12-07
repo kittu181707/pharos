@@ -214,9 +214,13 @@ def decode_video(path: str | Path, fps: float = 2.0) -> DecodeResult:
                 if not ok:
                     break
                 if raw_idx % step == 0:
-                    ok_enc, buf = cv2.imencode(".png", frame)
-                    if ok_enc:
+                    h, w = frame.shape[:2]
+                    if max(h, w) > local_vision.INFERENCE_EDGE:
+                        scale = local_vision.INFERENCE_EDGE / max(h, w)
+                        frame = cv2.resize(frame, (max(1, int(w * scale)), max(1, int(h * scale))))
                         h, w = frame.shape[:2]
+                    ok_enc, buf = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), 88])
+                    if ok_enc:
                         ts = round(raw_idx / src_fps, 4)
                         frames.append(
                             DecodedFrame(
@@ -388,9 +392,21 @@ def detect(
         )
 
     out_frames: list[FrameDetectionResult] = []
-    batch_size = local_vision.MAX_FRAMES
-    for start in range(0, len(frames), batch_size):
-        batch = frames[start : start + batch_size]
+    batches: list[list[DecodedFrame]] = []
+    cur_batch: list[DecodedFrame] = []
+    cur_bytes = 0
+    for f in frames:
+        b_len = len(f.image_bytes)
+        if cur_batch and (len(cur_batch) >= local_vision.MAX_FRAMES or cur_bytes + b_len > local_vision.MAX_BATCH_BYTES):
+            batches.append(cur_batch)
+            cur_batch = []
+            cur_bytes = 0
+        cur_batch.append(f)
+        cur_bytes += b_len
+    if cur_batch:
+        batches.append(cur_batch)
+
+    for batch in batches:
         blobs = [f.image_bytes for f in batch]
         raw_results = local_vision.analyze_local_vision_batch(
             blobs,
