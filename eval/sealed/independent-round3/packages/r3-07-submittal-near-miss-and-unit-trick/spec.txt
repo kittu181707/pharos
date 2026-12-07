@@ -1,0 +1,7 @@
+BUYER SPECIFICATION - STANDBY DIESEL GENERATOR GEN-1
+Standby rating: 1500 kW
+Voltage: 480Y/277 V
+Frequency: 60 Hz
+Maximum overall width: 2200 mm
+Minimum sub-base fuel tank: 4000 L
+Maximum noise at 7 m: 75 dBA

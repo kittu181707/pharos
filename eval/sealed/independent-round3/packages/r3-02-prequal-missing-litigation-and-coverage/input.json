@@ -1,0 +1,89 @@
+{
+  "packet": {
+    "legal_name": "Kestrel Power Systems Inc.",
+    "packet_source": "Kestrel_Prequal_2026.pdf",
+    "as_of": "2026-12-01",
+    "legal": {
+      "legal_name": "Kestrel Power Systems Inc.",
+      "registration_id": "OH-551029",
+      "jurisdiction": "Ohio, US",
+      "status": "active",
+      "evidence": {
+        "document": "Kestrel_Prequal_2026.pdf",
+        "page": 1,
+        "quote": "Kestrel Power Systems Inc., Ohio charter OH-551029, status Active."
+      }
+    },
+    "licenses": [
+      {
+        "number": "OH-EL-4410",
+        "jurisdiction": "Ohio, US",
+        "expires_on": "2027-08-31",
+        "holder": "Kestrel Power Systems Inc.",
+        "evidence": {
+          "document": "Kestrel_Prequal_2026.pdf",
+          "page": 2,
+          "quote": "Ohio Electrical License OH-EL-4410 active through 2027-08-31."
+        }
+      }
+    ],
+    "insurance": [
+      {
+        "coverage": "general_liability",
+        "carrier": "Crestline Mutual",
+        "limit": 1500000,
+        "currency": "USD",
+        "expires_on": "2027-05-01",
+        "holder": "Kestrel Power Systems Inc.",
+        "evidence": {
+          "document": "Kestrel_Prequal_2026.pdf",
+          "page": 3,
+          "quote": "General Liability each occurrence USD 1,500,000 expiring 2027-05-01."
+        }
+      }
+    ],
+    "safety": {
+      "emr": 0.85,
+      "trir": 1.4,
+      "evidence": {
+        "document": "Kestrel_Prequal_2026.pdf",
+        "page": 4,
+        "quote": "EMR 0.85 and TRIR 1.40 for 2025."
+      }
+    },
+    "litigation": null,
+    "certifications": [
+      {
+        "name": "ISO 9001",
+        "expires_on": "2027-11-30",
+        "holder": "Kestrel Power Systems Inc.",
+        "evidence": {
+          "document": "Kestrel_Prequal_2026.pdf",
+          "page": 5,
+          "quote": "ISO 9001 certified through 2027-11-30."
+        }
+      }
+    ]
+  },
+  "requirements": {
+    "required_jurisdiction": "Ohio, US",
+    "required_license": true,
+    "required_insurance": [
+      {
+        "coverage": "general_liability",
+        "minimum_limit": 2000000,
+        "currency": "USD"
+      },
+      {
+        "coverage": "workers_compensation",
+        "minimum_limit": 1000000,
+        "currency": "USD"
+      }
+    ],
+    "max_emr": 1.0,
+    "required_certifications": [
+      "ISO 9001"
+    ],
+    "require_litigation_disclosure": true
+  }
+}

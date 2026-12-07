@@ -1,0 +1,122 @@
+{
+  "packet": {
+    "legal_name": "Meridian Switchgear Works LLC",
+    "packet_source": "Meridian_Prequal_Packet_2026.pdf",
+    "as_of": "2026-12-01",
+    "legal": {
+      "legal_name": "Meridian Switchgear Works LLC",
+      "registration_id": "TX-80419200",
+      "jurisdiction": "Texas, US",
+      "status": "active",
+      "evidence": {
+        "document": "Meridian_Prequal_Packet_2026.pdf",
+        "page": 1,
+        "quote": "Entity status: Active; Texas Secretary of State registration TX-80419200."
+      }
+    },
+    "licenses": [
+      {
+        "number": "EL-88412",
+        "jurisdiction": "Texas, US",
+        "expires_on": "2026-10-15",
+        "holder": "Meridian Switchgear Works LLC",
+        "evidence": {
+          "document": "Meridian_Prequal_Packet_2026.pdf",
+          "page": 2,
+          "quote": "Electrical Contractor License EL-88412, jurisdiction Texas, US, expires 2026-10-15."
+        }
+      }
+    ],
+    "insurance": [
+      {
+        "coverage": "general_liability",
+        "carrier": "Horizon Indemnity",
+        "limit": 5000000,
+        "currency": "USD",
+        "expires_on": "2027-06-30",
+        "holder": "Meridian Switchgear Works LLC",
+        "evidence": {
+          "document": "Meridian_Prequal_Packet_2026.pdf",
+          "page": 3,
+          "quote": "Commercial General Liability limit USD 5,000,000; policy expires 2027-06-30."
+        }
+      }
+    ],
+    "safety": {
+      "emr": 0.78,
+      "trir": 1.1,
+      "recordable_incidents": 1,
+      "evidence": {
+        "document": "Meridian_Prequal_Packet_2026.pdf",
+        "page": 4,
+        "quote": "2025 OSHA log: EMR 0.78, TRIR 1.10, 1 recordable incident."
+      }
+    },
+    "financial": {
+      "annual_revenue": 48000000,
+      "bonding_capacity": 20000000,
+      "currency": "USD",
+      "fiscal_year": 2025,
+      "evidence": {
+        "document": "Meridian_Prequal_Packet_2026.pdf",
+        "page": 5,
+        "quote": "FY2025 audited revenue USD 48,000,000; aggregate bonding USD 20,000,000."
+      }
+    },
+    "litigation": {
+      "disclosures": [],
+      "evidence": {
+        "document": "Meridian_Prequal_Packet_2026.pdf",
+        "page": 6,
+        "quote": "No pending or resolved material litigation or debarment actions."
+      }
+    },
+    "certifications": [
+      {
+        "name": "ISO 9001",
+        "expires_on": "2027-09-01",
+        "holder": "Meridian Switchgear Works LLC",
+        "certificate_id": "ISO-99210",
+        "evidence": {
+          "document": "Meridian_Prequal_Packet_2026.pdf",
+          "page": 7,
+          "quote": "ISO 9001:2015 certificate ISO-99210 valid through 2027-09-01."
+        }
+      }
+    ],
+    "capacity": [
+      {
+        "category": "switchgear",
+        "largest_unit": 15,
+        "unit": "kV",
+        "evidence": {
+          "document": "Meridian_Prequal_Packet_2026.pdf",
+          "page": 8,
+          "quote": "Demonstrated assembly up to 15 kV metal-clad switchgear."
+        }
+      }
+    ]
+  },
+  "requirements": {
+    "required_jurisdiction": "Texas, US",
+    "required_license": true,
+    "required_insurance": [
+      {
+        "coverage": "general_liability",
+        "minimum_limit": 2000000,
+        "currency": "USD"
+      }
+    ],
+    "max_emr": 1.0,
+    "max_trir": 2.0,
+    "min_annual_revenue": 10000000,
+    "revenue_currency": "USD",
+    "required_certifications": [
+      "ISO 9001"
+    ],
+    "required_category": "switchgear",
+    "min_largest_unit": 15,
+    "capacity_unit": "kV",
+    "require_litigation_disclosure": true
+  }
+}

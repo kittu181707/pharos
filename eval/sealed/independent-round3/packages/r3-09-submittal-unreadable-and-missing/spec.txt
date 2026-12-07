@@ -1,0 +1,6 @@
+BUYER SPECIFICATION - PAD-MOUNTED TRANSFORMER T-3000
+Rated capacity: 3000 kVA
+Primary voltage: 34500 V
+Secondary voltage: 480Y/277 V
+Impedance: 5.75 %
+Maximum total weight: 7500 kg

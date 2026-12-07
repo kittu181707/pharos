@@ -1,0 +1,157 @@
+{
+  "requirements": [
+    {
+      "id": "SWGR-1",
+      "item": "15 kV metal-clad switchgear lineup",
+      "quantity": 1,
+      "unit": "lot",
+      "evidence": {
+        "document": "RFP_Scope.pdf",
+        "page": 1,
+        "quote": "SWGR-1: 1 lot 15 kV metal-clad switchgear lineup."
+      }
+    },
+    {
+      "id": "XFRM-1",
+      "item": "2500 kVA dry-type transformer",
+      "quantity": 1,
+      "unit": "ea",
+      "evidence": {
+        "document": "RFP_Scope.pdf",
+        "page": 1,
+        "quote": "XFRM-1: 1 ea 2500 kVA dry-type transformer."
+      }
+    }
+  ],
+  "decision_as_of": "2026-12-01",
+  "currency": "USD",
+  "fx_observations": [],
+  "bids": [
+    {
+      "vendor": "Dandelion Heavy Electric",
+      "currency": "EUR",
+      "quoted_subtotal": "210000",
+      "subtotal_evidence": {
+        "document": "Dandelion_Bid.pdf",
+        "page": 1,
+        "quote": "Base price: EUR 210,000."
+      },
+      "valid_through": "2026-12-31",
+      "validity_evidence": {
+        "document": "Dandelion_Bid.pdf",
+        "page": 2,
+        "quote": "Valid through 2026-12-31."
+      },
+      "lines": [
+        {
+          "id": "SWGR-1",
+          "status": "included",
+          "quantity": 1,
+          "unit": "lot",
+          "extended_price": "125000",
+          "evidence": {
+            "document": "Dandelion_Bid.pdf",
+            "page": 1,
+            "quote": "SWGR-1: EUR 125,000."
+          }
+        },
+        {
+          "id": "XFRM-1",
+          "status": "included",
+          "quantity": 1,
+          "unit": "ea",
+          "extended_price": "85000",
+          "evidence": {
+            "document": "Dandelion_Bid.pdf",
+            "page": 1,
+            "quote": "XFRM-1: EUR 85,000."
+          }
+        }
+      ]
+    },
+    {
+      "vendor": "Eider Substation Mfg.",
+      "currency": "USD",
+      "quoted_subtotal": "242000",
+      "subtotal_evidence": {
+        "document": "Eider_Bid.pdf",
+        "page": 1,
+        "quote": "Total: USD 242,000."
+      },
+      "valid_through": "2026-11-15",
+      "validity_evidence": {
+        "document": "Eider_Bid.pdf",
+        "page": 2,
+        "quote": "Quote valid through 2026-11-15."
+      },
+      "lines": [
+        {
+          "id": "SWGR-1",
+          "status": "included",
+          "quantity": 1,
+          "unit": "lot",
+          "extended_price": "142000",
+          "evidence": {
+            "document": "Eider_Bid.pdf",
+            "page": 1,
+            "quote": "SWGR-1: USD 142,000."
+          }
+        },
+        {
+          "id": "XFRM-1",
+          "status": "included",
+          "quantity": 1,
+          "unit": "ea",
+          "extended_price": "100000",
+          "evidence": {
+            "document": "Eider_Bid.pdf",
+            "page": 1,
+            "quote": "XFRM-1: USD 100,000."
+          }
+        }
+      ]
+    },
+    {
+      "vendor": "Firth Transformer Group",
+      "currency": "USD",
+      "quoted_subtotal": "248000",
+      "subtotal_evidence": {
+        "document": "Firth_Bid.pdf",
+        "page": 1,
+        "quote": "Total: USD 248,000."
+      },
+      "valid_through": "2026-12-31",
+      "validity_evidence": {
+        "document": "Firth_Bid.pdf",
+        "page": 2,
+        "quote": "Valid through 2026-12-31."
+      },
+      "lines": [
+        {
+          "id": "SWGR-1",
+          "status": "included",
+          "quantity": 1,
+          "unit": "lot",
+          "extended_price": "148000",
+          "evidence": {
+            "document": "Firth_Bid.pdf",
+            "page": 1,
+            "quote": "SWGR-1: USD 148,000."
+          }
+        },
+        {
+          "id": "XFRM-1",
+          "status": "qualified",
+          "quantity": 1,
+          "unit": "ea",
+          "extended_price": "100000",
+          "evidence": {
+            "document": "Firth_Bid.pdf",
+            "page": 1,
+            "quote": "XFRM-1: USD 100,000 subject to copper index escalation at shipment."
+          }
+        }
+      ]
+    }
+  ]
+}

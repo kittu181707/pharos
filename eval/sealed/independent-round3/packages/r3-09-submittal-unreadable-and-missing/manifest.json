@@ -1,0 +1,14 @@
+{
+  "id": "r3-09-submittal-unreadable-and-missing",
+  "title": "Magpie Electric 3000 kVA incomplete submittal",
+  "documents": [
+    {
+      "role": "spec",
+      "path": "spec.txt"
+    },
+    {
+      "role": "alternate",
+      "path": "alternate.txt"
+    }
+  ]
+}

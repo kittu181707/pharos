@@ -1,0 +1,7 @@
+SITE LOGISTICS CONSTRAINTS
+Freight elevator capacity: 3600 kg
+Floor loading limit: 3000 kg/m2
+Door width: 2400 mm
+Door height: 2600 mm
+Overhead clearance: 3000 mm
+Cooling capacity: 20 kW

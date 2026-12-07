@@ -1,0 +1,4 @@
+BUYER SPECIFICATION - SUBSTATION TRANSFORMER T-1
+Rated kVA: 2500 kVA
+Primary voltage: 13800 V
+Secondary voltage: 480Y/277 V
