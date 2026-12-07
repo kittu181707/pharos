@@ -30,8 +30,14 @@ jobs:
           path: .cache/public_docs
           key: pharos-public-docs-v1-${{ hashFiles('data/public_docs_manifest.json') }}
       - run: uv run --locked python scripts/fetch_public_docs.py --allow-blocked schneider-470r480.pdf
-      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-eng fonts-dejavu-core
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-eng fonts-dejavu-core ffmpeg
       - run: uv run --locked pytest -q
+      - name: Verify optional native media contracts
+        run: >-
+          uv run --locked --extra media pytest -q
+          tests/test_video_frames.py tests/test_local_speech.py
+          tests/test_native_media_transports.py tests/test_native_media_visuals.py
+          tests/test_live_media_contract.py tests/test_vision_tracking.py
       - run: uv run --locked python -m eval.mutation_smoke
       - run: uv run --locked python eval/audit_blind.py
       - run: uv run --locked python eval/prepare_round2.py .cache/round2-ci
@@ -73,6 +79,8 @@ jobs:
       - run: node --experimental-strip-types ui/verify-evidence.mjs
       - run: node --experimental-strip-types ui/verify-sample-resume.mjs
       - run: node --experimental-strip-types ui/verify-decision-metrics.mjs
+      - run: node --experimental-strip-types verify-media-capture.mjs
+        working-directory: ui
       - run: npm run build
         working-directory: ui
       - run: git diff --exit-code -- ui/dist

@@ -77,7 +77,12 @@ flowchart LR
   VENDOR --> DB
 ```
 
-One deterministic Python engine serves the workbench, the REST API and the MCP server. Documents become typed facts with their sources. The schedule model places every required purchase order line on the project calendar and finds the controlling handoff. The recovery planner compares keep, substitute, expedite and combined options at the same milestone. Twenty JSON Schemas define the tool contracts. More detail: [Architecture](ARCHITECTURE.md).
+One deterministic Python engine serves the workbench, the REST API and the MCP server. Documents become typed facts with their sources. The schedule model places every required purchase order line on the project calendar and finds the controlling handoff. The recovery planner compares keep, substitute, expedite and combined options at the same milestone. Published JSON Schemas define the tool contracts. More detail: [Architecture](ARCHITECTURE.md).
+
+**Jobsite media (opt-in).** The workbench supports media uploads and short
+camera or microphone capture in the local and authenticated private profiles.
+Review timestamped clips, original playback, and evidence overlays. Capture
+does not populate procurement decisions. [Setup, formats and measured limits](docs/NATIVE_JOB_SITE_MEDIA.md).
 
 **Models, cost and speed.** The default deterministic path can run without a model or API key; optional public catalogue lookups need network access. Local inference can avoid third-party model API charges but still uses hardware and electricity. See the [local MCP workload](docs/LOCAL_MCP_WORKLOAD.md) and [local model limitations](docs/HYBRID_STAGE_PROFILE.md) rather than treating a smoke-run timing as a production estimate.
 

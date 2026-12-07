@@ -34,6 +34,14 @@ pharos-api = "pharos.api:main"
 pharos-eval = "pharos.evaluate:main"
 pharos-blind = "pharos.blind_eval:main"
 
+[project.optional-dependencies]
+media = [
+    "pocketsphinx==5.0.4",
+]
+media-vision = [
+    "mediapipe==0.10.32",
+]
+
 [tool.setuptools.packages.find]
 include = ["pharos*"]
 

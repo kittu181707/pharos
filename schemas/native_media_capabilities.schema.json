@@ -1,0 +1,106 @@
+{
+  "properties": {
+    "mode": {
+      "enum": [
+        "local",
+        "private",
+        "disabled"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "authorized": {
+      "title": "Authorized",
+      "type": "boolean"
+    },
+    "audio_formats": {
+      "items": {
+        "enum": [
+          "wav",
+          "mp3",
+          "webm",
+          "mp4"
+        ],
+        "type": "string"
+      },
+      "title": "Audio Formats",
+      "type": "array"
+    },
+    "video_formats": {
+      "items": {
+        "enum": [
+          "ivf",
+          "mp4",
+          "mov",
+          "webm"
+        ],
+        "type": "string"
+      },
+      "title": "Video Formats",
+      "type": "array"
+    },
+    "max_audio_bytes": {
+      "title": "Max Audio Bytes",
+      "type": "integer"
+    },
+    "max_compressed_audio_bytes": {
+      "title": "Max Compressed Audio Bytes",
+      "type": "integer"
+    },
+    "max_video_bytes": {
+      "title": "Max Video Bytes",
+      "type": "integer"
+    },
+    "max_audio_seconds": {
+      "title": "Max Audio Seconds",
+      "type": "integer"
+    },
+    "max_tracking_seconds": {
+      "title": "Max Tracking Seconds",
+      "type": "integer"
+    },
+    "audio_decoder_available": {
+      "title": "Audio Decoder Available",
+      "type": "boolean"
+    },
+    "video_decoder_available": {
+      "title": "Video Decoder Available",
+      "type": "boolean"
+    },
+    "ocr_available": {
+      "title": "Ocr Available",
+      "type": "boolean"
+    },
+    "speech_configured": {
+      "title": "Speech Configured",
+      "type": "boolean"
+    },
+    "object_detection_configured": {
+      "title": "Object Detection Configured",
+      "type": "boolean"
+    },
+    "pose_configured": {
+      "title": "Pose Configured",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "mode",
+    "authorized",
+    "audio_formats",
+    "video_formats",
+    "max_audio_bytes",
+    "max_compressed_audio_bytes",
+    "max_video_bytes",
+    "max_audio_seconds",
+    "max_tracking_seconds",
+    "audio_decoder_available",
+    "video_decoder_available",
+    "ocr_available",
+    "speech_configured",
+    "object_detection_configured",
+    "pose_configured"
+  ],
+  "title": "NativeMediaCapabilities",
+  "type": "object"
+}

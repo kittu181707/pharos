@@ -37,6 +37,7 @@ from . import core
 from .bids import level_bids
 from .checks import check_elevator_load, estimate_arrival
 from .ingest import DocumentLimitError
+from .native_media import configured_media_mode, ingest_jobsite_media
 from .quote_intake import preview_expedite
 from .schedule import assess_delivery_risk
 from .scope import level_recovery_quote
@@ -525,7 +526,7 @@ def find_alternatives(
     return res
 
 
-def _make_mcp(*, protected: bool = False, transport_security=None, max_concurrent_cases: int = 4,
+def _make_mcp(*, protected: bool = False, local_stdio: bool = False, transport_security=None, max_concurrent_cases: int = 4,
               admission_seconds: float = 5) -> FastMCP:
     slots = anyio.Semaphore(max_concurrent_cases) if protected else None
     server_type = _ProtectedMCP if protected else FastMCP
@@ -555,6 +556,12 @@ def _make_mcp(*, protected: bool = False, transport_security=None, max_concurren
             tool = _require_case_identity(tool, slots, admission_seconds=admission_seconds)
         server.add_tool(tool, name=name, description=description + " " + _DOC_HELP, structured_output=True,
                         meta=dict(_TOOL_CONTRACT_META))
+    media_mode = configured_media_mode()
+    if (protected and media_mode == "private") or (local_stdio and media_mode == "local"):
+        tool = ingest_jobsite_media
+        if slots is not None:
+            tool = _require_case_identity(tool, slots, admission_seconds=admission_seconds)
+        server.add_tool(tool, name="ingest_jobsite_media", structured_output=True, meta=dict(_TOOL_CONTRACT_META))
     if protected:
         # Let the protected handler validate and sanitize arguments. The SDK
         # still validates successful structured output against tool outputSchema.
@@ -625,7 +632,7 @@ def main(argv: Optional[list[str]] = None) -> None:
         mcp.settings.port = args.port
         mcp.run(transport="streamable-http")
     else:
-        mcp.run()
+        _make_mcp(local_stdio=True).run()
 
 
 if __name__ == "__main__":

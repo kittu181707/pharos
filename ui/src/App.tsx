@@ -1,9 +1,10 @@
-import { ArrowRight, ArrowUpRight, CalendarDays, CircleDollarSign, ClipboardList, Clock3, Command, FileText, LayoutPanelLeft, Moon, Search, Sun, UsersRound, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CalendarDays, CircleDollarSign, ClipboardList, Clock3, Command, FileText, LayoutPanelLeft, Moon, Search, Sun, UsersRound, Video, X } from "lucide-react";
 import type { RefObject } from "react";
 import type { PlanAssessment, PlanFit } from "./types";
 import type { BidEvidence, BidResult, PastedQuote, QuotePreview, VendorCandidate, VendorDiscoveryResult, VendorPrequalification } from "./api";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
+import JobsiteMedia from "./JobsiteMedia";
 import { rememberCaseSample, savedCaseSample } from "./sampleResume";
 import { baselineHandoffMetric } from "./decisionMetrics";
 import type { BuyerSnapshot, SubmittalCheck, CompareResult, Decision, Evidence, FieldValue, Finding, Label, PageText, Sample, SavedCase } from "./types";
@@ -1044,6 +1045,7 @@ const WORKFLOWS = [
   { id: "recovery", label: "Recovery brief", Icon: CalendarDays },
   { id: "bids", label: "Bid leveling", Icon: ClipboardList },
   { id: "vendor", label: "Vendor desk", Icon: UsersRound },
+  { id: "media", label: "Jobsite media", Icon: Video },
 ] as const;
 
 type Workflow = typeof WORKFLOWS[number]["id"];
@@ -1205,8 +1207,9 @@ export default function App() {
           </div>
         </header>
         <main id="workspace-content" className="workspace-main" tabIndex={-1}>
-          {err && <div className="error" role="alert">{err}</div>}
+          {mode !== "media" && err && <div className="error" role="alert">{err}</div>}
           {mode === "vendor" && <VendorDesk />}
+          {mode === "media" && <JobsiteMedia />}
           {mode === "bids" && <BidDesk />}
           {mode === "recovery" && !d && <>
             <div className="page-heading"><h1>Recovery brief</h1>

@@ -12,11 +12,12 @@ from pathlib import Path
 from typing import Any, Literal, Optional
 
 import uvicorn
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from . import core
 from .bids import BidLevelRequest, LeveledBids, level_bids
@@ -25,6 +26,8 @@ from .checks import (ArrivalResult, ComparableObservation, MassFact, ProductionR
 from .ingest import MAX_DOCUMENT_BYTES
 from .lead_time_forecast import Request as LeadTimeRequest, forecast as forecast_lead_time, backtest as backtest_lead_time
 from .http_boundary import APISafetyBoundary
+from .native_media import (MAX_MEDIA_JSON_BYTES, MediaMode, NativeMediaCapabilities, NativeMediaRequest,
+                           NativeMediaResult, configured_media_mode, ingest_jobsite_media, native_media_capabilities)
 from .quote_intake import ExpediteImport, ExpediteIntake, QuotePreview, preview_expedite
 from .schemas import CaseInput, DocumentInput, Role
 from .schedule import DeliveryRiskResult, PurchaseOrderLine, assess_delivery_risk
@@ -179,6 +182,52 @@ def health() -> dict[str, Any]:
         "level_recovery_quote", "level_bids", "preview_expedite", "discover_vendors",
         "prequalify_vendor", "recovery_brief",
     ]}
+
+
+def _native_media_access(request: Request) -> MediaMode:
+    mode = configured_media_mode()
+    if mode == "disabled":
+        return mode
+    origin = request.headers.getlist("origin")
+    if (
+        (origin and origin != [str(request.base_url).rstrip("/")])
+        or request.headers.get("sec-fetch-site") in {"cross-site", "same-site"}
+    ):
+        raise HTTPException(403, "Native media requires a same-origin browser request.")
+    if mode == "private":
+        if not core.has_request_store():
+            raise HTTPException(403, "Native media requires the authenticated private API.")
+    else:
+        loopback = {"localhost", "127.0.0.1", "::1"}
+        if request.client is None or request.client.host not in loopback or request.url.hostname not in loopback:
+            raise HTTPException(403, "Local native media requires a direct same-origin loopback request.")
+    return mode
+
+
+@app.get("/api/media/capabilities", response_model=NativeMediaCapabilities)
+def media_capabilities(request: Request) -> NativeMediaCapabilities:
+    """Let the browser check permissions and provisioning before requesting microphone or camera access."""
+    return native_media_capabilities(_native_media_access(request))
+
+
+@app.post("/api/tools/ingest-jobsite-media", response_model=NativeMediaResult)
+async def tool_ingest_jobsite_media(request: Request) -> NativeMediaResult:
+    """Process one inline jobsite recording or selected video still for review."""
+    if _native_media_access(request) == "disabled":
+        raise HTTPException(503, "Native media is disabled.")
+    if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
+        raise HTTPException(415, "Send the media request as application/json.")
+    payload = bytearray()
+    async for chunk in request.stream():
+        if len(payload) + len(chunk) > MAX_MEDIA_JSON_BYTES:
+            raise HTTPException(413, "Native media request exceeds the aggregate byte limit.")
+        payload.extend(chunk)
+    try:
+        media_request = NativeMediaRequest.model_validate_json(payload)
+    except ValidationError:
+        # Do not reflect input bytes (or a transcription) in error bodies.
+        raise HTTPException(422, "Use the native media schema with inline media bytes.") from None
+    return await run_in_threadpool(ingest_jobsite_media, media_request)
 
 
 class ForecastBacktestRequest(BaseModel):
