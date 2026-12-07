@@ -18,7 +18,7 @@ from decimal import Decimal
 
 from .checks import ComparableObservation, ProductionRange, WeekFact, estimate_arrival
 from .context import CaseContext
-from .exposure import add_delay_exposure
+from .exposure import CostRangeInput, add_delay_exposure
 from .recovery_options import ExpediteQuote, QuotePrice, QuoteValidity, plan_quote_sets
 from .stages import Stage, assess_stage_path
 from .schedule import OpenCondition, PurchaseOrderLine, ReadyDate, Scenario, assess_delivery_risk
@@ -656,6 +656,7 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
     attach_scope(options[0], ["substitute"])
     baseline = {line.line_id: line.baseline.week for line in base_lines}
     expedites: list[ExpediteQuote] = []
+    cost_ranges: dict[str, CostRangeInput] = {}
     ids = {"substitute", "substitute+expedite", "keep"}
     as_of_raw = ctx.facts.get("decision_as_of", sched.get("decision_as_of"))
     as_of = _calendar_date(as_of_raw, "decision_as_of") if as_of_raw is not None else None
@@ -697,6 +698,16 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
             if status == "needs_as_of":
                 open_items.append(OpenCondition(description=f"Confirm quote validity as of the decision date (valid through {until})",
                                                 source=validity_source))
+        if raw.get("cost_range") is not None:
+            explicit_source = raw.get("source")
+            quote_source = explicit_source.strip() if isinstance(explicit_source, str) else None
+            cost_ranges[option_id] = CostRangeInput(
+                raw=raw["cost_range"],
+                quote_source=quote_source,
+                blocked=(price is not None or raw.get("premium") is not None or line_id in required
+                         or bool(open_items) or validity is None or validity["status"] != "current"
+                         or validity["source"].strip() != quote_source),
+            )
         expedites.append(ExpediteQuote(
             id=option_id, line=line_id, description=str(raw.get("description") or f"Expedite {names[line_id]}"),
             best=ReadyDate(week=_ceil(low), source=source, open_conditions=open_items),
@@ -795,7 +806,8 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
             elif option["recovery_weeks_conservative"] < tgt.value:
                 option["target_status"] = "best_case_only"
     add_delay_exposure([o for o in options if o["id"] not in expired and o["recovery_weeks_best"] is not None], ctx.facts.get("delay_cost_per_week", sched.get("delay_cost_per_week")),
-                       ms_cfg.get("name"), baseline_risk.baseline.milestone_week, install_test is not None and install_test >= 0)
+                       ms_cfg.get("name"), baseline_risk.baseline.milestone_week, install_test is not None and install_test >= 0,
+                       cost_ranges=cost_ranges)
     viable = [o for o in options if o["meets_target"] and o["eligible_for_recommendation"]]
     recommendation: Optional[str] = None
     recommended_plan_id: Optional[str] = None

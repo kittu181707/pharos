@@ -232,7 +232,63 @@ def _drift(eligible, results):
             "earlier": earlier, "recent": recent, "change": change, "qualification": note}
 
 
-def backtest(request: Request, test_from: date) -> dict:
+def _quarter_diagnostics(request, test_from, eligible, scored):
+    """Describe matched complete order-year cohorts without refitting the model."""
+    report = {
+        "basis": "order_date_calendar_quarter_equal_weighted_years",
+        "minimum_scored_rows_per_quarter_per_year": 5,
+        "minimum_matched_years": 2,
+        "qualification": (
+            "Descriptive errors on observed completed supplied orders only. Full calendar windows do not prove "
+            "complete reporting; incomplete deliveries, supplier mix and drift may bias the cohorts. "
+            "No seasonal relationship, forecast adjustment or statistical significance is inferred."
+        ),
+        "year_cohorts": [],
+        "matched_years": [],
+        "quarters": [],
+    }
+    for_market = [r for r in request.history if r.family.casefold() == request.family.casefold()
+                  and r.region.casefold() == request.region.casefold() and r.observed_at < request.as_of]
+    # Different IDs do not establish independence if source and all observed facts match.
+    signatures = {(r.supplier.casefold(), r.ordered, r.delivered, r.observed_at,
+                   " ".join(r.source.casefold().split())) for r in for_market}
+    if len(signatures) != len(for_market):
+        return {**report, "status": "possible_duplicate_observations"}
+
+    scored_by_id = {row["id"]: row for row in scored}
+    grouped = {}
+    for row in eligible:
+        year, quarter = row.ordered.year, (row.ordered.month - 1) // 3
+        cells = grouped.setdefault(year, [{"eligible": 0, "scored": []} for _ in range(4)])
+        cells[quarter]["eligible"] += 1
+        if row.id in scored_by_id:
+            cells[quarter]["scored"].append(scored_by_id[row.id])
+
+    matched = []
+    for year, cells in sorted(grouped.items()):
+        full = test_from <= date(year, 1, 1) and date(year, 12, 31) < request.as_of
+        enough = all(len(c["scored"]) >= report["minimum_scored_rows_per_quarter_per_year"] for c in cells)
+        report["year_cohorts"].append({
+            "year": year, "full_calendar_window": full, "included": full and enough,
+            "quarters": [{"quarter": i + 1, "eligible_rows": cell["eligible"], "scored_rows": len(cell["scored"])}
+                         for i, cell in enumerate(cells)],
+        })
+        if full and enough:
+            matched.append(year)
+    report["matched_years"] = matched
+    if len(matched) < report["minimum_matched_years"]:
+        return {**report, "status": "insufficient_matched_years"}
+
+    for i in range(4):
+        year_rows = [grouped[year][i]["scored"] for year in matched]
+        result = {"quarter": i + 1, "scored_rows": sum(map(len, year_rows))}
+        for name, field in (("forecast_mae_days", "estimate_error"), ("family_region_median_mae_days", "median_error")):
+            result[name] = sum(sum(abs(row[field]) for row in rows) / len(rows) for rows in year_rows) / len(matched)
+        report["quarters"].append(result)
+    return {**report, "status": "descriptive"}
+
+
+def backtest(request: Request, test_from: date, *, quarter_diagnostics: bool = False) -> dict:
     """Walk-forward backtest on a disclosed cutoff. Report quote accuracy only on paired rows."""
     if test_from > request.as_of:
         raise ValueError("Test cutoff cannot be after the evaluation date.")
@@ -272,6 +328,10 @@ def backtest(request: Request, test_from: date) -> dict:
                         "earlier_rows": earlier["scored_rows"], "recent_rows": recent["scored_rows"],
                         "earlier_mae_days": earlier["forecast_mae_days"], "recent_mae_days": recent["forecast_mae_days"],
                         "qualification": drift["qualification"]}
-    return {"test_from": test_from.isoformat(), **aggregate, "error_drift": legacy_drift,
+    report = {"test_from": test_from.isoformat(), **aggregate, "error_drift": legacy_drift,
             "drift_monitor": drift, "rows": results,
             "limitations": ["Chronological replay on supplied outcomes; not an independently audited market benchmark."]}
+
+    if quarter_diagnostics:
+        report["quarter_diagnostics"] = _quarter_diagnostics(request, test_from, eligible, results)
+    return report

@@ -98,7 +98,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 7. Interval coverage: **Partial**, [historical as-of supplier/region residuals](FORECAST_INTERVAL_VALIDATION.md) prevent tested window truncation and supplier-sample bias; no target-domain calibration claim.
 8. Sparse data: **Partial**, distinguish sparse history from insufficient residuals for the requested interval; no borrowed confidence from unrelated suppliers/markets.
 9. Supplier delivery history: **Partial** when documented history supplied.
-10. Seasonality: **Open**.
+10. Seasonality: **Partial**, [retrospective matched-quarter diagnostics](FORECAST_QUARTER_DIAGNOSTICS.md) abstain on sparse and unresolved cohorts; no seasonal forecasting or sector-accuracy claim.
 11. Verified plant capacity: **External**.
 12. Drift monitoring: **Partial**, [descriptive backtest error and coverage changes](FORECAST_DRIFT.md) with same-row baselines; production alerting remains open.
 13. Production/approval/transit/install decomposition: **Partial**, no complete empirical calibration.
@@ -126,7 +126,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 1. Clarification failure: **Verified in preserved-case regression**; missing on-site commitments now prompt for a date or documented lead time and trigger. Historical blind results were not changed.
 2. Optimization of complex alternatives: **Partial**, deterministic evaluated plans.
 3. Contract cost structures: **Partial**, explicit labeled types; unsupported contracts abstain.
-4. Sourced cost ranges: **Open** general multi-objective uncertain optimization.
+4. Sourced cost ranges: **Partial**, [exact low/high scenarios](RECOVERY_COST_RANGE.md) for a narrow sourced standalone expedite case; no firm price, improved ranking or general uncertain optimization.
 5. Procurement manager evaluation: **External**.
 6. Cost/time/compliance/risk: **Partial**, tradeoff boundaries and unverified outcomes.
 7. Long-running workflows: **Partial**, local sourced PO commitment revision ledger, explicit supplier reply comparison and durable local checkpoint primitive. Hosted/event orchestration remains open.
@@ -211,7 +211,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 9. Secrets management/history: **Open** complete history and operational secret audit.
 10. Vulnerability scanning: **Verified, scoped** runtime Python and npm dependency checks. No known advisories in the local runtime scans; development, image and secret scanning are separate.
 11. Supply chain: **Partial**, commit-pinned actions, runtime advisory checks and [locked Python/npm inventories](RUNTIME_INVENTORY.md); signed attestations, model and image inventories and wider policy remain open.
-12. Audit trail: **Partial**, [optional private API audit events](PRIVATE_AUDIT_LOG.md) persist minimal admission/outcome records; no distributed audit, tamper protection, or automated retention.
+12. Audit trail: **Partial**, [optional private API audit events](PRIVATE_AUDIT_LOG.md) persist minimal records with a [read-only pair-completeness check](PRIVATE_AUDIT_COMPLETENESS.md); no distributed audit, tamper protection, or automated retention.
 13. Retention/deletion: **Partial**, private case delete requires a current preview and removes case documents/history atomically. Automatic retention and backup/exports erasure remain operational work.
 14. Transport/storage encryption: **External** target TLS/at-rest validation.
 15. Independent assessment: **External**, defensive code review is not that sign-off.

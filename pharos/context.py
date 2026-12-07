@@ -12,7 +12,7 @@ from .ingest import ParsedDocument
 from .schemas import Evidence, FieldValue
 
 ROLES = ("spec", "original", "alternate", "logistics", "schedule")
-RECOVERY_POLICY_GENERATION = b"pharos-recovery-v29\0"
+RECOVERY_POLICY_GENERATION = b"pharos-recovery-v30\0"
 
 
 @dataclass
