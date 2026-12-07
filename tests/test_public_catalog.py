@@ -137,3 +137,32 @@ def test_second_manufacturer_verifies_exact_configurator_identity_and_abstains_o
     assert item["availability"] == "unknown" and item["price"] is None
     mismatch = discover("vfd", publisher="rockwell", start_model="DIFFERENT", fetch=lambda url: (url, body))
     assert not mismatch["products"] and len(mismatch["skipped"]) == 1
+
+
+def test_index_windows_report_chosen_model_slice_and_never_fall_back_with_offset():
+    from pharos.public_catalog import INDEXES
+
+    index = INDEXES["transformer"]
+    index_data = "".join(f'<a href="{_url(s)}">{s}</a>' for s in ("FIRST", "SECOND")).encode()
+    sources = {index: index_data, _url("SECOND"): page("SECOND", "Transformer")}
+    r = discover("transformer", max_pages=1, index_offset=1, fetch=lambda url: (url, sources[url]))
+    assert [p["model"] for p in r["products"]] == ["SECOND"]
+    assert r["manufacturer_index"]["window"] == {"offset": 1, "limit": 1, "model_count": 1}
+
+    def down(_):
+        raise TimeoutError
+
+    r = discover("transformer", max_pages=1, index_offset=1, fetch=down)
+    assert r["pages_attempted"] == 1 and not r["products"]
+
+
+@pytest.mark.parametrize(("category", "title"), [
+    ("uninterruptible power supply", "Fixture Smart-UPS"),
+    ("motor starters", "Fixture Manual Starter and Protector"),
+])
+def test_live_category_adapters_filter_product_names(category, title):
+    model = "FIX-001"
+    target = f"https://www.se.com/us/en/product/{model}/safe-slug%2Bok/"
+    r = discover(category, start_model=model, fetch=lambda _: (target, page(model, title)))
+    assert r["products"][0]["model"] == model
+    assert _model(target.replace("%2B", "%2F")) is None

@@ -27,6 +27,8 @@ SEEDS = {
     "transformer": ("EX75T3H", "EE75T3H"),
     "drive": ("ATV630D15N4",),
     "circuit breaker": ("QDL22200",),
+    "ups": ("SRT3000XLA",),
+    "motor starter": ("GV2ME14",),
 }
 ALIASES = {
     "transformer": "transformer", "transformers": "transformer",
@@ -34,13 +36,17 @@ ALIASES = {
     "drive": "drive", "vfd": "drive", "variable frequency drive": "drive",
     "variable speed drive": "drive",
     "breaker": "circuit breaker", "circuit breaker": "circuit breaker", "circuit breakers": "circuit breaker",
+    "ups": "ups", "uninterruptible power supply": "ups", "uninterruptible power supplies": "ups",
+    "motor starter": "motor starter", "motor starters": "motor starter",
 }
 CATEGORY = {
     "transformer": re.compile(r"\btransformers?\b", re.I),
     "drive": re.compile(r"\b(?:variable (?:speed|frequency) drive|vfd)\b", re.I),
     "circuit breaker": re.compile(r"\bcircuit breakers?\b", re.I),
+    "ups": re.compile(r"\b(?:ups|uninterruptible power supply)\b", re.I),
+    "motor starter": re.compile(r"\b(?:motor|manual) starters?\b", re.I),
 }
-PRODUCT_PATH = re.compile(r"/us/en/product/([A-Za-z0-9_-]{1,48})(?:/[A-Za-z0-9_-]{1,350})?/?")
+PRODUCT_PATH = re.compile(r"/us/en/product/([A-Za-z0-9_-]{1,48})(?:/(?:[A-Za-z0-9_+-]|%2[Bb]){1,350})?/?")
 SKU = re.compile(r"[A-Za-z0-9_-]{1,48}")
 MAX_BYTES = 4_000_000
 MAX_PAGES = 12
@@ -299,7 +305,7 @@ def _rockwell_discover(start_model, fetch):
     }
 
 
-def discover(category: str, *, publisher: str = "schneider", start_model: str | None = None, max_pages: int = 5, fetch=_fetch):
+def discover(category: str, *, publisher: str = "schneider", start_model: str | None = None, max_pages: int = 5, index_offset: int = 0, fetch=_fetch):
     """Walk bounded manufacturer product links without sending private project text."""
     alias = " ".join(re.sub(r"[^a-z0-9]+", " ", category.lower()).split())
     category = ALIASES.get(alias)
@@ -307,6 +313,8 @@ def discover(category: str, *, publisher: str = "schneider", start_model: str | 
         raise ValueError("Supported discovery categories: " + ", ".join(SEEDS) + ".")
     if not 1 <= max_pages <= MAX_PAGES:
         raise ValueError(f"max_pages must be in 1..{MAX_PAGES}.")
+    if index_offset < 0 or (index_offset and (start_model or category not in INDEXES or publisher != "schneider")):
+        raise ValueError("An index offset requires a public index and no start model.")
     if publisher == "rockwell":
         if category != "drive":
             raise ValueError("Rockwell lookup currently supports drives only.")
@@ -333,10 +341,13 @@ def discover(category: str, *, publisher: str = "schneider", start_model: str | 
                 "retrieved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 "discovered_model_ids": list(index_parser.models),
             }
-            initial = [_url(model) for model in list(index_parser.models)[:max_pages]]
+            initial = [_url(model) for model in list(index_parser.models)[index_offset:index_offset + max_pages]]
+            index["window"] = {"offset": index_offset, "limit": max_pages, "model_count": len(initial)}
         except (OSError, ValueError) as exc:
             reason = f"HTTP {exc.code}" if isinstance(exc, HTTPError) else type(exc).__name__
             skipped.append({"source_url": index_url, "reason": f"Catalogue index unavailable: {reason}"})
+            if index_offset:
+                initial = []
     queue = deque(initial)
     scheduled = {_model(u) for u in initial}
     attempts = 0
@@ -379,10 +390,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--publisher", choices=("schneider", "rockwell"), default="schneider")
     parser.add_argument("--start-model", help="Optional exact SKU to start from instead of the public index or fallback seeds.")
     parser.add_argument("--max-pages", type=int, default=5)
+    parser.add_argument("--index-offset", type=int, default=0, help="Skip this many entries in a public manufacturer index.")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args(argv)
     try:
-        report = discover(args.category, publisher=args.publisher, start_model=args.start_model, max_pages=args.max_pages)
+        report = discover(args.category, publisher=args.publisher, start_model=args.start_model,
+                          max_pages=args.max_pages, index_offset=args.index_offset)
     except ValueError as exc:
         parser.error(str(exc))
     payload = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
