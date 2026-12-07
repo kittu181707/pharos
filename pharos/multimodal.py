@@ -27,7 +27,10 @@ SUPPORTED_AUDIO_EXTENSIONS = {".wav", ".mp3", ".m4a", ".ogg", ".flac", ".aac"}
 SUPPORTED_VIDEO_EXTENSIONS = {".mp4", ".mov", ".avi", ".mkv", ".webm"}
 
 _TAG_RE = re.compile(
-    r"\b([A-Z]{2,6}(?:-[A-Z0-9]{1,8})+|(?i:XFMR)\s+\d+)\b"
+    # A tag needs a known equipment prefix or a digit, so "CDC-INFO" or "ABC-DEF" is not equipment.
+    r"\b((?:TX|XFMR|SWGR|SWBD|MCC|UPS|GEN|ATS|PDU|MSB|PNL|RMU|SUB|BUS|GSU|CB)(?:-[A-Z0-9]{1,8})+"
+    r"|(?!(?:PO|RFQ|INV|REV|ISO|IEEE|ANSI|NFPA|UL|IEC|NEMA)-)[A-Z]{2,6}(?:-[A-Z0-9]{1,8})*-[A-Z]{0,3}\d[A-Z0-9]{0,7}(?:-[A-Z0-9]{1,8})*"
+    r"|(?i:XFMR)\s+\d+)\b"
     r"|\b(?i:transformer)\s+((?i:T)\d+[A-Za-z]?)\b"
 )
 _KVA_RE = re.compile(r"\b([0-9][0-9,]*(?:\.[0-9]+)?)\s*(kVA|MVA)\b", re.I)

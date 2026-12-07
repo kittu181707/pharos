@@ -72,3 +72,17 @@ def test_unrelated_percentages(quote):
 )
 def test_delivery_delay_requires_shipping_context_and_delay(quote, category):
     assert _observation(quote).category == category
+
+
+def test_equipment_tag_needs_prefix_or_digit():
+    from pharos.multimodal import _TAG_RE
+
+    def tag(text):
+        m = _TAG_RE.search(text)
+        return (m.group(1) or m.group(2)) if m else None
+
+    for good in ("TX-1", "SWGR-A", "MCC-2B", "GEN-3", "SB-12A", "XFMR 2"):
+        assert tag(good) == good
+    assert tag("transformer T1 nameplate") == "T1"
+    for bad in ("call CDC-INFO now", "PO-4471", "ABC-DEF", "rated per UL-489"):
+        assert tag(bad) is None
