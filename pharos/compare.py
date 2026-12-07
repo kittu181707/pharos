@@ -362,6 +362,29 @@ def requirement_checks(fields: list[str], spec_f: dict, cand_f: dict, cand_doc) 
         if sp.status != "documented":
             continue
         base = dict(field=name, label=label, requirement=_display(sp), unit=sp.unit, basis=_basis(sp), requirement_evidence=sp.evidence)
+        axis = {"overall_width_mm": "width", "overall_length_mm": "length", "overall_height_mm": "height"}.get(name)
+        dims = cand_f.get("dimensions_mm")
+        if (axis and al.status != "documented" and dims is not None and dims.status == "documented"
+                and isinstance(dims.value, dict) and isinstance(dims.value.get(axis), (int, float))):
+            # A separately labelled single axis limit is judged against the same axis of the stated L x W x H.
+            al = FieldValue(field=name, status="documented", value=dims.value[axis], unit="mm",
+                            evidence=dims.evidence, confidence=dims.confidence,
+                            notes=[f"read from the stated overall dimensions ({axis})"])
+        shipping = cand_f.get("shipping_total_weight_kg")
+        if (name == "total_weight_kg" and al.status != "documented" and shipping is not None
+                and shipping.status == "documented"):
+            # A stated shipping weight is a lower bound on the total: over a maximum it proves a deviation,
+            # under it proves nothing, so it never produces a compliance.
+            dev = spec_deviation(sp, shipping) if sp.qualifier != "min" else None
+            if dev:
+                reqs.append(RequirementCheck(**base, submittal_value=_display(shipping), verdict="deviates",
+                                             submittal_evidence=shipping.evidence, confidence=min(sp.confidence, shipping.confidence),
+                                             notes=["only a shipping weight is stated; the total weight is at least this much"]))
+            else:
+                reqs.append(RequirementCheck(**base, submittal_value=_display(shipping), verdict="needs_review",
+                                             submittal_evidence=shipping.evidence,
+                                             notes=["only a shipping weight is stated; confirm the total weight against the requirement"]))
+            continue
         if al.status == "documented":
             dev = spec_deviation(sp, al)
             verdict = "needs_review" if dev is None else ("deviates" if dev else "complies")

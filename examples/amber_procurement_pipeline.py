@@ -23,6 +23,7 @@ from pharos.pipeline_contracts import (
     handoff_hold_brief,
     qualification_inputs,
     schedule_input,
+    step_needs_human,
     submittal_input,
 )
 from pharos.schedule import ReadyDate
@@ -84,14 +85,16 @@ def record_step(trace: dict, tool: str, inputs: dict, derived_from: list[str], o
     # Scope discovery citations to returned candidates, rather than the echoed registry.
     evidence = output["candidates"] if tool == "discover_vendors" else output
     status = step_status(output)
-    needs_human = bool(output["needs_human"])
+    # Specialist steps report how complete their evidence is; only the brief reports a decision-level confidence.
+    confidence_key = "decision_confidence" if tool == "decision_brief" else "evidence_confidence"
+    needs_human = step_needs_human(output)  # a deviation or hold counts even when needs_human is empty
     trace["steps"].append({
         "tool": tool, "kind": kind, "inputs": inputs, "derived_from": derived_from,
-        "status": status, "confidence": output["confidence"], "needs_human": needs_human,
+        "status": status, confidence_key: output["confidence"], "needs_human": needs_human,
         "latency_ms": latency_ms, "sources": cited_sources(evidence), "output": output,
     })
     print(f"{tool} <- {', '.join(derived_from)} | {status} | "
-          f"confidence={output['confidence']:.3f} needs_human={str(needs_human).lower()} | {latency_ms:.3f} ms")
+          f"{confidence_key}={output['confidence']:.3f} needs_human={str(needs_human).lower()} | {latency_ms:.3f} ms")
 
 
 async def call(session: ClientSession, trace: dict, tool: str, inputs: dict, *derived_from: str) -> dict:
@@ -114,7 +117,7 @@ def brief_sources(steps: list[dict]) -> list[dict]:
 def record_hold(trace: dict, status, reason: str, runner_up: RunnerUp | None, *derived_from: str) -> None:
     started = perf_counter()
     brief = handoff_hold_brief(
-        status, reason, runner_up, [step["confidence"] for step in trace["steps"]], brief_sources(trace["steps"]),
+        status, reason, runner_up, [step["evidence_confidence"] for step in trace["steps"]], brief_sources(trace["steps"]),
     )
     output = brief.model_dump(mode="json")
     record_step(trace, "decision_brief", {
@@ -207,7 +210,7 @@ async def run_steps(session: ClientSession, trace: dict, data: SamplePackage, th
     started = perf_counter()
     steps = trace["steps"]
     sources = brief_sources(steps)
-    confidences = [step["confidence"] for step in steps[:-1]]
+    confidences = [step["evidence_confidence"] for step in steps[:-1]]
     review_items = [item for step in steps[:-1] for item in step["output"]["needs_human"]]
     brief = decision_brief(
         risk, lead, SubmittalCheck.model_validate(checked_output), confidences, review_items, sources, runner_up,
