@@ -35,4 +35,4 @@ Results: `eval/results/lead_time_driver_backtest_2026-12.json`.
   **0.6875** against 0.80 nominal, P50 MAE 48.8 weeks, mean interval width 128.7 weeks. The table is a market
   spread, not a calibrated interval, and N is small.
 - USAID SCMS walk-forward (each order predicted only from orders delivered before it was issued): harness is
-  implemented and tested on synthetic records; the CSV is not bundled, so the report records it as `not_run`.
+  implemented and tested on constructed fixture records; the CSV is not bundled, so the report records it as `not_run`.
