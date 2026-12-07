@@ -1,0 +1,793 @@
+{
+  "schema_version": 1,
+  "ran_at_utc": "2026-12-07T20:03:13+00:00",
+  "python_version": "3.12.13",
+  "mode": "offline deterministic",
+  "sets": [
+    {
+      "name": "public-procurement",
+      "source": "eval/public-procurement",
+      "cases": 4,
+      "passed": 4,
+      "accuracy": 1.0,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": 0,
+      "cost_usd": 0.0,
+      "runtime_seconds": 10.063501,
+      "details": {
+        "unit": "scenarios",
+        "accuracy_unit": "labeled checks",
+        "labeled_checks": 14,
+        "labeled_checks_passed": 14,
+        "dataset_sha256": "0a6fac9f44ed11395fc0d80a87707ef0261b0c5c3f6c5f949e06a4383587f8e9",
+        "by_kind": {
+          "assess_delivery_risk": {
+            "scenarios": 4,
+            "scenarios_ok": 4,
+            "items": 14,
+            "items_ok": 14
+          }
+        },
+        "failed_cases": []
+      },
+      "status": "completed"
+    },
+    {
+      "name": "independent-round1",
+      "source": "eval/sealed/independent-round1",
+      "cases": 29,
+      "passed": 28,
+      "accuracy": 0.9951219512195122,
+      "citation_coverage": null,
+      "false_approvals": 0,
+      "model_calls": 0,
+      "cost_usd": 0.0,
+      "runtime_seconds": 21.648046,
+      "details": {
+        "unit": "scenarios",
+        "accuracy_unit": "labeled checks",
+        "labeled_checks": 205,
+        "labeled_checks_passed": 204,
+        "dataset_sha256": "049bcf2ddc4a396483a5e0074ee51f1cbcf0c93343e7875a3c428127f717db38",
+        "by_kind": {
+          "check_submittal": {
+            "scenarios": 15,
+            "scenarios_ok": 14,
+            "items": 132,
+            "items_ok": 131
+          },
+          "decide": {
+            "scenarios": 7,
+            "scenarios_ok": 7,
+            "items": 45,
+            "items_ok": 45
+          },
+          "find_alternatives": {
+            "scenarios": 7,
+            "scenarios_ok": 7,
+            "items": 28,
+            "items_ok": 28
+          }
+        },
+        "failed_cases": [
+          "flint-03"
+        ]
+      },
+      "status": "completed"
+    },
+    {
+      "name": "submittal-accuracy-split",
+      "source": "eval/accuracy_split.py",
+      "cases": 132,
+      "passed": 131,
+      "accuracy": 0.9924242424242424,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": 0,
+      "cost_usd": 0,
+      "runtime_seconds": 0.122628,
+      "details": {
+        "unit": "labeled submittal checks",
+        "outcomes": {
+          "correct": 131,
+          "abstained": 1
+        }
+      },
+      "status": "completed"
+    },
+    {
+      "name": "blind-outcome-audit",
+      "source": "eval/audit_blind.py",
+      "cases": 205,
+      "passed": 204,
+      "accuracy": 0.9951219512195122,
+      "citation_coverage": null,
+      "false_approvals": 0,
+      "model_calls": 0,
+      "cost_usd": 0,
+      "runtime_seconds": 0.002539,
+      "details": {
+        "unit": "labeled checks",
+        "unexpected_unconditional_date_answers": 0
+      },
+      "status": "completed"
+    },
+    {
+      "name": "citation-audit",
+      "source": "eval/audit_procurement.py",
+      "cases": 269,
+      "passed": 269,
+      "accuracy": 1.0,
+      "citation_coverage": 1.0,
+      "false_approvals": null,
+      "model_calls": 0,
+      "cost_usd": 0.0,
+      "runtime_seconds": 9.169336,
+      "details": {
+        "unit": "emitted citations"
+      },
+      "status": "completed"
+    },
+    {
+      "name": "extended-benchmark",
+      "source": "eval/benchmark_extended.py",
+      "cases": 8,
+      "passed": 7,
+      "accuracy": 0.875,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": 0,
+      "cost_usd": 0,
+      "runtime_seconds": 40.261997,
+      "details": {
+        "unit": "benchmark checks",
+        "p95_ms": 2278.253
+      },
+      "status": "completed"
+    },
+    {
+      "name": "bid-level-scale",
+      "source": "eval/bid_level_scale.py",
+      "cases": 1,
+      "passed": 1,
+      "accuracy": 1.0,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": 0,
+      "cost_usd": 0,
+      "runtime_seconds": 4.130747,
+      "details": {
+        "unit": "repeated matrix benchmark",
+        "runs": 25,
+        "violations": []
+      },
+      "status": "completed"
+    },
+    {
+      "name": "catalogue_coverage",
+      "source": "eval/catalogue_coverage.py",
+      "cases": null,
+      "passed": null,
+      "accuracy": null,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": null,
+      "cost_usd": null,
+      "runtime_seconds": null,
+      "status": "skipped",
+      "reason": "A separately compiled publisher reference roster and matching catalogue report are required."
+    },
+    {
+      "name": "decision-branch-footprint",
+      "source": "eval/decision_branch_footprint.py",
+      "cases": 2674,
+      "passed": null,
+      "accuracy": null,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": 0,
+      "cost_usd": 0,
+      "runtime_seconds": 37.859742,
+      "details": {
+        "unit": "conditional bytecode edges",
+        "edges_observed": 1413,
+        "edge_coverage": 0.5284218399401646
+      },
+      "status": "completed"
+    },
+    {
+      "name": "decision_calibration",
+      "source": "eval/decision_calibration.py",
+      "cases": null,
+      "passed": null,
+      "accuracy": null,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": null,
+      "cost_usd": null,
+      "runtime_seconds": null,
+      "status": "skipped",
+      "reason": "Scoring requires paired probabilities and adjudications. The checkout includes a sample test fixture only."
+    },
+    {
+      "name": "export_recovery_adjudication",
+      "source": "eval/export_recovery_adjudication.py",
+      "cases": null,
+      "passed": null,
+      "accuracy": null,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": null,
+      "cost_usd": null,
+      "runtime_seconds": null,
+      "status": "skipped",
+      "reason": "Exports cases for adjudication."
+    },
+    {
+      "name": "forecast-backtest",
+      "source": "eval/forecast_backtest.py",
+      "cases": null,
+      "passed": null,
+      "accuracy": null,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": null,
+      "cost_usd": null,
+      "runtime_seconds": 0.031409,
+      "status": "skipped",
+      "reason": "The pinned USAID SCMS delivery CSV is absent. Supply it with --forecast-csv."
+    },
+    {
+      "name": "holdout_manifest",
+      "source": "eval/holdout_manifest.py",
+      "cases": null,
+      "passed": null,
+      "accuracy": null,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": null,
+      "cost_usd": null,
+      "runtime_seconds": null,
+      "status": "skipped",
+      "reason": "Creates or verifies a manifest for a caller-supplied corpus."
+    },
+    {
+      "name": "issue-taxonomy",
+      "source": "eval/issue_taxonomy.py",
+      "cases": 29,
+      "passed": 28,
+      "accuracy": 0.9655172413793104,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": 0,
+      "cost_usd": 0,
+      "runtime_seconds": 0.002294,
+      "details": {
+        "unit": "scenarios",
+        "mismatch_count": 1
+      },
+      "status": "completed"
+    },
+    {
+      "name": "mcp-stdio",
+      "source": "eval/kaya_rc_mcp.py",
+      "cases": 38,
+      "passed": 38,
+      "accuracy": 1.0,
+      "citation_coverage": 1.0,
+      "false_approvals": null,
+      "model_calls": null,
+      "cost_usd": null,
+      "runtime_seconds": 28.731319,
+      "details": {
+        "unit": "MCP calls",
+        "citation_claims_checked": 17,
+        "tools_listed": 18,
+        "tools_unexercised": []
+      },
+      "status": "completed"
+    },
+    {
+      "name": "schedule-simulation",
+      "source": "eval/kaya_rc_schedule.py",
+      "cases": 8,
+      "passed": 8,
+      "accuracy": 1.0,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": 0,
+      "cost_usd": 0,
+      "runtime_seconds": 1.865277,
+      "details": {
+        "unit": "assertion-checked runs"
+      },
+      "status": "completed"
+    },
+    {
+      "name": "mcp_readiness",
+      "source": "eval/mcp_readiness.py",
+      "cases": null,
+      "passed": null,
+      "accuracy": null,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": null,
+      "cost_usd": null,
+      "runtime_seconds": null,
+      "status": "skipped",
+      "reason": "The HTTP readiness benchmark binds to a network socket."
+    },
+    {
+      "name": "mcp_workload",
+      "source": "eval/mcp_workload.py",
+      "cases": null,
+      "passed": null,
+      "accuracy": null,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": null,
+      "cost_usd": null,
+      "runtime_seconds": null,
+      "status": "skipped",
+      "reason": "The HTTP workload benchmark binds to a network socket."
+    },
+    {
+      "name": "mutation_smoke",
+      "source": "eval/mutation_smoke.py",
+      "cases": null,
+      "passed": null,
+      "accuracy": null,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": null,
+      "cost_usd": null,
+      "runtime_seconds": null,
+      "status": "skipped",
+      "reason": "The mutation runner writes disposable source copies and invokes pytest with its own cache settings."
+    },
+    {
+      "name": "native_live_browser",
+      "source": "eval/native_live_browser.py",
+      "cases": null,
+      "passed": null,
+      "accuracy": null,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": null,
+      "cost_usd": null,
+      "runtime_seconds": null,
+      "status": "skipped",
+      "reason": "The browser benchmark needs an authorized body image, browser, and an HTTP listener."
+    },
+    {
+      "name": "native_speech_comparison",
+      "source": "eval/native_speech_comparison.py",
+      "cases": null,
+      "passed": null,
+      "accuracy": null,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": null,
+      "cost_usd": null,
+      "runtime_seconds": null,
+      "status": "skipped",
+      "reason": "The comparison requires pinned speech binaries, model weights, and FFmpeg."
+    },
+    {
+      "name": "native_speech_stress",
+      "source": "eval/native_speech_stress.py",
+      "cases": null,
+      "passed": null,
+      "accuracy": null,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": null,
+      "cost_usd": null,
+      "runtime_seconds": null,
+      "status": "skipped",
+      "reason": "The stress run requires a provisioned speech backend and FFmpeg."
+    },
+    {
+      "name": "tracking-occlusion",
+      "source": "eval/native_tracking_occlusion.py",
+      "cases": 400,
+      "passed": 382,
+      "accuracy": 0.955,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": 0,
+      "cost_usd": 0,
+      "runtime_seconds": 0.152196,
+      "details": {
+        "unit": "tracking checks",
+        "cohorts": {
+          "compact_acceleration": {
+            "clips": 100,
+            "correct_full_tracks": 96
+          },
+          "one_occluded_frame": {
+            "clips": 100,
+            "correct_full_tracks": 86
+          },
+          "stationary_during_detection_gap": {
+            "clips": 100,
+            "correct_full_tracks": 100
+          },
+          "wrong_return_during_detection_gap": {
+            "clips": 100,
+            "false_id_reuses": 0
+          }
+        }
+      },
+      "status": "completed"
+    },
+    {
+      "name": "tracking-stress",
+      "source": "eval/native_tracking_stress.py",
+      "cases": 120,
+      "passed": 120,
+      "accuracy": 1.0,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": 0,
+      "cost_usd": 0,
+      "runtime_seconds": 0.070287,
+      "details": {
+        "unit": "tracking checks",
+        "cohorts": {
+          "irregular_visible": {
+            "clips": 24,
+            "detections": 144,
+            "complete_correct_tracks": 24,
+            "expected_tracks": 24
+          },
+          "similar_parallel": {
+            "clips": 24,
+            "detections": 288,
+            "complete_correct_tracks": 48,
+            "expected_tracks": 48
+          },
+          "ambiguous_crossing": {
+            "clips": 24,
+            "detections": 192,
+            "unsafe_carryovers": 0,
+            "clips_without_carryover": 24,
+            "abstained_at_boundary": 48
+          },
+          "edge_replacement": {
+            "clips": 24,
+            "detections": 48,
+            "unsafe_carryovers": 0,
+            "clips_without_carryover": 24,
+            "abstained_at_boundary": 0
+          }
+        }
+      },
+      "status": "completed"
+    },
+    {
+      "name": "native_vision_batch",
+      "source": "eval/native_vision_batch.py",
+      "cases": null,
+      "passed": null,
+      "accuracy": null,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": null,
+      "cost_usd": null,
+      "runtime_seconds": null,
+      "status": "skipped",
+      "reason": "The batch run requires pinned vision models and an authorized full-body image."
+    },
+    {
+      "name": "independent-round2",
+      "source": "eval/prepare_round2.py",
+      "cases": 11,
+      "passed": 11,
+      "accuracy": 1.0,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": 0,
+      "cost_usd": 0.0,
+      "runtime_seconds": 3.388224,
+      "details": {
+        "unit": "scenarios",
+        "accuracy_unit": "labeled checks",
+        "labeled_checks": 66,
+        "labeled_checks_passed": 66,
+        "dataset_sha256": "70eaed5e21fd0a9def6baf0f597f7961b22f1a2b49f296266a7ebf454f042921",
+        "by_kind": {
+          "decide": {
+            "scenarios": 7,
+            "scenarios_ok": 7,
+            "items": 48,
+            "items_ok": 48
+          },
+          "assess_delivery_risk": {
+            "scenarios": 4,
+            "scenarios_ok": 4,
+            "items": 18,
+            "items_ok": 18
+          }
+        },
+        "failed_cases": []
+      },
+      "status": "completed"
+    },
+    {
+      "name": "track03-public-records",
+      "source": "eval/prepare_track03.py",
+      "cases": 9,
+      "passed": 9,
+      "accuracy": 1.0,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": 0,
+      "cost_usd": 0.0,
+      "runtime_seconds": 3.327279,
+      "details": {
+        "unit": "scenarios",
+        "accuracy_unit": "labeled checks",
+        "labeled_checks": 50,
+        "labeled_checks_passed": 50,
+        "dataset_sha256": "6f3885ac545c058d91ee7d2cdfe82743424120891f1695d7eeae82eac2a2bcfd",
+        "by_kind": {
+          "decide": {
+            "scenarios": 5,
+            "scenarios_ok": 5,
+            "items": 27,
+            "items_ok": 27
+          },
+          "assess_delivery_risk": {
+            "scenarios": 4,
+            "scenarios_ok": 4,
+            "items": 23,
+            "items_ok": 23
+          }
+        },
+        "failed_cases": []
+      },
+      "status": "completed"
+    },
+    {
+      "name": "guide-specification",
+      "source": "eval/public_template_probe.py",
+      "cases": null,
+      "passed": null,
+      "accuracy": null,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": null,
+      "cost_usd": null,
+      "runtime_seconds": 0.008994,
+      "status": "skipped",
+      "reason": "The pinned UFGS PDF is absent from .cache/public_docs."
+    },
+    {
+      "name": "check_v37_live",
+      "source": "eval/range_negative/check_v37_live.py",
+      "cases": null,
+      "passed": null,
+      "accuracy": null,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": null,
+      "cost_usd": null,
+      "runtime_seconds": null,
+      "status": "skipped",
+      "reason": "The live control requires a configured model service."
+    },
+    {
+      "name": "range-guard-controls",
+      "source": "eval/range_negative/check_v37_mock.py",
+      "cases": 6,
+      "passed": 6,
+      "accuracy": 1.0,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": 0,
+      "cost_usd": 0,
+      "runtime_seconds": 6.825721,
+      "details": {
+        "unit": "assertion-checked guard controls",
+        "injected_responses": 5
+      },
+      "status": "completed"
+    },
+    {
+      "name": "recovery-scope",
+      "source": "eval/recovery_scope_check.py",
+      "cases": 160,
+      "passed": 160,
+      "accuracy": 1.0,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": 0,
+      "cost_usd": 0,
+      "runtime_seconds": 29.462003,
+      "details": {
+        "unit": "sample recovery cases",
+        "cohorts": {
+          "price_reversal": {
+            "cases": 20,
+            "exact": 20
+          },
+          "silent_scope": {
+            "cases": 20,
+            "exact": 20
+          },
+          "qualified_scope": {
+            "cases": 20,
+            "exact": 20
+          },
+          "add_on_misses_date": {
+            "cases": 20,
+            "exact": 20
+          },
+          "mixed_currency_adder": {
+            "cases": 20,
+            "exact": 20
+          },
+          "only_incomplete_quote": {
+            "cases": 20,
+            "exact": 20
+          },
+          "legitimate_zero_adder": {
+            "cases": 20,
+            "exact": 20
+          },
+          "expired_factory_offer": {
+            "cases": 20,
+            "exact": 20
+          }
+        }
+      },
+      "status": "completed"
+    },
+    {
+      "name": "round1-failure-disposition",
+      "source": "eval/round1_failure_disposition.py",
+      "cases": 205,
+      "passed": 204,
+      "accuracy": 0.9951219512195122,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": 0,
+      "cost_usd": 0,
+      "runtime_seconds": 0.094258,
+      "details": {
+        "unit": "labeled checks",
+        "same_dataset_digest": false,
+        "disposition": {
+          "passes_in_replay": 57,
+          "mismatch_not_in_retained_regression": 1
+        }
+      },
+      "status": "completed"
+    },
+    {
+      "name": "schedule-scale",
+      "source": "eval/schedule_scale.py",
+      "cases": 3,
+      "passed": 3,
+      "accuracy": 1.0,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": 0,
+      "cost_usd": 0,
+      "runtime_seconds": 39.271181,
+      "details": {
+        "unit": "assertion-checked workload sizes"
+      },
+      "status": "completed"
+    },
+    {
+      "name": "_generate",
+      "source": "eval/sealed/independent-round1/_generate.py",
+      "cases": null,
+      "passed": null,
+      "accuracy": null,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": null,
+      "cost_usd": null,
+      "runtime_seconds": null,
+      "status": "skipped",
+      "reason": "Generates Round 1 inputs and labels."
+    },
+    {
+      "name": "submittal-stress",
+      "source": "eval/stress_submittal.py",
+      "cases": 300,
+      "passed": 300,
+      "accuracy": 1.0,
+      "citation_coverage": null,
+      "false_approvals": 0,
+      "model_calls": 0,
+      "cost_usd": 0.0,
+      "runtime_seconds": 20.935778,
+      "details": {
+        "unit": "sample packages",
+        "accuracy_unit": "labeled checks",
+        "labeled_checks": 2400,
+        "labeled_checks_passed": 2400
+      },
+      "status": "completed"
+    },
+    {
+      "name": "tool-coverage",
+      "source": "eval/tool_coverage.py",
+      "cases": 22,
+      "passed": null,
+      "accuracy": null,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": 0,
+      "cost_usd": 0,
+      "runtime_seconds": 4.322888,
+      "details": {
+        "unit": "registered tools",
+        "labeled_tools": 3,
+        "unlabeled_tools": [
+          "assess_delivery_risk",
+          "assess_stage_path",
+          "check_elevator_load",
+          "check_standards_and_multilingual",
+          "compare_substitution",
+          "create_adjudication_packet",
+          "discover_vendors",
+          "estimate_arrival",
+          "evaluate_bid_tco_npv",
+          "forecast_lead_time",
+          "import_project_schedule",
+          "level_bids",
+          "level_recovery_quote",
+          "link_procurement_records",
+          "prequalify_vendor",
+          "preview_expedite",
+          "screen_consequences",
+          "simulate_schedule_risk",
+          "trace_decision_provenance"
+        ]
+      },
+      "status": "completed"
+    },
+    {
+      "name": "publisher-pdfs",
+      "source": "eval/vendor_pdf_probe.py",
+      "cases": null,
+      "passed": null,
+      "accuracy": null,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": null,
+      "cost_usd": null,
+      "runtime_seconds": 0.025307,
+      "status": "skipped",
+      "reason": "The pinned publisher PDFs are absent from .cache/public_docs."
+    },
+    {
+      "name": "false-approval-checks",
+      "source": "eval/audit_procurement.py",
+      "cases": 132,
+      "passed": 131,
+      "accuracy": 0.9924242424242424,
+      "citation_coverage": null,
+      "false_approvals": 0,
+      "model_calls": null,
+      "cost_usd": null,
+      "runtime_seconds": 2.9e-05,
+      "details": {
+        "unit": "labeled submittal checks",
+        "false_rejections": 0,
+        "shared_execution": "citation-audit"
+      },
+      "status": "completed"
+    }
+  ],
+  "thresholds_passed": false,
+  "failures": [
+    "false-approval-checks.accuracy: 0.9924242424242424 violates min_accuracy=1."
+  ]
+}
