@@ -78,6 +78,7 @@ def proof(result: dict, revision: str, expected: dict) -> dict:
 async def harbor_replay() -> dict[str, Any]:
     manifest, expected = fixture()
     case_id = "kaya-harbor-replay"
+    trace: list[dict[str, Any]] = []
 
     def inputs(entries: list[dict]) -> list[dict]:
         return [
@@ -94,7 +95,11 @@ async def harbor_replay() -> dict[str, Any]:
         async def call(name: str, arguments: dict) -> dict:
             response = await client.call_tool(name, arguments)
             require(not response.isError, f"call failed: {name}")
-            return response.structuredContent or json.loads(response.content[0].text)
+            payload = response.structuredContent
+            require(isinstance(payload, dict), f"missing structured output: {name}")
+            trace.append({"tool": name, "case_version": payload.get("version"), "outcome": "ok",
+                          "confidence": payload["confidence"], "decision_confidence": payload["decision_confidence"]})
+            return payload
 
         initial = inputs(manifest["documents"])
         revised = inputs(manifest["revisions"][0]["documents"])
@@ -107,10 +112,18 @@ async def harbor_replay() -> dict[str, Any]:
         require(second["version"] > first["version"], "revision did not advance")
         summaries = [proof(first, "A", expected), proof(second, "B", expected)]
         spec = next(doc for doc in initial if doc["role"] == "spec")
-        spec_check = await call("check_submittal", {"documents": [spec, *revised]})
         alternatives = await call("find_alternatives", {
             "documents": [spec, {**revised[0], "role": "library"}],
         })
+        candidates = alternatives["candidates"]
+        require(len(candidates) == 1 and candidates[0]["model"] == "QE-1600"
+                and candidates[0]["verdict"] == "supported", "exact candidate handoff drifted")
+        selected = candidates[0]
+        spec_check = await call("check_submittal", {"case_id": case_id, "offered_model": selected["model"]})
+        require(spec_check["offered_model"] == selected["model"],
+                "the case submittal check did not preserve the discovered model identity")
+        require(spec_check["requirements"] == second["requirement_checks"],
+                "the case submittal and recovery tools disagree on the saved revision")
     counts = spec_check["counts"]
     require(counts["complies"] == 5 and not any(
         value for verdict, value in counts.items() if verdict != "complies"
@@ -120,13 +133,11 @@ async def harbor_replay() -> dict[str, Any]:
         require(bool(lhs and rhs), "submittal requirement did not cite both documents")
         check_evidence(lhs + rhs)
 
-    candidates = alternatives["candidates"]
-    require(len(candidates) == 1 and candidates[0]["model"] == "QE-1600"
-            and candidates[0]["verdict"] == "supported", "exact candidate handoff drifted")
     return {
         "mcp_protocol": info.protocolVersion,
         "scenario": "synthetic Harbor; one in-memory MCP case and one supplier revision",
         "submittal_counts": counts,
+        "tool_trace": trace,
         "alternatives": [{"model": row["model"], "verdict": row["verdict"]} for row in candidates],
         "revisions": summaries,
     }

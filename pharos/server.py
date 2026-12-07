@@ -45,7 +45,15 @@ from .vendors import (PrequalificationRequest, PrequalificationRequirements, Pub
                       VendorDiscoveryRequest, VendorDiscoveryResult, VendorOriginalDocument,
                       VendorPacket, VendorPrequalification, VendorRegistryEntry, discover_vendors,
                       prequalify_vendor)
-from .schemas import CaseInput, DocumentInput
+from .schemas import (
+    AlternativesResult,
+    CaseInput,
+    CompareResult,
+    DecisionResult,
+    DocumentInput,
+    ScreenResult,
+    SubmittalCheck,
+)
 from .store import RecoveryReceiptLimit, Store
 
 INSTRUCTIONS = (
@@ -444,10 +452,10 @@ def compare_substitution(
     documents: Optional[list[dict[str, Any]]] = None,
     revised_documents: Optional[list[dict[str, Any]]] = None,
     project_facts: Optional[dict[str, Any]] = None,
-) -> dict[str, Any]:
+) -> CompareResult:
     res = core.compare_substitution(_input(case_id, package_dir, documents, revised_documents, project_facts, None),
                                     store=_principal_store.get())
-    return res.model_dump(mode="json")
+    return res
 
 
 def screen_consequences(
@@ -456,10 +464,10 @@ def screen_consequences(
     documents: Optional[list[dict[str, Any]]] = None,
     revised_documents: Optional[list[dict[str, Any]]] = None,
     project_facts: Optional[dict[str, Any]] = None,
-) -> dict[str, Any]:
+) -> ScreenResult:
     res = core.screen_consequences(_input(case_id, package_dir, documents, revised_documents, project_facts, None),
                                      store=_principal_store.get())
-    return res.model_dump(mode="json")
+    return res
 
 
 def recovery_brief(
@@ -471,11 +479,11 @@ def recovery_brief(
     recovery_target_weeks: Optional[float] = None,
     expected_version: Optional[int] = None,
     idempotency_key: Optional[str] = None,
-) -> dict[str, Any]:
+) -> DecisionResult:
     inp = _input(case_id, package_dir, documents, revised_documents, project_facts, recovery_target_weeks,
                  expected_version=expected_version)
     res = core.decide_and_ask(inp, store=_principal_store.get(), idempotency_key=idempotency_key)
-    return res.model_dump(mode="json")
+    return res
 
 
 _CHECK_SUBMITTAL_DOC = (
@@ -498,10 +506,10 @@ def check_submittal(
     revised_documents: Optional[list[dict[str, Any]]] = None,
     project_facts: Optional[dict[str, Any]] = None,
     offered_model: Optional[str] = None,
-) -> dict[str, Any]:
+) -> SubmittalCheck:
     res = core.check_submittal(_input(case_id, package_dir, documents, revised_documents, project_facts, None, None, offered_model),
                                store=_principal_store.get())
-    return res.model_dump(mode="json")
+    return res
 
 
 def find_alternatives(
@@ -511,10 +519,10 @@ def find_alternatives(
     project_facts: Optional[dict[str, Any]] = None,
     library_dir: Optional[str] = None,
     max_candidates: int = 10,
-) -> dict[str, Any]:
+) -> AlternativesResult:
     res = core.find_alternatives(_input(case_id, package_dir, documents, None, project_facts, None, library_dir),
                                   store=_principal_store.get(), max_candidates=max_candidates)
-    return res.model_dump(mode="json")
+    return res
 
 
 def _make_mcp(*, protected: bool = False, transport_security=None, max_concurrent_cases: int = 4,
@@ -545,7 +553,7 @@ def _make_mcp(*, protected: bool = False, transport_security=None, max_concurren
     ):
         if slots is not None:
             tool = _require_case_identity(tool, slots, admission_seconds=admission_seconds)
-        server.add_tool(tool, name=name, description=description + " " + _DOC_HELP,
+        server.add_tool(tool, name=name, description=description + " " + _DOC_HELP, structured_output=True,
                         meta=dict(_TOOL_CONTRACT_META))
     if protected:
         # Let the protected handler validate and sanitize arguments. The SDK

@@ -443,8 +443,6 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
                 f"Resolve apparent price condition before comparison ({source.document}, p. {source.page}): {source.quote}"
                 for source in qualifications
             )
-        clean_terms = not holds
-
         rows = {}
         for key, item in requirements.items():
             offer = lines.get(key)
@@ -456,8 +454,13 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
                 holds.append(f"{item.item}: {cell.status}, confirm scope and price.")
             elif not matches:
                 holds.append(f"{item.item}: resolve the offered quantity and unit.")
-            elif offer.extended_price is not None and clean_terms:
-                peers[key].append((offer.extended_price, offer.evidence))
+        # An individual price can look complete even if another required line
+        # is missing. Only whole, comparable offers can anchor a planning plug.
+        if not holds:
+            for key, row in rows.items():
+                offer = row.line
+                if offer is not None and offer.extended_price is not None:
+                    peers[key].append((offer.extended_price, offer.evidence))
         converted, fx_notes = _planning_fx(bid, request)
         flow, cash_notes = _payment_schedule(bid, request.decision_as_of)
         lifecycle, lifecycle_notes = _lifecycle(bid, request, not holds)
@@ -509,7 +512,7 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
             "Prices are transcribed evidence, not offers. Without a buyer and supplier basis only itemized subtotals are compared; no tax jurisdiction or freight charges are inferred.",
             "Dated payment shares apply to the quoted subtotal only. Sourced exchange conversions are planning estimates and cannot qualify a foreign-currency bid.",
             "Lifecycle scenarios require a common usage basis and all documented cost categories; they exclude discounting and escalation and do not rank awards.",
-            "Planning plugs are medians of at least two clean peer prices and cannot qualify a bid for award.",
+            "Planning plugs are medians of prices from at least two complete, comparable bids and cannot qualify a bid for award.",
             "Volume schedules apply only to an exact buyer/quote quantity on an all-units line basis. Fixed charges are not discounted; final extensions use half-even cent rounding.",
             "No technical compliance, delivery date or vendor pre-qualification is assessed here.",
         ],

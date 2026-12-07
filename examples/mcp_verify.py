@@ -7,6 +7,7 @@ import os
 import sys
 from pathlib import Path
 
+from jsonschema import Draft202012Validator
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
@@ -78,12 +79,16 @@ async def verify(report_path: Path | None = None):
     async with stdio_client(server) as (read, write):
         async with ClientSession(read, write) as client:
             await client.initialize()
-            names = {tool.name for tool in (await client.list_tools()).tools}
-            assert names == set(fixtures), names ^ set(fixtures)
+            registry = {tool.name: tool for tool in (await client.list_tools()).tools}
+            assert set(registry) == set(fixtures), registry.keys() ^ fixtures.keys()
+            schemas = {name: spec.outputSchema for name, spec in registry.items()}
             for name, args in fixtures.items():
                 response = await client.call_tool(name, args)
                 assert not response.isError, (name, response.content)
-                output = response.structuredContent or json.loads(response.content[0].text)
+                assert schemas[name] and schemas[name].get("properties"), (name, "No typed output fields")
+                output = response.structuredContent
+                assert isinstance(output, dict), (name, "No native structured result")
+                Draft202012Validator(schemas[name]).validate(output)
                 if "result" in output and "meta" not in output:
                     output = output["result"]
                 assert has_source_reference(output), (name, "No evidence reference in the sample response")
@@ -101,6 +106,8 @@ async def verify(report_path: Path | None = None):
                 source_rows[name] = audit_source_claims(name, args, output, ROOT)
                 audit_rows.append({
                     "tool": name, "passed": True, "nonempty_evidence_reference": True,
+                    "published_output_fields": len(schemas[name]["properties"]),
+                    "native_structured_output_validated": True,
                     "confidence": output["confidence"], "has_confidence_basis": bool(output["confidence_basis"]),
                     "has_limitations": bool(output["limitations"]),
                     "latency_ms": meta["latency_ms"], "model_calls": meta["model_calls"], "model_api_cost_usd": meta["cost_usd"],

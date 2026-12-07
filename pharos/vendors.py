@@ -859,7 +859,17 @@ def _credential_conflict(records, identity) -> bool:
 
 
 _CREDENTIAL_IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_./-]{1,127}")
-_CREDENTIAL_TYPE = {"license": r"licen[cs]e", "certificate": "certificate"}
+_CREDENTIAL_TYPE = {"license": r"licen[cs]e", "certificate": "certificate", "policy": r"(?:insurance\s+)?policy"}
+_POLICY_ANCHOR = re.compile(
+    r"(?:^|[;·]\s*)(?:insurance\s+)?policy\s+"
+    r"(?:(?:number|no\.?|id)\s*[:#]?\s*|#\s*)?([A-Za-z0-9][A-Za-z0-9_./-]{1,127})(?![\w./-])", re.I,
+)
+
+
+def _exact_policy_id(quote: str) -> str | None:
+    identifiers = {value.casefold() for value in _POLICY_ANCHOR.findall(quote) if re.search(r"\d", value)}
+    return next(iter(identifiers)) if len(identifiers) == 1 else None
+
 _INACTIVE_STATUS = r"(?:revoked|suspended|expired|inactive|withdrawn|cancelled|canceled)"
 
 
@@ -877,7 +887,7 @@ def _credential_text_conflict(kind: str, identifier: str, expiry: date, text: st
         if not match:
             continue
         # Do not carry a status or date across to a second numbered credential.
-        assertion = re.split(r"[;·]\s*(?:licen[cs]e|certificate)\s+", match["assertion"], maxsplit=1, flags=re.I)[0]
+        assertion = re.split(r"[;·]\s*(?:licen[cs]e|certificate|(?:insurance\s+)?policy)\s+", match["assertion"], maxsplit=1, flags=re.I)[0]
         inactive = re.match(rf"\s+(?:(?:is|was|has been)\s+)?{_INACTIVE_STATUS}\b", assertion, re.I)
         inactive_field = re.search(rf"(?:^|[;·,:])\s*status\s*[:=]\s*{_INACTIVE_STATUS}\b", assertion, re.I)
         stated_expiries = _expiry(assertion)
@@ -1103,9 +1113,22 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
         ]
         if passing:
             held = max(passing, key=lambda record: (record.limit, record.expires_on))
-            criteria.append(_criterion(f"insurance:{wanted.coverage}", label, "pass",
-                                       f"Limit {held.limit:,.0f} {held.currency} is valid through {held.expires_on.isoformat()}.",
-                                       [held.evidence]))
+            key = f"insurance:{wanted.coverage}"
+            policy_id = _exact_policy_id(held.evidence.quote)
+            conflicts = [record.evidence for record in held_records
+                         if policy_id and _credential_text_conflict("policy", policy_id, held.expires_on, record.evidence.quote)]
+            if conflicts:
+                criteria.append(_criterion(
+                    key, label, "needs_data",
+                    "The packet gives an inactive status or different expiry for this exact insurance policy. Resolve with the issuer.",
+                    [held.evidence, *conflicts],
+                ))
+            else:
+                if policy_id:
+                    credential_refs[key] = ("policy", policy_id, held.expires_on)
+                criteria.append(_criterion(key, label, "pass",
+                                           f"Limit {held.limit:,.0f} {held.currency} is valid through {held.expires_on.isoformat()}.",
+                                           [held.evidence]))
             continue
         unexpired = [record for record in proven if record.expires_on >= packet.as_of]
         if not unexpired:

@@ -34,7 +34,7 @@ Pharos exposes seven specialist workflows through 14 MCP tools. Outputs carry ev
 | Vendor qualification | `prequalify_vendor` | Does the vendor evidence meet the buyer's criteria? |
 | Recovery decision | `recovery_brief` | Which plan meets the target, and who is called next? |
 
-Specialists have structured tool contracts. Selected [handoffs](docs/MCP_HANDOFF_MATRIX.md) were tested; they are not a guarantee of arbitrary orchestration.
+Specialists publish typed output schemas and return native structured JSON over MCP. The [product verification guide](docs/PRODUCT_VERIFICATION.md) covers local setup, restart recovery, runtime contracts, and limits. Selected [handoffs](docs/MCP_HANDOFF_MATRIX.md) were tested; they are not a guarantee of arbitrary orchestration.
 
 ### A worked decision
 

@@ -4,6 +4,8 @@ import type { PlanAssessment, PlanFit } from "./types";
 import type { BidEvidence, BidResult, PastedQuote, QuotePreview, VendorCandidate, VendorDiscoveryResult, VendorPrequalification } from "./api";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
+import { rememberCaseSample, savedCaseSample } from "./sampleResume";
+import { baselineHandoffMetric } from "./decisionMetrics";
 import type { BuyerSnapshot, SubmittalCheck, CompareResult, Decision, Evidence, FieldValue, Finding, Label, PageText, Sample, SavedCase } from "./types";
 
 const LABELS: Record<Label, { text: string; icon: string; hint: string }> = {
@@ -481,6 +483,7 @@ function PlanDetails({ plan, lines = false }: { plan: PlanAssessment; lines?: bo
 
 function Overview({ d, onTarget }: { d: Decision; onTarget: (n: number) => Promise<void> }) {
   const m = d.milestone;
+  const baselineHandoff = baselineHandoffMetric(m?.baseline_week);
   const [t, setT] = useState(d.target_weeks != null ? String(d.target_weeks) : "");
   const [calculating, setCalculating] = useState(false);
   const [showAllOptions, setShowAllOptions] = useState(false);
@@ -632,7 +635,7 @@ function Overview({ d, onTarget }: { d: Decision; onTarget: (n: number) => Promi
         <details className="card detail-card">
           <summary>Substitution milestone metrics</summary>
           <div className="grid4">
-          <div className="stat"><span className="stat-n">{m.baseline_week ?? "—"}</span><span>baseline week for {m.name.toLowerCase()}</span></div>
+          <div className="stat"><span className="stat-n">{baselineHandoff.value}</span><span>{baselineHandoff.label}</span></div>
           <div className="stat"><span className="stat-n">{m.weeks_earlier_alternate_ships ?? "—"}</span><span>weeks earlier the alternate ships</span></div>
           <div className="stat"><span className="stat-n">{m.max_recoverable_weeks ?? "—"}</span><span>most weeks the project can recover</span></div>
           <div className="stat"><span className="stat-n">{m.controlling_item_alternate ?? "—"}</span><span>controls the milestone with the alternate</span></div>
@@ -837,13 +840,9 @@ function BuyerChanges({ before, after }: { before: BuyerSnapshot; after: BuyerSn
   </div>;
 }
 
-function History({ d, sampleId, onDecision, onError }: { d: Decision; sampleId: string | null; onDecision: (d: Decision) => void; onError: (m: string) => void }) {
+function History({ d, sample, onDecision, onError }: { d: Decision; sample: Sample | null; onDecision: (d: Decision) => void; onError: (m: string) => void }) {
   const [role, setRole] = useState("alternate");
   const [rev, setRev] = useState("");
-  const [sample, setSample] = useState<Sample | null>(null);
-  useEffect(() => {
-    if (sampleId) api.samples().then((all) => setSample(all.find((s) => s.id === sampleId) ?? null));
-  }, [sampleId]);
   const diff = d.diff;
   const title = (k: string) => d.findings.find((f) => f.key === k)?.title ?? KEY_NAMES[k] ?? k;
   const run = (p: Promise<Decision>) => p.then(onDecision).catch((e) => onError(e.message));
@@ -967,7 +966,7 @@ function Start({ onDecision, onError, samples, recent, activeSample, upload }: {
       {recent.length > 0 && <details className="case-section">
         <summary>Open a saved case</summary>
         {recent.map(({ id, title, version }) => <button key={id} className="sample saved-sample" disabled={busy}
-          onClick={() => go(api.openCase(id).then(record => record.decision), null)}>
+          onClick={() => go(api.openCase(id).then(record => record.decision), savedCaseSample(() => window.localStorage, id, samples))}>
           <strong>{title || id}</strong><span>Version {version}</span>
         </button>)}
       </details>}
@@ -1119,6 +1118,7 @@ export default function App() {
   const onDecision = useCallback((x: Decision, sid?: string | null) => {
     setD(x);
     if (sid !== undefined) {
+      rememberCaseSample(() => window.localStorage, x.case_id, sid);
       setSampleId(sid);
       setViewer(null);
     }
@@ -1147,7 +1147,7 @@ export default function App() {
     finally { setOpeningDemo(false); }
   };
   const loadSaved = async (id: string) => {
-    try { startDecision((await api.openCase(id)).decision, null); }
+    try { startDecision((await api.openCase(id)).decision, savedCaseSample(() => window.localStorage, id, samples)); }
     catch (error) { setErr(error instanceof Error ? error.message : String(error)); }
   };
   const showUpload = () => {
@@ -1289,7 +1289,7 @@ export default function App() {
               {tab === "submittal" && <SubmittalTab caseId={d.case_id} key={`${d.case_id}-${d.version}`} />}
               {tab === "compare" && <CompareTable caseId={d.case_id} key={`${d.case_id}-${d.version}`} />}
               {tab === "queue" && <Queue d={d} />}
-              {tab === "history" && <History d={d} sampleId={sampleId} onDecision={(x) => onDecision(x)} onError={setErr} />}
+              {tab === "history" && <History d={d} sample={selectedSample ?? null} onDecision={(x) => onDecision(x)} onError={setErr} />}
               </section>
               {d.meta && <footer className="muted small">Recovery brief: {d.meta.latency_ms.toLocaleString()} ms · {d.meta.model_calls} model calls
                 {d.meta.models_used.length > 0 && ` (${d.meta.models_used.join(", ")})`} · {d.meta.tokens ?? "unknown"} tokens · model API fees: {d.meta.cost_usd == null ? "not reported" : `$${d.meta.cost_usd} USD`}

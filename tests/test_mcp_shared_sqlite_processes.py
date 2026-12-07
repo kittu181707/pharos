@@ -22,7 +22,8 @@ def _request(client, arguments, rpc_id):
 
 def _success(reply):
     assert not reply.get("isError"), reply
-    payload = json.loads(reply["content"][0]["text"])
+    payload = reply["structuredContent"]
+    assert json.loads(reply["content"][0]["text"]) == payload
     assert payload["meta"]["model_calls"] == 0
     return payload
 
