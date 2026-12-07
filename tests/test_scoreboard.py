@@ -1,4 +1,6 @@
 import json
+from pathlib import Path
+import tempfile
 
 import pytest
 
@@ -20,7 +22,7 @@ def test_main_writes_scoreboard_and_returns_gate_status(tmp_path, monkeypatch, m
         yield "external", "eval/external.py", "A local source file is required."
 
     monkeypatch.setattr(scoreboard, "run_inventory", inventory)
-    assert scoreboard.main([]) == expected_exit
+    assert scoreboard.main(["--write-tracked"]) == expected_exit
     report = scoreboard.read_json(tmp_path / "results/SCOREBOARD.json")
     assert set(report) == {"schema_version", "ran_at_utc", "python_version", "mode", "sets",
                            "thresholds_passed", "failures"}
@@ -69,3 +71,73 @@ def test_discover_datasets_groups_case_directories(tmp_path):
         path.touch()
         path.with_name("labels.json").touch()
     assert scoreboard.discover_datasets(tmp_path) == [tmp_path / "sealed/set-a", tmp_path / "set-b"]
+
+
+def test_real_inventory_subset_stdout_and_explicit_output(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(scoreboard, "gettempdir", lambda: str(tmp_path))
+    tracked = {path: path.read_bytes() for path in (scoreboard.EVAL / "results").glob("SCOREBOARD.*")}
+    args = ["--subset", "lead-time-backtest", "--subset", "scms-walkforward",
+            "--forecast-csv", str(tmp_path / "absent.csv")]
+    assert scoreboard.main([*args, "--stdout"]) == 0
+    stdout = capsys.readouterr().out
+    assert "| lead-time-backtest |" in stdout
+    assert "**scms-walkforward** (skipped). The pinned USAID SCMS delivery CSV is absent. " in stdout
+    assert list(tmp_path.iterdir()) == []
+
+    destination = tmp_path / "reports"
+    assert scoreboard.main([*args, "--out-dir", str(destination)]) == 0
+    board = scoreboard.read_json(destination / "SCOREBOARD.json")
+    lead, scms = board["sets"]
+    assert lead["source"] == "eval/lead_time_backtest.py" and lead["status"] == "completed"
+    assert lead["cases"] > 0 and lead["details"]["reference"]["n"] == lead["cases"]
+    assert scms["source"] == "eval/scms_walkforward.py" and scms["status"] == "skipped"
+    assert scms["reason"] == "The pinned USAID SCMS delivery CSV is absent. Supply it with --forecast-csv."
+    assert {p.name for p in destination.iterdir()} == {"SCOREBOARD.json", "SCOREBOARD.md"}
+    assert {path: path.read_bytes() for path in tracked} == tracked
+
+
+def test_real_scms_adapter_runs_when_csv_is_supplied(tmp_path):
+    csv = tmp_path / "scms.csv"
+    csv.write_text("PO Sent to Vendor Date,Scheduled Delivery Date,Delivered to Client Date,Vendor,Product Group\n"
+                   + "2012-01-01,2012-02-01,2012-02-01,Supplier,A\n" * 30
+                   + "2013-02-01,2013-03-01,2013-03-01,Supplier,A\n", encoding="utf-8")
+    assert scoreboard.main(["--subset", "scms-walkforward", "--forecast-csv", str(csv),
+                            "--out-dir", str(tmp_path)]) == 0
+    row, = scoreboard.read_json(tmp_path / "SCOREBOARD.json")["sets"]
+    assert row["status"] == "completed" and row["cases"] == 1
+    assert row["details"]["eligible_shipments"] == 31
+
+
+def test_default_output_falls_back_when_temp_is_unwritable(tmp_path, monkeypatch):
+    monkeypatch.setattr(scoreboard, "ROOT", tmp_path)
+    monkeypatch.setattr(scoreboard, "EVAL", tmp_path / "eval")
+    scoreboard.EVAL.mkdir()
+    (scoreboard.EVAL / "thresholds.json").write_text("{}")
+    monkeypatch.setattr(scoreboard, "gettempdir", lambda: str(tmp_path / "missing-temp"))
+    def inventory(scratch, forecast):
+        def run_nested():
+            with tempfile.TemporaryDirectory() as nested:
+                assert Path(nested).parent == scratch
+            return scoreboard.score(1, 1)
+
+        yield "sample", "eval/sample", run_nested
+
+    monkeypatch.setattr(scoreboard, "run_inventory", inventory)
+    assert scoreboard.main([]) == 0
+    fallback = tmp_path / ".pharos-eval-out"
+    run, = fallback.iterdir()
+    assert {p.name for p in run.iterdir()} == {"SCOREBOARD.json", "SCOREBOARD.md"}
+    assert scoreboard.read_json(run / "SCOREBOARD.json")["thresholds_passed"]
+    assert not (scoreboard.EVAL / "results").exists()
+
+
+def test_explicit_output_cannot_overwrite_tracked_files_without_flag(tmp_path, monkeypatch):
+    monkeypatch.setattr(scoreboard, "EVAL", tmp_path)
+    destination = tmp_path / "results"
+    destination.mkdir()
+    tracked = destination / "SCOREBOARD.json"
+    tracked.write_bytes(b"original")
+    with pytest.raises(SystemExit) as exc:
+        scoreboard.main(["--out-dir", str(destination)])
+    assert exc.value.code == 2
+    assert tracked.read_bytes() == b"original"

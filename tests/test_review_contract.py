@@ -44,12 +44,15 @@ def test_every_tool_publishes_confidence_and_a_human_handoff():
         assert "limitations" in fields, name
 
 
-def test_server_instructions_name_every_tool():
-    from pharos.server import INSTRUCTIONS
+def test_server_instructions_name_every_tool(monkeypatch):
+    monkeypatch.setenv("PHAROS_NATIVE_MEDIA", "disabled")
+    from pharos.server import _make_mcp, tool_names
 
-    assert "18 tools" in INSTRUCTIONS
+    server = _make_mcp(protected=True)
+    assert "18 tools" in server.instructions
+    assert set(tool_names(server)) == set(TOOLS)
     for name in TOOLS:
-        assert name in INSTRUCTIONS, name
+        assert name in server.instructions, name
 
 
 def test_every_output_schema_is_exported():

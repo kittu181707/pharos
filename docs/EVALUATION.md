@@ -7,18 +7,20 @@ Pharos is measured on scenarios the engine never reads labels for. Each evaluati
 | Evaluation | Scenarios | Labeled checks |
 | --- | ---: | ---: |
 | Track 03 public-record set: Newark, Greenville Utilities, Town of Landis and Dothan purchasing records | **9 / 9** | **50 / 50** |
-| Independently authored Round 1 suite | 28 / 29 | 203 / 205 |
-| Public-record Round 2 suite | 10 / 11 | 65 / 66 |
+| Independently authored Round 1 suite | 28 / 29 | 204 / 205 |
+| Public-record Round 2 suite | 11 / 11 | 66 / 66 |
 | Utility schedule records | 4 / 4 | 14 / 14 |
 
 | Audit | Result |
 | --- | --- |
-| Source citations verified by document hash, page and verbatim quote | **268 / 268** |
-| Labeled submittal checks | **132**, with **0 false approvals** and **0 false rejections** |
+| Source citations verified by document hash, page and verbatim quote | **269 / 269** |
+| Labeled submittal checks | **132** (131 correct, 1 abstained), with **0 false approvals** and **0 false rejections** |
 | Manufacturer and publisher PDFs, field and page checks | **32 / 32** |
 | UFGS 26 11 16 guide specification checks | **4 / 4** |
-| MCP tools exercised by an offline client with networking disabled | **14 / 14** |
-| Automated tests in CI | **344 passed** |
+| MCP calls by an offline client with networking disabled, default stdio profile | **41 / 41** calls, all **21** listed tools exercised |
+| Automated tests collected by `pytest --collect-only` | **1,661** |
+
+Round 1, Round 2, citation, MCP and test numbers are measured from the regenerated [scoreboard](../eval/results/SCOREBOARD.md) and `pytest --collect-only` on the current checkout. The manufacturer PDF (32 / 32) and UFGS (4 / 4) rows come from the last run with the pinned public PDFs present; the offline scoreboard skips them when `.cache/public_docs` is empty. Historical first-run numbers, kept only for context: Round 1 scored 203 / 205 checks on 2026-12-02, Round 2 scored 10 / 11 scenarios and 65 / 66 checks on 2026-12-04, citations 268 / 268, the MCP replay 14 / 14 tools and 344 CI tests at that time. They were superseded by later contract fixes.
 
 Reports: [Track 03 public records](../eval/results/blind-track03-public-records-contract-regression.json) · [Round 1](../eval/results/blind-independent-round1-contract-regression.json) · [Round 2](../eval/results/blind-independent-round2-contract-regression.json) · [Citation audit](../eval/results/blind-procurement-evidence-verified.json) · [Publisher PDFs](../eval/results/vendor-pdf-hybrid.json) · [Guide specification](../eval/results/public-template-regression.json)
 

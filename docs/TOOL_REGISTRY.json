@@ -1,7 +1,6 @@
 {
   "schema_version": "1.0",
   "product": "Pharos",
-  "summary": "25 tools on the default MCP server, 21 in default stdio, and 18 on authenticated MCP. Opt-in native jobsite media adds one tool on supported profiles.",
   "default_path": {
     "model_calls": 0,
     "model_api_fee_usd": 0,
@@ -9,7 +8,12 @@
     "runtime_reporting": "Every result carries meta.latency_ms, meta.model_calls, meta.models_used, meta.tokens, meta.cost_usd and meta.guardrail_log for the current call."
   },
   "review_contract": {
-    "fields": ["confidence", "confidence_basis", "needs_human", "limitations"],
+    "fields": [
+      "confidence",
+      "confidence_basis",
+      "needs_human",
+      "limitations"
+    ],
     "confidence_meaning": "Completeness of supplied evidence, not a probability of a business outcome.",
     "human_handoff": "Every open, missing, conflicting or unsupported item is named; no tool approves engineering or awards a contract."
   },
@@ -17,174 +21,281 @@
     {
       "id": "compliance_review",
       "name": "Compliance review",
-      "tools": ["check_submittal", "compare_substitution"]
+      "tools": [
+        "check_submittal",
+        "compare_substitution"
+      ]
     },
     {
       "id": "discovery",
       "name": "Discovery",
-      "tools": ["find_alternatives", "discover_vendors", "discover_public_vendors"]
+      "tools": [
+        "find_alternatives",
+        "discover_vendors",
+        "discover_public_vendors"
+      ]
     },
     {
       "id": "change_impact",
       "name": "Change impact",
-      "tools": ["screen_consequences", "check_elevator_load", "track_site_video", "ingest_site_media"]
+      "tools": [
+        "screen_consequences",
+        "check_elevator_load",
+        "track_site_video",
+        "ingest_site_media"
+      ]
     },
     {
       "id": "delivery_risk",
       "name": "Delivery risk",
-      "tools": ["assess_delivery_risk", "estimate_arrival", "assess_stage_path"]
+      "tools": [
+        "assess_delivery_risk",
+        "estimate_arrival",
+        "assess_stage_path"
+      ]
     },
     {
       "id": "commercial_leveling",
       "name": "Commercial leveling",
-      "tools": ["level_bids", "level_recovery_quote", "preview_expedite"]
+      "tools": [
+        "level_bids",
+        "level_recovery_quote",
+        "preview_expedite"
+      ]
     },
     {
       "id": "vendor_prequalification",
       "name": "Vendor pre-qualification",
-      "tools": ["prequalify_vendor"]
+      "tools": [
+        "prequalify_vendor"
+      ]
     },
     {
       "id": "recovery_decision",
       "name": "Recovery decision",
-      "tools": ["recovery_brief"]
+      "tools": [
+        "recovery_brief"
+      ]
     }
   ],
   "tools": {
     "check_submittal": {
       "job": "compliance_review",
       "mcp": "check_submittal",
-      "http": ["POST /api/tools/check-submittal"],
+      "http": [
+        "POST /api/tools/check-submittal"
+      ],
       "input_schema": "schemas/case_input.schema.json",
       "output_schema": "schemas/submittal_check.schema.json",
       "evidence": "Spec and submittal values quoted with document, revision, page and verified quote.",
       "human_handoff": "Every non-complies requirement is named with its basis; a complies result is not an engineering approval.",
-      "does_not": ["fill blanks from neighbouring rows", "treat an unreadable page as not stated", "certify an equivalent"]
+      "does_not": [
+        "fill blanks from neighbouring rows",
+        "treat an unreadable page as not stated",
+        "certify an equivalent"
+      ]
     },
     "compare_substitution": {
       "job": "compliance_review",
       "mcp": "compare_substitution",
-      "http": ["POST /api/tools/compare"],
+      "http": [
+        "POST /api/tools/compare"
+      ],
       "input_schema": "schemas/case_input.schema.json",
       "output_schema": "schemas/compare_result.schema.json",
       "evidence": "Field-level matrix with documented, not_stated, could_not_read or conflicting status.",
       "human_handoff": "Supplier gaps and documented differences become engineer or vendor questions.",
-      "does_not": ["approve a difference", "invent an unparsed field", "compare fields outside the supported set"]
+      "does_not": [
+        "approve a difference",
+        "invent an unparsed field",
+        "compare fields outside the supported set"
+      ]
     },
     "find_alternatives": {
       "job": "discovery",
       "mcp": "find_alternatives",
-      "http": ["POST /api/tools/find-alternatives"],
+      "http": [
+        "POST /api/tools/find-alternatives"
+      ],
       "input_schema": "schemas/case_input.schema.json",
       "output_schema": "schemas/alternatives_result.schema.json",
       "evidence": "Each candidate is checked against the specification with both sides quoted.",
       "human_handoff": "Each candidate gets a request for an exact-configuration submittal; open points are named.",
-      "does_not": ["search the open market", "invent a catalogue entry", "treat a listing as stock or an offer"]
+      "does_not": [
+        "search the open market",
+        "invent a catalogue entry",
+        "treat a listing as stock or an offer"
+      ]
     },
     "discover_vendors": {
       "job": "discovery",
       "mcp": "discover_vendors",
-      "http": ["POST /api/tools/discover-vendors", "GET /api/samples/vendor-discovery"],
+      "http": [
+        "POST /api/tools/discover-vendors",
+        "GET /api/samples/vendor-discovery"
+      ],
       "input_schema": "schemas/vendor_discovery_input.schema.json",
       "output_schema": "schemas/vendor_discovery_result.schema.json",
       "evidence": "Every shortlisted capability and certification is a quoted claim with a source URL and retrieval date, and the quote must contain the matched terms; every exclusion states its reason.",
       "human_handoff": "Contact each candidate to confirm availability, capacity, price, lead time and current certification.",
-      "does_not": ["scrape the open market", "generate a company", "shortlist an uncited registry entry"]
+      "does_not": [
+        "scrape the open market",
+        "generate a company",
+        "shortlist an uncited registry entry"
+      ]
     },
     "screen_consequences": {
       "job": "change_impact",
       "mcp": "screen_consequences",
-      "http": ["POST /api/tools/screen"],
+      "http": [
+        "POST /api/tools/screen"
+      ],
       "input_schema": "schemas/case_input.schema.json",
       "output_schema": "schemas/screen_result.schema.json",
       "evidence": "One finding per project constraint with requirement and supplier evidence.",
       "human_handoff": "Open findings and missing project facts are named; electrical changes go to the engineer of record.",
-      "does_not": ["issue an electrical clearance", "issue an arc-flash number", "clear the whole substitution from one constraint"]
+      "does_not": [
+        "issue an electrical clearance",
+        "issue an arc-flash number",
+        "clear the whole substitution from one constraint"
+      ]
     },
     "check_elevator_load": {
       "job": "change_impact",
       "mcp": "check_elevator_load",
-      "http": ["POST /api/tools/check-elevator-load"],
+      "http": [
+        "POST /api/tools/check-elevator-load"
+      ],
       "input_schema": "inline: section_kg, limit_kg, optional additional_load_kg or documented_gross_kg, each with a source",
       "output_schema": "schemas/elevator_load_result.schema.json",
       "evidence": "Every mass and the elevator limit carry a cited source.",
       "human_handoff": "An incomplete lift requests the missing payload; a conflicting gross asks for reconciliation.",
-      "does_not": ["clear a lift from section weight alone", "double-count rigging", "assess route, floor or door constraints"]
+      "does_not": [
+        "clear a lift from section weight alone",
+        "double-count rigging",
+        "assess route, floor or door constraints"
+      ]
     },
     "assess_delivery_risk": {
       "job": "delivery_risk",
       "mcp": "assess_delivery_risk",
-      "http": ["POST /api/tools/assess-delivery-risk"],
+      "http": [
+        "POST /api/tools/assess-delivery-risk"
+      ],
       "input_schema": "inline: po_lines with sourced baseline/proposed readiness, post_handoff_weeks, optional required_handoff_week and recovery_target_weeks",
       "output_schema": "schemas/delivery_risk_result.schema.json",
       "evidence": "Every readiness date and duration carries a source; undated lines stay visible.",
       "human_handoff": "Undated lines request a date; open conditions ask for resolution; negative margin asks for an earlier date.",
-      "does_not": ["claim a milestone with any required line undated", "forecast supplier reliability", "authorize a switch"]
+      "does_not": [
+        "claim a milestone with any required line undated",
+        "forecast supplier reliability",
+        "authorize a switch"
+      ]
     },
     "estimate_arrival": {
       "job": "delivery_risk",
       "mcp": "estimate_arrival",
-      "http": ["POST /api/tools/estimate-arrival"],
+      "http": [
+        "POST /api/tools/estimate-arrival"
+      ],
       "input_schema": "inline: quoted_production_weeks (min/max), transit_weeks, approval_week or order_week, optional comparable_observations",
       "output_schema": "schemas/arrival_result.schema.json",
       "evidence": "Quote bounds, transit and calendar anchor each carry a source; a reference range needs at least five comparables.",
       "human_handoff": "A missing start week is requested; too few comparables are stated rather than padded.",
-      "does_not": ["produce a percentile forecast", "invent a start date", "call a quote a committed delivery date"]
+      "does_not": [
+        "produce a percentile forecast",
+        "invent a start date",
+        "call a quote a committed delivery date"
+      ]
     },
     "assess_stage_path": {
       "job": "delivery_risk",
       "mcp": "assess_stage_path",
-      "http": ["POST /api/tools/assess-stage-path"],
+      "http": [
+        "POST /api/tools/assess-stage-path"
+      ],
       "input_schema": "inline: list of stages with sourced durations and dependencies",
       "output_schema": "schemas/stage_plan.schema.json",
       "evidence": "Every duration and dependency is sourced; cycles and missing dependencies are errors, not estimates.",
       "human_handoff": "Unsourced durations and unresolved dependencies are named.",
-      "does_not": ["estimate a missing duration", "invent a dependency", "convert a plan into a commitment"]
+      "does_not": [
+        "estimate a missing duration",
+        "invent a dependency",
+        "convert a plan into a commitment"
+      ]
     },
     "level_bids": {
       "job": "commercial_leveling",
       "mcp": "level_bids",
-      "http": ["POST /api/tools/level-bids", "GET /api/samples/commercial-bids"],
+      "http": [
+        "POST /api/tools/level-bids",
+        "GET /api/samples/commercial-bids"
+      ],
       "input_schema": "schemas/bid_level_input.schema.json",
       "output_schema": "schemas/bid_level_result.schema.json",
       "evidence": "Every bid line and stated total is cited; planning plugs are separate from quotes.",
       "human_handoff": "Scope, arithmetic, expiry and currency holds are named; held bids stay out of the comparable list.",
-      "does_not": ["treat a plug as a quote", "compare different currencies without a basis", "silently repair a bid"]
+      "does_not": [
+        "treat a plug as a quote",
+        "compare different currencies without a basis",
+        "silently repair a bid"
+      ]
     },
     "level_recovery_quote": {
       "job": "commercial_leveling",
       "mcp": "level_recovery_quote",
-      "http": ["POST /api/tools/level-recovery-quote"],
+      "http": [
+        "POST /api/tools/level-recovery-quote"
+      ],
       "input_schema": "schemas/recovery_quote_input.schema.json",
       "output_schema": "schemas/recovery_quote_result.schema.json",
       "evidence": "Every requirement, inclusion, exclusion and price is cited.",
       "human_handoff": "Uncovered scope, missing prices and currency mismatches are listed as issues.",
-      "does_not": ["price an unknown add-on", "treat a partial offer as delivered scope", "compare currencies without a basis"]
+      "does_not": [
+        "price an unknown add-on",
+        "treat a partial offer as delivered scope",
+        "compare currencies without a basis"
+      ]
     },
     "preview_expedite": {
       "job": "commercial_leveling",
       "mcp": "preview_expedite",
-      "http": ["POST /api/tools/preview-expedite"],
+      "http": [
+        "POST /api/tools/preview-expedite"
+      ],
       "input_schema": "schemas/expedite_intake.schema.json",
       "output_schema": "schemas/quote_preview.schema.json",
       "evidence": "Exact source lines and a text hash; required terms are located, not inferred.",
       "human_handoff": "Missing or ambiguous terms become specific questions; nothing is saved without human confirmation.",
-      "does_not": ["save an unverified quote", "infer a currency or validity date", "attach a quote to the wrong PO line"]
+      "does_not": [
+        "save an unverified quote",
+        "infer a currency or validity date",
+        "attach a quote to the wrong PO line"
+      ]
     },
     "prequalify_vendor": {
       "job": "vendor_prequalification",
       "mcp": "prequalify_vendor",
-      "http": ["POST /api/tools/prequalify-vendor", "GET /api/samples/vendor-prequalification"],
+      "http": [
+        "POST /api/tools/prequalify-vendor",
+        "GET /api/samples/vendor-prequalification"
+      ],
       "input_schema": "schemas/vendor_prequalification_input.schema.json",
       "output_schema": "schemas/vendor_prequalification_result.schema.json",
       "evidence": "Every pass, flag and fail carries document, optional page and verbatim quote; missing evidence is needs_data, never a pass.",
       "human_handoff": "Every flag, fail and missing criterion is named with its finding; a named buyer still decides.",
-      "does_not": ["verify signatures or issuer databases", "treat a missing certificate as a pass", "award a contract"]
+      "does_not": [
+        "verify signatures or issuer databases",
+        "treat a missing certificate as a pass",
+        "award a contract"
+      ]
     },
     "discover_public_vendors": {
       "job": "discovery",
       "mcp": "discover_public_vendors",
-      "http": ["POST /api/tools/discover-public-vendors"],
+      "http": [
+        "POST /api/tools/discover-public-vendors"
+      ],
       "input_schema": "PublicVendorRequest, nested under request in MCP",
       "output_schema": "PublicVendorDiscoveryResult",
       "evidence": "Candidates and product leads cite dated Wikidata and manufacturer catalogue records.",
@@ -193,7 +304,9 @@
     "track_site_video": {
       "job": "change_impact",
       "mcp": "track_site_video",
-      "http": ["POST /api/tools/track-site-video"],
+      "http": [
+        "POST /api/tools/track-site-video"
+      ],
       "input_schema": "SiteVideoRequest with path, optional fps and context",
       "output_schema": "VideoPipelineResult",
       "evidence": "Clip-local tracks cite timestamped observations. The server operator sets PHAROS_MEDIA_ROOT to a directory of clips callers are authorized to read.",
@@ -202,7 +315,9 @@
     "ingest_site_media": {
       "job": "change_impact",
       "mcp": "ingest_site_media",
-      "http": ["POST /api/tools/ingest-site-media"],
+      "http": [
+        "POST /api/tools/ingest-site-media"
+      ],
       "input_schema": "SiteMediaRequest, nested under request in MCP",
       "output_schema": "SiteMediaRecords",
       "evidence": "Facts and blockers retain input filenames, hashes, quotes and available regions or timestamps.",
@@ -211,17 +326,254 @@
     "recovery_brief": {
       "job": "recovery_decision",
       "mcp": "recovery_brief",
-      "http": ["POST /api/tools/decide"],
+      "http": [
+        "POST /api/tools/decide"
+      ],
       "input_schema": "schemas/case_input.schema.json",
       "output_schema": "schemas/decision_result.schema.json",
       "evidence": "Options compare sourced costs and dates at the same milestone; every finding keeps its page-and-quote evidence.",
       "human_handoff": "Open items, missing facts and non-compliant requirements are named; buyer_action is a recommendation, not an authorization.",
-      "does_not": ["recommend a non-compliant option", "price an uncited cost", "present a rerun as a blind result"]
+      "does_not": [
+        "recommend a non-compliant option",
+        "price an uncited cost",
+        "present a rerun as a blind result"
+      ]
     }
   },
-  "typed_release_additions": ["forecast_lead_time", "import_project_schedule", "simulate_schedule_risk", "link_procurement_records"],
+  "typed_release_additions": [
+    "forecast_lead_time",
+    "import_project_schedule",
+    "simulate_schedule_risk",
+    "link_procurement_records"
+  ],
   "extended_specialists": {
     "note": "Additional Track 03 tools registered on the default HTTP MCP server, and on stdio only with PHAROS_MCP_EXTENDED=1 (never on the authenticated per-principal server). Contract: confidence, needs_human, human_handoff_reason, sources, data, telemetry; model_calls is always 0.",
-    "tools": ["evaluate_bid_tco_npv", "check_standards_and_multilingual", "trace_decision_provenance", "create_adjudication_packet"]
+    "tools": [
+      "check_standards_and_multilingual",
+      "create_adjudication_packet",
+      "evaluate_bid_tco_npv",
+      "trace_decision_provenance"
+    ]
+  },
+  "profiles": {
+    "stdio_default": {
+      "environment": {
+        "PHAROS_NATIVE_MEDIA": "disabled",
+        "PHAROS_MCP_EXTENDED": "0"
+      },
+      "count": 21,
+      "tools": [
+        "assess_delivery_risk",
+        "assess_stage_path",
+        "check_elevator_load",
+        "check_submittal",
+        "compare_substitution",
+        "discover_public_vendors",
+        "discover_vendors",
+        "estimate_arrival",
+        "find_alternatives",
+        "forecast_lead_time",
+        "import_project_schedule",
+        "ingest_site_media",
+        "level_bids",
+        "level_recovery_quote",
+        "link_procurement_records",
+        "prequalify_vendor",
+        "preview_expedite",
+        "recovery_brief",
+        "screen_consequences",
+        "simulate_schedule_risk",
+        "track_site_video"
+      ]
+    },
+    "http": {
+      "environment": {
+        "PHAROS_NATIVE_MEDIA": "disabled",
+        "PHAROS_MCP_EXTENDED": "0"
+      },
+      "count": 25,
+      "tools": [
+        "assess_delivery_risk",
+        "assess_stage_path",
+        "check_elevator_load",
+        "check_standards_and_multilingual",
+        "check_submittal",
+        "compare_substitution",
+        "create_adjudication_packet",
+        "discover_public_vendors",
+        "discover_vendors",
+        "estimate_arrival",
+        "evaluate_bid_tco_npv",
+        "find_alternatives",
+        "forecast_lead_time",
+        "import_project_schedule",
+        "ingest_site_media",
+        "level_bids",
+        "level_recovery_quote",
+        "link_procurement_records",
+        "prequalify_vendor",
+        "preview_expedite",
+        "recovery_brief",
+        "screen_consequences",
+        "simulate_schedule_risk",
+        "trace_decision_provenance",
+        "track_site_video"
+      ]
+    },
+    "authenticated_http": {
+      "environment": {
+        "PHAROS_NATIVE_MEDIA": "disabled",
+        "PHAROS_MCP_EXTENDED": "0"
+      },
+      "count": 18,
+      "tools": [
+        "assess_delivery_risk",
+        "assess_stage_path",
+        "check_elevator_load",
+        "check_submittal",
+        "compare_substitution",
+        "discover_vendors",
+        "estimate_arrival",
+        "find_alternatives",
+        "forecast_lead_time",
+        "import_project_schedule",
+        "level_bids",
+        "level_recovery_quote",
+        "link_procurement_records",
+        "prequalify_vendor",
+        "preview_expedite",
+        "recovery_brief",
+        "screen_consequences",
+        "simulate_schedule_risk"
+      ]
+    },
+    "stdio_extended": {
+      "environment": {
+        "PHAROS_NATIVE_MEDIA": "disabled",
+        "PHAROS_MCP_EXTENDED": "1"
+      },
+      "count": 25,
+      "tools": [
+        "assess_delivery_risk",
+        "assess_stage_path",
+        "check_elevator_load",
+        "check_standards_and_multilingual",
+        "check_submittal",
+        "compare_substitution",
+        "create_adjudication_packet",
+        "discover_public_vendors",
+        "discover_vendors",
+        "estimate_arrival",
+        "evaluate_bid_tco_npv",
+        "find_alternatives",
+        "forecast_lead_time",
+        "import_project_schedule",
+        "ingest_site_media",
+        "level_bids",
+        "level_recovery_quote",
+        "link_procurement_records",
+        "prequalify_vendor",
+        "preview_expedite",
+        "recovery_brief",
+        "screen_consequences",
+        "simulate_schedule_risk",
+        "trace_decision_provenance",
+        "track_site_video"
+      ]
+    },
+    "stdio_media_enabled": {
+      "environment": {
+        "PHAROS_NATIVE_MEDIA": "local",
+        "PHAROS_MCP_EXTENDED": "0"
+      },
+      "count": 22,
+      "tools": [
+        "assess_delivery_risk",
+        "assess_stage_path",
+        "check_elevator_load",
+        "check_submittal",
+        "compare_substitution",
+        "discover_public_vendors",
+        "discover_vendors",
+        "estimate_arrival",
+        "find_alternatives",
+        "forecast_lead_time",
+        "import_project_schedule",
+        "ingest_jobsite_media",
+        "ingest_site_media",
+        "level_bids",
+        "level_recovery_quote",
+        "link_procurement_records",
+        "prequalify_vendor",
+        "preview_expedite",
+        "recovery_brief",
+        "screen_consequences",
+        "simulate_schedule_risk",
+        "track_site_video"
+      ]
+    },
+    "stdio_extended_media_enabled": {
+      "environment": {
+        "PHAROS_NATIVE_MEDIA": "local",
+        "PHAROS_MCP_EXTENDED": "1"
+      },
+      "count": 26,
+      "tools": [
+        "assess_delivery_risk",
+        "assess_stage_path",
+        "check_elevator_load",
+        "check_standards_and_multilingual",
+        "check_submittal",
+        "compare_substitution",
+        "create_adjudication_packet",
+        "discover_public_vendors",
+        "discover_vendors",
+        "estimate_arrival",
+        "evaluate_bid_tco_npv",
+        "find_alternatives",
+        "forecast_lead_time",
+        "import_project_schedule",
+        "ingest_jobsite_media",
+        "ingest_site_media",
+        "level_bids",
+        "level_recovery_quote",
+        "link_procurement_records",
+        "prequalify_vendor",
+        "preview_expedite",
+        "recovery_brief",
+        "screen_consequences",
+        "simulate_schedule_risk",
+        "trace_decision_provenance",
+        "track_site_video"
+      ]
+    },
+    "authenticated_http_media_enabled": {
+      "environment": {
+        "PHAROS_NATIVE_MEDIA": "private",
+        "PHAROS_MCP_EXTENDED": "0"
+      },
+      "count": 19,
+      "tools": [
+        "assess_delivery_risk",
+        "assess_stage_path",
+        "check_elevator_load",
+        "check_submittal",
+        "compare_substitution",
+        "discover_vendors",
+        "estimate_arrival",
+        "find_alternatives",
+        "forecast_lead_time",
+        "import_project_schedule",
+        "ingest_jobsite_media",
+        "level_bids",
+        "level_recovery_quote",
+        "link_procurement_records",
+        "prequalify_vendor",
+        "preview_expedite",
+        "recovery_brief",
+        "screen_consequences",
+        "simulate_schedule_risk"
+      ]
+    }
   }
 }

@@ -1,6 +1,6 @@
 # Pharos specialist jobs
 
-Pharos is one product with 18 default callable tools. The separately provisioned media profile adds one more. Each tool can be called alone over MCP or HTTP, returns structured JSON, and uses the same evidence contract. A job is not a prompt wrapper: every result is deterministic, source-pinned, and explicit about what it did not assess.
+Pharos is one product with 21 callable tools on the default stdio profile, 25 over HTTP, and 18 on authenticated HTTP; the separately provisioned media profile adds `ingest_jobsite_media` to each (22, 26 and 19 respectively where enabled). The generated per-profile lists are in [`TOOL_REGISTRY.json`](TOOL_REGISTRY.json). Each tool can be called alone over MCP or HTTP, returns structured JSON, and uses the same evidence contract. A job is not a prompt wrapper: every result is deterministic, source-pinned, and explicit about what it did not assess.
 
 ## Shared contract
 
