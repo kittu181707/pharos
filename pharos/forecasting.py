@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import math
+from functools import lru_cache
+from pathlib import Path
 from datetime import date, timedelta
 from statistics import median
 from typing import Any, Literal
@@ -59,6 +62,7 @@ class LeadTimeForecast(ToolOutput):
     p50_weeks: float
     p80_weeks: float
     p90_weeks: float
+    p10_weeks: float | None = None
     lower_weeks: float
     upper_weeks: float
     nominal_coverage: float
@@ -303,6 +307,7 @@ def forecast_lead_time(
         p50_weeks=round(max(1.0, p50), 4),
         p80_weeks=round(max(1.0, p80), 4),
         p90_weeks=round(max(1.0, p90), 4),
+        p10_weeks=round(max(1.0, point + _weighted_quantile(signed_errors, weights, 0.10)), 4),
         lower_weeks=round(lower, 4),
         upper_weeks=round(upper, 4),
         nominal_coverage=nominal_coverage,
@@ -447,3 +452,306 @@ def evaluate_forecast_vs_baseline(
         baseline_coverage=round(base_covered / n_eval, 4),
         mean_interval_width=round(sum(widths) / n_eval, 4),
     )
+
+
+# ---------------------------------------------------------------------------
+# Driver-based lead-time prediction (single predictor: reference table + supplied history)
+# ---------------------------------------------------------------------------
+REFERENCE_PATH = Path(__file__).resolve().parent.parent / "data" / "lead_time_reference.json"
+
+Category = Literal["power_transformer", "gsu_transformer", "distribution_transformer", "mv_switchgear", "hv_circuit_breaker", "other"]
+
+
+@lru_cache(maxsize=4)
+def load_reference(path: str | None = None) -> dict[str, Any]:
+    """Versioned public reference table; every row has a source URL and access date."""
+    data = json.loads(Path(path or REFERENCE_PATH).read_text(encoding="utf-8"))
+    for row in data["rows"]:
+        if not row.get("source_url") or not row.get("access_date"):
+            raise ValueError(f"Reference row {row.get('id')} lacks a source URL or access date.")
+    return data
+
+
+class LeadTimePredictionRequest(BaseModel):
+    """Equipment line to predict. Unknown drivers are left None and reported as not quantified."""
+
+    category: Category
+    rating_kva: float | None = Field(default=None, gt=0)
+    rating_mva: float | None = Field(default=None, gt=0)
+    voltage_kv: float | None = Field(default=None, gt=0)
+    cooling: Literal["liquid", "dry"] | None = None
+    custom_design: bool | None = None
+    manufacturer: str | None = None
+    region: str | None = None
+    quote_date: date | None = None
+    as_of: date | None = None
+    quoted_production_weeks: float | None = Field(default=None, gt=0)
+    transit_mode: str | None = None
+    transit_distance_km: float | None = Field(default=None, ge=0)
+    transit_weeks: float | None = Field(default=None, ge=0)
+    transit_weeks_source: str | None = None
+    drawing_approval_cycles: int | None = Field(default=None, ge=0)
+    drawing_cycle_weeks: float | None = Field(default=None, ge=0)
+    drawing_cycle_source: str | None = None
+    order_week: int = Field(default=0, ge=0)
+    history: list[DeliveryRecord] = Field(default_factory=list, max_length=3000)
+    reference_path: str | None = None
+
+
+class DriverEffect(BaseModel):
+    name: str
+    status: Literal["quantified", "not_quantified", "check_only"]
+    effect_weeks: float | None = None
+    basis: str
+    sources: list[str] = Field(default_factory=list)
+
+
+class LeadTimePrediction(ToolOutput):
+    category: str
+    method: Literal["history_conformal", "reference_table", "none"]
+    p10_weeks: float | None = None
+    p50_weeks: float | None = None
+    p90_weeks: float | None = None
+    added_weeks_p50: float = 0.0
+    delivered_p10_weeks: float | None = None
+    delivered_p50_weeks: float | None = None
+    delivered_p90_weeks: float | None = None
+    on_site_week_range: tuple[float, float] | None = None
+    on_site_week_likely: float | None = None
+    on_site_includes: list[str] = Field(default_factory=list)
+    on_site_excludes: list[str] = Field(default_factory=list)
+    drivers: list[DriverEffect] = Field(default_factory=list, description="Ranked by absolute effect; not-quantified last.")
+    not_quantified: list[str] = Field(default_factory=list)
+    confidence_level: Literal["medium", "low", "insufficient"] = "insufficient"
+    confidence_basis: str = ""
+    interval_meaning: str = ""
+    actionable: bool = False
+    needs_human: list[str] = Field(default_factory=list)
+    reference_rows_used: list[dict[str, str]] = Field(default_factory=list)
+    reference_version: str | None = None
+    limitations: list[str] = Field(default_factory=list)
+
+
+def _quantile(sorted_values: list[float], q: float) -> float:
+    """Linear-interpolation quantile (type 7); deterministic."""
+    if len(sorted_values) == 1:
+        return sorted_values[0]
+    pos = q * (len(sorted_values) - 1)
+    lo = math.floor(pos)
+    hi = min(lo + 1, len(sorted_values) - 1)
+    return sorted_values[lo] + (sorted_values[hi] - sorted_values[lo]) * (pos - lo)
+
+
+def _row_values(row: dict[str, Any]) -> list[float]:
+    return sorted({float(row[k]) for k in ("low_weeks", "high_weeks", "typical_weeks") if row.get(k) is not None})
+
+
+def _bounds_match(bounds: list[float | None] | None, value: float | None) -> bool:
+    if bounds is None or value is None:
+        return True
+    lo, hi = bounds
+    return (lo is None or value >= lo) and (hi is None or value <= hi)
+
+
+def select_rows(ref: dict[str, Any], req: LeadTimePredictionRequest, era: str = "current") -> tuple[list[dict], bool]:
+    """Rows for the category, size/voltage-matched when possible. Returns (rows, size_matched)."""
+    mva = req.rating_mva if req.rating_mva is not None else (req.rating_kva / 1000 if req.rating_kva else None)
+    in_era = [r for r in ref["rows"] if req.category in r["categories"] and r["era"] == era and _row_values(r)]
+    if era == "current":
+        in_era = [r for r in in_era if r["observed_on"] >= ref["current_era_from"]]
+    exact = [r for r in in_era if _bounds_match(r.get("rating_mva"), mva) and _bounds_match(r.get("voltage_kv"), req.voltage_kv)]
+    specific = (mva is not None or req.voltage_kv is not None) and bool(exact)
+    return (exact, True) if specific else (in_era, False)
+
+
+def reference_range(rows: list[dict]) -> tuple[float, float, float] | None:
+    """P10/P50/P90 of the pooled published values of the rows."""
+    values = sorted(v for r in rows for v in _row_values(r))
+    if not values:
+        return None
+    return _quantile(values, 0.10), _quantile(values, 0.50), _quantile(values, 0.90)
+
+
+def _src(rows: list[dict]) -> list[str]:
+    return sorted({r["source_url"] for r in rows})
+
+
+def _rank(drivers: list[DriverEffect]) -> list[DriverEffect]:
+    quant = sorted((d for d in drivers if d.effect_weeks is not None), key=lambda d: (-abs(d.effect_weeks), d.name))
+    rest = sorted((d for d in drivers if d.effect_weeks is None), key=lambda d: (d.status != "check_only", d.name))
+    return quant + rest
+
+
+@measured
+def predict_lead_time(request: LeadTimePredictionRequest) -> LeadTimePrediction:
+    """Driver-based lead-time prediction: P10/P50/P90 weeks, on-site week range, ranked sourced drivers, hand-off."""
+    ref = load_reference(request.reference_path)
+    policy = ref["policy"]
+    req = request
+    drivers: list[DriverEffect] = []
+    needs: list[str] = []
+    limits = [
+        "Reference rows are published quoted or surveyed lead times (many via secondary aggregators), not realised deliveries.",
+        "Most sources do not state whether the figure ends at the factory gate or at site.",
+        "The reference range is the 10th-90th percentile of pooled published observations; it is not a calibrated coverage guarantee.",
+    ]
+    history = [h for h in req.history if h.category in (req.category, "general")]
+    method = "none"
+    p10 = p50 = p90 = None
+    confidence, basis = "insufficient", ""
+    sized_rows, size_matched = select_rows(ref, req)
+    rows_used = [{"id": r["id"], "source_url": r["source_url"], "access_date": r["access_date"]} for r in sized_rows]
+    slot_slip: DriverEffect | None = None
+
+    use_history = req.quoted_production_weeks is not None and len(history) >= policy["min_history_records"]
+    if use_history:
+        fc = forecast_lead_time(history, ForecastQuery(
+            supplier_id=req.manufacturer or "unknown", quoted_weeks=req.quoted_production_weeks, current_week=req.order_week))
+        method = "history_conformal"
+        p10, p50, p90 = fc.p10_weeks, fc.p50_weeks, fc.p90_weeks
+        q, ratio = req.quoted_production_weeks, fc.base_slip_ratio
+        slot_slip = DriverEffect(
+            name="stated_production_slot_and_supplier_slip", status="quantified", effect_weeks=round(q * ratio - q, 2),
+            basis=f"Recency-weighted actual/quoted ratio {ratio} over {fc.observations_used} supplied records "
+                  f"({fc.supplier_observations} from this supplier) applied to the {q:g}-week stated slot.",
+            sources=fc.sources + fc.source_record_ids[:5])
+        drivers.append(slot_slip)
+        for name, eff in (("market_regime", q * ratio * (fc.regime_multiplier - 1)),
+                          ("seasonality", q * ratio * (fc.seasonal_multiplier - 1)),
+                          ("capacity_utilization", q * fc.capacity_adjustment)):
+            if abs(eff) > 0:
+                drivers.append(DriverEffect(name=name, status="quantified", effect_weeks=round(eff, 2),
+                                            basis="Estimated from the supplied history, shrunk toward priors when thin.",
+                                            sources=fc.sources))
+        if fc.interval_status != "in_sample_conformal":
+            limits.append("Supplied history is below the calibration minimum; interval is not calibrated.")
+        limits.append("History interval residuals are in-sample; coverage can fall below nominal under drift.")
+        n = fc.observations_used
+        confidence = "medium" if n >= 30 and fc.interval_status == "in_sample_conformal" else "low"
+        basis = (f"{n} supplied delivery records in this category ({fc.supplier_observations} for the supplier); in-sample conformal "
+                 "interval. Never rated above medium: no independent live-outcome validation.")
+    elif len(sized_rows) >= policy["min_rows_for_reference_range"]:
+        method = "reference_table"
+        p10, p50, p90 = reference_range(sized_rows)
+        confidence = "low"
+        basis = (f"{len(sized_rows)} published current-era observations "
+                 f"({'size/voltage matched' if size_matched else 'category-wide; rating not matched or not supplied'}); "
+                 "no usable supplied history. Capped at low.")
+        if req.history:
+            limits.append("Supplied history was not used: too few comparable records or no stated production slot.")
+    else:
+        basis = (f"Only {len(sized_rows)} published observations match this category; at least "
+                 f"{policy['min_rows_for_reference_range']} are required and no sufficient history was supplied.")
+        needs.append("Obtain comparable delivery history or a dated supplier commitment; no range is issued from thin evidence.")
+
+    # ---- reference-based drivers: category/size, market backlog ----
+    pre_rows, _ = select_rows(ref, req, era="pre_pandemic")
+    pre = reference_range(pre_rows) if pre_rows else None
+    cur = reference_range(sized_rows) if sized_rows else None
+    if cur is not None and pre is not None:
+        if method == "reference_table":
+            drivers.append(DriverEffect(
+                name="equipment_category_and_rating", status="quantified", effect_weeks=round(pre[1], 2),
+                basis=f"Pre-pandemic median of published observations for {req.category} (rating matched={size_matched}).",
+                sources=_src(pre_rows)))
+        drivers.append(DriverEffect(
+            name="market_backlog", status="quantified", effect_weeks=round(cur[1] - pre[1], 2),
+            basis="Current-era median minus pre-pandemic median for the same category.", sources=_src(sized_rows + pre_rows)))
+    else:
+        if cur is not None and method == "reference_table":
+            drivers.append(DriverEffect(
+                name="equipment_category_and_rating", status="quantified", effect_weeks=round(cur[1], 2),
+                basis=f"Current-era median of published observations for {req.category} (rating matched={size_matched}).",
+                sources=_src(sized_rows)))
+        drivers.append(DriverEffect(name="market_backlog", status="not_quantified",
+                                    basis="No pre-pandemic reference rows for this category, so the backlog uplift cannot be separated."))
+
+    # ---- stated slot ----
+    if req.quoted_production_weeks is None:
+        drivers.append(DriverEffect(name="stated_production_slot", status="not_quantified", basis="No stated slot supplied."))
+    elif method == "reference_table":
+        q = req.quoted_production_weeks
+        pos = "below the P10" if q < p10 else "above the P90" if q > p90 else "within the P10-P90"
+        drivers.append(DriverEffect(name="stated_production_slot", status="check_only",
+                                    basis=f"Stated {q:g} weeks is {pos} of range {p10:.0f}-{p90:.0f} weeks.", sources=_src(sized_rows)))
+        if not p10 <= q <= p90:
+            needs.append(f"Stated slot of {q:g} weeks is {pos} of the published range; confirm it with the supplier in writing.")
+
+    # ---- additive buyer-side items, only from caller-supplied values ----
+    added = 0.0
+    includes, excludes = ["equipment_delivery"], []
+    if req.transit_weeks is not None:
+        added += req.transit_weeks
+        includes.append("transit")
+        drivers.append(DriverEffect(name="transit", status="quantified", effect_weeks=round(req.transit_weeks, 2),
+                                    basis=f"Caller-supplied transit weeks ({req.transit_mode or 'mode not stated'}).",
+                                    sources=[req.transit_weeks_source or "caller-supplied, no source given"]))
+        if not req.transit_weeks_source:
+            needs.append("Transit weeks were supplied without a source; cite the carrier or forwarder quote.")
+    else:
+        excludes.append("transit")
+        drivers.append(DriverEffect(
+            name="transit", status="not_quantified",
+            basis=f"No cited transit time; mode={req.transit_mode}, distance_km={req.transit_distance_km} cannot be converted without a source."))
+    if req.drawing_approval_cycles is not None and req.drawing_cycle_weeks is not None:
+        extra = req.drawing_approval_cycles * req.drawing_cycle_weeks
+        added += extra
+        includes.append("drawing_approval")
+        drivers.append(DriverEffect(name="drawing_approval_cycles", status="quantified", effect_weeks=round(extra, 2),
+                                    basis=f"{req.drawing_approval_cycles} cycle(s) x {req.drawing_cycle_weeks:g} weeks, caller-supplied.",
+                                    sources=[req.drawing_cycle_source or "caller-supplied, no source given"]))
+    else:
+        excludes.append("drawing_approval")
+        drivers.append(DriverEffect(name="drawing_approval_cycles", status="not_quantified",
+                                    basis="Needs both the cycle count and a cited weeks-per-cycle; no reference source quantifies it."))
+
+    # ---- drivers with no cited numeric basis ----
+    for name, value, why in (
+        ("custom_vs_standard", req.custom_design, "Sources say custom arrangements queue behind standard ones but give no week figure."),
+        ("liquid_vs_dry", req.cooling, "No bundled source separates liquid-filled from dry-type lead times."),
+        ("manufacturer", req.manufacturer, "Only two public bids name manufacturers (Harbor Springs: 70-75 vs 194-246 weeks); that spread widens the range but is not a per-manufacturer effect."),
+        ("region", req.region, "Reference rows are US observations; no regional factor is cited."),
+    ):
+        if name == "manufacturer" and use_history:
+            continue
+        drivers.append(DriverEffect(name=name, status="not_quantified", basis=why + (f" Supplied: {value}." if value is not None else "")))
+    if req.quote_date is not None and req.as_of is not None:
+        age = (req.as_of - req.quote_date).days
+        drivers.append(DriverEffect(name="quote_age", status="check_only",
+                                    basis=f"Quote is {age} days old; review threshold {policy['stale_quote_days']} days (policy, not a forecast effect)."))
+        if age > policy["stale_quote_days"]:
+            needs.append(f"Quote is {age} days old (over {policy['stale_quote_days']}); get it re-confirmed or re-dated.")
+    else:
+        drivers.append(DriverEffect(name="quote_age", status="not_quantified", basis="Quote date or as-of date missing."))
+    if req.custom_design:
+        needs.append("Custom design is flagged but its schedule effect is not quantified by the sources; obtain a supplier slot.")
+
+    # ---- ranges and hand-off ----
+    out: dict[str, Any] = {}
+    thin = p10 is None
+    wide = False
+    if not thin:
+        p10, p50, p90 = sorted((p10, p50, p90))
+        ratio = (p90 - p10) / p50 if p50 else float("inf")
+        wide = ratio > policy["wide_range_ratio"]
+        if wide:
+            needs.append(f"Range is too wide to act on (P10-P90 spans {ratio:.1f}x the median); obtain a dated supplier commitment.")
+        out = dict(p10_weeks=round(p10, 1), p50_weeks=round(p50, 1), p90_weeks=round(p90, 1),
+                   delivered_p10_weeks=round(p10 + added, 1), delivered_p50_weeks=round(p50 + added, 1),
+                   delivered_p90_weeks=round(p90 + added, 1),
+                   on_site_week_range=(round(req.order_week + p10 + added, 1), round(req.order_week + p90 + added, 1)),
+                   on_site_week_likely=round(req.order_week + p50 + added, 1))
+        if excludes:
+            needs.append("On-site range is a lower bound: it excludes " + ", ".join(excludes) + " (no cited values supplied).")
+        if method == "reference_table" and not size_matched:
+            needs.append("Rating or voltage not matched to a reference size class; supply it for a tighter range.")
+    return LeadTimePrediction(
+        category=req.category, method=method, **out, added_weeks_p50=round(added, 2),
+        on_site_includes=includes, on_site_excludes=excludes, drivers=_rank(drivers),
+        not_quantified=sorted(d.name for d in drivers if d.status == "not_quantified"),
+        confidence_level=confidence, confidence_basis=basis,
+        interval_meaning=("In-sample conformal 10th-90th percentile on supplied delivery history." if method == "history_conformal"
+                          else "10th-90th percentile of pooled published observations; a spread of the market, not calibrated coverage."
+                          if method == "reference_table" else "No interval issued."),
+        actionable=not thin and not wide and not any(n.startswith(("Stated slot", "Quote is", "Custom", "Transit weeks were")) for n in needs), needs_human=needs, reference_rows_used=rows_used,
+        reference_version=ref["version"], limitations=limits)
