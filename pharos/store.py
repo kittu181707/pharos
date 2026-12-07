@@ -12,6 +12,8 @@ from typing import Any, Iterator, Optional
 
 from .ingest import ParsedDocument, european_numbers
 
+SCHEMA_VERSION = 1
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS cases (
   id TEXT PRIMARY KEY,
@@ -54,6 +56,21 @@ CREATE TABLE IF NOT EXISTS decisions (
 """
 
 
+SCHEMA_COLUMNS = {
+    "cases": {"id", "created", "title", "facts_json", "target"},
+    "documents": {"case_id", "seq", "role", "sha256", "revision", "name", "created", "doc_json", "raw_b64"},
+    "clarifications": {"case_id", "qkey", "question", "party", "sent", "updated"},
+    "decisions": {"case_id", "version", "created", "inputs_hash", "answer", "max_recoverable", "output_json"},
+}
+
+
+def verify_structure(conn: sqlite3.Connection) -> None:
+    for table, required in SCHEMA_COLUMNS.items():
+        columns = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+        if not required <= columns:
+            raise ValueError(f"Missing Pharos tables or columns: {table}.")
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -66,8 +83,21 @@ class Store:
         self._lock = threading.Lock()
         self._transaction = threading.local()
         self._mem: Optional[sqlite3.Connection] = None
-        with self._conn() as c:
-            c.executescript(SCHEMA)
+        with self.transaction():
+            with self._conn() as c:
+                version = c.execute("PRAGMA user_version").fetchone()[0]
+                if version > SCHEMA_VERSION:
+                    raise ValueError(f"Database schema {version} is newer than supported version {SCHEMA_VERSION}.")
+                if version < 0:
+                    raise ValueError(f"Invalid database schema version {version}.")
+                if version == 0:
+                    for statement in SCHEMA.split(";"):
+                        if statement.strip():
+                            c.execute(statement)
+                    verify_structure(c)
+                    c.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+                else:
+                    verify_structure(c)
 
     @contextmanager
     def _conn(self) -> Iterator[sqlite3.Connection]:
@@ -97,6 +127,8 @@ class Store:
     @contextmanager
     def transaction(self, *, write: bool = True) -> Iterator[None]:
         """Group store operations on one connection, including across app processes."""
+        if getattr(self._transaction, "connection", None) is not None:
+            raise RuntimeError("Nested transactions are not supported.")
         with self._conn() as conn:
             conn.execute("BEGIN IMMEDIATE" if write else "BEGIN")
             self._transaction.connection = conn
@@ -105,18 +137,28 @@ class Store:
             finally:
                 del self._transaction.connection
 
+    @contextmanager
+    def _write_conn(self) -> Iterator[sqlite3.Connection]:
+        """Serialize read-modify-write operations across Store instances."""
+        if getattr(self._transaction, "connection", None) is not None:
+            with self._conn() as conn:
+                yield conn
+        else:
+            with self.transaction(), self._conn() as conn:
+                yield conn
+
     # ------------------------------------------------------------------ cases
     def ensure_case(self, case_id: str, title: Optional[str] = None) -> None:
         with self._conn() as c:
-            if c.execute("SELECT 1 FROM cases WHERE id=?", (case_id,)).fetchone() is None:
-                c.execute("INSERT INTO cases(id, created, title) VALUES (?,?,?)", (case_id, _now(), title))
+            c.execute("INSERT INTO cases(id, created, title) VALUES (?,?,?) ON CONFLICT(id) DO NOTHING",
+                      (case_id, _now(), title))
 
     def case_exists(self, case_id: str) -> bool:
         with self._conn() as c:
             return c.execute("SELECT 1 FROM cases WHERE id=?", (case_id,)).fetchone() is not None
 
     def set_case_inputs(self, case_id: str, facts: Optional[dict[str, Any]], target: Optional[float]) -> None:
-        with self._conn() as c:
+        with self._write_conn() as c:
             row = c.execute("SELECT facts_json, target FROM cases WHERE id=?", (case_id,)).fetchone()
             cur_facts = json.loads(row["facts_json"]) if row and row["facts_json"] else {}
             if facts:
@@ -172,20 +214,20 @@ class Store:
 
     def add_document(self, case_id: str, doc: ParsedDocument) -> bool:
         """Insert a new immutable revision unless it is identical to the active one. True if new."""
-        active = self.active_documents(case_id).get(self.storage_role(doc))
-        if (active is not None and active.sha256 == doc.sha256
-                and active.effective_revision == doc.effective_revision and active.name == doc.name
-                and (not any(p.ruled_tables for p in doc.pages) or any(p.ruled_tables for p in active.pages))
-                and ([p.ocr_text for p in active.pages] == [p.ocr_text for p in doc.pages]
-                     or not any(p.ocr_text for p in doc.pages))):
-            return False
-        with self._conn() as c:
+        with self._write_conn() as c:
+            active = self.active_documents(case_id).get(self.storage_role(doc))
+            if (active is not None and active.sha256 == doc.sha256
+                    and active.effective_revision == doc.effective_revision and active.name == doc.name
+                    and (not any(p.ruled_tables for p in doc.pages) or any(p.ruled_tables for p in active.pages))
+                    and ([p.ocr_text for p in active.pages] == [p.ocr_text for p in doc.pages]
+                         or not any(p.ocr_text for p in doc.pages))):
+                return False
             c.execute(
                 "INSERT INTO documents(case_id, role, name, revision, sha256, created, doc_json, raw_b64) "
                 "VALUES (?,?,?,?,?,?,?,?)",
                 (case_id, self.storage_role(doc), doc.name, doc.effective_revision, doc.sha256, _now(), doc.model_dump_json(), doc.raw_b64),
             )
-        return True
+            return True
 
     def document_revisions(self, case_id: str) -> list[dict[str, Any]]:
         with self._conn() as c:

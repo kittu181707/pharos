@@ -12,12 +12,21 @@ No network is needed at run time; it can be deployed privately.
 from __future__ import annotations
 
 import argparse
+from contextvars import ContextVar
+from functools import partial, wraps
+import hashlib
+import hmac
+import json
 import os
+import re
 from pathlib import Path
 from datetime import date
 from typing import Any, Optional
 
+import anyio
 from mcp.server.fastmcp import FastMCP
+from starlette.responses import JSONResponse
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import core
 from .bids import level_bids
@@ -26,10 +35,12 @@ from .quote_intake import preview_expedite
 from .schedule import assess_delivery_risk
 from .scope import level_recovery_quote
 from .stages import assess_stage_path
-from .vendors import (PrequalificationRequest, PrequalificationRequirements, VendorDiscoveryRequest,
-                      VendorDiscoveryResult, VendorPacket, VendorPrequalification, VendorRegistryEntry,
-                      discover_vendors, prequalify_vendor)
+from .vendors import (PrequalificationRequest, PrequalificationRequirements, PublicAwardWindow,
+                      VendorDiscoveryRequest, VendorDiscoveryResult, VendorOriginalDocument,
+                      VendorPacket, VendorPrequalification, VendorRegistryEntry, discover_vendors,
+                      prequalify_vendor)
 from .schemas import CaseInput, DocumentInput
+from .store import Store
 
 INSTRUCTIONS = (
     "Pharos is a recovery-plan pre-screen for equipment substitutions (transformers and switchgear first), with 14 tools across seven specialist jobs. Callable specialists: "
@@ -44,15 +55,125 @@ INSTRUCTIONS = (
     "level_recovery_quote (compare a structured quote against sourced scope requirements), "
     "level_bids (compare itemized vendor bids, audit subtotals, and flag unresolved scope), "
     "preview_expedite (show the exact readiness, price, validity and conditions in a pasted quote for review), "
-    "discover_vendors (rank vendors from a sourced registry the caller supplies, never an open-market guess), "
-    "prequalify_vendor (score a supplied vendor packet on licensing, insurance, safety, financial, legal and capacity evidence), "
+    "discover_vendors (rank sourced registry entries and optionally retrieve bounded UK public award leads, not supplier commitments), "
+    "prequalify_vendor (screen a supplied vendor packet, with optional original-document and UK sanctions-list checks), "
     "recovery_brief runs the document path end to end and returns options, ranking, recommendation and drafted questions. "
     "Every finding is labelled conclusive, cleared (that one constraint only), needs_engineer, not_stated or could_not_read with page and quote evidence. "
     "Pharos never approves engineering and never invents a vendor, a price or a date; open items become questions."
 )
 
-mcp = FastMCP("Pharos", instructions=INSTRUCTIONS)
 _file_root: Path | None = None
+_principal_store: ContextVar[Store | None] = ContextVar("pharos_mcp_principal_store", default=None)
+_TOOL_CONTRACT_META = {"pharos/contractVersion": "1.0"}
+_PRINCIPAL = re.compile(r"[a-z][a-z0-9-]{0,62}")
+_CREDENTIAL = re.compile(r"[A-Za-z0-9_-]{43,512}")
+
+
+def authenticated_http_app(
+    tokens: dict[str, str], state_dir: Path, *,
+    allowed_hosts: list[str] | None = None, max_concurrent_cases: int = 4,
+):
+    """Opt-in upload-only remote ASGI app with one database per bearer principal.
+
+    Serve over HTTPS at a trusted reverse proxy. This provisions keys out of band;
+    it is not an OAuth issuer or a negotiated client-registration service.
+    """
+    if not 1 <= max_concurrent_cases <= 64:
+        raise ValueError("Configure between 1 and 64 concurrent MCP case/vendor tool calls.")
+    if not isinstance(tokens, dict) or not tokens or len(tokens) > 256:
+        raise ValueError("Configure between 1 and 256 MCP principals.")
+    keys: list[tuple[str, bytes]] = []
+    digests: set[bytes] = set()
+    for principal, token in tokens.items():
+        if not isinstance(principal, str) or not _PRINCIPAL.fullmatch(principal):
+            raise ValueError("MCP principal names must use lower-case letters, digits and hyphens.")
+        if not isinstance(token, str) or not _CREDENTIAL.fullmatch(token):
+            raise ValueError("Each MCP bearer key must have at least 43 URL-safe characters.")
+        digest = hashlib.sha256(token.encode("ascii")).digest()
+        if digest in digests:
+            raise ValueError("MCP bearer keys must be distinct.")
+        digests.add(digest)
+        keys.append((principal, digest))
+
+    if allowed_hosts is not None and (not allowed_hosts or any(
+        not re.fullmatch(r"(?:[a-zA-Z0-9.-]+|\[[0-9A-Fa-f:]+\])(?::[0-9]{1,5})?", host)
+        for host in allowed_hosts
+    )):
+        raise ValueError("Configure explicit MCP Host header values without wildcards or URL schemes.")
+    state_dir = state_dir.expanduser()
+    state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if state_dir.is_symlink() or not state_dir.is_dir() or (
+        os.name == "posix" and state_dir.stat().st_mode & 0o077
+    ):
+        raise ValueError("Use a real, private directory for MCP state (mode 0700 on POSIX).")
+    stores = {}
+    for principal, _ in keys:
+        db = state_dir / (principal + ".sqlite3")
+        if db.is_symlink() or (db.exists() and not db.is_file()):
+            raise ValueError("MCP state database must be a regular file.")
+        # The directory must be protected by the operator; new DB files are private too.
+        fd = os.open(db, os.O_CREAT | os.O_APPEND | os.O_WRONLY | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        try:
+            if os.name == "posix" and os.fstat(fd).st_mode & 0o077:
+                raise ValueError("MCP state database permissions must be private (mode 0600 on POSIX).")
+        finally:
+            os.close(fd)
+        stores[principal] = Store(str(db))
+
+    from mcp.server.transport_security import TransportSecuritySettings
+
+    security = None
+    if allowed_hosts:
+        security = TransportSecuritySettings(
+            enable_dns_rebinding_protection=True,
+            allowed_hosts=allowed_hosts,
+            allowed_origins=["https://" + host for host in allowed_hosts],
+        )
+    # Use a fresh server and fresh stateless session manager even in a process
+    # that already instantiated the legacy HTTP app.
+    server = _make_mcp(protected=True, transport_security=security, max_concurrent_cases=max_concurrent_cases)
+    return _BearerIsolation(server.streamable_http_app(), [(digest, stores[p]) for p, digest in keys])
+
+
+class _BearerIsolation:
+    def __init__(self, app: ASGIApp, keys: list[tuple[bytes, Store]]):
+        self.app, self.keys = app, keys
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        auth = [value for name, value in scope.get("headers", []) if name.lower() == b"authorization"]
+        credential = b""
+        if len(auth) == 1 and len(auth[0]) <= 519:
+            scheme, _, candidate = auth[0].partition(b" ")
+            if scheme.lower() == b"bearer" and candidate:
+                credential = candidate
+        store = None
+        if credential:
+            incoming = hashlib.sha256(credential).digest()
+            for expected, principal_store in self.keys:
+                if hmac.compare_digest(incoming, expected):
+                    store = principal_store
+        if store is None:
+            response = JSONResponse(
+                {"error": "unauthorized", "message": "A valid Pharos MCP bearer key is required."},
+                status_code=401, headers={"WWW-Authenticate": 'Bearer realm="pharos-mcp"', "Cache-Control": "no-store"},
+            )
+            await response(scope, receive, send)
+            return
+
+        async def secure_send(message):
+            if message["type"] == "http.response.start":
+                values = [(k, v) for k, v in message.get("headers", []) if k.lower() != b"cache-control"]
+                message = {**message, "headers": [*values, (b"cache-control", b"no-store")]}
+            await send(message)
+
+        current = _principal_store.set(store)
+        try:
+            await self.app(scope, receive, secure_send)
+        finally:
+            _principal_store.reset(current)
 
 
 def discover_vendors_tool(
@@ -63,8 +184,10 @@ def discover_vendors_tool(
     max_candidates: int = 10,
     registry: list[VendorRegistryEntry] | None = None,
     as_of: date | None = None,
+    max_registry_age_days: int | None = None,
+    public_uk_awards: PublicAwardWindow | None = None,
 ) -> VendorDiscoveryResult:
-    """Rank only vendors in a registry the caller supplies. Each shortlist claim needs a source URL, a retrieval date and a quote. Never searches the open market."""
+    """Rank sourced registry entries with optional age limits. A bounded UK public awards search returns historical supplier leads, not verified availability, capacity or contacts."""
     return discover_vendors(VendorDiscoveryRequest(
         category=category,
         as_of=as_of,
@@ -73,26 +196,24 @@ def discover_vendors_tool(
         location=location,
         max_candidates=max_candidates,
         registry=registry or [],
+        max_registry_age_days=max_registry_age_days,
+        public_uk_awards=public_uk_awards,
     ))
 
 
 def prequalify_vendor_tool(
     packet: VendorPacket,
     requirements: PrequalificationRequirements,
+    require_original_documents: bool = False,
+    original_documents: list[VendorOriginalDocument] | None = None,
+    check_uk_sanctions: bool = False,
 ) -> VendorPrequalification:
-    """Score a supplied vendor packet on legal, licensing, insurance, safety, financial, litigation and capacity evidence. Missing evidence is needs_data, never a pass."""
-    return prequalify_vendor(PrequalificationRequest(packet=packet, requirements=requirements))
-
-
-mcp.add_tool(assess_delivery_risk, structured_output=True)
-mcp.add_tool(assess_stage_path, structured_output=True)
-mcp.add_tool(estimate_arrival, structured_output=True)
-mcp.add_tool(check_elevator_load, structured_output=True)
-mcp.add_tool(level_recovery_quote, structured_output=True)
-mcp.add_tool(level_bids, structured_output=True)
-mcp.add_tool(preview_expedite, structured_output=True)
-mcp.add_tool(discover_vendors_tool, name="discover_vendors", structured_output=True)
-mcp.add_tool(prequalify_vendor_tool, name="prequalify_vendor", structured_output=True)
+    """Screen the vendor packet; optionally check original document bytes and the UK public sanctions list. Missing evidence never passes. A list screen does not clear all jurisdictions."""
+    return prequalify_vendor(PrequalificationRequest(
+        packet=packet, requirements=requirements,
+        require_original_documents=require_original_documents,
+        original_documents=original_documents or [], check_uk_sanctions=check_uk_sanctions,
+    ))
 
 
 def _input(
@@ -117,6 +238,13 @@ def _input(
         offered_model=offered_model,
         expected_version=expected_version,
     )
+    principal = _principal_store.get()
+    if principal is not None:
+        if package_dir is not None or library_dir is not None or any(
+            doc.path is not None for doc in inp.documents + inp.revised_documents
+        ):
+            raise ValueError("Authenticated MCP accepts document text or base64 only; server file paths are disabled.")
+        return inp
     return core.restrict_file_access(inp, _file_root) if _file_root is not None else inp
 
 
@@ -139,7 +267,6 @@ _DECIDE_AND_ASK_DOC = (
 )
 
 
-@mcp.tool(description=_COMPARE_SUBSTITUTION_DOC + " " + _DOC_HELP)
 def compare_substitution(
     case_id: Optional[str] = None,
     package_dir: Optional[str] = None,
@@ -147,11 +274,11 @@ def compare_substitution(
     revised_documents: Optional[list[dict[str, Any]]] = None,
     project_facts: Optional[dict[str, Any]] = None,
 ) -> dict[str, Any]:
-    res = core.compare_substitution(_input(case_id, package_dir, documents, revised_documents, project_facts, None))
+    res = core.compare_substitution(_input(case_id, package_dir, documents, revised_documents, project_facts, None),
+                                    store=_principal_store.get())
     return res.model_dump(mode="json")
 
 
-@mcp.tool(description=_SCREEN_CONSEQUENCES_DOC + " " + _DOC_HELP)
 def screen_consequences(
     case_id: Optional[str] = None,
     package_dir: Optional[str] = None,
@@ -159,11 +286,11 @@ def screen_consequences(
     revised_documents: Optional[list[dict[str, Any]]] = None,
     project_facts: Optional[dict[str, Any]] = None,
 ) -> dict[str, Any]:
-    res = core.screen_consequences(_input(case_id, package_dir, documents, revised_documents, project_facts, None))
+    res = core.screen_consequences(_input(case_id, package_dir, documents, revised_documents, project_facts, None),
+                                     store=_principal_store.get())
     return res.model_dump(mode="json")
 
 
-@mcp.tool(name="recovery_brief", description=_DECIDE_AND_ASK_DOC + " " + _DOC_HELP)
 def recovery_brief(
     case_id: Optional[str] = None,
     package_dir: Optional[str] = None,
@@ -175,7 +302,7 @@ def recovery_brief(
 ) -> dict[str, Any]:
     inp = _input(case_id, package_dir, documents, revised_documents, project_facts, recovery_target_weeks,
                  expected_version=expected_version)
-    res = core.decide_and_ask(inp)
+    res = core.decide_and_ask(inp, store=_principal_store.get())
     return res.model_dump(mode="json")
 
 
@@ -192,7 +319,6 @@ _FIND_ALTERNATIVES_DOC = (
 )
 
 
-@mcp.tool(description=_CHECK_SUBMITTAL_DOC + " " + _DOC_HELP)
 def check_submittal(
     case_id: Optional[str] = None,
     package_dir: Optional[str] = None,
@@ -201,11 +327,11 @@ def check_submittal(
     project_facts: Optional[dict[str, Any]] = None,
     offered_model: Optional[str] = None,
 ) -> dict[str, Any]:
-    res = core.check_submittal(_input(case_id, package_dir, documents, revised_documents, project_facts, None, None, offered_model))
+    res = core.check_submittal(_input(case_id, package_dir, documents, revised_documents, project_facts, None, None, offered_model),
+                               store=_principal_store.get())
     return res.model_dump(mode="json")
 
 
-@mcp.tool(description=_FIND_ALTERNATIVES_DOC + " " + _DOC_HELP)
 def find_alternatives(
     case_id: Optional[str] = None,
     package_dir: Optional[str] = None,
@@ -214,17 +340,89 @@ def find_alternatives(
     library_dir: Optional[str] = None,
     max_candidates: int = 10,
 ) -> dict[str, Any]:
-    res = core.find_alternatives(_input(case_id, package_dir, documents, None, project_facts, None, library_dir), max_candidates=max_candidates)
+    res = core.find_alternatives(_input(case_id, package_dir, documents, None, project_facts, None, library_dir),
+                                  store=_principal_store.get(), max_candidates=max_candidates)
     return res.model_dump(mode="json")
+
+
+def _make_mcp(*, protected: bool = False, transport_security=None, max_concurrent_cases: int = 4) -> FastMCP:
+    slots = anyio.Semaphore(max_concurrent_cases) if protected else None
+    server = FastMCP(
+        "Pharos", instructions=INSTRUCTIONS,
+        stateless_http=protected, json_response=protected,
+        transport_security=transport_security,
+    )
+    for name, tool in (
+        ("assess_delivery_risk", assess_delivery_risk), ("assess_stage_path", assess_stage_path),
+        ("estimate_arrival", estimate_arrival), ("check_elevator_load", check_elevator_load),
+        ("level_recovery_quote", level_recovery_quote), ("level_bids", level_bids),
+        ("preview_expedite", preview_expedite), ("discover_vendors", discover_vendors_tool),
+        ("prequalify_vendor", prequalify_vendor_tool),
+    ):
+        if slots is not None and name in {"discover_vendors", "prequalify_vendor"}:
+            tool = _require_case_identity(tool, slots)
+        server.add_tool(tool, name=name, structured_output=True, meta=dict(_TOOL_CONTRACT_META))
+    for name, tool, description in (
+        ("compare_substitution", compare_substitution, _COMPARE_SUBSTITUTION_DOC),
+        ("screen_consequences", screen_consequences, _SCREEN_CONSEQUENCES_DOC),
+        ("recovery_brief", recovery_brief, _DECIDE_AND_ASK_DOC),
+        ("check_submittal", check_submittal, _CHECK_SUBMITTAL_DOC),
+        ("find_alternatives", find_alternatives, _FIND_ALTERNATIVES_DOC),
+    ):
+        if slots is not None:
+            tool = _require_case_identity(tool, slots)
+        server.add_tool(tool, name=name, description=description + " " + _DOC_HELP,
+                        meta=dict(_TOOL_CONTRACT_META))
+    return server
+
+
+def _require_case_identity(tool, slots: anyio.Semaphore, *, admission_seconds: float = 5):
+    @wraps(tool)
+    async def wrapped(*args, **kwargs):
+        if _principal_store.get() is None:
+            raise RuntimeError("Authenticated MCP request has no case identity.")
+        try:
+            with anyio.fail_after(admission_seconds):
+                await slots.acquire()
+        except TimeoutError:
+            raise RuntimeError("MCP_BUSY: no worker slot was available; the tool did not start.") from None
+        try:
+            # Don't abandon a synchronous case write on cancellation: a retry could
+            # otherwise begin while the original operation is still committing.
+            return await anyio.to_thread.run_sync(partial(tool, *args, **kwargs), abandon_on_cancel=False)
+        finally:
+            slots.release()
+
+    return wrapped
+
+
+mcp = _make_mcp()
 
 
 def main(argv: Optional[list[str]] = None) -> None:
     ap = argparse.ArgumentParser(prog="pharos-mcp", description="Pharos MCP server")
     ap.add_argument("--http", action="store_true", help="serve streamable HTTP instead of stdio")
+    ap.add_argument("--authenticated", action="store_true", help="use per-principal bearer keys over HTTP")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8808)
     args = ap.parse_args(argv)
-    if args.http:
+    if args.authenticated:
+        if not args.http:
+            ap.error("--authenticated requires --http")
+        state = os.environ.get("PHAROS_MCP_STATE_DIR")
+        if not state:
+            ap.error("PHAROS_MCP_STATE_DIR must point to a private durable directory.")
+        try:
+            tokens = json.loads(os.environ.get("PHAROS_MCP_BEARER_KEYS", "null"))
+            configured_hosts = os.environ.get("PHAROS_MCP_ALLOWED_HOSTS")
+            hosts = [host.strip() for host in configured_hosts.split(",")] if configured_hosts is not None else None
+            limit = int(os.environ.get("PHAROS_MCP_CONCURRENT_CASES", "4"))
+            app = authenticated_http_app(tokens, Path(state), allowed_hosts=hosts, max_concurrent_cases=limit)
+        except (ValueError, OSError) as exc:
+            ap.error("Invalid authenticated MCP configuration: " + str(exc))
+        import uvicorn
+        uvicorn.run(app, host=args.host, port=args.port, timeout_keep_alive=5)
+    elif args.http:
         global _file_root
         _file_root = Path(os.environ.get("PHAROS_MCP_FILE_ROOT") or Path(__file__).resolve().parent.parent / "samples")
         mcp.settings.host = args.host

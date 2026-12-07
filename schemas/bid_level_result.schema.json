@@ -90,6 +90,22 @@
           "default": null,
           "title": "Extended Price"
         },
+        "unit_price": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit Price"
+        },
         "evidence": {
           "$ref": "#/$defs/BidEvidence"
         }
@@ -222,6 +238,42 @@
           },
           "title": "Holds",
           "type": "array"
+        },
+        "converted_planning_subtotal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConvertedPlanningSubtotal"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "payment_cash_flow": {
+          "items": {
+            "$ref": "#/$defs/DatedPayment"
+          },
+          "title": "Payment Cash Flow",
+          "type": "array"
+        },
+        "commercial_notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Commercial Notes",
+          "type": "array"
+        },
+        "lifecycle_planning_total": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LifecyclePlanningTotal"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -277,6 +329,17 @@
           "maxItems": 250,
           "title": "Lines",
           "type": "array"
+        },
+        "terms": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CommercialTerms"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -289,6 +352,265 @@
         "lines"
       ],
       "title": "CommercialBid",
+      "type": "object"
+    },
+    "CommercialTerms": {
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "$ref": "#/$defs/ScopeBasis"
+        },
+        "basis_evidence": {
+          "$ref": "#/$defs/BidEvidence"
+        },
+        "pricing": {
+          "enum": [
+            "firm",
+            "conditional",
+            "unknown"
+          ],
+          "title": "Pricing",
+          "type": "string"
+        },
+        "pricing_evidence": {
+          "$ref": "#/$defs/BidEvidence"
+        },
+        "exclusions": {
+          "items": {
+            "$ref": "#/$defs/BidEvidence"
+          },
+          "maxItems": 40,
+          "title": "Exclusions",
+          "type": "array"
+        },
+        "payments": {
+          "items": {
+            "$ref": "#/$defs/PaymentMilestone"
+          },
+          "maxItems": 40,
+          "title": "Payments",
+          "type": "array"
+        },
+        "warranty": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WarrantyTerm"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "lifecycle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LifecycleTerms"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "basis",
+        "basis_evidence",
+        "pricing",
+        "pricing_evidence"
+      ],
+      "title": "CommercialTerms",
+      "type": "object"
+    },
+    "ConvertedPlanningSubtotal": {
+      "properties": {
+        "amount": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Amount"
+        },
+        "currency": {
+          "pattern": "^[A-Za-z]{3}$",
+          "title": "Currency",
+          "type": "string"
+        },
+        "observation": {
+          "$ref": "#/$defs/ExchangeObservation"
+        },
+        "notice": {
+          "default": "Planning conversion of the transcribed subtotal, not an offer or award basis.",
+          "title": "Notice",
+          "type": "string"
+        }
+      },
+      "required": [
+        "amount",
+        "currency",
+        "observation"
+      ],
+      "title": "ConvertedPlanningSubtotal",
+      "type": "object"
+    },
+    "DatedPayment": {
+      "properties": {
+        "due_date": {
+          "format": "date",
+          "title": "Due Date",
+          "type": "string"
+        },
+        "subtotal_share": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Subtotal Share"
+        },
+        "currency": {
+          "pattern": "^[A-Za-z]{3}$",
+          "title": "Currency",
+          "type": "string"
+        },
+        "evidence": {
+          "$ref": "#/$defs/BidEvidence"
+        }
+      },
+      "required": [
+        "due_date",
+        "subtotal_share",
+        "currency",
+        "evidence"
+      ],
+      "title": "DatedPayment",
+      "type": "object"
+    },
+    "ExchangeObservation": {
+      "additionalProperties": false,
+      "properties": {
+        "from_currency": {
+          "pattern": "^[A-Za-z]{3}$",
+          "title": "From Currency",
+          "type": "string"
+        },
+        "to_currency": {
+          "pattern": "^[A-Za-z]{3}$",
+          "title": "To Currency",
+          "type": "string"
+        },
+        "units_per_source_unit": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Units Per Source Unit"
+        },
+        "observed_on": {
+          "format": "date",
+          "title": "Observed On",
+          "type": "string"
+        },
+        "source": {
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "from_currency",
+        "to_currency",
+        "units_per_source_unit",
+        "observed_on",
+        "source"
+      ],
+      "title": "ExchangeObservation",
+      "type": "object"
+    },
+    "LifecyclePlanningTotal": {
+      "properties": {
+        "horizon_years": {
+          "title": "Horizon Years",
+          "type": "integer"
+        },
+        "cost": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Cost"
+        },
+        "currency": {
+          "pattern": "^[A-Za-z]{3}$",
+          "title": "Currency",
+          "type": "string"
+        },
+        "usage_basis": {
+          "minLength": 1,
+          "title": "Usage Basis",
+          "type": "string"
+        },
+        "notice": {
+          "default": "Undiscounted nominal planning scenario, not an executable offer or an award score.",
+          "title": "Notice",
+          "type": "string"
+        }
+      },
+      "required": [
+        "horizon_years",
+        "cost",
+        "currency",
+        "usage_basis"
+      ],
+      "title": "LifecyclePlanningTotal",
+      "type": "object"
+    },
+    "LifecycleTerms": {
+      "additionalProperties": false,
+      "properties": {
+        "annual_energy": {
+          "$ref": "#/$defs/SourcedCost"
+        },
+        "annual_maintenance": {
+          "$ref": "#/$defs/SourcedCost"
+        },
+        "annual_other_operation": {
+          "$ref": "#/$defs/SourcedCost"
+        },
+        "end_of_life": {
+          "$ref": "#/$defs/SourcedCost"
+        },
+        "usage_basis": {
+          "minLength": 1,
+          "title": "Usage Basis",
+          "type": "string"
+        }
+      },
+      "required": [
+        "annual_energy",
+        "annual_maintenance",
+        "annual_other_operation",
+        "end_of_life",
+        "usage_basis"
+      ],
+      "title": "LifecycleTerms",
       "type": "object"
     },
     "MatrixCell": {
@@ -349,6 +671,39 @@
       "title": "MatrixCell",
       "type": "object"
     },
+    "PaymentMilestone": {
+      "additionalProperties": false,
+      "properties": {
+        "due_date": {
+          "format": "date",
+          "title": "Due Date",
+          "type": "string"
+        },
+        "percent": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "maximum": 100.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Percent"
+        },
+        "evidence": {
+          "$ref": "#/$defs/BidEvidence"
+        }
+      },
+      "required": [
+        "due_date",
+        "percent",
+        "evidence"
+      ],
+      "title": "PaymentMilestone",
+      "type": "object"
+    },
     "RunMeta": {
       "properties": {
         "latency_ms": {
@@ -401,6 +756,107 @@
         }
       },
       "title": "RunMeta",
+      "type": "object"
+    },
+    "ScopeBasis": {
+      "additionalProperties": false,
+      "properties": {
+        "tax": {
+          "enum": [
+            "included",
+            "excluded",
+            "not_applicable"
+          ],
+          "title": "Tax",
+          "type": "string"
+        },
+        "freight": {
+          "enum": [
+            "included",
+            "excluded",
+            "not_applicable"
+          ],
+          "title": "Freight",
+          "type": "string"
+        },
+        "duties": {
+          "enum": [
+            "included",
+            "excluded",
+            "not_applicable"
+          ],
+          "title": "Duties",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tax",
+        "freight",
+        "duties"
+      ],
+      "title": "ScopeBasis",
+      "type": "object"
+    },
+    "SourcedCost": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Amount"
+        },
+        "evidence": {
+          "$ref": "#/$defs/BidEvidence"
+        }
+      },
+      "required": [
+        "amount",
+        "evidence"
+      ],
+      "title": "SourcedCost",
+      "type": "object"
+    },
+    "WarrantyTerm": {
+      "additionalProperties": false,
+      "properties": {
+        "months": {
+          "maximum": 600,
+          "minimum": 0,
+          "title": "Months",
+          "type": "integer"
+        },
+        "coverage_start": {
+          "minLength": 1,
+          "title": "Coverage Start",
+          "type": "string"
+        },
+        "stated_exclusions": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 40,
+          "title": "Stated Exclusions",
+          "type": "array"
+        },
+        "evidence": {
+          "$ref": "#/$defs/BidEvidence"
+        }
+      },
+      "required": [
+        "months",
+        "coverage_start",
+        "stated_exclusions",
+        "evidence"
+      ],
+      "title": "WarrantyTerm",
       "type": "object"
     }
   },

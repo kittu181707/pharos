@@ -1,0 +1,392 @@
+# Pharos remediation status
+
+This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified** describes a scoped implementation and observed checks, not complete market coverage or production readiness. **Partial** means implementation or a regression exists but the original acceptance condition is not yet met. **Open** means no sufficient evidence of completion. **External** identifies required access, data, hardware, or independent review. Counts in historical reports are unchanged; regressions are not fresh blind scores.
+
+## 1. Product discovery
+
+1. Catalogue-independent discovery: **Verified, scoped**. Schneider and Generac public indexes; Rockwell exact product lookup. See [public catalogue](PUBLIC_CATALOGUE.md).
+2. Previously unknown products: **Verified, scoped**. Official links lead to product records; model identifiers must be on exact product pages, not invented from slugs.
+3. Category breadth: **Partial**. Transformers, drives, breakers, UPS, starters and stationary generators are covered; other construction and mechanical equipment is not.
+4. Availability: **Verified as labeled claims or unknown**. Manufacturer listing is not independently confirmed warehouse stock or delivery.
+5. Freshness and revisions: **Partial**. Retrieval UTC, source URLs, hashes and original byte capture; reviewed local document revisions where identified. General external revision discovery and expiry policy remain open.
+6. Exact configuration: **Partial**. Exact model selection, variant tables, sourced Rockwell configuration and local comparative screening. Contractual configured order and accessory acceptance still needs review.
+7. RV-1500-C: **Verified discrepancy**. Source impedance 6.2% is above 6.18125%; missing losses are separately stated. Frozen label/report unchanged.
+8. Precision/recall: **Partial**. Reference-roster and multi-window scorer with stable roster matching. Market-wide or independent coverage is **External**.
+9. Pricing: **Partial**. Source-listed exact-model prices carried with currency and retrieval time, otherwise unknown; never a binding offer.
+10. Cross-manufacturer terminology: **Partial**. Category aliases and selected technical labels; general ontology and equivalent configuration mappings open.
+11. Obsolete and superseded: **Verified, scoped**. US manufacturer lifecycle and explicitly labeled recommended replacement; no automatic equivalence.
+
+## 2. Vendor discovery
+
+1. Independent vendor discovery: **Verified, scoped**, UK Find a Tender public contract-award leads. No verified global sourcing or current availability.
+2. Supplier/manufacturer directories: **Partial**, historical public contracting records are leads, not comprehensive directories.
+3. Websites and claims: **Open** for independent current vendor website and claim corroboration.
+4. Freshness: **Partial** where date rules are enforced; refresh cadence and continuous revalidation open.
+5. Capabilities, capacity, geography, certificates and risk ranking: **Partial**; no annotation-free ranking guarantee.
+6. Identical scores: **Open** for validated ranking differentiation across equally qualified vendors.
+7. Availability versus capability: **Partial**; historical awards/capability do not establish current capacity or availability.
+8. Geographic discovery: **Open** beyond scoped public sources and supplied records.
+9. Company identity: **Partial** for conservative same-source deduplication; authoritative entity/subsidiary reconciliation open.
+10. Contact discovery: **Open** unless a current authoritative contact record is independently retrieved.
+11. Diversity and concentration: **Open** for portfolio-level measurement and decision validation.
+
+## 3. Vendor prequalification
+
+1. Original documents: **Partial** for exact quote/page checks against supplied source bytes; acquiring authentic originals remains separate.
+2. Fabricated evidence: **Partial**; exact quotation verification is not proof of independent authenticity.
+3. Certificate registry verification: **External** for authenticated industry registries.
+4. Official licenses: **External**, varies by authority and jurisdiction.
+5. Insurance binding: **External**, insurer confirmation needed.
+6. Financial statement authenticity: **External**, no unsupported authenticity claims.
+7. Litigation lookup: **External**, verified authoritative jurisdiction access and appropriate interpretation needed.
+8. Sanctions: **Verified, scoped** for exact UK Sanctions List/OFSI checking, not global clearance, fuzzy identity resolution or a legal conclusion.
+9. Safety freshness: **Partial**, policy and authoritative data availability are distinct.
+10. Evidence hashes: **Partial** for verified source-byte checks; source hashes do not authenticate the issuer.
+11. Digital signatures: **Open**.
+12. Jurisdiction rules: **Open**, tailored legal requirements require review.
+13. Screening versus qualification: **Partial**; screening does not replace approval.
+
+## 4. Specification and submittal compliance
+
+1. Layout and semantic extraction: **Partial**, existing table handling and evidence-verified local review assistance.
+2. Engineering field breadth: **Open** outside the supported deterministic field set.
+3. Unseen categories: **External**, independently sourced and labeled holdout.
+4. Paraphrases, abbreviations and terminology: **Partial**, regression cases are not broad evaluation.
+5. Arbitrary manufacturer layouts: **External** evaluation still needed.
+6. Scans and OCR: **Partial**; OCR-derived evidence remains a review lead.
+7. Hosted OCR: **External**, deployment verification and resources needed.
+8. Drawings and diagrams: **Open**.
+9. Handwritten notes: **Open**, no affirmative support claim.
+10. Nested and multipage tables: **Partial** for deterministic supported layouts; broad test corpus open.
+11. Footnotes: **Partial**; unsupported references need review.
+12. Cross-document standards: **Open** for complete retrieval and interpretation.
+13. Exact standards editions: **Open** across integrations.
+14. Extraction coverage: **Partial**; unsupported/unevaluated evidence must be reported.
+15. Tolerances: **Partial**, absolute/relative regressions; contractual interpretation not established.
+16. Units/locales: **Partial**, existing conversions; edge-case corpus open.
+17. Conflicting evidence: **Partial**; avoid silent overrides, expand adversarial cases.
+18. Partial compliance: **Partial**; unresolved requirements remain not cleared.
+19. Qualified engineering adjudication: **External**.
+20. Multilingual support: **External** corpus and validation.
+
+## 5. Schedule and delivery risk
+
+1. Richer networks: **Partial**, implemented offline dependency-network slice; integration and external review remain.
+2. Primavera P6 and Microsoft Project: **Partial** Microsoft Project XML import with explicit reviewed calendar; P6 and MPP are not supported.
+3. Crew/equipment capacity: **Open** for resource-constrained leveling.
+4. Shared manufacturing/logistics dependencies: **Partial**, explicit shared events/dependencies only.
+5. Continuous supplier commitment monitoring: **Open**.
+6. Automatic schedule synchronization: **Open**.
+7. Holidays, shutdowns and work calendars: **Partial**, tested scoped calendars.
+8. Correlated risk: **Partial**, shared events are not independently calibrated distributions.
+9. Split shipments and staged installs: **Partial**, offline scenarios.
+10. Transportation disruptions: **Partial**, require sourced inputs; external live feeds open.
+11. Interacting substitutions/expedites: **Partial**, modeled cases not a broad validation.
+12. Thousands of PO lines: **Partial**, a synthetic 5,001-node schedule test is not a production workload or PO ingestion benchmark.
+13. Planner validation: **External**.
+14. Contract delay structures: **Partial**, scoped tiered/capped and named-milestone terms; expert validation open.
+15. Probabilistic critical path: **Partial**, weighted joint-case p50/p90 and path criticality; no calibrated Monte Carlo claim.
+
+## 6. Lead-time prediction
+
+1. Empirical forecasting: **Partial**, historical/Evidence-based offline estimator only.
+2. Actual electrical equipment deliveries: **External**.
+3. Relevant target-industry data rather than USAID proxy: **External**.
+4. Supplier quote/historical median comparison: **Partial**, comparison harness; no demonstrated superiority on target data.
+5. Comparable orders: **Partial**, explicit family/location/supplier filters.
+6. Market drift/correlated errors: **Open** calibration and validation.
+7. Interval coverage: **Partial**, measured by provided walk-forward data; not a production claim.
+8. Sparse data: **Partial**, explicit abstention/fallback.
+9. Supplier delivery history: **Partial** when documented history supplied.
+10. Seasonality: **Open**.
+11. Verified plant capacity: **External**.
+12. Drift monitoring: **Open** for production alerting.
+13. Production/approval/transit/install decomposition: **Partial**, no complete empirical calibration.
+14. Independently validated error and baselines: **External**.
+
+## 7. Bid leveling and commercial analysis
+
+1. Arbitrary supplier PDFs: **Partial**, scoped extraction; unsupported conditions need review.
+2. Complex commercial terms: **Partial** deterministic coverage and tests only.
+3. Cash flows and staged payments: **Partial**, dated share/amount arithmetic; not independently validated on arbitrary offers.
+4. Tax assumptions: **Partial** if supplied and sourced; no independent jurisdiction calculation.
+5. Dated sourced FX: **Partial**, dated planning references and ECB XML adapter; live ECB fetch was not verified in this environment.
+6. Exclusions and attachments/footnotes: **Partial**; no guarantee hidden conditions are captured.
+7. Volume discounts and options: **Open** general conditional pricing.
+8. Unit/lump/mixed pricing: **Partial** with explicit models, not arbitrary commercial forms.
+9. Estimates vs executable offers: **Partial**, labels and documents do not make a binding quote.
+10. Lifecycle costs: **Partial**, compare documented common-usage cost inputs as planning values; no automatic award or independent cost validation.
+11. Warranties and exclusions: **Partial**, distinguish supplier declarations from validated terms.
+12. Quote validity and commercial uncertainty: **Partial**, test and expand.
+13. Estimator adjudication: **External**.
+14. Dozens of complex bids: **Open** scalability evidence.
+
+## 8. Recovery decision engine
+
+1. Clarification failure: **Verified in preserved-case regression**; missing on-site commitments now prompt for a date or documented lead time and trigger. Historical blind results were not changed.
+2. Optimization of complex alternatives: **Partial**, deterministic evaluated plans.
+3. Contract cost structures: **Partial**, explicit labeled types; unsupported contracts abstain.
+4. Sourced cost ranges: **Open** general multi-objective uncertain optimization.
+5. Procurement manager evaluation: **External**.
+6. Cost/time/compliance/risk: **Partial**, tradeoff boundaries and unverified outcomes.
+7. Long-running workflows: **Partial**, local sourced PO commitment revision ledger and reassessment; scheduled/event ingestion and hosted reliability are open.
+8. Supplier replies: **Partial** structured/scoped intake; broader language verification open.
+9. Event-triggered reassessment: **Partial**, commits to the local ledger trigger immediate recalculation; no external event subscription.
+10. Explanation support: **Partial**, evidence-linked focused tests; broader validation open.
+11. Real recovery outcomes: **External**.
+
+## 9. Evidence and trustworthiness
+
+1. Coverage vs calibrated reliability: **Partial** explicit separation needed across tools.
+2. Observed-outcome calibration: **External**.
+3. Semantic citation support: **Partial**, exact quotes and scoped matching; expert evaluation open.
+4. Source authenticity grades: **Partial** for inspected manufacturer/public records; not issuer signatures.
+5. Caller vs independently sourced facts: **Partial**, preserve labels on every handoff.
+6. Expiry and revalidation: **Open** across all tools.
+7. All-tool citations audit: **Open** evidence coverage.
+8. Conflicts: **Partial**, abstention paths need suite-wide tests.
+9. Hallucination audit: **Open** suite-wide independent verification.
+10. Forged/adversarial inputs: **Partial**, test local defensive handling; independent assessment open.
+11. Source authority: **Partial**, explicit source kinds do not establish universal rank.
+12. Missing evidence and abstention: **Partial**, suite-wide test matrix open.
+13. OCR uncertainty: **Partial**, evidence and OCR leads separated.
+14. Uncertainty propagation: **Open** exhaustive handoff coverage.
+15. Provenance graph: **Open** suite-wide trace.
+
+## 10. MCP and Amber
+
+1. Authenticated remote MCP: **Partial**, local/server implementation distinct from public deployment.
+2. Independent external agent: **Partial** local independent client replay only.
+3. Real Kaya Amber: **External**, live access and verification needed.
+4. Multi-specialist workflows: **Partial** existing/replayed paths not exhaustive.
+5. Malformed and missing handoffs: **Partial** focused tests; suite coverage open.
+6. Handoff contracts: **Open** for meaningful full matrix.
+7. Simultaneous sessions: **Partial** scoped isolation checks, not production load.
+8. Timeout/recovery: **Open** end-to-end.
+9. Protocol/tool versioning: **Partial** baseline schemas, compatibility policy open.
+10. Tool selection and routing: **External** unfamiliar-task agent evaluation.
+11. Idempotency: **Open** all stateful actions.
+12. Independent clients: **Verified, scoped** local raw JSON-RPC and SDK clients exercised authenticated MCP; public Amber and deployment remain external.
+13. Negotiated authentication: **Open** for OAuth/discovery and issuer integration.
+14. Actionable errors: **Partial** across added paths, contract-wide audit open.
+
+## 11. Private deployment
+
+1. Cloud/local accuracy parity: **External** comparative run.
+2. Broader local-PDF benchmark: **External** representative corpus and installed models.
+3. Network-disabled model-assisted run: **External** provisioned model/runtime required.
+4. Reproducible offline artifacts: **Open** distribution/licensing/installation.
+5. Hardware profiling: **External** representative CPU/RAM/GPU access.
+6. Concurrent workloads: **Open** full capacity benchmark.
+7. Private access: **Partial**, scoped HTTP/MCP tenant protections; full identity and browser flow open.
+8. Secure offline updates: **Open**.
+9. Backup and restore: **Partial**, SQLite verification, not live restore drill.
+10. Health/logs/metrics: **Partial**, deliberate operational monitoring/SLO validation open.
+
+## 12. Persistence and reliability
+
+1. Hosted durable database: **External/Open**, provisioned target and migration.
+2. Authorized uploaded history: **Partial** durable file deployment; ephemeral hosts not made durable by code.
+3. Real uploads over restart: **Open** hosted verification, no sample fallback treated as persistence.
+4. Durable revisions: **Partial** local database/backup, not verified on serverless host.
+5. Multi-instance consistency: **External/Open** shared production database and tests.
+6. Concurrent updates: **Partial** local transaction tests; multi-host coordination open.
+7. Disaster recovery: **Partial**, backup integrity/restore tests, actual off-host recovery drill open.
+8. Long-running checkpoints: **Open**.
+9. Network interruptions and resume: **Open** systematic workload validation.
+10. Failure injection: **Partial**, scoped local termination/rollback; DB outage and storage matrix open.
+11. Availability SLO: **Open** measurement.
+12. Versioned migrations: **Partial**, SQLite handling, production migration review open.
+
+## 13. Security and privacy
+
+1. Enterprise authentication: **Partial**, opt-in private bearer verification, not full enterprise identity.
+2. Case authorization: **Verified, scoped** HTTP private mode case/evidence isolation; demo is not private.
+3. Tenant isolation: **Partial** local separate stores and tests; cross-instance isolation certification open.
+4. Confidential bid protection: **Partial** isolation; managed key encryption not configured.
+5. Upload limits and quotas: **Partial** request caps and local private throttling; public/edge quota and multi-instance tuning open.
+6. Document processing isolation: **Open** for sandboxed parsing and independent assessment.
+7. Resource exhaustion: **Partial**, bounded request/model processing, no broad CPU/memory load claim.
+8. Embedded instructions: **Partial**, defensive local-model verification; suite-wide adversarial evaluation open.
+9. Secrets management/history: **Open** complete history and operational secret audit.
+10. Vulnerability scanning: **Verified, scoped** runtime Python and npm dependency checks. No known advisories in the local runtime scans; development, image and secret scanning are separate.
+11. Supply chain: **Partial** lockfiles, commit-pinned actions and runtime advisory checks. Attestations, software bills of materials and wider policy are open.
+12. Audit trail: **Partial** controlled access log, no durable central audit store.
+13. Retention/deletion: **Open**.
+14. Transport/storage encryption: **External** target TLS/at-rest validation.
+15. Independent assessment: **External**, defensive code review is not that sign-off.
+16. Browser headers/CORS/CSRF: **Partial**, API defensive headers; browser auth and full review open.
+17. Evidence authorization: **Verified, scoped** HTTP private mode tests; retain coverage as providers are added.
+
+## 14. Evaluation integrity
+
+1. All 14 tools: **Open** fully independent suite.
+2. Public scenarios: **Partial**, more scoped source demonstrations without broad accuracy claim.
+3. Round 1 recorded failures: **Partial** known discrepancies documented; preserved results unchanged.
+4. Round 2 known failure: **Verified, regression only**: 11 scenarios/66 labels passed in the retained case set, not a fresh blind score.
+5. Sealed holdout: **External** fresh independent data/labels.
+6. AI-authored labels: **External**, human domain validation.
+7. External benchmark: **External**, independent authorship and evaluation.
+8. Natural documents: **Partial**, scoped live and repository sources.
+9. Requirement and branch coverage: **Open** comprehensive audit.
+10. Mutation testing: **Open**.
+11. Calculation invariants: **Partial** focused properties and checks.
+12. Fuzzing: **Open** comprehensive defensive coverage.
+13. Negative/adversarial cases: **Partial**, expansion and independent review pending.
+14. Per-tool accuracy: **Open** for all tools.
+15. Final message item was truncated at “No systematic error”; systematic error taxonomy and measurement are **Open**.
+
+## Hybrid 1. Local model integration
+
+1. Models stronger than Qwen2.5 0.5B: **External** empirical runs.
+2. 0.5B/3B/7B/8B/14B comparison: **External**.
+3. Accuracy/latency/memory/cost model selection: **External** report.
+4. Document reasoning beyond review leads: **Partial**, source-verified extraction; authoritative approval remains deterministic.
+5. Cross-specialist integration: **Open** evaluation and rollout.
+6. Automatic routing by model/hardware: **Open**.
+7. Interchangeable model configuration: **Partial**, configured local endpoint and model; runtime matrix needed.
+8. Quantization comparison: **External**.
+9. Commercial and redistribution licenses: **External** model-specific review.
+
+## Hybrid 2. Architecture
+
+1. Semantic extraction: **Partial**, strict verification and no unsupported decision overrides.
+2. Selective fallback on weak extraction: **Partial**, test scoped cases.
+3. Deterministic default: **Verified, scoped** local baseline; no model needed for core tools.
+4. Fallback policy: **Partial** ambiguity/unsupported input coverage.
+5. Verify model values: **Partial** for available evidence, not comprehensive field semantics.
+6. Deterministic arithmetic: **Partial** baseline preserved; suite-wide proof pending.
+7. Prevent unverified overrides: **Partial**, model output is review-only in supported path.
+8. Rule/model disagreements: **Partial**, expand formal comparison.
+9. Human escalation: **Partial** explicit abstentions, workflow integration open.
+10. Model unavailable: **Partial** tested degradation paths.
+11. Cache verification: **Partial** pinned local results only, multi-instance evidence open.
+
+## Hybrid 3. Document understanding
+
+1. Semantic field/entities: **Partial**, supported fields only.
+2. Engineering synonyms: **Partial**, selected aliases and parser tests.
+3. Obligations/exceptions/conditions: **Open** full evaluation.
+4. Long documents and page-aware chunks: **Partial** bounded retrieval.
+5. Cross-page evidence: **Open** validated reasoning.
+6. Complex tables: **Partial**, existing deterministic layout plus scoped review.
+7. Footnotes and exclusions: **Open** broad tests.
+8. Local OCR: **Partial** OCR and verified transcriptions; operational tests open.
+9. Local drawings/diagrams: **External** model evaluation and licenses.
+10. Handwriting: **Open** safe recognition/abstention evaluation.
+11. Multilingual: **External** corpus.
+12. Semantic revision comparison: **Open**.
+13. Coverage gaps: **Partial** explicit unevaluated fields.
+14. Mandatory/optional/conditional: **Partial** tests and classification are not exhaustive.
+
+## Hybrid 4. Specialist intelligence
+
+- Product: semantic requirement matching **Open**; normalization **Partial**; retrieved catalogues **Partial**; no invented entities in implemented scoped tool **Verified, scoped**.
+- Vendor: semantic capability ranking **Open**; format normalization **Partial**; independently sourced entities **Partial**; retrieval separated from private inference **Partial**.
+- Prequalification: extracting directly from source docs **Partial**; financial/legal semantics **External**; authoritative verification and review **External**.
+- Bid leveling: quotations/tables **Partial**; hidden exclusion recall **Open**; semantic scope normalization **Open**; deterministic totals **Partial**.
+- Schedule: supplier message interpretation **Open**; conditional/committed dates **Partial**; dependencies need supporting evidence **Partial**; separate forecasting validation **Partial** and target dataset **External**.
+- Recovery: grounded clarifications **Partial**; trade-off explanation verification **Open**; deterministic compliance gates **Partial**; human approval boundary **Partial**, deployment workflow open.
+
+## Hybrid 5. Hallucination and evidence
+
+1. Quote verification: **Partial** exact-source check.
+2. Semantic relevance: **Partial** field/evidence constraints.
+3. Page identity: **Partial** scoped page references.
+4. Sourced products/vendors: **Partial** actual catalogue records only, broader provider tests open.
+5. Unverified numbers: **Partial** blocked on scoped path, downstream audit open.
+6. Confidence reliability: **External** observed outcomes.
+7. Evidence-backed uncertainty language: **Partial**.
+8. Abstention: **Partial** focused paths.
+9. Embedded document instructions: **Partial** local defensive tests.
+10. Strict schema: **Partial** model extraction contract, all consumers unaudited.
+11. Provenance gate before downstream use: **Partial** review-only path.
+12. Model audit trail: **Partial** telemetry; complete decision/version tracking open.
+
+## Hybrid 6. Deployment
+
+1. One-command installation: **Partial** Compose workflow, target run not verified.
+2. Offline artifacts: **External** provisioning and redistribution review.
+3. Network-disabled inference: **External** actual provisioned test.
+4. Availability/degradation: **Partial** bounded local path.
+5. CPU/GPU/RAM: **External**.
+6. Cold/warm latency: **External**.
+7. Resource profiles: **Open** measured profiles.
+8. Concurrent model capacity: **External** workload benchmark.
+9. Version/checksum pinning: **Partial** configuration; all redistributable weights not pinned/verified.
+10. Endpoint access and limits: **Partial** local network restrictions.
+11. Hosted-large-model architecture: **Open** evaluated deployment options.
+12. Download/init failures: **Partial**, more real runtime diagnostics needed.
+
+## Hybrid 7. Cost and performance
+
+1. No API fees versus operating cost: **Partial**, separated in reporting, not zero total cost.
+2. Energy per request: **External** hardware measurement.
+3. Hardware amortization: **External** assumptions and costs.
+4. Selective inference: **Partial** policy and cache.
+5. Median/p95/p99: **External** measured comparable results.
+6. Token throughput: **External** actual model telemetry.
+7. RAM/VRAM: **External**.
+8. Cost/accuracy tradeoff: **External**.
+9. End-to-end latency: **External** workload benchmark.
+10. Fallback frequency: **Open** representative population.
+11. Cost accounting: **Partial** explicit fields, measured compute still open.
+12. Accuracy and latency thresholds: **External** baseline and agreed targets.
+
+## Hybrid 8. Ablations and evaluation
+
+1. Representative local docs: **External** broader sample.
+2. Deterministic/model-only/hybrid comparison: **Partial** harness, not completed real-model benchmark.
+3. Incremental gains by model: **External**.
+4. Identical model inputs: **Partial** harness supports matched data; execution pending.
+5. Sealed fresh data: **External**.
+6. Applicable tools: **Open** full matrix.
+7. Field precision/recall: **Partial** metrics instrumentation; external evidence pending.
+8. Critical false approvals: **Open** full holdout measurement.
+9. Fabrication: **Open** comparative rate.
+10. Abstentions: **Partial** counted normal paths; true error rates unverified.
+11. Resource tradeoff: **External** larger runs.
+12. Quantization: **External**.
+13. Expert labels: **External**.
+14. Explanation factual consistency: **Open** separate evaluation.
+15. Out-of-distribution docs: **External** unseen sample.
+16. Cloud versus local: **External** nonconfidential baseline and evaluated deployment.
+17. Existing deterministic safeguards: **Partial** current tests; confirm integrated branch.
+
+## Hybrid 9. MCP and Amber
+
+1. MCP exposure of verified model capability: **Partial**, applicable existing pipeline only.
+2. Model-use metadata: **Partial** telemetry and stable contracts.
+3. Structured model errors: **Partial** local paths and safe degradation.
+4. End-to-end multi-specialist handoffs: **Open** evaluated model-assisted paths.
+5. Stable schemas: **Partial** scoped schema validation.
+6. Confidence terminology: **Partial**, not calibrated decision reliability.
+7. External MCP timing: **External** live client/model workload.
+8. Amber orchestration: **External** access and demo.
+
+## Hybrid 10. Stress test matrix
+
+- Unseen manufacturer samples, unfamiliar terms, unsupported categories, complex requirements: **External/Open** comprehensive holdout.
+- Scans and rotated PDFs, multipage tables, hidden exclusions: **Partial** focused repository fixtures, broader verification open.
+- Conflicting values and revisions, misleading genuine quotes, fabricated sources/models/vendors: **Partial** local safeguards, general rate unverified.
+- Embedded instructions, long inputs, missing and ambiguous facts: **Partial** bounded defensive tests and abstention.
+- Malformed responses, invalid JSON and hallucinated calculation values: **Partial** strict extraction tests with arithmetic kept outside model.
+- Unavailable endpoint, timeouts and OOM: **Partial** failure handling; actual OOM tests open.
+- Concurrent requests, complete disconnection and cold start: **External** provisioned runtime measurement.
+- Repeated consistency, deterministic-vs-model disagreement, incorrect confidence, human escalation: **Partial** focused tests; full comparative run open.
+
+## Hybrid 11. Final acceptance
+
+1. Deterministic fallback without LLM: **Verified, scoped**; retain tests in integrated CI.
+2. Strong model selection: **External**.
+3. Measured hybrid improvement: **External**.
+4. Selective inference: **Partial** focused policy.
+5. Zero third-party model API fees offline: **Partial** local route prevents third-party forwarding; end-to-end offline run still needed.
+6. Actual compute costs: **External**.
+7. Verify or label material facts: **Partial** scoped model path.
+8. No unverified model facts in engineering calculations: **Partial** review-only path and integrated regression required.
+9. Zero fabricated entities on final evaluation: **External** blind evaluation.
+10. Zero critical false approvals on final evaluation: **External**.
+11. Agreed accuracy threshold on fresh independent holdout: **External**, no threshold/result assumed.
+12. Preserve deterministic safeguards: **Partial** pending integrated CI and full evaluation.
+13. Final input truncated at “Every applicable MCP”; full model-assisted MCP acceptance remains **Open**.

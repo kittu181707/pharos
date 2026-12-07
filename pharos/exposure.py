@@ -1,29 +1,82 @@
-"""Compare two completion dates under one documented, uncapped late-week rate."""
+"""Compare completion scenarios under explicit, sourced late-week contract terms."""
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, StringConstraints, ValidationError
+from pydantic import BaseModel, Field, StringConstraints, TypeAdapter, ValidationError, model_validator
+
+NonnegativeMoney = Annotated[Decimal, Field(ge=0, max_digits=14, decimal_places=2)]
 
 
-class WeeklyDelayTerm(BaseModel, extra="forbid"):
-    basis: Literal["flat_uncapped_per_late_week"]
+class _DelayTerm(BaseModel, extra="forbid"):
     milestone: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
     due_week: Annotated[int, Field(ge=0, strict=True)]
-    amount: Annotated[Decimal, Field(ge=0, max_digits=14, decimal_places=2)]
     currency: Annotated[str, StringConstraints(strip_whitespace=True, to_upper=True, pattern=r"^[A-Za-z]{3}$")]
     source: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
+class WeeklyDelayTerm(_DelayTerm):
+    basis: Literal["flat_uncapped_per_late_week"]
+    amount: NonnegativeMoney
+
+
+class CappedDelayTerm(_DelayTerm):
+    basis: Literal["flat_capped_per_late_week"]
+    amount: NonnegativeMoney
+    cap: NonnegativeMoney
+
+
+class LateWeekTier(BaseModel, extra="forbid"):
+    through_late_week: Annotated[int, Field(gt=0, strict=True)] | None
+    amount_per_week: NonnegativeMoney
+
+
+class TieredDelayTerm(_DelayTerm):
+    basis: Literal["tiered_per_late_week"]
+    tiers: Annotated[list[LateWeekTier], Field(min_length=2, max_length=16)]
+    cap: NonnegativeMoney | None = None
+
+    @model_validator(mode="after")
+    def check_tiers(self):
+        bounds = [tier.through_late_week for tier in self.tiers]
+        finite = bounds[:-1]
+        if bounds[-1] is not None or any(v is None for v in finite) or finite != sorted(set(finite)):
+            raise ValueError("Use strictly increasing inclusive late-week bounds and one final open-ended tier.")
+        return self
+
+
+DelayTerm = Annotated[WeeklyDelayTerm | CappedDelayTerm | TieredDelayTerm, Field(discriminator="basis")]
+_TERMS = TypeAdapter(DelayTerm)
+
+
+def _penalty(term: _DelayTerm, weeks: int | float) -> Decimal:
+    late = max(Decimal(0), Decimal(str(weeks)))
+    if isinstance(term, TieredDelayTerm):
+        lower = Decimal(0)
+        total = Decimal(0)
+        for tier in term.tiers:
+            ceiling = Decimal(tier.through_late_week) if tier.through_late_week is not None else late
+            total += max(Decimal(0), min(late, ceiling) - lower) * tier.amount_per_week
+            lower = ceiling
+            if lower >= late:
+                break
+        return min(total, term.cap) if term.cap is not None else total
+    total = late * term.amount
+    return min(total, term.cap) if isinstance(term, CappedDelayTerm) else total
+
+
 def add_delay_exposure(options: list[dict], raw_term: object, milestone_name: str | None,
                        baseline_completion: int, duration_known: bool) -> None:
-    """Enrich each option; financial scenarios never clear procurement holds."""
+    """Enrich each option; a modeled contractual exposure never clears procurement holds."""
     if raw_term is None:
         return
     try:
-        term = WeeklyDelayTerm.model_validate(raw_term)
+        term = _TERMS.validate_python(raw_term)
     except ValidationError:
         for option in options:
-            option["delay_exposure"] = {"status": "needs_data", "reason": "Supply one sourced flat uncapped weekly rate, currency, named milestone and contractual due week. Other terms are not supported."}
+            option["delay_exposure"] = {
+                "status": "needs_data",
+                "reason": "Supply a sourced flat uncapped, flat capped or tiered weekly term, currency, named milestone and contractual due week.",
+            }
         return
 
     for option in options:
@@ -33,15 +86,17 @@ def add_delay_exposure(options: list[dict], raw_term: object, milestone_name: st
             exposure["reason"] = "Confirm the contractual milestone and its post-handoff duration. A handoff date is not a completion date."
             continue
         baseline_late = max(0, baseline_completion - term.due_week)
+        baseline_penalty = _penalty(term, baseline_late)
         exposure.update(status="conditional_scenario", baseline_completion_week=baseline_completion,
-                        baseline_late_weeks=baseline_late)
+                        baseline_late_weeks=baseline_late, baseline_exposure=float(baseline_penalty))
         cost = option["incremental_cost"]
         comparable = cost is not None and cost["currency"] == term.currency
         for bound in ("best", "conservative"):
             completion = baseline_completion - option[f"recovery_weeks_{bound}"]
             late = max(0, completion - term.due_week)
             avoided = baseline_late - late  # negative if this option increases lateness
-            gross = term.amount * Decimal(str(avoided))
+            option_penalty = _penalty(term, late)
+            gross = baseline_penalty - option_penalty
             net = roi = None
             if comparable:
                 spend = Decimal(str(cost["amount"]))
@@ -49,7 +104,8 @@ def add_delay_exposure(options: list[dict], raw_term: object, milestone_name: st
                 if spend > 0:
                     roi = round(100 * net / spend, 2)
             exposure[bound] = dict(completion_week=completion, late_weeks=late, avoided_late_weeks=avoided,
-                                   gross_avoided=float(gross), net_benefit=float(net) if net is not None else None,
+                                   option_exposure=float(option_penalty), gross_avoided=float(gross),
+                                   net_benefit=float(net) if net is not None else None,
                                    roi_percent=float(roi) if roi is not None else None)
-        exposure["reason"] = ("Conditional on the option dates and open approvals; one rate only."
+        exposure["reason"] = ("Conditional on the option dates, open approvals and the stated single-milestone term; fractional weeks are prorated."
                               if comparable else "Net benefit and ROI withheld: the full incremental cost in the term currency is unavailable.")

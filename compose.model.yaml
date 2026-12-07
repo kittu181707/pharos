@@ -1,15 +1,15 @@
 services:
   workbench:
     environment:
-      PHAROS_LLM_PROVIDER: openai
-      PHAROS_LLM_MODEL: qwen2.5:0.5b
-      OPENAI_BASE_URL: http://ollama:11434/v1
+      PHAROS_LLM_PROVIDER: local
+      PHAROS_LLM_MODEL: ${PHAROS_LLM_MODEL:-qwen2.5:0.5b}
+      PHAROS_LOCAL_MODEL_URL: http://ollama:11434/v1
     depends_on: [ollama]
   mcp:
     environment:
-      PHAROS_LLM_PROVIDER: openai
-      PHAROS_LLM_MODEL: qwen2.5:0.5b
-      OPENAI_BASE_URL: http://ollama:11434/v1
+      PHAROS_LLM_PROVIDER: local
+      PHAROS_LLM_MODEL: ${PHAROS_LLM_MODEL:-qwen2.5:0.5b}
+      PHAROS_LOCAL_MODEL_URL: http://ollama:11434/v1
     depends_on: [ollama]
   ollama:
     image: ollama/ollama:0.13.5

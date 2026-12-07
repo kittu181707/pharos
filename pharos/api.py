@@ -22,6 +22,7 @@ from .bids import BidLevelRequest, LeveledBids, level_bids
 from .checks import (ArrivalResult, ComparableObservation, MassFact, ProductionRange, WeekFact, WeightResult,
                      check_elevator_load, estimate_arrival)
 from .ingest import MAX_DOCUMENT_BYTES
+from .http_boundary import APISafetyBoundary
 from .quote_intake import ExpediteImport, ExpediteIntake, QuotePreview, preview_expedite
 from .schemas import CaseInput, DocumentInput
 from .schedule import DeliveryRiskResult, PurchaseOrderLine, assess_delivery_risk
@@ -40,6 +41,7 @@ except PackageNotFoundError:  # Vercel can import the source tree without instal
     _VERSION = "0.2.0"
 
 app = FastAPI(title="Pharos", version=_VERSION, description="Substitution decision tools: workbench API")
+app.add_middleware(APISafetyBoundary)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"], allow_methods=["*"], allow_headers=["*"])
 
 
@@ -87,7 +89,7 @@ def _demo_hints(
 
 
 def _demo_enabled() -> bool:
-    return os.environ.get("PHAROS_DEMO_REHYDRATE") == "1"
+    return os.environ.get("PHAROS_DEMO_REHYDRATE") == "1" and "PHAROS_API_TOKEN_DIGESTS" not in os.environ
 
 
 def _sample_target(case_id: str, prefix: str) -> Optional[float]:

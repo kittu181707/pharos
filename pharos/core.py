@@ -6,6 +6,7 @@ import json
 import math
 import threading
 from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import date
 from pathlib import Path
 from typing import Any, Iterator, Optional
@@ -32,6 +33,7 @@ from .telemetry import measured
 
 _DEFAULT_STORE: Optional[Store] = None
 _DEFAULT_STORE_LOCK = threading.Lock()
+_REQUEST_STORE: ContextVar[Optional[Store]] = ContextVar("pharos_request_store", default=None)
 
 
 class CaseVersionConflict(ValueError):
@@ -42,10 +44,22 @@ def get_store(store: Optional[Store] = None) -> Store:
     global _DEFAULT_STORE
     if store is not None:
         return store
+    if (scoped := _REQUEST_STORE.get()) is not None:
+        return scoped
     with _DEFAULT_STORE_LOCK:
         if _DEFAULT_STORE is None:
             _DEFAULT_STORE = Store()
         return _DEFAULT_STORE
+
+
+@contextmanager
+def request_store(store: Store) -> Iterator[None]:
+    """Scope core calls to one authenticated HTTP request, including sync endpoints."""
+    token = _REQUEST_STORE.set(store)
+    try:
+        yield
+    finally:
+        _REQUEST_STORE.reset(token)
 
 
 def set_default_store(store: Optional[Store]) -> None:

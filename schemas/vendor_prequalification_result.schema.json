@@ -37,6 +37,17 @@
           "minimum": 0,
           "title": "Confidence",
           "type": "number"
+        },
+        "provenance": {
+          "default": "buyer_excerpt_only",
+          "enum": [
+            "buyer_excerpt_only",
+            "original_bytes_checked",
+            "original_missing_or_mismatched",
+            "publisher_sanctions_list"
+          ],
+          "title": "Provenance",
+          "type": "string"
         }
       },
       "required": [
@@ -161,6 +172,94 @@
       },
       "title": "RunMeta",
       "type": "object"
+    },
+    "UKSanctionsScreen": {
+      "properties": {
+        "source_url": {
+          "maxLength": 500,
+          "pattern": "^https?://[^\\s]+$",
+          "title": "Source Url",
+          "type": "string"
+        },
+        "requested_as_of": {
+          "format": "date",
+          "title": "Requested As Of",
+          "type": "string"
+        },
+        "method": {
+          "title": "Method",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "unavailable",
+            "no_name_match",
+            "potential_name_match"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "report_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Report Date"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
+        },
+        "designation_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Designation Ids",
+          "type": "array"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "source_url",
+        "requested_as_of",
+        "method",
+        "status",
+        "limitations"
+      ],
+      "title": "UKSanctionsScreen",
+      "type": "object"
     }
   },
   "properties": {
@@ -239,10 +338,24 @@
       "type": "array"
     },
     "source_verification": {
-      "const": "buyer_excerpts_only",
       "default": "buyer_excerpts_only",
+      "enum": [
+        "buyer_excerpts_only",
+        "buyer_document_bytes_checked"
+      ],
       "title": "Source Verification",
       "type": "string"
+    },
+    "sanctions_screen": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/UKSanctionsScreen"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "decision_confidence": {
       "default": null,

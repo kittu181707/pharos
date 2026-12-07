@@ -76,9 +76,10 @@ def test_exact_but_semantically_wrong_model_quote_cannot_clear_a_requirement():
     document = parse_bytes("q.txt", (TEXT + quotation).encode(), "alternate")
     fields = X.extract_document(document)
     reply = json.dumps({"primary_voltage_v": {"value": 50, "unit": "V", "page": 1, "quote": quotation}})
-    L.augment(document, fields, Fake(reply))
+    notes = L.augment(document, fields, Fake(reply))
     assert fields["primary_voltage_v"].value is None
-    assert fields["primary_voltage_v"].detail["review_candidate"]["status"] == "needs_review"
+    assert fields["primary_voltage_v"].detail is None
+    assert any("rejected" in note for note in notes)
 
 
 def test_typed_model_proposals_recheck_axes_connection_and_lead_anchor():

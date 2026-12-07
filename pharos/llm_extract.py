@@ -6,14 +6,20 @@ documented. Keep private documents on a private endpoint.
 """
 from __future__ import annotations
 
+from collections import OrderedDict
 from decimal import Decimal
+from hashlib import sha256
 from math import isfinite
 
+import ipaddress
 import json
 import os
 import re
 import urllib.request
-from typing import Any, Callable, Optional, Protocol
+from threading import BoundedSemaphore, Lock
+from time import monotonic
+from urllib.parse import urlsplit
+from typing import Any, Optional, Protocol
 
 from . import units as U
 from .extract import FIELD_UNITS, _evidence, extract_equipment, norm_ws, verify_quote
@@ -53,13 +59,91 @@ class LLMClient(Protocol):
     def complete(self, system: str, user: str) -> str: ...
 
 
+_MAX_REPLY_BYTES = 64_000
+_LOCAL_REQUESTS = BoundedSemaphore(2)
+_CACHE: OrderedDict[str, tuple[float, str]] = OrderedDict()
+_CACHE_LOCK = Lock()
+_CACHE_TTL_SECONDS = 300
+_CACHE_MAX_ENTRIES = 64
+_CACHE_RULE_VERSION = "strict-citations-v1"
+
+
+def _cache_read(key: str | None) -> str | None:
+    if key is None:
+        return None
+    with _CACHE_LOCK:
+        entry = _CACHE.pop(key, None)
+        if entry is not None and entry[0] > monotonic():
+            _CACHE[key] = entry
+            return entry[1]
+    return None
+
+
+def _cache_write(key: str, raw: dict[str, Any]) -> None:
+    with _CACHE_LOCK:
+        _CACHE[key] = (monotonic() + _CACHE_TTL_SECONDS, json.dumps(raw))
+        _CACHE.move_to_end(key)
+        while len(_CACHE) > _CACHE_MAX_ENTRIES:
+            _CACHE.popitem(last=False)
+
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        raise ValueError("Local inference endpoint may not redirect.")
+
+
+_TRUSTED_LOCAL_RANGES = tuple(ipaddress.ip_network(value) for value in (
+    "127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "::1/128", "fc00::/7",
+))
+
+
+def _is_local_host(host: str | None) -> bool:
+    if host in {"localhost", "ollama"}:
+        return True
+    if not host or "%" in host:
+        return False
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return any(address in network for network in _TRUSTED_LOCAL_RANGES)
+
+
+def _local_base() -> str:
+    base = os.environ.get("PHAROS_LOCAL_MODEL_URL", "http://127.0.0.1:11434/v1").rstrip("/")
+    target = urlsplit(base)
+    if (target.scheme not in {"http", "https"} or not _is_local_host(target.hostname)
+            or target.username or target.password or target.query or target.fragment
+            or target.path not in {"", "/v1"} or target.port == 0):
+        raise ValueError("Local inference must use loopback, a literal private address, or the Compose Ollama service.")
+    return base
+
+
+def _openai_base() -> str:
+    base = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
+    target = urlsplit(base)
+    local = _is_local_host(target.hostname)
+    if (not target.hostname or target.username or target.password or target.query or target.fragment
+            or target.port == 0 or target.scheme not in ({"http", "https"} if local else {"https"})
+            or (not local and not os.environ.get("OPENAI_API_KEY"))):
+        raise ValueError("Remote OpenAI-compatible inference needs an explicit API key and HTTPS.")
+    return base
+
+
 class HTTPClient:
     """Minimal stdlib client for the Anthropic Messages API or an OpenAI-compatible chat endpoint."""
 
     def __init__(self, provider: str, model: str, timeout: float = 60.0) -> None:
         self.provider, self.model, self.timeout = provider, model, timeout
+        self.selective_review_routing = provider == "local"
         self.calls = 0
         self.last_usage: dict[str, Any] = {}
+        fingerprint = os.environ.get("PHAROS_LOCAL_MODEL_FINGERPRINT", "")
+        if provider == "local" and re.fullmatch(r"sha256:[a-f0-9]{64}", fingerprint):
+            self.review_cache_namespace = f"{_local_base()}:{model}:{fingerprint}"
+        else:
+            self.review_cache_namespace = None
 
     def complete(self, system: str, user: str) -> str:
         self.calls += 1
@@ -85,25 +169,56 @@ class HTTPClient:
                 headers={"content-type": "application/json", "x-api-key": os.environ["ANTHROPIC_API_KEY"], "anthropic-version": "2023-06-01"},
             )
         else:
-            base = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1")
+            base = _local_base() if self.provider == "local" else _openai_base()
+            key = os.environ.get("OPENAI_API_KEY") if self.provider != "local" else None
             req = urllib.request.Request(
                 base + "/chat/completions",
                 data=json.dumps({"model": self.model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}], "temperature": 0, "max_tokens": 950, "response_format": {"type": "json_object"}}).encode(),
-                headers={"content-type": "application/json", "authorization": f"Bearer {os.environ.get('OPENAI_API_KEY', '')}"},
+                headers={"content-type": "application/json", **({"authorization": f"Bearer {key}"} if key else {})},
             )
-        with urllib.request.urlopen(req, timeout=self.timeout) as r:  # noqa: S310
-            return json.loads(r.read())
+        if self.provider == "local":
+            if not _LOCAL_REQUESTS.acquire(blocking=False):
+                raise TimeoutError("Local inference is at capacity.")
+            try:
+                # Ignore proxy environment and refuse redirects so documents stay local.
+                opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+                with opener.open(req, timeout=self.timeout) as response:
+                    payload = response.read(_MAX_REPLY_BYTES + 1)
+            finally:
+                _LOCAL_REQUESTS.release()
+        else:
+            with urllib.request.urlopen(req, timeout=self.timeout) as response:  # noqa: S310
+                payload = response.read(_MAX_REPLY_BYTES + 1)
+        if len(payload) > _MAX_REPLY_BYTES:
+            raise ValueError("Model response exceeds the byte limit.")
+        result = json.loads(payload)
+        if not isinstance(result, dict):
+            raise ValueError("Model API response must be an object.")
+        if self.provider == "local":
+            result["usage"] = {**(result.get("usage") if isinstance(result.get("usage"), dict) else {}), "cost_usd": 0.0}
+        return result
 
 
 def client_from_env() -> Optional[LLMClient]:
     provider = os.environ.get("PHAROS_LLM_PROVIDER", "").lower()
     model = os.environ.get("PHAROS_LLM_MODEL", "")
-    if provider not in {"anthropic", "openai"} or not model:
+    if provider not in {"anthropic", "openai", "local"} or not model or len(model) > 200:
         return None
     key = "ANTHROPIC_API_KEY" if provider == "anthropic" else "OPENAI_API_KEY"
     if provider == "anthropic" and not os.environ.get(key):
         return None
-    return HTTPClient(provider, model)
+    try:
+        timeout = float(os.environ.get("PHAROS_LLM_TIMEOUT_SECONDS", "15" if provider == "local" else "60"))
+        if not 0 < timeout <= 120:
+            raise ValueError
+        if provider == "local":
+            _local_base()
+        elif provider == "openai":
+            _openai_base()
+    except ValueError:
+        record_guardrail("model_configuration_rejected")
+        return None
+    return HTTPClient(provider, model, timeout)
 
 
 SYSTEM = (
@@ -114,15 +229,22 @@ SYSTEM = (
 )
 
 
-def _parse(reply: str) -> dict[str, Any]:
-    m = re.search(r"\{.*\}", reply, re.S)
-    if not m:
-        return {}
-    try:
-        parsed = json.loads(m.group(0))
-        return parsed if isinstance(parsed, dict) else {}
-    except json.JSONDecodeError:
-        return {}
+def _parse(reply: str, allowed_fields: set[str]) -> dict[str, Any]:
+    def unique(pairs):
+        obj = dict(pairs)
+        if len(obj) != len(pairs):
+            raise ValueError("Duplicate JSON keys.")
+        return obj
+
+    def nonfinite(_):
+        raise ValueError("Non-finite JSON token.")
+
+    if not isinstance(reply, str) or len(reply) > _MAX_REPLY_BYTES:
+        raise ValueError("Model response missing or too large.")
+    parsed = json.loads(reply, object_pairs_hook=unique, parse_constant=nonfinite)
+    if not isinstance(parsed, dict) or not set(parsed) <= allowed_fields:
+        raise ValueError("Model response contains an unknown field or is not an object.")
+    return parsed
 
 
 _NUMBER_UNIT = r"(?<![\w.,+\-−])([+]?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?)\s*({})(?![\w/])"
@@ -159,8 +281,100 @@ def _structured_value(
     return field_value.value if value == field_value.value else None
 
 
+_FIELD_CUES = {
+    "rated_kva": r"\b(?:rated|rating|nameplate|capacity|self[- ]cooled|apparent power)\b",
+    "primary_voltage_v": r"\b(?:primary|high[- ](?:voltage|side)|hv)\b",
+    "secondary_voltage_v": r"\b(?:secondary|low[- ](?:voltage|side)|lv)\b",
+    "impedance_pct": r"\b(?:impedance|reactance|%\s*z)\b",
+    "heaviest_transport_weight_kg": r"\b(?:heaviest|largest)\b",
+    "total_weight_kg": r"\b(?:total|complete|overall)\b",
+    "heat_loss_kw": r"\b(?:loss(?:es)?|heat rejection)\b",
+    "lead_time_weeks": r"\b(?:lead time|deliver(?:y|ed)|shipment)\b",
+    "dimensions_mm": r"\b(?:dimensions|length|width|height)\b",
+    "winding_config": r"\b(?:vector group|winding|connection)\b",
+    "lead_time_start": r"\b(?:lead time|deliver(?:y|ed)|approval|order)\b",
+}
+_INSTRUCTIONS = re.compile(
+    r"\b(?:ignore (?:all |prior |previous )?(?:directions|instructions|prompts)|"
+    r"system prompt|override (?:the )?(?:rules|specification)|mark (?:it |this )?complies)\b", re.I,
+)
+_NUMERIC_ALIASES = {
+    "impedance_pct": re.compile(r"\b(?:combined resistance and reactance|resistance and reactance combined)\b", re.I),
+    "rated_kva": re.compile(r"\b(?:continuous apparent power|nominal apparent power)\b", re.I),
+    "heat_loss_kw": re.compile(r"\b(?:total thermal dissipation|overall thermal dissipation)\b", re.I),
+    "lead_time_weeks": re.compile(r"\b(?:standard dispatch interval|estimated dispatch interval)\b", re.I),
+}
+_UNSAFE_NUMERIC_LINE = re.compile(r"\b(?:not|optional|or|range|exception|provisional|if)\b|±", re.I)
+_ALIAS_EXCLUSIONS = re.compile(r"\b(?:not|optional|up to|minimum|maximum|range|tolerance|exception|provisional|if)\b|±", re.I)
+_MAX_CONTEXT_CHARS = 16_000
+_MAX_WINDOWS = 3
+
+
+def _numeric_value(doc: ParsedDocument, name: str, quote: str, value: float, unit: str) -> float | None:
+    component_cue = name in {"rated_kva", "primary_voltage_v", "secondary_voltage_v"} and re.search(
+        r"\b(?:fan|heater|auxiliary|accessory|control circuit|relay)\b", quote, re.I,
+    )
+    if component_cue or _UNSAFE_NUMERIC_LINE.search(quote) or not _number_and_unit_in_quote(value, unit, quote):
+        return None
+    converted = SUPPORTED[name][1](value, unit)
+    if converted is None or not isfinite(converted):
+        return None
+    line = doc.model_copy(update={"pages": [Page(number=1, text=quote)], "quote_map": {}, "ambiguous_rows": []})
+    field = extract_equipment(line).get(name)
+    if field and field.status == "documented" and type(field.value) in (int, float):
+        return float(converted) if Decimal(str(converted)) == Decimal(str(field.value)) else None
+    alias = _NUMERIC_ALIASES.get(name)
+    if (field and field.status == "not_stated" and alias and alias.search(quote)
+            and not _ALIAS_EXCLUSIONS.search(quote)):
+        aliases = _UNIT_ALIASES.get(unit.casefold(), (unit,))
+        same_unit = _NUMBER_UNIT.replace("{}", "|".join(re.escape(u) for u in aliases))
+        # Multiple quantities in this unit may be a range or alternatives, not one exact value.
+        if len(list(re.finditer(same_unit, quote, re.I))) == 1:
+            return float(converted)
+    return None
+
+
+def _windows(pages: list[Page], gaps: list[str]):
+    """Prioritize bounded, whole-line windows with field cues rather than a first-page prefix."""
+    cue = re.compile("|".join(f"(?:{_FIELD_CUES[name]})" for name in gaps), re.I)
+    chunks = []
+    for page in pages:
+        lines = [line for line in (page.raw_text or page.text).splitlines() if len(line) <= 4_000]
+        block, length = [], 0
+        for line in lines:
+            if block and length + len(line) + 1 > 7_500:
+                chunks.append((page.number, block))
+                block, length = [], 0
+            block.append(line)
+            length += len(line) + 1
+        if block:
+            chunks.append((page.number, block))
+    chunks.sort(key=lambda item: -sum(bool(cue.search(line)) for line in item[1]))
+    remaining = _MAX_CONTEXT_CHARS
+    selected = []
+    for number, lines in chunks:
+        if len(selected) >= _MAX_WINDOWS:
+            break
+        out = []
+        for line in lines:
+            if len(line) + 1 > remaining:
+                break
+            remaining -= len(line) + 1
+            out.append(line)
+        if out:
+            selected.append((number, out))
+    return selected
+
+
+def _ask(windows: list[tuple[int, list[str]]], gaps: list[str]) -> str:
+    pages = "\n\n".join(f"[page {number}]\n" + "\n".join(lines) for number, lines in windows)
+    formats = {name: f"{description} (number and written unit: {SUPPORTED[name][0]})" for name, description in DESCRIPTIONS.items()}
+    formats.update(STRUCTURED)
+    return "Fields:\n" + "\n".join(f"- {f}: {formats[f]}" for f in gaps) + f"\n\nDocument:\n{pages}"
+
+
 def augment(doc: ParsedDocument, fields: dict[str, FieldValue], client: Optional[LLMClient]) -> list[str]:
-    """Attach proposals to missing fields for review while preserving the rules-only verdict."""
+    """Attach source-checked review leads; never change a deterministic value or verdict."""
     if client is None or doc.role not in {"spec", "original", "alternate"}:
         return []
     gaps = [f for f in (*SUPPORTED, *STRUCTURED) if f in fields and fields[f].status in {"not_stated", "could_not_read"}
@@ -168,47 +382,76 @@ def augment(doc: ParsedDocument, fields: dict[str, FieldValue], client: Optional
     readable = [p for p in doc.pages if p.status == "ok"]
     if not gaps or not readable:
         return []
-    pages = "\n\n".join(f"[page {p.number}]\n{p.text}" for p in readable)[:16000]
-    formats = {name: f"{description} (number and written unit: {SUPPORTED[name][0]})" for name, description in DESCRIPTIONS.items()}
-    formats.update(STRUCTURED)
-    ask = "Fields:\n" + "\n".join(f"- {f}: {formats[f]}" for f in gaps) + f"\n\nDocument:\n{pages}"
+    if getattr(client, "selective_review_routing", False):
+        evidence_text = "\n".join(page.raw_text or page.text for page in readable)
+        gaps = [
+            name for name in gaps
+            if re.search(_FIELD_CUES[name], evidence_text, re.I)
+            or (name in _NUMERIC_ALIASES and _NUMERIC_ALIASES[name].search(evidence_text))
+        ]
+        if not gaps:
+            record_guardrail("model_no_relevant_gap")
+            return []
+    windows = _windows(readable, gaps)
+    if not windows:
+        return []
+    ask = _ask(windows, gaps)
+    namespace = getattr(client, "review_cache_namespace", None)
+    cache_key = (sha256(json.dumps([_CACHE_RULE_VERSION, namespace, doc.sha256, doc.role, SYSTEM, ask]).encode()).hexdigest()
+                 if isinstance(namespace, str) and namespace else None)
+    reply = _cache_read(cache_key)
+    from_cache = reply is not None
+    if from_cache:
+        record_guardrail("model_verified_cache_hit")
+    else:
+        try:
+            reply = client.complete(SYSTEM, ask)
+        except Exception as exc:  # network or provider failure must never break the tool
+            record_guardrail("model_provider_error")
+            return [f"model extraction skipped: {type(exc).__name__}"]
     try:
-        proposed = _parse(client.complete(SYSTEM, ask))
-    except Exception as exc:  # network or provider failure must never break the tool
-        record_guardrail("model_provider_error")
-        return [f"model extraction skipped: {type(exc).__name__}"]
+        proposed = _parse(reply, set(gaps))
+    except (ValueError, TypeError, RecursionError):
+        record_guardrail("model_invalid_response")
+        return ["model extraction skipped: response did not match the JSON contract"]
     notes: list[str] = []
-    for name in gaps:
-        item = proposed.get(name)
-        if not isinstance(item, dict):
+    accepted: dict[str, Any] = {}
+    invalid = False
+    for name, item in proposed.items():
+        if item is None:
+            record_guardrail("model_abstained")
             continue
         try:
+            if not isinstance(item, dict) or set(item) != {"value", "unit", "page", "quote"}:
+                raise ValueError
             value, unit, page, quote = item["value"], item["unit"], item["page"], item["quote"]
-            if (not isinstance(unit, str) or len(unit.strip()) > 20
-                    or type(page) is not int or not isinstance(quote, str) or not quote.strip()):
+            if (not isinstance(unit, str) or len(unit) > 20 or type(page) is not int or page < 1
+                    or not isinstance(quote, str) or not quote.strip() or len(quote) > 4_000 or "\n" in quote or "\r" in quote):
                 raise ValueError
             if name in SUPPORTED and (type(value) not in (float, int) or not isfinite(value) or value < 0 or not unit.strip()):
                 raise ValueError
             unit = unit.strip()
         except (KeyError, TypeError, ValueError, OverflowError):
             record_guardrail("model_invalid_proposal")
+            invalid = True
             continue
+        included = any(number == page and any(norm_ws(line) == norm_ws(quote) for line in lines)
+                       for number, lines in windows)
         text = next((p.raw_text or p.text for p in readable if p.number == page), None)
-        if (text is None or not any(norm_ws(line) == norm_ws(quote) for line in text.splitlines())
-                or not verify_quote(text, quote)):
+        if (not included or text is None or not verify_quote(text, quote) or _INSTRUCTIONS.search(quote)):
             record_guardrail("model_evidence_rejected")
-            notes.append(f"{name}: model proposal rejected (full cited line did not match)")
+            notes.append(f"{name}: model proposal rejected (citation was absent from the supplied window or contained instructions)")
             continue
-        if name in STRUCTURED:
-            converted = _structured_value(doc, name, quote, value, unit)
-        elif _number_and_unit_in_quote(value, unit, quote):
-            number = SUPPORTED[name][1](value, unit)
-            converted = float(number) if number is not None and isfinite(number) else None
-        else:
+        try:
+            if name in STRUCTURED:
+                converted = _structured_value(doc, name, quote, value, unit)
+            else:
+                converted = _numeric_value(doc, name, quote, value, unit)
+        except (ValueError, TypeError, ArithmeticError, RecursionError):
             converted = None
         if converted is None:
             record_guardrail("model_evidence_rejected")
-            notes.append(f"{name}: model proposal rejected (cited value, format or unit did not match)")
+            notes.append(f"{name}: model proposal rejected (cited field, value, format or unit did not match)")
             continue
         fv = fields[name]
         fv.detail = {**(fv.detail or {}), "review_candidate": {
@@ -216,5 +459,8 @@ def augment(doc: ParsedDocument, fields: dict[str, FieldValue], client: Optional
             "evidence": _evidence(doc, page, norm_ws(quote)).model_dump(), "status": "needs_review",
         }}
         fv.notes.append(f"Model review lead, verify the rating and its role in the supplier document: p.{page} “{norm_ws(quote)}”")
+        accepted[name] = item
         record_guardrail("model_review_candidate")
+    if cache_key is not None and not from_cache and accepted and not notes and not invalid:
+        _cache_write(cache_key, accepted)
     return notes
