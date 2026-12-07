@@ -229,3 +229,31 @@ def test_local_screening_does_not_choose_between_duplicate_exact_models(tmp_path
     product, = screen_listings({"products": [{"model": "TR-75"}]}, spec, sheets)["products"]
     assert product["engineering_status"] == "needs_confirmation"
     assert "Multiple" in product["engineering_reason"]
+
+
+def test_catalogue_roster_hash_stays_stable_when_raw_page_metadata_changes():
+    from pharos.public_catalog import INDEXES
+
+    index = INDEXES["transformer"]
+    link = f'<a href="{_url("TR-75")}">TR-75</a>'.encode()
+    def report(extra):
+        def fetch(url):
+            if url == index:
+                return url, extra + link
+            return url, page("TR-75", "Transformer")
+        return discover("transformer", max_pages=1, fetch=fetch)["manufacturer_index"]
+
+    x, y = report(b"<!-- date A -->"), report(b"<!-- date B -->")
+    assert x["source_sha256"] != y["source_sha256"]
+    assert x["ordered_roster_sha256"] == y["ordered_roster_sha256"]
+
+
+def test_index_entry_redirecting_to_generic_catalogue_is_not_verified():
+    from pharos.public_catalog import _CatalogueRedirectError
+
+    def fetch(_):
+        raise _CatalogueRedirectError("redirected")
+
+    r = discover("transformer", start_model="TR-75", fetch=fetch)
+    assert not r["products"]
+    assert "redirected away" in r["skipped"][0]["reason"]

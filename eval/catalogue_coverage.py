@@ -42,13 +42,37 @@ def score(report: dict, reference: dict) -> dict:
     }
 
 
+def combine_reports(reports: list[dict]) -> dict:
+    if not reports:
+        raise ValueError("At least one discovery report is required.")
+    if len(reports) == 1:
+        return reports[0]
+    first = reports[0]
+    scope = ("publisher", "market", "category")
+    if any(any(row.get(key) != first.get(key) for key in scope) for row in reports):
+        raise ValueError("All discovery window scopes must match.")
+    rosters = [(row.get("manufacturer_index") or {}).get("ordered_roster_sha256") for row in reports]
+    if not rosters[0] or len(set(rosters)) != 1:
+        raise ValueError("Combined windows require a common ordered catalogue roster hash.")
+    return {
+        **first,
+        "products": [item for row in reports for item in row["products"]],
+        "pages_attempted": sum(row["pages_attempted"] for row in reports),
+        "skipped": [item for row in reports for item in row["skipped"]],
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("discovery_report", type=Path)
     parser.add_argument("reference_roster", type=Path)
+    parser.add_argument("--additional-report", type=Path, action="append", default=[])
     args = parser.parse_args(argv)
-    result = score(json.loads(args.discovery_report.read_text(encoding="utf-8")),
-                   json.loads(args.reference_roster.read_text(encoding="utf-8")))
+    reports = [json.loads(path.read_text(encoding="utf-8")) for path in [args.discovery_report, *args.additional_report]]
+    try:
+        result = score(combine_reports(reports), json.loads(args.reference_roster.read_text(encoding="utf-8")))
+    except ValueError as exc:
+        parser.error(str(exc))
     print(json.dumps(result, indent=2))
     return 0
 

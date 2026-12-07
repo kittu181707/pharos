@@ -38,6 +38,7 @@ ALIASES = {
     "breaker": "circuit breaker", "circuit breaker": "circuit breaker", "circuit breakers": "circuit breaker",
     "ups": "ups", "uninterruptible power supply": "ups", "uninterruptible power supplies": "ups",
     "motor starter": "motor starter", "motor starters": "motor starter",
+    "generator": "generator", "generators": "generator", "generator set": "generator", "genset": "generator",
 }
 CATEGORY = {
     "transformer": re.compile(r"\btransformers?\b", re.I),
@@ -69,17 +70,33 @@ def _url(model: str) -> str:
     return f"https://{HOST}/us/en/product/{model.upper()}/"
 
 
+class _CatalogueRedirectError(URLError):
+    pass
+
+
+def _fetch_failure(exc: OSError | ValueError) -> str:
+    if isinstance(exc, _CatalogueRedirectError):
+        return "Manufacturer redirected away from the exact requested model."
+    if isinstance(exc, HTTPError):
+        return f"HTTP {exc.code}"
+    return type(exc).__name__
+
+
 class _Redirects(HTTPRedirectHandler):
     max_redirections = 3
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if not _model(newurl) or _model(newurl) != _model(req.full_url):
-            raise URLError("Redirect left the exact manufacturer product.")
+        from .generator_catalog import _same_page
+
+        if not _same_page(req.full_url, newurl) and (not _model(newurl) or _model(newurl) != _model(req.full_url)):
+            raise _CatalogueRedirectError("Redirect left the exact manufacturer product.")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def _fetch(url: str) -> tuple[str, bytes]:
-    if not _model(url) and not _rockwell_model(url) and url not in INDEXES.values():
+    from .generator_catalog import approved_url
+
+    if not _model(url) and not _rockwell_model(url) and url not in INDEXES.values() and not approved_url(url):
         raise ValueError("Only reviewed manufacturer product and index URLs are allowed.")
     request = Request(url, headers={"User-Agent": "Pharos-Catalog/1.0", "Accept": "text/html"})
     with build_opener(_Redirects()).open(request, timeout=8) as response:
@@ -332,7 +349,7 @@ def _rockwell_discover(start_model, fetch):
                 "engineering_status": "not_evaluated",
             })
     except (OSError, ValueError) as exc:
-        reason = f"HTTP {exc.code}" if isinstance(exc, HTTPError) else type(exc).__name__
+        reason = _fetch_failure(exc)
         skipped.append({"source_url": url, "reason": reason})
     return {
         "category": "drive", "publisher": "Rockwell Automation", "market": REGION,
@@ -345,15 +362,23 @@ def _rockwell_discover(start_model, fetch):
     }
 
 
-def discover(category: str, *, publisher: str = "schneider", start_model: str | None = None, max_pages: int = 5, index_offset: int = 0, fetch=_fetch):
+def discover(category: str, *, publisher: str | None = None, start_model: str | None = None, max_pages: int = 5, index_offset: int = 0, fetch=_fetch):
     """Walk bounded manufacturer product links without sending private project text."""
     alias = " ".join(re.sub(r"[^a-z0-9]+", " ", category.lower()).split())
     category = ALIASES.get(alias)
     if category is None:
-        raise ValueError("Supported discovery categories: " + ", ".join(SEEDS) + ".")
+        raise ValueError("Supported discovery categories: " + ", ".join([*SEEDS, "generator"]) + ".")
     if not 1 <= max_pages <= MAX_PAGES:
         raise ValueError(f"max_pages must be in 1..{MAX_PAGES}.")
-    if index_offset < 0 or (index_offset and (start_model or category not in INDEXES or publisher != "schneider")):
+    if index_offset < 0:
+        raise ValueError("Index offset cannot be negative.")
+    publisher = publisher or ("generac" if category == "generator" else "schneider")
+    if publisher == "generac":
+        if category != "generator":
+            raise ValueError("Generac lookup currently supports stationary generators only.")
+        from .generator_catalog import discover as discover_generators
+        return discover_generators(start_model, max_pages, index_offset, fetch)
+    if index_offset and (start_model or category not in INDEXES or publisher != "schneider"):
         raise ValueError("An index offset requires a public index and no start model.")
     if publisher == "rockwell":
         if category != "drive":
@@ -361,6 +386,8 @@ def discover(category: str, *, publisher: str = "schneider", start_model: str | 
         return _rockwell_discover(start_model, fetch)
     if publisher != "schneider":
         raise ValueError("Unknown catalogue publisher.")
+    if category not in SEEDS:
+        raise ValueError("Schneider lookup does not support the requested category.")
     records, skipped = [], []
     index = None
     index_attempted = False
@@ -376,15 +403,17 @@ def discover(category: str, *, publisher: str = "schneider", start_model: str | 
             index_parser.close()
             if not index_parser.models:
                 raise ValueError("No exact orderable model links were found.")
+            model_ids = list(index_parser.models)
             index = {
                 "source_url": final, "source_sha256": hashlib.sha256(body).hexdigest(),
                 "retrieved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                "discovered_model_ids": list(index_parser.models),
+                "discovered_model_ids": model_ids,
+                "ordered_roster_sha256": hashlib.sha256("\n".join(model_ids).encode("ascii")).hexdigest(),
             }
-            initial = [_url(model) for model in list(index_parser.models)[index_offset:index_offset + max_pages]]
+            initial = [_url(model) for model in model_ids[index_offset:index_offset + max_pages]]
             index["window"] = {"offset": index_offset, "limit": max_pages, "model_count": len(initial)}
         except (OSError, ValueError) as exc:
-            reason = f"HTTP {exc.code}" if isinstance(exc, HTTPError) else type(exc).__name__
+            reason = _fetch_failure(exc)
             skipped.append({"source_url": index_url, "reason": f"Catalogue index unavailable: {reason}"})
             if index_offset:
                 initial = []
@@ -400,7 +429,7 @@ def discover(category: str, *, publisher: str = "schneider", start_model: str | 
                 raise ValueError("Response did not match the requested model or size limit.")
             record, related = _parse(final, body, category, datetime.now(timezone.utc).isoformat(timespec="seconds"))
         except (OSError, ValueError) as exc:
-            reason = f"HTTP {exc.code}" if isinstance(exc, HTTPError) else type(exc).__name__
+            reason = _fetch_failure(exc)
             skipped.append({"source_url": url, "reason": reason})
             continue
         if record is None:
@@ -494,7 +523,7 @@ def _archive_fetch(directory: Path, fetch=_fetch):
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("category")
-    parser.add_argument("--publisher", choices=("schneider", "rockwell"), default="schneider")
+    parser.add_argument("--publisher", choices=("schneider", "rockwell", "generac"))
     parser.add_argument("--start-model", help="Optional exact SKU to start from instead of the public index or fallback seeds.")
     parser.add_argument("--max-pages", type=int, default=5)
     parser.add_argument("--index-offset", type=int, default=0, help="Skip this many entries in a public manufacturer index.")
