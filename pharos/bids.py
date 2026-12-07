@@ -8,7 +8,7 @@ from fractions import Fraction
 from statistics import median
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, model_serializer, model_validator
 
 from .scope import Currency, ExtractedCommercialTerms, Text
 from .telemetry import ReviewedOutput, measured
@@ -23,6 +23,13 @@ class BidEvidence(BaseModel, extra="forbid"):
     page: Annotated[int, Field(ge=1, strict=True)]
     quote: Text
     line: Annotated[int, Field(ge=1, strict=True)] | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_unset_line(self, handler):
+        data = handler(self)  # keep the legacy three-key shape unless a line is cited
+        if data.get("line") is None:
+            data.pop("line", None)
+        return data
 
 
 class BidRequirement(BaseModel, extra="forbid"):
