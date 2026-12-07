@@ -1,10 +1,10 @@
 """Coverage for synthetic local readiness reporting and failure accounting."""
 import pytest
 
-from eval.mcp_readiness import CallFailure, _observe, _rollup, run
+from eval.mcp_readiness import MAX_STARTUP_SECONDS, CallFailure, _observe, _rollup, run
 
 
-@pytest.mark.parametrize(("samples", "startup"), [(0, 4), (13, 4), (3, 0), (3, 9), (True, 2)])
+@pytest.mark.parametrize(("samples", "startup"), [(0, 4), (13, 4), (3, 0), (3, MAX_STARTUP_SECONDS + 1), (True, 2)])
 def test_probe_input_is_bounded(samples, startup):
     with pytest.raises(ValueError, match="samples"):
         run(samples, startup)
@@ -24,7 +24,7 @@ def test_unattempted_samples_and_distinct_failures_cannot_look_healthy():
 
 def test_actual_auth_service_stays_healthy_reopens_case_and_separates_planned_stop():
     report = run(samples=2)
-    assert report["status"] == "scenario_passed"
+    assert report["status"] == "scenario_passed", report
     assert report["kind"] == "local_authenticated_loopback_controlled_restart"
     assert report["environment"]["model_enabled"] is False
     phases = report["phases"]
