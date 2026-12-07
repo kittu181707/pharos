@@ -470,9 +470,11 @@ def discover_public_vendors(request: PublicVendorRequest, *, fetch: Fetch | None
     dropped: list[DroppedRecord] = []
     statuses: list[SourceStatus] = []
     companies: dict[str, dict] = {}
-    getter = fetch or _http_get
+    getter = fetch if offline else fetch or _http_get
     url = sparql_url(spec["qids"])
     try:
+        if getter is None:
+            raise OSError("No offline Wikidata recording supplied.")
         body, got_at = getter(url)
         companies = _wikidata_records(body, url, got_at, dropped)
         statuses.append(SourceStatus(source="Wikidata SPARQL", status="ok", url=url, retrieved_at=got_at,
@@ -482,10 +484,12 @@ def discover_public_vendors(request: PublicVendorRequest, *, fetch: Fetch | None
 
     reports: list[dict] = []
     if request.use_manufacturer_catalogue and spec["catalogue"]:
-        provider = catalogue or _default_catalogue
+        provider = catalogue if offline else catalogue or _default_catalogue
         for publisher in spec["catalogue"]:
             label = f"Manufacturer catalogue ({publisher or 'default publisher'})"
             try:
+                if provider is None:
+                    raise OSError("No offline catalogue recording supplied.")
                 report = provider(resolved, publisher)
                 reports.append(report)
                 statuses.append(SourceStatus(source=label, status="ok", detail=f"{len(report.get('products', []))} product listings read.",

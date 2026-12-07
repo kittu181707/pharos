@@ -12,6 +12,7 @@ from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from math import ceil
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from time import perf_counter_ns
 from unittest.mock import patch
 
@@ -19,8 +20,7 @@ from jsonschema import Draft202012Validator
 from mcp.server.fastmcp import FastMCP
 
 from eval.kaya_rc_mcp import _forecast_history, _png, baseline_inputs, load_json
-from pharos import core, hybrid, llm_extract, local_vision, server
-from pharos.eval_suite import extended_tool_samples
+from pharos import core, hybrid, llm_extract, local_vision, server, video_pipeline
 from pharos.store import Store
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -51,6 +51,7 @@ def sample_payloads() -> dict[str, dict]:
     for index, row in enumerate(history, start=2):
         row.update(supplier="Riverway Electrical", source=f"Sample outcome ledger, row {index}")
     schedule = ROOT / "tests/fixtures/procurement_synthetic_unstarted.xml"
+    spec_source = {"document": spec["name"], "page": 1, "quote": spec["text"].splitlines()[0]}
     return payloads | {
         "forecast_lead_time": {"request": {
             "family": "static transfer switch", "region": "midlands", "supplier": "Riverway Electrical",
@@ -79,7 +80,26 @@ def sample_payloads() -> dict[str, dict]:
                  "serial_number": "A122840", "source": "Sample submittal, p3"},
             ],
         }},
-        **extended_tool_samples(),
+        # The extended MCP contract accepts a payload and source list.
+        "evaluate_bid_tco_npv": {"payload": {"tco_bids": [
+            {"vendor": "Sample supplier", "capex_price": "900000", "currency": "USD"},
+        ]}},
+        "check_standards_and_multilingual": {"payload": {"documents": [spec]}, "sources": [spec_source]},
+        "trace_decision_provenance": {"payload": {
+            "decision": {"case_id": manifest["id"], "requirement_checks": [
+                {"label": "Equipment specification", "requirement_evidence": [spec_source]},
+            ]},
+            "source_texts": {spec["name"]: spec["text"]},
+        }, "sources": [spec_source]},
+        "create_adjudication_packet": {
+            "payload": {"case_id": manifest["id"], "target_role": "planner", "decision_payload": case},
+            "sources": [spec_source],
+        },
+        "discover_public_vendors": {"request": {"category": "transformer", "offline": True}},
+        "track_site_video": {"path": "sample.mp4"},
+        "ingest_site_media": {"request": {"transcripts": [
+            {"file": "site.txt", "text": "The doorway is 900 mm wide."},
+        ]}},
         MEDIA_TOOL: {"request": {"media": {
             "kind": "photo", "filename": "sample.png", "content_base64": base64.b64encode(_png()).decode("ascii"),
             "analyze_objects_and_pose": False,
@@ -117,6 +137,10 @@ def offline_run():
             stack.enter_context(patch.object(adapter, "complete", guard.block_model))
         for method in ("analyze_local_vision", "analyze_local_vision_batch"):
             stack.enter_context(patch.object(local_vision, method, guard.block_model))
+        media_root = Path(stack.enter_context(TemporaryDirectory(prefix="pharos-latency-media-")))
+        (media_root / "sample.mp4").touch()
+        os.environ["PHAROS_MEDIA_ROOT"] = str(media_root)
+        stack.enter_context(patch.object(video_pipeline, "_import_optional", return_value=None))
         store = Store(":memory:")
         stack.callback(store.close)
         stack.enter_context(core.request_store(store))
@@ -251,9 +275,10 @@ def markdown(report: dict) -> str:
         + " The run checks returned usage telemetry and guards model entry points against unexpected inference.",
         "",
         "The media row uses the opt-in local stdio registry in-process. Its photo request disables object "
-        "detection and pose analysis. All other rows use the default registry.",
+        "detection and pose analysis. All other rows use the default registry. "
+        "Public vendor discovery uses its offline response. Video tracking measures the missing-backend response "
+        "with a file under a temporary media root and optional imports disabled.",
         "",
-        "An unavailable result measures the MCP wrapper's response when it finds no compatible delegate. "
         "The document-tool rows use text and schedule JSON from the buyer sample package.",
         "",
         "| Tool | p50 (ms) | p95 (ms) | Output (B) | Model calls | Model API (USD) | Successful | Result status |",

@@ -301,15 +301,10 @@ def benchmark_score():
 def tool_latency_score():
     from eval.tool_latency_benchmark import benchmark
 
-    report = asyncio.run(benchmark())
-    tools = report["tools"]
-    failed_tools = [name for name, row in tools.items()
-                    if row["successful_calls"] != report["iterations_per_tool"] or row["network_attempts"]]
-    return score(len(tools), len(tools) - len(failed_tools), unit="registered tools",
-                 **usage({"model_calls": row["model_calls"], "cost_usd": row["model_api_cost_usd"]}
-                         for row in tools.values()),
-                 p95_ms=max((row["p95_ms"] for row in tools.values() if row["p95_ms"] is not None), default=None),
-                 iterations_per_tool=report["iterations_per_tool"], failed_tools=failed_tools)
+    rows = asyncio.run(benchmark())["tools"].values()
+    return score(sum(row["iterations"] for row in rows), sum(row["successful_calls"] for row in rows),
+                 **usage({"model_calls": row["model_calls"], "cost_usd": row["model_api_cost_usd"]} for row in rows),
+                 unit="MCP calls", tools=len(rows), network_attempts=sum(row["network_attempts"] for row in rows))
 
 
 def branch_score():

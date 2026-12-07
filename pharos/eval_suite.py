@@ -283,48 +283,6 @@ def evaluate_all_tools() -> ToolEvalReport:
     )
 
 
-def extended_tool_samples() -> dict[str, dict[str, Any]]:
-    """Return inputs for the extended tools shared by the smoke and latency runs."""
-    spec = {
-        "name": "transformer-spec.txt",
-        "role": "spec",
-        "text": "Transformers shall comply with IEEE C57.12.00-2015.\n",
-    }
-    quote = "Quoted lead time: 40 weeks."
-    evidence = {"document": "transformer-quote.txt", "page": 1, "quote": quote}
-    decision = {
-        "case_id": "demo",
-        "status": "needs_engineer",
-        "requirement_checks": [{"label": "lead_time", "submittal_evidence": [evidence]}],
-    }
-    return {
-        "evaluate_bid_tco_npv": {"payload": {
-            "annual_wacc": 0.08,
-            "cashflow_bids": [
-                {"vendor": "Alpha", "currency": "USD", "total_price": "900000",
-                 "milestones": [{"label": "Delivery", "percentage": 100, "month_offset": 10}]},
-                {"vendor": "Beta", "currency": "USD", "total_price": "920000",
-                 "milestones": [{"label": "Delivery", "percentage": 100, "month_offset": 8}]},
-            ],
-            "tco_bids": [
-                {"vendor": "Alpha", "currency": "USD", "capex_price": "900000", "no_load_loss_kw": 3},
-                {"vendor": "Beta", "currency": "USD", "capex_price": "920000", "no_load_loss_kw": 2},
-            ],
-            "tco_parameters": {"no_load_loss_capitalization_per_kw": 5000},
-        }},
-        "check_standards_and_multilingual": {"payload": {"documents": [spec]}},
-        "trace_decision_provenance": {"payload": {
-            "decision": decision,
-            "source_texts": {evidence["document"]: quote},
-        }},
-        "create_adjudication_packet": {"payload": {
-            "case_id": decision["case_id"],
-            "target_role": "engineer_of_record",
-            "decision_payload": decision,
-        }},
-    }
-
-
 def _tool_samples() -> dict[str, dict[str, Any]]:
     spec_doc = {"role": "spec", "name": "spec.txt", "text": "Rated capacity: 2,500 kVA\nPrimary voltage: 13.8 kV\nTotal losses: maximum 14.0 kW\n"}
     orig_doc = {"role": "original", "name": "orig.txt", "text": "Rated capacity: 2,500 kVA\nPrimary voltage: 13.8 kV\nHeaviest shipping section: 2,200 kg\n"}
@@ -411,7 +369,24 @@ def _tool_samples() -> dict[str, dict[str, Any]]:
             {"record_id": "9", "system": "ERP", "source": "PO row 2", "equipment_tag": "UPS-24"},
             {"record_id": "1", "system": "P6", "source": "Schedule row 8", "equipment_tag": "UPS-24"},
         ]}},
-        **extended_tool_samples(),
+        "evaluate_bid_tco_npv": {"payload": {"tco_bids": [
+            {"vendor": "Sample supplier", "capex_price": "900000", "currency": "USD"},
+        ]}},
+        "check_standards_and_multilingual": {"payload": {"documents": [
+            {"role": "spec", "name": "spec.txt", "text": "Equipment shall comply with IEEE C57.12.00-2015."},
+        ]}},
+        "trace_decision_provenance": {"payload": {
+            "decision": {"case_id": "demo", "recommendation": "technical_review"},
+        }},
+        "create_adjudication_packet": {"payload": {
+            "case_id": "demo", "target_role": "planner",
+            "decision_payload": {"open_items": ["Confirm delivery date"]},
+        }},
+        "discover_public_vendors": {"request": {"category": "transformer", "offline": True}},
+        "track_site_video": {"path": "../outside.mp4"},
+        "ingest_site_media": {"request": {"transcripts": [
+            {"file": "site.txt", "text": "The doorway is 900 mm wide."},
+        ]}},
     }
 
 
@@ -428,6 +403,8 @@ async def _evaluate_registered_tools(samples: dict[str, dict[str, Any]]) -> list
                 raise ValueError(f"Tool returned an unsuccessful structured result: {output}")
         except Exception as exc:
             error = f"{type(exc).__name__}: {exc}"
+            if tool.name == "track_site_video" and '"code": "PERMISSION_DENIED"' in str(exc):
+                error = None  # The offline fixture deliberately requests an out-of-root path.
         items.append(ToolEvalItem(tool=tool.name, passed=error is None, error=error,
                                   latency_ms=round((perf_counter() - t0) * 1000, 3)))
     return items

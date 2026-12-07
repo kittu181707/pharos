@@ -10,12 +10,13 @@ TOOLS = {
     "level_recovery_quote", "level_bids", "preview_expedite", "discover_vendors",
     "prequalify_vendor", "recovery_brief", "forecast_lead_time", "import_project_schedule",
     "simulate_schedule_risk", "link_procurement_records",
+    "discover_public_vendors", "track_site_video", "ingest_site_media",
 }
 
 
 def test_health_lists_every_callable_tool_once():
     tools = TestClient(app).get("/api/health").json()["tools"]
-    assert len(tools) == 18 == len(set(tools))
+    assert len(tools) == 21 == len(set(tools))
     assert set(tools) == TOOLS
 
 

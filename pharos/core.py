@@ -378,7 +378,7 @@ def _decide_prepared(ctx: CaseContext, st: Store) -> DecisionResult:
         res = DecisionResult.model_validate(prev)
         res.history = st.history(ctx.case_id)
         return _with_review(res)
-    compliance = _check_submittal(ctx) if ctx.has("spec") else None
+    compliance = _check_submittal(ctx, require_readable=False) if ctx.has("spec") else None
     res = _with_review(_decide(ctx, _screen(ctx), compliance))
     res.version = prev["version"] + 1 if prev else 1
     if prev is not None:
