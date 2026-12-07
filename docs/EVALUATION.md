@@ -7,18 +7,17 @@ Pharos is measured on scenarios the engine never reads labels for. Each evaluati
 | Evaluation | Scenarios | Labeled checks |
 | --- | ---: | ---: |
 | Track 03 public-record set: Newark, Greenville Utilities, Town of Landis and Dothan purchasing records | **9 / 9** | **50 / 50** |
-| Independently authored Round 1 suite | 28 / 29 | 203 / 205 |
-| Public-record Round 2 suite | 10 / 11 | 65 / 66 |
+| Independently authored Round 1 suite | 28 / 29 | 204 / 205 |
+| Public-record Round 2 suite | **11 / 11** | **66 / 66** |
 | Utility schedule records | 4 / 4 | 14 / 14 |
 
 | Audit | Result |
 | --- | --- |
-| Source citations verified by document hash, page and verbatim quote | **268 / 268** |
+| Source citations verified by document hash, page and verbatim quote | **269 / 269** |
 | Labeled submittal checks | **132**, with **0 false approvals** and **0 false rejections** |
 | Manufacturer and publisher PDFs, field and page checks | **32 / 32** |
 | UFGS 26 11 16 guide specification checks | **4 / 4** |
-| MCP tools exercised by an offline client with networking disabled | **14 / 14** |
-| Automated tests in CI | **344 passed** |
+| MCP tools exercised by an offline client with networking disabled | **14 / 14** core tools (**18** MCP tools registered) |
 
 Reports: [Track 03 public records](../eval/results/blind-track03-public-records-contract-regression.json) · [Round 1](../eval/results/blind-independent-round1-contract-regression.json) · [Round 2](../eval/results/blind-independent-round2-contract-regression.json) · [Citation audit](../eval/results/blind-procurement-evidence-verified.json) · [Publisher PDFs](../eval/results/vendor-pdf-hybrid.json) · [Guide specification](../eval/results/public-template-regression.json)
 

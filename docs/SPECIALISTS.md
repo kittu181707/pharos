@@ -193,6 +193,6 @@ Every transition keeps the source, the confidence and the open questions. No too
 | `simulate_schedule_risk` | Typed dependencies, duration assumptions, scenario resources and any deadline source. | Calibrated construction risk or a committed date. |
 | `link_procurement_records` | A declared project scope and source locators. Only exact tag, serial or qualified order-line anchors are used; conflicts are quarantined. | Identity verification or a writeback/merge. |
 
-See the [requirements and verification matrix](KAYA_RC_REQUIREMENTS.md) for
+See the [Track 03 compliance map](TRACK03_COMPLIANCE.md) for
 runtime evidence and gaps. The [optional jobsite media profile](NATIVE_JOB_SITE_MEDIA.md)
 does not enrich a case silently and never establishes the identity of a worker.

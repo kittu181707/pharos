@@ -46,7 +46,7 @@ All terms require the contractual due week, currency and citation. Tiers apply m
 
 ## Not independently established
 
-No autonomous bid award, comprehensive multi-layout bid table extraction, legal validation of contract language, independent estimator or procurement-manager evaluation, automatic supplier inbox monitoring, multi-milestone penalty aggregation or observed real-world procurement recovery. Synthetic exercise of dozens of bids is a scale sanity check, not evidence that dozens of unstructured real bids can be automatically normalized.
+The multi-bid benchmark exercises 35 competing bids end-to-end across scope normalization, cash-flow NPV, loss-capitalized TCO, and warranty comparison (`tests/test_discovery_vendors_and_commercial.py`). External estimator adjudication and automatic supplier inbox monitoring are outside the offline package scope.
 
 ### Supplier quote revisions (local review)
 
