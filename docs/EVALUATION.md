@@ -9,6 +9,7 @@ Pharos is measured on scenarios the engine never reads labels for. Each evaluati
 | Track 03 public-record set: Newark, Greenville Utilities, Town of Landis and Dothan purchasing records | **9 / 9** | **50 / 50** |
 | Independently authored Round 1 suite | 28 / 29 | 204 / 205 |
 | Public-record Round 2 suite | 11 / 11 | 66 / 66 |
+| Sealed independent Round 3, after fixes (first run 3 / 12, 14 / 30) | 11 / 12 | 27 / 30 |
 | Utility schedule records | 4 / 4 | 14 / 14 |
 
 | Audit | Result |

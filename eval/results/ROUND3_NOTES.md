@@ -5,6 +5,12 @@
 `eval/results/round3-first-run.json` is the recorded first run against the sealed independent-round3 set and is never
 rewritten. Headline: 3/12 scenarios, 14/30 checks, 1 false approval, 1 false rejection.
 
+## Replay after fixes
+
+`eval/results/round3-rerun.json`, on the same sealed files and labels: **11/12 scenarios, 27/30 checks, 0 false approvals, 1 false rejection**. The fixes are general rules, not per-case answers: unit-aware dimension and volume limits, a rule that a stated requirement which could not be evaluated never passes, conflicting values across revisions held for review, explicit supplier denials treated as deviations, on-site lead-time wording, and evidenced expired credentials failing prequalification. Each rule has regression tests (`tests/test_unit_aware_limits.py`, `tests/test_round3_regressions.py`).
+
+The one remaining difference is r3-03, explained below. The label is unchanged.
+
 ## Harness changes in `eval/run_round3.py` (harness only; sealed files and labels untouched)
 
 - **Submittal verdicts keyed by requirement name.** r3-06 and r3-09 keyed verdicts with `r.get("key") or

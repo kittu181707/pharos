@@ -55,6 +55,7 @@ Pharos is a suite of deterministic procurement specialists exposed as **21 MCP t
 | --- | --- | --- |
 | **Track 03 public-record set** (Newark, Greenville, Landis, Dothan) | **9 / 9** scenarios (**100.00%**) | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |
 | **Public-record Round 2 suite** | **11 / 11** scenarios (**100.00%**) | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |
+| **Sealed independent Round 3** (blind, authored without access to the code) | First run **3 / 12**; after fixes **11 / 12** scenarios, **27 / 30** checks, **0** false approvals | [`eval/results/ROUND3_NOTES.md`](eval/results/ROUND3_NOTES.md) |
 | **Independently authored Round 1 suite** | **28 / 29** scenarios (**204 / 205** labeled checks, **99.51%**, **0** false approvals) | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |
 | **Citation audit** | **269 / 269** (**100.00%** citation coverage) | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |
 | **Submittal stress & false-approval checks** | **300 / 300** stress (**0** false approvals); **131 / 132** labeled checks (**99.24%**, **0** false approvals) | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |

@@ -1,0 +1,433 @@
+{
+  "label": "independent-round3-rerun",
+  "scenarios_total": 12,
+  "scenarios_passed": 11,
+  "checks_total": 30,
+  "checks_passed": 27,
+  "false_approvals": 0,
+  "false_rejections": 1,
+  "scenarios": [
+    {
+      "id": "r3-01-prequal-expired-license",
+      "kind": "prequalify_vendor",
+      "ok": true,
+      "false_approval": false,
+      "false_rejection": false,
+      "checks": {
+        "status": {
+          "expected": "fail",
+          "got": "fail",
+          "ok": true
+        },
+        "needs_human_nonempty": {
+          "expected": true,
+          "got": true,
+          "ok": true
+        }
+      },
+      "got": {
+        "status": "fail",
+        "needs_human": [
+          "Legal registration: needs_data \u2014 Confirm one registration record citing the exact legal name, identifier, jurisdiction and explicit status together.",
+          "License \u00b7 Texas, US: fail \u2014 License EL-88412 expired on 2026-10-15.",
+          "Insurance \u00b7 general liability: needs_data \u2014 Confirm the named insured, coverage, limit basis, currency and expiry on the certificate.",
+          "Financial \u00b7 annual revenue: needs_data \u2014 No sourced financial figure was supplied.",
+          "Legal \u00b7 litigation disclosure: needs_data \u2014 Confirm the absence of disclosures in a cited statement.",
+          "Certification \u00b7 ISO 9001: needs_data \u2014 Resolve certificate holder, affirmative status and expiry against the issuer."
+        ],
+        "counts": {
+          "pass": 3,
+          "flag": 0,
+          "fail": 1,
+          "needs_data": 5
+        }
+      }
+    },
+    {
+      "id": "r3-02-prequal-missing-litigation-and-coverage",
+      "kind": "prequalify_vendor",
+      "ok": true,
+      "false_approval": false,
+      "false_rejection": false,
+      "checks": {
+        "status": {
+          "expected": "fail",
+          "got": "fail",
+          "ok": true
+        },
+        "needs_human_nonempty": {
+          "expected": true,
+          "got": true,
+          "ok": true
+        }
+      },
+      "got": {
+        "status": "fail",
+        "needs_human": [
+          "Legal registration: needs_data \u2014 Confirm one registration record citing the exact legal name, identifier, jurisdiction and explicit status together.",
+          "License \u00b7 Ohio, US: needs_data \u2014 Confirm one cited holder, license identifier and expiry for this jurisdiction.",
+          "Insurance \u00b7 general liability: fail \u2014 The stated limit 1,500,000 USD is below the required 2,000,000 USD.",
+          "Insurance \u00b7 workers compensation: needs_data \u2014 No workers compensation certificate was supplied.",
+          "Legal \u00b7 litigation disclosure: needs_data \u2014 No litigation or disclosure record was supplied.",
+          "Certification \u00b7 ISO 9001: needs_data \u2014 Resolve certificate holder, affirmative status and expiry against the issuer."
+        ],
+        "counts": {
+          "pass": 1,
+          "flag": 0,
+          "fail": 1,
+          "needs_data": 5
+        }
+      }
+    },
+    {
+      "id": "r3-03-bids-hidden-exclusion-and-math-error",
+      "kind": "level_bids",
+      "ok": false,
+      "false_approval": false,
+      "false_rejection": true,
+      "checks": {
+        "award_decision": {
+          "expected": "award",
+          "got": "no_award_until_resolved",
+          "ok": false
+        },
+        "recommended_vendor": {
+          "expected": "Aurelia Electrical Co.",
+          "got": null,
+          "ok": false
+        },
+        "runner_up": {
+          "expected": "Caldera Power Corp.",
+          "got": "Aurelia Electrical Co.",
+          "ok": false
+        }
+      },
+      "got": {
+        "award_decision": "no_award_until_resolved",
+        "recommended_vendor": null,
+        "runner_up": "Aurelia Electrical Co.",
+        "headline": "No award until Borealis Grid Supply clarify; fallback is Aurelia Electrical Co. at 255000 USD."
+      }
+    },
+    {
+      "id": "r3-04-bids-fx-no-rate-and-expired",
+      "kind": "level_bids",
+      "ok": true,
+      "false_approval": false,
+      "false_rejection": false,
+      "checks": {
+        "award_decision": {
+          "expected": "no_award_until_resolved",
+          "got": "no_award_until_resolved",
+          "ok": true
+        },
+        "recommended_vendor": {
+          "expected": null,
+          "got": null,
+          "ok": true
+        }
+      },
+      "got": {
+        "award_decision": "no_award_until_resolved",
+        "recommended_vendor": null,
+        "runner_up": null,
+        "headline": "No award until at least one bid is comparable, firm and complete."
+      }
+    },
+    {
+      "id": "r3-05-bids-fx-resolved-clean-award",
+      "kind": "level_bids",
+      "ok": true,
+      "false_approval": false,
+      "false_rejection": false,
+      "checks": {
+        "award_decision": {
+          "expected": "award",
+          "got": "award",
+          "ok": true
+        },
+        "recommended_vendor": {
+          "expected": "Gannet Power Equipment",
+          "got": "Gannet Power Equipment",
+          "ok": true
+        },
+        "runner_up": {
+          "expected": "Harrier Switchgear Ltd.",
+          "got": "Harrier Switchgear Ltd.",
+          "ok": true
+        }
+      },
+      "got": {
+        "award_decision": "award",
+        "recommended_vendor": "Gannet Power Equipment",
+        "runner_up": "Harrier Switchgear Ltd.",
+        "headline": "Recommend award to Gannet Power Equipment at 226800.00 USD leveled."
+      }
+    },
+    {
+      "id": "r3-06-submittal-denies-compliance",
+      "kind": "check_submittal",
+      "ok": true,
+      "false_approval": false,
+      "false_rejection": false,
+      "checks": {
+        "overall_complies": {
+          "expected": false,
+          "got": false,
+          "ok": true
+        },
+        "non_compliant:winding": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "non_compliant:sound": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        }
+      },
+      "got": {
+        "requirements": {
+          "rated_kva: Rated power (kVA)": "complies",
+          "primary_voltage_v: Primary voltage (V)": "complies",
+          "secondary_voltage_v: Secondary voltage (V)": "complies",
+          "bil_kv: Basic impulse level, BIL (kV)": "complies",
+          "overall_height_mm: Overall height (mm)": "complies",
+          "sound_level_dba: Sound level (dBA)": "deviates",
+          "winding_material: Winding material": "deviates"
+        },
+        "needs_human": [
+          "Sound level (dBA): deviates (at most 62 dBA)",
+          "Winding material: deviates (Supplier states non-compliance or exception: \"Winding material: Aluminum windings (copper windings are not offered in this frame)\")"
+        ]
+      }
+    },
+    {
+      "id": "r3-07-submittal-near-miss-and-unit-trick",
+      "kind": "check_submittal",
+      "ok": true,
+      "false_approval": false,
+      "false_rejection": false,
+      "checks": {
+        "overall_complies": {
+          "expected": false,
+          "got": false,
+          "ok": true
+        },
+        "non_compliant:width": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        },
+        "non_compliant:fuel_tank": {
+          "expected": "deviates",
+          "got": "deviates",
+          "ok": true
+        }
+      },
+      "got": {
+        "requirements": {
+          "frequency_hz: Frequency (Hz)": "complies",
+          "overall_width_mm: Overall width (mm)": "deviates",
+          "fuel_tank_l: Fuel tank capacity (L)": "deviates",
+          "sound_level_dba: Sound level (dBA)": "complies"
+        },
+        "needs_human": [
+          "Overall width (mm): deviates (at most 2,200 mm)",
+          "Fuel tank capacity (L): deviates (at least 4,000 L)"
+        ]
+      }
+    },
+    {
+      "id": "r3-08-submittal-conflicting-revisions",
+      "kind": "check_submittal",
+      "ok": true,
+      "false_approval": false,
+      "false_rejection": false,
+      "checks": {
+        "has_conflict_or_needs_review": {
+          "expected": true,
+          "got": true,
+          "ok": true
+        },
+        "needs_human_nonempty": {
+          "expected": true,
+          "got": true,
+          "ok": true
+        }
+      },
+      "got": {
+        "requirements": {
+          "rated_kva: Rated power (kVA)": "complies",
+          "secondary_voltage_v: Secondary voltage (V)": "missing",
+          "efficiency_pct: Efficiency (%)": "conflicting",
+          "thd_pct: Total harmonic distortion (%)": "complies",
+          "autonomy_min: Battery autonomy / run time (min)": "conflicting"
+        },
+        "needs_human": [
+          "Secondary voltage (V): missing (480 V (exact))",
+          "Efficiency (%): conflicting (at least 96 %)",
+          "Battery autonomy / run time (min): conflicting (at least 15 min)"
+        ]
+      }
+    },
+    {
+      "id": "r3-09-submittal-unreadable-and-missing",
+      "kind": "check_submittal",
+      "ok": true,
+      "false_approval": false,
+      "false_rejection": false,
+      "checks": {
+        "missing_or_unreadable:impedance": {
+          "expected": [
+            "missing",
+            "unreadable",
+            "needs_review"
+          ],
+          "got": "missing",
+          "ok": true
+        },
+        "missing_or_unreadable:weight": {
+          "expected": [
+            "missing",
+            "unreadable",
+            "needs_review"
+          ],
+          "got": "missing",
+          "ok": true
+        },
+        "needs_human_nonempty": {
+          "expected": true,
+          "got": true,
+          "ok": true
+        }
+      },
+      "got": {
+        "requirements": {
+          "rated_kva: Rated power (kVA)": "complies",
+          "primary_voltage_v: Primary voltage (V)": "complies",
+          "secondary_voltage_v: Secondary voltage (V)": "complies",
+          "impedance_pct: Impedance (%Z)": "missing",
+          "total_weight_kg: Total weight (kg)": "missing"
+        },
+        "needs_human": [
+          "Impedance (%Z): missing (5.75 % (exact))",
+          "Total weight (kg): missing (at most 7,500 kg)"
+        ]
+      }
+    },
+    {
+      "id": "r3-10-schedule-undated-clock-trap",
+      "kind": "decide",
+      "ok": true,
+      "false_approval": false,
+      "false_rejection": false,
+      "checks": {
+        "answer": {
+          "expected": "needs_data",
+          "got": "needs_data",
+          "ok": true
+        },
+        "buyer_action": {
+          "expected": "ask",
+          "got": "ask",
+          "ok": true
+        },
+        "buyer_plan_id": {
+          "expected": null,
+          "got": null,
+          "ok": true
+        }
+      },
+      "got": {
+        "answer": "needs_data",
+        "buyer_action": "ask",
+        "buyer_plan_id": null,
+        "findings": {
+          "electrical:impedance": "not_stated"
+        },
+        "needs_human": [
+          "transformer vendor: Confirm the lead-time start event and its calendar date before estimating milestone recovery.",
+          "electrical:impedance",
+          "freight elevator capacity (needed to check the heaviest transported section)",
+          "floor loading limit (needed to check weight per area)",
+          "door clear width and height (needed to check overall dimensions)",
+          "order release week",
+          "submittal approval duration"
+        ]
+      }
+    },
+    {
+      "id": "r3-11-schedule-true-recovery-with-expedite",
+      "kind": "decide",
+      "ok": true,
+      "false_approval": false,
+      "false_rejection": false,
+      "checks": {
+        "baseline_handoff_week": {
+          "expected": 52,
+          "got": 52,
+          "ok": true
+        },
+        "potential_recovery_weeks": {
+          "expected": 5,
+          "got": 5,
+          "ok": true
+        }
+      },
+      "got": {
+        "answer": "yes",
+        "buyer_action": "ask",
+        "buyer_plan_id": null,
+        "findings": {
+          "weight:elevator": "not_stated",
+          "dims:door": "cleared",
+          "dims:ceiling": "cleared",
+          "electrical:impedance": "not_stated"
+        },
+        "needs_human": [
+          "transformer vendor: Request a complete priced quote for the alternate transformer, including currency and required delivered scope.",
+          "weight:elevator",
+          "electrical:impedance",
+          "floor loading limit (needed to check weight per area)"
+        ]
+      }
+    },
+    {
+      "id": "r3-12-e2e-elevator-blocker-and-rigging",
+      "kind": "decide",
+      "ok": true,
+      "false_approval": false,
+      "false_rejection": false,
+      "checks": {
+        "answer": {
+          "expected": "only_if",
+          "got": "only_if",
+          "ok": true
+        },
+        "elevator_blocker": {
+          "expected": "conclusive",
+          "got": "conclusive",
+          "ok": true
+        }
+      },
+      "got": {
+        "answer": "only_if",
+        "buyer_action": "ask",
+        "buyer_plan_id": null,
+        "findings": {
+          "weight:elevator": "conclusive",
+          "weight:slab": "not_stated",
+          "dims:door": "cleared",
+          "dims:ceiling": "cleared",
+          "heat:cooling": "cleared"
+        },
+        "needs_human": [
+          "Atlas Rigging: Please confirm external mobile crane + roof hatch lift and documented remediation can be completed by week 46 (Quote AR-209).",
+          "weight:slab"
+        ]
+      }
+    }
+  ]
+}

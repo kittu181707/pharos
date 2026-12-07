@@ -1,33 +1,34 @@
 # Pharos evaluation scoreboard
 
-Ran at 2026-12-07T21:05:48+00:00 with Python 3.12.13.
+Ran at 2026-12-07T22:04:04+00:00 with Python 3.12.13.
 Thresholds **PASS**.
 
 | Evaluation | Cases | Passed | Accuracy | Citation coverage | False approvals | Model calls | Cost (USD) | Runtime (s) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| public-procurement | 4 | 4 | 100.00% | — | — | 0 | $0.0000 | 1.175 |
-| independent-round1 | 29 | 28 | 99.51% | — | 0 | 0 | $0.0000 | 5.611 |
-| submittal-accuracy-split | 132 | 131 | 99.24% | — | — | 0 | $0.0000 | 0.011 |
+| public-procurement | 4 | 4 | 100.00% | — | — | 0 | $0.0000 | 0.449 |
+| independent-round1 | 29 | 28 | 99.51% | — | 0 | 0 | $0.0000 | 2.930 |
+| submittal-accuracy-split | 132 | 131 | 99.24% | — | — | 0 | $0.0000 | 0.007 |
 | blind-outcome-audit | 205 | 204 | 99.51% | — | 0 | 0 | $0.0000 | 0.000 |
-| citation-audit | 269 | 269 | 100.00% | 100.00% | — | 0 | $0.0000 | 2.556 |
-| extended-benchmark | 8 | 8 | 100.00% | — | — | 0 | $0.0000 | 13.915 |
-| bid-level-scale | 1 | 1 | 100.00% | — | — | 0 | $0.0000 | 31.198 |
-| decision-branch-footprint | 2678 | — | — | — | — | 0 | $0.0000 | 16.280 |
-| issue-taxonomy | 29 | 28 | 96.55% | — | — | 0 | $0.0000 | 0.002 |
-| mcp-stdio | 41 | 41 | 100.00% | 100.00% | — | — | — | 10.917 |
-| schedule-simulation | 8 | 8 | 100.00% | — | — | 0 | $0.0000 | 0.815 |
-| lead-time-backtest | 16 | — | — | — | — | 0 | $0.0000 | 0.042 |
-| tracking-occlusion | 400 | 382 | 95.50% | — | — | 0 | $0.0000 | 0.084 |
-| tracking-stress | 120 | 120 | 100.00% | — | — | 0 | $0.0000 | 0.035 |
-| independent-round2 | 11 | 11 | 100.00% | — | — | 0 | $0.0000 | 0.807 |
-| track03-public-records | 9 | 9 | 100.00% | — | — | 0 | $0.0000 | 0.654 |
-| range-guard-controls | 6 | 6 | 100.00% | — | — | 0 | $0.0000 | 1.355 |
-| recovery-scope | 160 | 160 | 100.00% | — | — | 0 | $0.0000 | 11.511 |
-| round1-failure-disposition | 205 | 204 | 99.51% | — | — | 0 | $0.0000 | 0.024 |
-| schedule-scale | 3 | 3 | 100.00% | — | — | 0 | $0.0000 | 20.611 |
-| submittal-stress | 300 | 300 | 100.00% | — | 0 | 0 | $0.0000 | 8.039 |
-| tool-coverage | 25 | — | — | — | — | 0 | $0.0000 | 1.459 |
-| tool-latency | 520 | 520 | 100.00% | — | — | 0 | $0.0000 | 6.808 |
+| citation-audit | 269 | 269 | 100.00% | 100.00% | — | 0 | $0.0000 | 1.907 |
+| extended-benchmark | 8 | 7 | 87.50% | — | — | 0 | $0.0000 | 8.336 |
+| bid-level-scale | 1 | 1 | 100.00% | — | — | 0 | $0.0000 | 21.425 |
+| decision-branch-footprint | 2836 | — | — | — | — | 0 | $0.0000 | 8.882 |
+| issue-taxonomy | 29 | 28 | 96.55% | — | — | 0 | $0.0000 | 0.001 |
+| mcp-stdio | 41 | 41 | 100.00% | 100.00% | — | — | — | 5.093 |
+| schedule-simulation | 8 | 8 | 100.00% | — | — | 0 | $0.0000 | 0.394 |
+| lead-time-backtest | 16 | — | — | — | — | 0 | $0.0000 | 0.023 |
+| tracking-occlusion | 400 | 382 | 95.50% | — | — | 0 | $0.0000 | 0.039 |
+| tracking-stress | 120 | 120 | 100.00% | — | — | 0 | $0.0000 | 0.018 |
+| independent-round2 | 11 | 11 | 100.00% | — | — | 0 | $0.0000 | 0.480 |
+| track03-public-records | 9 | 9 | 100.00% | — | — | 0 | $0.0000 | 0.370 |
+| range-guard-controls | 6 | 6 | 100.00% | — | — | 0 | $0.0000 | 0.574 |
+| recovery-scope | 160 | 160 | 100.00% | — | — | 0 | $0.0000 | 6.873 |
+| round1-failure-disposition | 205 | 204 | 99.51% | — | — | 0 | $0.0000 | 0.059 |
+| independent-round3 | 12 | 11 | 90.00% | — | 0 | 0 | $0.0000 | 0.707 |
+| schedule-scale | 3 | 3 | 100.00% | — | — | 0 | $0.0000 | 9.643 |
+| submittal-stress | 300 | 300 | 100.00% | — | 0 | 0 | $0.0000 | 4.425 |
+| tool-coverage | 25 | — | — | — | — | 0 | $0.0000 | 0.124 |
+| tool-latency | 520 | 520 | 100.00% | — | — | 0 | $0.0000 | 3.566 |
 | false-approval-checks | 132 | 131 | 99.24% | — | 0 | — | — | 0.000 |
 
 Blind-set accuracy uses labeled checks. A scenario passes when every check passes. Citation coverage is the verified share of emitted citations in the citation audit. The MCP row uses the supported share of audited fixture claims. Cost covers model API fees. A dash marks an unavailable or inapplicable measurement.
