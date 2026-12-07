@@ -244,6 +244,30 @@
           "title": "Performance Start Date",
           "type": "string"
         },
+        "publisher_performance_country_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Publisher Performance Country Code"
+        },
+        "publisher_performance_subdivision_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Publisher Performance Subdivision Code"
+        },
         "awarding_agency": {
           "anyOf": [
             {
@@ -629,6 +653,21 @@
           "default": null,
           "title": "Reported Performance Country"
         },
+        "performance_location_status": {
+          "default": "us_subdivision_unestablished",
+          "enum": [
+            "publisher_country_and_subdivision_agree",
+            "us_subdivision_unestablished"
+          ],
+          "title": "Performance Location Status",
+          "type": "string"
+        },
+        "supplier_location_verified": {
+          "const": false,
+          "default": false,
+          "title": "Supplier Location Verified",
+          "type": "boolean"
+        },
         "availability": {
           "const": "unknown",
           "default": "unknown",
@@ -765,6 +804,19 @@
           ],
           "default": null,
           "title": "Withheld Count"
+        },
+        "withheld_performance_location_count": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Withheld Performance Location Count"
         },
         "reason": {
           "anyOf": [

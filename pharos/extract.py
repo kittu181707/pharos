@@ -1041,11 +1041,37 @@ def scan_identity(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
 _LISTISH = re.compile(rf"{NUM}\s*(?:kV|V|A|kA)?\s*(?:,|/|\band\b|\bor\b)\s*{NUM}", re.I)
 
 
+_RATED_VOLTAGE_LABEL = re.compile(
+    r"\b(?:rated|maximum|max\.?|nominal|system)\s+(?:maximum\s+)?(?:design\s+)?voltage|voltage\s+(?:class|rating)\b",
+    re.I,
+)
+_GUIDE_OPTION_RUN = re.compile(r"\[[^\[\]\n]{1,56}\](?:[ \t]*\[[^\[\]\n]{1,56}\])+")
+_GUIDE_VOLTAGE_OPTION = re.compile(r"\d[\d., \u00a0\u202f]*(?P<unit>kV|V)?", re.I)
+_GUIDE_EXTERNAL_OPTION = re.compile(r"(?:_{2,}|as (?:indicated|specified|shown|scheduled)(?:\b.*)?|not applicable)", re.I)
+
+
+def _has_unselected_voltage_options(line: str) -> bool:
+    """Identify unissued adjacent voltage choices, never assigning a value."""
+    label = _RATED_VOLTAGE_LABEL.search(line)
+    if label is None:
+        return False
+    run = _GUIDE_OPTION_RUN.search(line, pos=label.end())
+    if run is None or not re.fullmatch(r"[A-Za-z \t:=,-]{0,72}", line[label.end():run.start()]):
+        return False
+    options = [option.strip() for option in re.findall(r"\[([^\[\]]+)\]", run.group())]
+    numbers = [match for option in options if (match := _GUIDE_VOLTAGE_OPTION.fullmatch(option))]
+    shared_unit = re.match(r"\s*(?:kV|V)\b", line[run.end():], re.I)
+    has_unit = bool(shared_unit) or any(match["unit"] for match in numbers)
+    return has_unit and (
+        len(numbers) >= 2 or (bool(numbers) and any(_GUIDE_EXTERNAL_OPTION.fullmatch(option) for option in options))
+    )
+
+
 def scan_rated_voltage(doc: ParsedDocument) -> list[Cand]:
     out: list[Cand] = []
     for page, line in _lines(doc):
         s = clean_line(line)
-        if not re.search(r"\b(?:rated|maximum|max\.?|nominal|system)\s+(?:maximum\s+)?(?:design\s+)?voltage|voltage\s+(?:class|rating)\b", s, re.I):
+        if not _RATED_VOLTAGE_LABEL.search(s) or (doc.role == "spec" and _has_unselected_voltage_options(line)):
             continue
         if re.search(r"\b(primary|secondary|hv|lv|bil|impulse|withstand|test|up\s+to|not\s+exceeding)\b", s, re.I) or _LISTISH.search(s):
             continue
@@ -1712,7 +1738,10 @@ _BLANK_SPEC_RATINGS = (
 
 def _flag_unfilled_spec_ratings(doc: ParsedDocument, fields: dict[str, FieldValue]) -> None:
     """An explicit blank selection outweighs incidental numeric references."""
+    voltage_choices = []
     for page, line in _lines(doc):
+        if _has_unselected_voltage_options(line):
+            voltage_choices.append(_evidence(doc, page, line))
         for pattern, names in _BLANK_SPEC_RATINGS:
             if not pattern.search(line):
                 continue
@@ -1725,6 +1754,12 @@ def _flag_unfilled_spec_ratings(doc: ParsedDocument, fields: dict[str, FieldValu
                     detail={"unfilled_requirement": True},
                     notes=["The guide specification leaves this project rating blank. Request the issued project specification."],
                 )
+    if voltage_choices:
+        fields["rated_voltage_kv"] = FieldValue(
+            field="rated_voltage_kv", status="could_not_read", unit=FIELD_UNITS["rated_voltage_kv"],
+            evidence=voltage_choices, confidence=0, detail={"unfilled_requirement": True},
+            notes=["The guide lists unselected voltage options. Request the issued project rating before evaluating the offer."],
+        )
 
 
 _UNSUPPORTED_ASSERTION = re.compile(

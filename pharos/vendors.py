@@ -328,6 +328,8 @@ class FederalAwardCitation(BaseModel):
     psc_code: str
     psc_title: str | None = None
     performance_start_date: date
+    publisher_performance_country_code: str | None = None
+    publisher_performance_subdivision_code: str | None = None
     awarding_agency: str | None = None
     description_excerpt: str | None = None
     source_url: Url
@@ -338,6 +340,8 @@ class PublicFederalAwardLead(BaseModel):
     publisher_recipient_uei: str | None = None
     reported_performance_state: str | None = None
     reported_performance_country: str | None = None
+    performance_location_status: Literal["publisher_country_and_subdivision_agree", "us_subdivision_unestablished"] = "us_subdivision_unestablished"
+    supplier_location_verified: Literal[False] = False
     availability: Literal["unknown"] = "unknown"
     current_capacity: Literal["unknown"] = "unknown"
     source_status: Literal["publisher_reported_historical_prime_contract"]
@@ -357,6 +361,7 @@ class PublicFederalAwardSearch(BaseModel):
     returned_count: int | None = None
     more_pages: bool | None = None
     withheld_count: int | None = None
+    withheld_performance_location_count: int | None = Field(default=None, ge=0)
     reason: str | None = None
     award_identity: AwardIdentityReport | None = None
     leads: list[PublicFederalAwardLead] = Field(default_factory=list)

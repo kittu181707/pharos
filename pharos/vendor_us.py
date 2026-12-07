@@ -15,6 +15,13 @@ _PSC = re.compile(r"[A-Z0-9]{4}")
 _PUBLIC_ID = re.compile(r"CONT_AWD_[A-Z0-9_-]{3,170}")
 _UEI = re.compile(r"[A-Z0-9]{12}")
 _STATE = re.compile(r"[A-Z]{2}")
+_COUNTRY = re.compile(r"[A-Z]{3}")
+_US_STATES_AND_DC = frozenset(
+    "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT "
+    "NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split()
+)
+_TERRITORY_COUNTRY = {"AS": "ASM", "GU": "GUM", "MP": "MNP", "PR": "PRI", "VI": "VIR"}
+_SUPPORTED_SUBDIVISIONS = _US_STATES_AND_DC | _TERRITORY_COUNTRY.keys()
 FIELDS = (
     "Award ID", "generated_internal_id", "Recipient Name", "Recipient UEI",
     "Description", "Start Date", "Place of Performance State Code",
@@ -46,8 +53,10 @@ def find_us_award_leads(
     if (not _PSC.fullmatch(psc_code) or not 1 <= limit <= 100
             or not 0 <= (end - start).days <= 90 or start < date(2007, 10, 1)):
         raise ValueError("Use a four-character PSC, a window of at most 90 days, and 1–100 awards.")
-    if performance_state is not None and not _STATE.fullmatch(performance_state):
-        raise ValueError("Use the two-letter publisher state code for place of performance.")
+    if performance_state is not None and (
+        not isinstance(performance_state, str) or performance_state not in _SUPPORTED_SUBDIVISIONS
+    ):
+        raise ValueError("Use a supported U.S. state, district or territory code for place of performance.")
     payload = {
         "filters": {
             "time_period": [{"start_date": start.isoformat(), "end_date": end.isoformat()}],
@@ -72,10 +81,12 @@ def find_us_award_leads(
         "from_date": start.isoformat(), "to_date": end.isoformat(), "requested_psc_code": psc_code,
         "performance_state_filter": performance_state, "returned_count": len(rows),
         "more_pages": bool(isinstance(pages, dict) and pages.get("hasNext") is True) or len(response["results"]) > limit,
+        "withheld_performance_location_count": 0,
         "leads": [], "limitations": [
             "One first-page window of U.S. federal prime awards; not a complete directory or a worldwide market search.",
             "The explicit publisher PSC controls the search; no inferred mapping from the buyer's category text is used.",
-            "Reported place of performance is not a vendor address, facility, contact or current ability to supply.",
+            "A U.S. performance location requires compatible published country and subdivision codes.",
+            "Reported place of historical performance is not a vendor address, facility, contact or current ability to supply.",
             "Contract recipients may be resellers. Award evidence does not verify stock, capacity, certification, product equivalence or price.",
         ],
     }
@@ -97,8 +108,18 @@ def find_us_award_leads(
         if source_id in seen or not start <= started <= end:
             continue
         reported_state = row.get("Place of Performance State Code")
-        state = reported_state if isinstance(reported_state, str) and _STATE.fullmatch(reported_state) else None
+        reported_country = row.get("Place of Performance Country Code")
+        raw_state = reported_state if isinstance(reported_state, str) and _STATE.fullmatch(reported_state) else None
+        country = reported_country if isinstance(reported_country, str) and _COUNTRY.fullmatch(reported_country) else None
+        # Namespace the subdivision by its published country. E.g. WA with
+        # AUS is not Washington, and a lone WA never proves a U.S. location.
+        state = None
+        if raw_state in _SUPPORTED_SUBDIVISIONS and (
+            country == "USA" or (country is not None and _TERRITORY_COUNTRY.get(raw_state) == country)
+        ):
+            state = raw_state
         if performance_state and state != performance_state:
+            report["withheld_performance_location_count"] += 1
             continue
         seen.add(source_id)
         raw_uei = row.get("Recipient UEI")
@@ -106,13 +127,19 @@ def find_us_award_leads(
         description = _text_or_none(row.get("Description"))
         report["leads"].append({
             "recipient_name": name, "publisher_recipient_uei": uei, "reported_performance_state": state,
-            "reported_performance_country": _text_or_none(row.get("Place of Performance Country Code")),
+            "reported_performance_country": country,
+            "performance_location_status": (
+                "publisher_country_and_subdivision_agree" if state is not None else "us_subdivision_unestablished"
+            ),
+            "supplier_location_verified": False,
             "availability": "unknown", "current_capacity": "unknown",
             "source_status": "publisher_reported_historical_prime_contract",
             "evidence": {
                 "award_id": award_id, "publisher_award_id": source_id,
                 "psc_code": psc_code, "psc_title": _text_or_none(classification.get("description")),
                 "performance_start_date": started.isoformat(),
+                "publisher_performance_country_code": country,
+                "publisher_performance_subdivision_code": raw_state,
                 "awarding_agency": _text_or_none(row.get("Awarding Agency")),
                 "description_excerpt": description[:500] if description else None,
                 "source_url": "https://www.usaspending.gov/award/" + source_id,
