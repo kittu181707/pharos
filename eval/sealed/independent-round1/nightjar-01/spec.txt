@@ -1,0 +1,12 @@
+SYNTHETIC TEST DOCUMENT
+SECTION 26 12 13 - SYNTHETIC TRANSFORMER SPECIFICATION
+Project: Nightjar Research Park
+Basis of design (original model): NJ-1000-OEM, Nightjar Electric
+
+Rated power: not less than 1,000 kVA
+Primary voltage: 13,800 V
+Secondary voltage: 480 V
+Impedance: 5.75 % (tolerance +/-7.5 %)
+Winding connection: delta-wye
+Total losses: maximum 10.5 kW
+Frequency: 60 Hz

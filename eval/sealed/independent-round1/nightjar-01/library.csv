@@ -1,0 +1,8 @@
+manufacturer,model,rated_kva,primary_voltage_v,secondary_voltage_v,impedance_pct,winding_config,heat_loss_kw,frequency_hz,lead_time_weeks,document_note
+Nightjar Electric,NJ-1000-OEM,1000,13800,480,5.75,delta-wye,9.5,60,60,SYNTHETIC TEST DOCUMENT
+Nightjar Electric,NJ-1000-A,1000,13800,480,5.75,wye-wye,9.8,60,32,SYNTHETIC TEST DOCUMENT
+Nightjar Electric,NJ-1000-B,1000,13800,480,6.5,delta-wye,9.5,60,32,SYNTHETIC TEST DOCUMENT
+Nightjar Electric,NJ-1000-C,1000,13800,480,5.75,delta-wye,10.8,60,32,SYNTHETIC TEST DOCUMENT
+Nightjar Electric,NJ-750,750,13800,480,5.75,delta-wye,8.0,60,28,SYNTHETIC TEST DOCUMENT
+Nightjar Electric,NJ-1000-D,1000,13200,480,5.75,delta-wye,9.0,60,30,SYNTHETIC TEST DOCUMENT
+Nightjar Electric,NJ-1000-E,1000,13800,400,5.75,delta-wye,9.0,60,30,SYNTHETIC TEST DOCUMENT

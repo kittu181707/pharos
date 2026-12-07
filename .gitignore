@@ -1,0 +1,27 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+Thumbs.db
+*.log
+
+# Pharos local state
+data/
+!/data/
+/data/*
+!/data/public_docs_manifest.json
+ui/node_modules/
+*.db
+*.egg-info/
+# Prebuilt workbench for the Node-free quickstart.
+!ui/dist/
+.cache/
+
+# Submission exports and working files are kept outside the tracked source.
+/.submission-assets/
+/docs/media/
+/docs/*.pptx
+/docs/Pharos-judge-deck.pdf
+
+.vercel

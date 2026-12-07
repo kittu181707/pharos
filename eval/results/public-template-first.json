@@ -1,0 +1,84 @@
+{
+  "source": "https://www.wbdg.org/FFC/DOD/UFGS/UFGS%2026%2011%2016.pdf",
+  "sha256": "ec7ae79be7af3c18f11a23ae90f119db4a78deb0cab7ab8b55e15200dc66945b",
+  "labels_based_on": "Unfilled project ratings on pp. 23 and 27",
+  "fingerprint": {
+    "files": {
+      "__init__.py": "dc7915d269e710c3",
+      "api.py": "904285e446c565ae",
+      "blind_eval.py": "dc5248542cefdcc5",
+      "checks.py": "3693163a6046093a",
+      "compare.py": "39e29e839e1582eb",
+      "context.py": "d48a8a2033a01acf",
+      "core.py": "90312064ca69ab66",
+      "decide.py": "9b92378f2345778a",
+      "discovery.py": "d58a851f17d77e52",
+      "evaluate.py": "8e34f4065755d07d",
+      "exposure.py": "db9279592fbad108",
+      "extract.py": "5bc40fffd4fb01e0",
+      "ingest.py": "f2ed05e06667e7f6",
+      "llm_extract.py": "53bd57bfaf202cc8",
+      "mcp_server.py": "75d9d805511fa774",
+      "schedule.py": "e8ef41c4bd1f426f",
+      "schemas.py": "8e35e1a29107519c",
+      "screen.py": "20e673d1e353df66",
+      "server.py": "b5d36a3948c32a03",
+      "store.py": "4132aa6dd0b72023",
+      "tables.py": "ca6a03081b0f3cfe",
+      "telemetry.py": "ffab72098f05f5e4",
+      "units.py": "1924930ee2a1fb92"
+    },
+    "commit": "76c8b4f",
+    "source_clean": true
+  },
+  "passed": 2,
+  "total": 4,
+  "checks": {
+    "rated_kva": {
+      "expected": "no binding project value",
+      "actual_status": "conflicting",
+      "observed_value": null,
+      "evidence_pages": [
+        8,
+        8,
+        22,
+        26
+      ],
+      "passed": true
+    },
+    "primary_voltage_v": {
+      "expected": "no binding project value",
+      "actual_status": "documented",
+      "observed_value": 4160.0,
+      "evidence_pages": [
+        22
+      ],
+      "passed": false
+    },
+    "secondary_voltage_v": {
+      "expected": "no binding project value",
+      "actual_status": "documented",
+      "observed_value": 480.0,
+      "evidence_pages": [
+        22
+      ],
+      "passed": false
+    },
+    "impedance_pct": {
+      "expected": "no binding project value",
+      "actual_status": "could_not_read",
+      "observed_value": null,
+      "evidence_pages": [
+        27
+      ],
+      "passed": true
+    }
+  },
+  "meta": {
+    "latency_ms": 3439.528,
+    "models_used": [],
+    "model_calls": 0,
+    "tokens": 0,
+    "cost_usd": 0.0
+  }
+}

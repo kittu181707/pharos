@@ -1,0 +1,18 @@
+{
+  "id": "evercrest-02",
+  "package": "evercrest",
+  "kind": "check_submittal",
+  "notes": "Spec page 1 is prose: 1,500 kVA min; 13.8 kV = 13,800 V; 480 V; 6.0 % +/-7.5 % (5.55 to 6.45); delta-wye; losses max 16.5 kW; weight max 5,400 kg; 60 Hz. Alternate has wrapped headers and one data row: 1,500; 13,800; 480; 6.3 in band; Dyn11; 16.8 kW > 16.5 kW deviates; 5,450 kg > 5,400 kg deviates; 60 Hz.",
+  "expected": {
+    "verdicts": {
+      "rated_kva": "complies",
+      "primary_voltage_v": "complies",
+      "secondary_voltage_v": "complies",
+      "impedance_pct": "complies",
+      "winding_config": "complies",
+      "heat_loss_kw": "deviates",
+      "total_weight_kg": "deviates",
+      "frequency_hz": "complies"
+    }
+  }
+}

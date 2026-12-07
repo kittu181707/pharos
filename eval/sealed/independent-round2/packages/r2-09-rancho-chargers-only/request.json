@@ -1,0 +1,33 @@
+{
+  "po_lines": [
+    {
+      "line_id": "EVSE",
+      "baseline": {
+        "week": 27,
+        "source": "Deferred receipt normalization from MSRC ML18051"
+      },
+      "proposed": {
+        "week": 0,
+        "source": "Units at distributor; hypothetical immediate staging"
+      }
+    },
+    {
+      "line_id": "SWGR",
+      "baseline": {
+        "week": 27,
+        "source": "MSRC ML18051 early September conservative proxy"
+      }
+    },
+    {
+      "line_id": "TX",
+      "baseline": {
+        "week": 27,
+        "source": "MSRC ML18051 early September conservative proxy"
+      }
+    }
+  ],
+  "post_handoff_weeks": {
+    "value": 0,
+    "source": "Evaluation receiving-only milestone"
+  }
+}

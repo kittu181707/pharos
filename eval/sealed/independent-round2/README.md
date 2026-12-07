@@ -1,0 +1,9 @@
+# Independent recovery evaluation, Round 2
+
+This set contains 11 independently authored cases based on 11 public procurement or utility project records. Seven cases evaluate recovery briefs and four evaluate structured delivery risk. The inputs are normalized public records and explicitly documented counterfactuals. The cases do not establish real-world award decisions or delivery outcomes. The public records rarely contain comparable current expedite offers, cancellation terms, firm destination dates and an integrated project schedule. The labels therefore concentrate on timing, evidence holds, keeping the dated order when appropriate, PO-line actions and follow-up. None tests whether a fully priced recovery purchase should be approved.
+
+Each entry in [provenance.json](provenance.json) links to the public record, describes its evidence, identifies the modeled assumptions and gives the independent rationale. The package documents are short transcriptions or scenario-specific summaries. Whole-week cutoffs, release dates, alternative scenarios, the use of a prior bid as a reference and receiving-only milestones are identified as assumptions where applicable. Text packages do not test extraction from the original PDFs.
+
+An isolated Codex sub-agent searched for sources, authored the packages and assigned expectations before prediction. No human procurement practitioner labeled or adjudicated the cases. The author had access to the public input and label protocols and did not open Pharos implementation files, earlier label files, tests, reports or predictions, or execute Pharos. The tool used to extract the public labeling subsection also returned adjacent historical prose. The author used only the labeling subsection for authoring.
+
+`SHA256SUMS` records the frozen cases, expectations and provenance. Report the seven recovery briefs and four structured cases separately and retain the original labels alongside any later adjudication.

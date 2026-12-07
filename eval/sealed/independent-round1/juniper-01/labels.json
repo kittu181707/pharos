@@ -1,0 +1,18 @@
+{
+  "id": "juniper-01",
+  "package": "juniper",
+  "kind": "decide",
+  "notes": "Baseline completion = max(92, 32) + 12 = week 104. The alternate's heaviest transport piece is 3,800 kg, below the 4,000 kg freight elevator, but its documented gross lift is 5,200 kg, above the elevator. A section weight alone never clears the lift, so the crane route is required. The route is ready at week 34 and the schedule documents 4 weeks of hatch remediation, added after the route's ready week: effective route readiness = 34 + 4 = 38. Alternate lead is 30, so the alternate is ready at max(30, 38) = 38. Switchgear at 32 does not bind. Proposed completion = max(38, 32) + 12 = 50; recovery = 104 - 50 = 54 weeks, above the 52-week target. This is only_if: the route and its remediation must be confirmed.",
+  "expected": {
+    "answer": "only_if",
+    "max_recoverable_weeks": 54,
+    "reason": "Baseline max(92,32)+12 = 104. Alternate lead 30, but the 3,800 kg section has a documented gross lift of 5,200 kg, above the 4,000 kg elevator; a section weight alone does not clear it, so route ready 34 + documented remediation 4 = 38; proposed max(38,32)+12 = 50; recovery 54 >= target 52. Only if the crane route and hatch remediation are confirmed.",
+    "buyer_action": "ask",
+    "recommended_option_id": null,
+    "next_call_party": "Summit Rigging",
+    "line_actions": {
+      "T1": "resolve_condition",
+      "SG": "keep_order"
+    }
+  }
+}

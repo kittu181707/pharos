@@ -1,0 +1,23 @@
+{
+  "milestone": {
+    "name": "Chelsea industrial substation transformer",
+    "install_test_weeks": 0,
+    "required_handoff_week": {
+      "value": 60,
+      "source": "Evaluation scenario cutoff"
+    }
+  },
+  "substituted_item": "TX",
+  "substituted_item_label": "TX",
+  "items": [
+    {
+      "id": "TX",
+      "name": "TX",
+      "baseline_arrival_week": 80,
+      "requires": true,
+      "vendor": "Delta Star"
+    }
+  ],
+  "order_release_week": 0,
+  "recovery_target_weeks": 25
+}

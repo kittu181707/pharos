@@ -1,0 +1,13 @@
+Manufacturer: Demonstration Transformers
+Model: TX-Alternate
+Revision: A
+Rated capacity: 2,500 kVA
+Voltage ratio: 13,800 V - 480Y/277 V
+Impedance (%Z) at 75 C: 5.00 %
+Vector group: Dyn11
+Overall dimensions (L x W x H): 2,100 x 1,500 x 2,200 mm
+Heaviest shipping section: 3,000 kg
+Total weight: 7,000 kg
+Total losses: 12.0 kW
+Lead time: 30 weeks ARO
+Example commercial quote T-17: USD 15,000 incremental premium for the alternate transformer.

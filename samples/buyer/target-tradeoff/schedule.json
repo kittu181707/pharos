@@ -1,0 +1,38 @@
+{
+  "milestone": {"name": "Energization", "install_test_weeks": 10},
+  "order_release_week": 0,
+  "submittal_approval_weeks": 4,
+  "substituted_item": "T1",
+  "substituted_item_label": "transformer",
+  "items": [
+    {"id": "T1", "name": "Transformer T1", "baseline_arrival_week": 82},
+    {"id": "SG", "name": "Switchgear", "arrival_week": 80, "vendor": "Switchgear vendor"}
+  ],
+  "substitution_cost": {
+    "amount": 15000,
+    "currency": "USD",
+    "source": "alternate.txt, example quote T-17: USD 15,000 incremental premium for the alternate transformer"
+  },
+  "options": [
+    {
+      "id": "expedite-sg",
+      "type": "expedite",
+      "description": "Expedite the switchgear",
+      "line": "SG",
+      "new_week": 76,
+      "source": "schedule.json, example quote SG-42: switchgear on site in week 76 subject to factory slot confirmation",
+      "premium": {"amount": 42000, "currency": "USD", "source": "schedule.json, example quote SG-42: USD 42,000 premium for week 76"},
+      "conditions": [
+        {"description": "Factory slot confirmation in writing", "source": "schedule.json, example quote SG-42"}
+      ]
+    }
+  ],
+  "delay_cost_per_week": {
+    "basis": "flat_uncapped_per_late_week",
+    "milestone": "Energization",
+    "due_week": 90,
+    "amount": 25000,
+    "currency": "USD",
+    "source": "schedule.json, example agreement clause 8.2: USD 25,000 per late project week after energization week 90, uncapped"
+  }
+}

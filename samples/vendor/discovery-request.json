@@ -1,0 +1,140 @@
+{
+  "category": "Medium-voltage dry-type transformer",
+  "capabilities": ["5 MVA transformer", "UL listed"],
+  "certifications": ["ISO 9001"],
+  "location": "Texas",
+  "max_candidates": 10,
+  "registry": [
+    {
+      "legal_name": "Northline Power Systems",
+      "website": "https://example.com/vendors/northline",
+      "location": "Dallas, Texas, US",
+      "categories": ["Medium-voltage dry-type transformers", "Pad-mounted transformers"],
+      "capabilities": [
+        {
+          "value": "5 MVA dry-type transformers",
+          "quote": "Dry-type transformer line rated from 500 kVA to 5 MVA.",
+          "source_url": "https://example.com/vendors/northline/products",
+          "retrieved_at": "2026-11-18"
+        },
+        {
+          "value": "UL listed",
+          "quote": "All medium-voltage dry-type units are UL listed.",
+          "source_url": "https://example.com/vendors/northline/certifications",
+          "retrieved_at": "2026-11-18"
+        }
+      ],
+      "certifications": [
+        {
+          "value": "ISO 9001",
+          "quote": "Quality management system certified to ISO 9001:2015; Holder: Northline Power Systems",
+          "source_url": "https://example.com/vendors/northline/certifications",
+          "retrieved_at": "2026-11-18"
+        }
+      ],
+      "source_url": "https://example.com/vendors/northline",
+      "retrieved_at": "2026-11-18"
+    },
+    {
+      "legal_name": "Gulf Coast Switchgear",
+      "website": "https://example.com/vendors/gulf-coast",
+      "location": "Houston, Texas, US",
+      "categories": ["Medium-voltage dry-type transformers"],
+      "capabilities": [
+        {
+          "value": "5 MVA dry-type transformers",
+          "quote": "Custom dry-type transformers up to 5 MVA.",
+          "source_url": "https://example.com/vendors/gulf-coast/capabilities",
+          "retrieved_at": "2026-11-12"
+        }
+      ],
+      "certifications": [
+        {
+          "value": "ISO 9001",
+          "quote": "ISO 9001 certificate 24-1187, expires 2027-05-30.",
+          "source_url": "https://example.com/vendors/gulf-coast/quality",
+          "retrieved_at": "2026-11-12"
+        }
+      ],
+      "source_url": "https://example.com/vendors/gulf-coast",
+      "retrieved_at": "2026-11-12"
+    },
+    {
+      "legal_name": "Cascade Equipment Brokers",
+      "website": "https://example.com/vendors/cascade",
+      "location": "Portland, Oregon, US",
+      "categories": ["Medium-voltage dry-type transformers"],
+      "capabilities": [
+        {
+          "value": "5 MVA dry-type transformers",
+          "quote": "Brokered dry-type transformers up to 5 MVA.",
+          "source_url": "https://example.com/vendors/cascade",
+          "retrieved_at": "2026-10-30"
+        },
+        {
+          "value": "UL listed",
+          "quote": "UL listed equipment is identified on each offer.",
+          "source_url": "https://example.com/vendors/cascade",
+          "retrieved_at": "2026-10-30"
+        }
+      ],
+      "certifications": [
+        {
+          "value": "ISO 9001",
+          "quote": "ISO 9001:2015 certificate displayed on the supplier page.",
+          "source_url": "https://example.com/vendors/cascade/quality",
+          "retrieved_at": "2026-10-30"
+        }
+      ],
+      "source_url": "https://example.com/vendors/cascade",
+      "retrieved_at": "2026-10-30"
+    },
+    {
+      "legal_name": "Uncited Transformer Trader",
+      "location": "Austin, Texas, US",
+      "categories": ["Medium-voltage dry-type transformers"],
+      "capabilities": [
+        {
+          "value": "5 MVA dry-type transformers",
+          "quote": "Dry-type units to 5 MVA."
+        }
+      ],
+      "certifications": [
+        {
+          "value": "ISO 9001",
+          "quote": "ISO 9001 certified."
+        }
+      ]
+    },
+    {
+      "legal_name": "Lone Star Components",
+      "website": "https://example.com/vendors/lone-star",
+      "location": "San Antonio, Texas, US",
+      "categories": ["Medium-voltage dry-type transformers"],
+      "capabilities": [
+        {
+          "value": "2.5 MVA dry-type transformers",
+          "quote": "Dry-type transformers up to 2.5 MVA.",
+          "source_url": "https://example.com/vendors/lone-star/products",
+          "retrieved_at": "2026-11-20"
+        },
+        {
+          "value": "UL listed",
+          "quote": "Units are UL listed where the offer states it.",
+          "source_url": "https://example.com/vendors/lone-star/products",
+          "retrieved_at": "2026-11-20"
+        }
+      ],
+      "certifications": [
+        {
+          "value": "ISO 9001",
+          "quote": "ISO 9001:2015 certified.",
+          "source_url": "https://example.com/vendors/lone-star/quality",
+          "retrieved_at": "2026-11-20"
+        }
+      ],
+      "source_url": "https://example.com/vendors/lone-star",
+      "retrieved_at": "2026-11-20"
+    }
+  ]
+}

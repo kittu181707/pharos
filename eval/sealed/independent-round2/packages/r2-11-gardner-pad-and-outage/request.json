@@ -1,0 +1,36 @@
+{
+  "po_lines": [
+    {
+      "line_id": "TX2",
+      "baseline": {
+        "week": 131,
+        "source": "Gardner tentative schedule, transformer arrival"
+      },
+      "proposed": {
+        "week": 127,
+        "source": "Counterfactual staging at the listed pad-pour date"
+      }
+    },
+    {
+      "line_id": "PAD",
+      "baseline": {
+        "week": 131,
+        "source": "Gardner tentative schedule, outage-dependent construction and pad cure",
+        "open_conditions": [
+          {
+            "description": "Confirm outage window and pad availability",
+            "source": "Gardner tentative schedule, outage-dependent construction and pad cure"
+          }
+        ]
+      }
+    }
+  ],
+  "post_handoff_weeks": {
+    "value": 0,
+    "source": "Evaluation receiving-only milestone"
+  },
+  "recovery_target_weeks": {
+    "value": 3,
+    "source": "Evaluation target"
+  }
+}

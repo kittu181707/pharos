@@ -1,0 +1,18 @@
+{
+  "id": "granite-01",
+  "package": "granite",
+  "kind": "decide",
+  "notes": "Baseline handoff = max(70, 62) = week 70; completion = 70 + 6 = 76. The milestone carries required_handoff_week 84, so the baseline handoff has 14 weeks of slack (and completion 76 is 8 weeks before 84) with no baseline conditions. Alternate lead 18 weeks gives handoff max(18, 62) = 62 and completion 68, so 76 - 68 = 8 weeks recoverable, which meets the 4-week target. Because the baseline already has handoff slack against the required date, the documented action is keep rather than switch. Gross lift 5,200 kg is below the 8,000 kg elevator limit, so the lift is not the reason for the keep.",
+  "expected": {
+    "answer": "yes",
+    "max_recoverable_weeks": 8,
+    "reason": "Baseline handoff max(70,62) = 70, completion 76; required handoff 84 leaves 14 weeks of handoff slack. Alternate handoff max(18,62) = 62, completion 68; recovery 8 >= target 4. Baseline has slack and no open conditions, so keep the existing orders.",
+    "buyer_action": "keep",
+    "recommended_option_id": null,
+    "next_call_party": null,
+    "line_actions": {
+      "T1": "keep_order",
+      "SG": "keep_order"
+    }
+  }
+}

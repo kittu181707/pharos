@@ -1,0 +1,19 @@
+{
+  "id": "brindle-03",
+  "package": "brindle",
+  "kind": "check_submittal",
+  "notes": "Spec page 1: 1,500 kVA minimum; 12,470 V; 480 V; impedance 5.75 % with the tolerance in Note 2 (+/-7.5 %); delta-wye; losses max 18 kW from Note 3; total weight max 4,800 kg; heaviest piece max 2,500 kg; 60 Hz. Alternate page 1: 1,500 kVA; 12,470 V; 480 V; no impedance anywhere on the page -> missing; Dyn11; 17.4 kW stated only in the footnote (*) and below 18 kW -> complies; 4,760 kg below 4,800 kg; no heaviest transport piece -> missing; 60 Hz.",
+  "expected": {
+    "verdicts": {
+      "rated_kva": "complies",
+      "primary_voltage_v": "complies",
+      "secondary_voltage_v": "complies",
+      "impedance_pct": "missing",
+      "winding_config": "complies",
+      "heat_loss_kw": "complies",
+      "total_weight_kg": "complies",
+      "heaviest_transport_weight_kg": "missing",
+      "frequency_hz": "complies"
+    }
+  }
+}

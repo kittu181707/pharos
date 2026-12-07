@@ -1,0 +1,17 @@
+{
+  "id": "ironwood-01",
+  "package": "ironwood",
+  "kind": "decide",
+  "notes": "Baseline completion = max(84, 50) + 10 = week 94. Alternate page 1 is readable on rated power, voltages, total weight, heaviest piece, gross lift and frequency. Page 2 is an image-only scan with no text layer; impedance, winding, losses and the production lead time are only in that image. With no readable lead time there is no calendar alternate, and with impedance and winding unreadable the compliance gate cannot be cleared. Answer needs_data; request a readable copy. max_recoverable_weeks is null because the alternate arrival cannot be dated.",
+  "expected": {
+    "answer": "needs_data",
+    "max_recoverable_weeks": null,
+    "reason": "Baseline max(84,50)+10 = 94. The alternate's page 2 has no text layer and contains the lead time, impedance and winding data, so the alternate arrival is undated and the compliance gate is open.",
+    "buyer_action": "ask",
+    "recommended_option_id": null,
+    "next_call_party": "Cinder Ridge Magnetics",
+    "line_actions": {
+      "T1": "resolve_condition"
+    }
+  }
+}

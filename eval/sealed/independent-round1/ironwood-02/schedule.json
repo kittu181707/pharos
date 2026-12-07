@@ -1,0 +1,50 @@
+{
+  "milestone": {
+    "name": "Energization",
+    "install_test_weeks": 10
+  },
+  "order_release_week": 0,
+  "submittal_approval_weeks": 0,
+  "substituted_item": "T1",
+  "substituted_item_label": "transformer",
+  "items": [
+    {
+      "id": "T1",
+      "name": "Main transformer T1",
+      "baseline_arrival_week": 90,
+      "requires": true
+    },
+    {
+      "id": "SG",
+      "name": "Main switchgear SWGR-1",
+      "arrival_week": 72,
+      "vendor": "Foxglove Switchgear",
+      "requires": true
+    }
+  ],
+  "alternate_routes": [],
+  "remediation": [],
+  "recovery_target_weeks": 12,
+  "delay_cost_per_week": {
+    "basis": "flat_uncapped_per_late_week",
+    "milestone": "Energization",
+    "due_week": 96,
+    "amount": 12000,
+    "currency": "USD",
+    "source": "Synthetic supply agreement clause 9.2: USD 12,000 per late project week after week 96; no cap or grace period."
+  },
+  "options": [
+    {
+      "id": "t1-rush",
+      "type": "expedite",
+      "line": "T1",
+      "new_week": 78,
+      "source": "Quote RX-77, page 1",
+      "premium": {
+        "amount": 60000,
+        "currency": "USD",
+        "source": "Quote RX-77, page 2"
+      }
+    }
+  ]
+}

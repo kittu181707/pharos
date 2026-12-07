@@ -1,0 +1,23 @@
+{
+  "id": "r2-01-gering-receipt-clock",
+  "title": "Gering conversion transformer lot",
+  "documents": [
+    {
+      "role": "spec",
+      "path": "spec.txt"
+    },
+    {
+      "role": "original",
+      "path": "original.txt"
+    },
+    {
+      "role": "alternate",
+      "path": "alternate.txt"
+    },
+    {
+      "role": "schedule",
+      "path": "schedule.json"
+    }
+  ],
+  "recovery_target_weeks": 30
+}

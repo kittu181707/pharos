@@ -1,0 +1,554 @@
+{
+  "source": {
+    "files": {
+      "__init__.py": "dc7915d269e710c3",
+      "api.py": "88e11627cb3962e5",
+      "bids.py": "21bf4abde7208bb8",
+      "blind_eval.py": "0ed7d26f6cea4c6b",
+      "checks.py": "3693163a6046093a",
+      "compare.py": "63bf0219bc5271e7",
+      "context.py": "f2c40be450cda86f",
+      "core.py": "d5dc418a0d803ddb",
+      "decide.py": "55937a6f978414c9",
+      "discovery.py": "d58a851f17d77e52",
+      "evaluate.py": "8e34f4065755d07d",
+      "exposure.py": "db9279592fbad108",
+      "extract.py": "70af01769a53b3fd",
+      "ingest.py": "357381751146ec41",
+      "llm_extract.py": "9049e54cda4bab3b",
+      "mcp_server.py": "75d9d805511fa774",
+      "quote_intake.py": "69763f3baaa076f5",
+      "recovery_options.py": "b60d221f1b412aed",
+      "schedule.py": "e8ef41c4bd1f426f",
+      "schemas.py": "643d911471ac2f99",
+      "scope.py": "457d0bf24a19ed7b",
+      "screen.py": "20e673d1e353df66",
+      "server.py": "641201e745598a36",
+      "stages.py": "f4d9dc49c272fd8a",
+      "store.py": "c81ce607574c87e2",
+      "tables.py": "ca6a03081b0f3cfe",
+      "telemetry.py": "47e532d455f19c14",
+      "units.py": "1924930ee2a1fb92"
+    },
+    "commit": "3eb318e",
+    "source_clean": false
+  },
+  "dataset": "development-labeled manufacturer documents",
+  "omitted": [],
+  "documents": {
+    "eaton-v48m28t75cuee.pdf": "27998473d27a08a0034a4071e13b739677451707ee8f446c318e3cd1eabc9c49",
+    "eaton-v48m28t75nv.pdf": "9d43f2ae8e4e8e741ab39b9d84d163c21a95220a009d8c864971be7174f458d7",
+    "schneider-470r480.pdf": "0fad2d919c2e93e353d2a173f6684855fc572dab8c31d6594d0a2fc548e681f3"
+  },
+  "runs": {
+    "rules": {
+      "counts": {
+        "checks": 17,
+        "correct": 17
+      },
+      "median_latency_ms": 987.586,
+      "rows": [
+        {
+          "document": "eaton-v48m28t75cuee.pdf",
+          "meta": {
+            "latency_ms": 987.586,
+            "models_used": [],
+            "model_calls": 0,
+            "guardrail_log": {},
+            "tokens": 0,
+            "cost_usd": 0.0
+          },
+          "notes": [],
+          "checks": {
+            "rated_kva": {
+              "expected": 75,
+              "expected_page": 1,
+              "got": 75.0,
+              "pages": [
+                1
+              ],
+              "status": "documented",
+              "evidence_score": 0.7,
+              "correct": true
+            },
+            "primary_voltage_v": {
+              "expected": 480,
+              "expected_page": 1,
+              "got": 480.0,
+              "pages": [
+                1
+              ],
+              "status": "documented",
+              "evidence_score": 0.7,
+              "correct": true
+            },
+            "secondary_voltage_v": {
+              "expected": 208,
+              "expected_page": 1,
+              "got": 208.0,
+              "pages": [
+                1
+              ],
+              "status": "documented",
+              "evidence_score": 0.7,
+              "correct": true
+            },
+            "frequency_hz": {
+              "expected": 60,
+              "expected_page": 1,
+              "got": 60.0,
+              "pages": [
+                1
+              ],
+              "status": "documented",
+              "evidence_score": 0.7,
+              "correct": true
+            },
+            "total_weight_kg": {
+              "expected": 257.64046616,
+              "expected_page": 1,
+              "got": 257.64046616,
+              "pages": [
+                1
+              ],
+              "status": "documented",
+              "evidence_score": 0.55,
+              "correct": true
+            },
+            "heaviest_transport_weight_kg": {
+              "expected": null,
+              "expected_page": null,
+              "got": null,
+              "pages": [],
+              "status": "could_not_read",
+              "evidence_score": 0.0,
+              "correct": true
+            }
+          }
+        },
+        {
+          "document": "eaton-v48m28t75nv.pdf",
+          "meta": {
+            "latency_ms": 525.282,
+            "models_used": [],
+            "model_calls": 0,
+            "guardrail_log": {},
+            "tokens": 0,
+            "cost_usd": 0.0
+          },
+          "notes": [],
+          "checks": {
+            "rated_kva": {
+              "expected": 75,
+              "expected_page": 2,
+              "got": 75.0,
+              "pages": [
+                1,
+                2
+              ],
+              "status": "documented",
+              "evidence_score": 0.9,
+              "correct": true
+            },
+            "primary_voltage_v": {
+              "expected": 480,
+              "expected_page": 2,
+              "got": 480.0,
+              "pages": [
+                2
+              ],
+              "status": "documented",
+              "evidence_score": 0.8,
+              "correct": true
+            },
+            "secondary_voltage_v": {
+              "expected": 208,
+              "expected_page": 2,
+              "got": 208.0,
+              "pages": [
+                2
+              ],
+              "status": "documented",
+              "evidence_score": 0.8,
+              "correct": true
+            },
+            "frequency_hz": {
+              "expected": 60,
+              "expected_page": 2,
+              "got": 60.0,
+              "pages": [
+                2
+              ],
+              "status": "documented",
+              "evidence_score": 0.8,
+              "correct": true
+            },
+            "total_weight_kg": {
+              "expected": 420.02621462,
+              "expected_page": 1,
+              "got": 420.02653462,
+              "pages": [
+                1
+              ],
+              "status": "documented",
+              "evidence_score": 0.8,
+              "correct": true
+            },
+            "heaviest_transport_weight_kg": {
+              "expected": null,
+              "expected_page": null,
+              "got": null,
+              "pages": [],
+              "status": "not_stated",
+              "evidence_score": 0.85,
+              "correct": true
+            }
+          }
+        },
+        {
+          "document": "schneider-470r480.pdf",
+          "meta": {
+            "latency_ms": 1056.461,
+            "models_used": [],
+            "model_calls": 0,
+            "guardrail_log": {},
+            "tokens": 0,
+            "cost_usd": 0.0
+          },
+          "notes": [],
+          "checks": {
+            "rated_kva": {
+              "expected": 0.15,
+              "expected_page": 1,
+              "got": 0.15,
+              "pages": [
+                1
+              ],
+              "status": "documented",
+              "evidence_score": 0.8,
+              "correct": true
+            },
+            "primary_voltage_v": {
+              "expected": 480,
+              "expected_page": 1,
+              "got": 480.0,
+              "pages": [
+                1
+              ],
+              "status": "documented",
+              "evidence_score": 0.8,
+              "correct": true
+            },
+            "secondary_voltage_v": {
+              "expected": 120,
+              "expected_page": 1,
+              "got": 120.0,
+              "pages": [
+                1
+              ],
+              "status": "documented",
+              "evidence_score": 0.8,
+              "correct": true
+            },
+            "total_weight_kg": {
+              "expected": null,
+              "expected_page": null,
+              "got": null,
+              "pages": [],
+              "status": "not_stated",
+              "evidence_score": 0.85,
+              "correct": true
+            },
+            "heaviest_transport_weight_kg": {
+              "expected": null,
+              "expected_page": null,
+              "got": null,
+              "pages": [],
+              "status": "not_stated",
+              "evidence_score": 0.85,
+              "correct": true
+            }
+          }
+        }
+      ],
+      "evidence_buckets": {
+        "documented score < 0.85": {
+          "checks": 12,
+          "correct": 12
+        },
+        "unresolved": {
+          "checks": 4,
+          "correct": 4
+        },
+        "documented score >= 0.85": {
+          "checks": 1,
+          "correct": 1
+        }
+      }
+    },
+    "rules_plus_review": {
+      "counts": {
+        "checks": 17,
+        "correct": 17
+      },
+      "median_latency_ms": 27834.228,
+      "rows": [
+        {
+          "document": "eaton-v48m28t75cuee.pdf",
+          "meta": {
+            "latency_ms": 27834.228,
+            "models_used": [
+              "openai/qwen2.5:0.5b"
+            ],
+            "model_calls": 1,
+            "guardrail_log": {
+              "model_invalid_proposal": 6
+            },
+            "tokens": 790,
+            "cost_usd": null
+          },
+          "notes": [],
+          "checks": {
+            "rated_kva": {
+              "expected": 75,
+              "expected_page": 1,
+              "got": 75.0,
+              "pages": [
+                1
+              ],
+              "status": "documented",
+              "evidence_score": 0.7,
+              "correct": true
+            },
+            "primary_voltage_v": {
+              "expected": 480,
+              "expected_page": 1,
+              "got": 480.0,
+              "pages": [
+                1
+              ],
+              "status": "documented",
+              "evidence_score": 0.7,
+              "correct": true
+            },
+            "secondary_voltage_v": {
+              "expected": 208,
+              "expected_page": 1,
+              "got": 208.0,
+              "pages": [
+                1
+              ],
+              "status": "documented",
+              "evidence_score": 0.7,
+              "correct": true
+            },
+            "frequency_hz": {
+              "expected": 60,
+              "expected_page": 1,
+              "got": 60.0,
+              "pages": [
+                1
+              ],
+              "status": "documented",
+              "evidence_score": 0.7,
+              "correct": true
+            },
+            "total_weight_kg": {
+              "expected": 257.64046616,
+              "expected_page": 1,
+              "got": 257.64046616,
+              "pages": [
+                1
+              ],
+              "status": "documented",
+              "evidence_score": 0.55,
+              "correct": true
+            },
+            "heaviest_transport_weight_kg": {
+              "expected": null,
+              "expected_page": null,
+              "got": null,
+              "pages": [],
+              "status": "could_not_read",
+              "evidence_score": 0.0,
+              "correct": true
+            }
+          }
+        },
+        {
+          "document": "eaton-v48m28t75nv.pdf",
+          "meta": {
+            "latency_ms": 24257.992,
+            "models_used": [
+              "openai/qwen2.5:0.5b"
+            ],
+            "model_calls": 1,
+            "guardrail_log": {
+              "model_invalid_proposal": 5,
+              "model_evidence_rejected": 2
+            },
+            "tokens": 1015,
+            "cost_usd": null
+          },
+          "notes": [
+            "winding_config: model proposal rejected (full cited line did not match)",
+            "lead_time_start: model proposal rejected (full cited line did not match)"
+          ],
+          "checks": {
+            "rated_kva": {
+              "expected": 75,
+              "expected_page": 2,
+              "got": 75.0,
+              "pages": [
+                1,
+                2
+              ],
+              "status": "documented",
+              "evidence_score": 0.9,
+              "correct": true
+            },
+            "primary_voltage_v": {
+              "expected": 480,
+              "expected_page": 2,
+              "got": 480.0,
+              "pages": [
+                2
+              ],
+              "status": "documented",
+              "evidence_score": 0.8,
+              "correct": true
+            },
+            "secondary_voltage_v": {
+              "expected": 208,
+              "expected_page": 2,
+              "got": 208.0,
+              "pages": [
+                2
+              ],
+              "status": "documented",
+              "evidence_score": 0.8,
+              "correct": true
+            },
+            "frequency_hz": {
+              "expected": 60,
+              "expected_page": 2,
+              "got": 60.0,
+              "pages": [
+                2
+              ],
+              "status": "documented",
+              "evidence_score": 0.8,
+              "correct": true
+            },
+            "total_weight_kg": {
+              "expected": 420.02621462,
+              "expected_page": 1,
+              "got": 420.02653462,
+              "pages": [
+                1
+              ],
+              "status": "documented",
+              "evidence_score": 0.8,
+              "correct": true
+            },
+            "heaviest_transport_weight_kg": {
+              "expected": null,
+              "expected_page": null,
+              "got": null,
+              "pages": [],
+              "status": "not_stated",
+              "evidence_score": 0.85,
+              "correct": true
+            }
+          }
+        },
+        {
+          "document": "schneider-470r480.pdf",
+          "meta": {
+            "latency_ms": 37681.598,
+            "models_used": [
+              "openai/qwen2.5:0.5b"
+            ],
+            "model_calls": 1,
+            "guardrail_log": {
+              "model_invalid_proposal": 7,
+              "model_evidence_rejected": 1
+            },
+            "tokens": 1127,
+            "cost_usd": null
+          },
+          "notes": [
+            "lead_time_start: model proposal rejected (full cited line did not match)"
+          ],
+          "checks": {
+            "rated_kva": {
+              "expected": 0.15,
+              "expected_page": 1,
+              "got": 0.15,
+              "pages": [
+                1
+              ],
+              "status": "documented",
+              "evidence_score": 0.8,
+              "correct": true
+            },
+            "primary_voltage_v": {
+              "expected": 480,
+              "expected_page": 1,
+              "got": 480.0,
+              "pages": [
+                1
+              ],
+              "status": "documented",
+              "evidence_score": 0.8,
+              "correct": true
+            },
+            "secondary_voltage_v": {
+              "expected": 120,
+              "expected_page": 1,
+              "got": 120.0,
+              "pages": [
+                1
+              ],
+              "status": "documented",
+              "evidence_score": 0.8,
+              "correct": true
+            },
+            "total_weight_kg": {
+              "expected": null,
+              "expected_page": null,
+              "got": null,
+              "pages": [],
+              "status": "not_stated",
+              "evidence_score": 0.85,
+              "correct": true
+            },
+            "heaviest_transport_weight_kg": {
+              "expected": null,
+              "expected_page": null,
+              "got": null,
+              "pages": [],
+              "status": "not_stated",
+              "evidence_score": 0.85,
+              "correct": true
+            }
+          }
+        }
+      ],
+      "evidence_buckets": {
+        "documented score < 0.85": {
+          "checks": 12,
+          "correct": 12
+        },
+        "unresolved": {
+          "checks": 4,
+          "correct": 4
+        },
+        "documented score >= 0.85": {
+          "checks": 1,
+          "correct": 1
+        }
+      }
+    }
+  }
+}

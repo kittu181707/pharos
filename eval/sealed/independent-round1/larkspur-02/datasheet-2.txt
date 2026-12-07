@@ -1,0 +1,12 @@
+SYNTHETIC TEST DOCUMENT
+SYNTHETIC DATASHEET
+Manufacturer: Riverstone Volt
+Model: RV-1500-B
+
+Rated power: 1,500 kVA
+Primary voltage: 12,470 V
+Secondary voltage: 480 V
+Impedance: 6.8 %
+Winding connection: delta-wye
+Total losses: 12.0 kW
+Frequency: 60 Hz

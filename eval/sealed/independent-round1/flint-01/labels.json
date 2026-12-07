@@ -1,0 +1,19 @@
+{
+  "id": "flint-01",
+  "package": "flint",
+  "kind": "check_submittal",
+  "notes": "Spec: 15 kV; continuous current min 1,200 A; main bus min 3,000 A; short-circuit min 40 kA; BIL min 95 kV; NEMA 3R; total weight max 9,000 lb; heaviest piece max 4,500 lb; 60 Hz. Alternate: 15 kV; 1,250 A; 2,500 A < 3,000 A deviates; 50 kA; 110 kV; NEMA 3R; 4,300 kg x 2.2046226 = 9,479.9 lb > 9,000 lb deviates; 1,950 kg x 2.2046226 = 4,299.0 lb <= 4,500 lb complies; frequency is not stated anywhere -> missing.",
+  "expected": {
+    "verdicts": {
+      "rated_voltage_kv": "complies",
+      "continuous_current_a": "complies",
+      "main_bus_a": "deviates",
+      "short_circuit_ka": "complies",
+      "bil_kv": "complies",
+      "nema_type": "complies",
+      "total_weight_kg": "deviates",
+      "heaviest_transport_weight_kg": "complies",
+      "frequency_hz": "missing"
+    }
+  }
+}

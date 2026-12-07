@@ -1,0 +1,154 @@
+{
+  "packet": {
+    "legal_name": "Northline Power Systems",
+    "packet_source": "Illustrative vendor pre-qualification packet",
+    "as_of": "2026-12-01",
+    "legal": {
+      "legal_name": "Northline Power Systems LLC",
+      "registration_id": "TX-2021-448190",
+      "jurisdiction": "Texas",
+      "status": "active",
+      "evidence": {
+        "document": "Texas franchise tax registration",
+        "page": 1,
+        "quote": "Northline Power Systems LLC \u00b7 Status: Active \u00b7 Texas \u00b7 Registration TX-2021-448190"
+      }
+    },
+    "licenses": [
+      {
+        "number": "TX-EL-771204",
+        "jurisdiction": "Texas",
+        "expires_on": "2027-03-31",
+        "evidence": {
+          "document": "Texas electrical contractor license",
+          "page": 1,
+          "quote": "License TX-EL-771204 \u00b7 Texas \u00b7 Expires 03/31/2027 \u00b7 Holder: Northline Power Systems LLC"
+        },
+        "holder": "Northline Power Systems LLC"
+      }
+    ],
+    "insurance": [
+      {
+        "coverage": "general_liability",
+        "carrier": "Redwood Mutual",
+        "limit": 2000000,
+        "currency": "USD",
+        "expires_on": "2027-06-30",
+        "evidence": {
+          "document": "Certificate of insurance, GL",
+          "page": 1,
+          "quote": "General liability \u00b7 Each occurrence USD 2,000,000 \u00b7 Expires 06/30/2027 \u00b7 Holder: Northline Power Systems LLC"
+        },
+        "holder": "Northline Power Systems LLC"
+      },
+      {
+        "coverage": "products_liability",
+        "carrier": "Redwood Mutual",
+        "limit": 5000000,
+        "currency": "USD",
+        "expires_on": "2027-06-30",
+        "evidence": {
+          "document": "Certificate of insurance, products",
+          "page": 1,
+          "quote": "Products liability \u00b7 Limit USD 5,000,000 \u00b7 Expires 06/30/2027 \u00b7 Holder: Northline Power Systems LLC"
+        },
+        "holder": "Northline Power Systems LLC"
+      }
+    ],
+    "safety": {
+      "emr": 0.82,
+      "trir": 1.4,
+      "recordable_incidents": 3,
+      "evidence": {
+        "document": "2025 safety statistics",
+        "page": 2,
+        "quote": "EMR 0.82 \u00b7 TRIR 1.4 \u00b7 3 recordable incidents"
+      }
+    },
+    "financial": {
+      "annual_revenue": 48000000,
+      "bonding_capacity": 18000000,
+      "currency": "USD",
+      "fiscal_year": 2025,
+      "evidence": {
+        "document": "Audited financial summary FY2025",
+        "page": 1,
+        "quote": "Annual revenue USD 48,000,000 \u00b7 Bonding capacity USD 18,000,000"
+      }
+    },
+    "litigation": {
+      "disclosures": [
+        "A 2024 subcontractor payment dispute was closed without judgment."
+      ],
+      "evidence": {
+        "document": "Supplier disclosure statement",
+        "page": 1,
+        "quote": "2024 subcontractor payment dispute, closed without judgment."
+      }
+    },
+    "certifications": [
+      {
+        "name": "ISO 9001",
+        "expires_on": "2027-05-30",
+        "evidence": {
+          "document": "ISO 9001 certificate",
+          "page": 1,
+          "quote": "ISO 9001:2015 \u00b7 Certificate 24-1187 \u00b7 Expires 2027-05-30 \u00b7 Holder: Northline Power Systems LLC"
+        },
+        "holder": "Northline Power Systems LLC"
+      }
+    ],
+    "capacity": [
+      {
+        "category": "Medium-voltage dry-type transformer",
+        "largest_unit": 5,
+        "unit": "MVA",
+        "evidence": {
+          "document": "Manufacturing capability statement",
+          "page": 1,
+          "quote": "Largest medium-voltage dry-type transformer manufactured: 5 MVA"
+        }
+      }
+    ],
+    "documents": [
+      "Texas franchise tax registration",
+      "Texas electrical contractor license",
+      "Certificate of insurance, GL",
+      "Certificate of insurance, products",
+      "2025 safety statistics",
+      "Audited financial summary FY2025",
+      "Supplier disclosure statement",
+      "ISO 9001 certificate",
+      "Manufacturing capability statement"
+    ]
+  },
+  "requirements": {
+    "license_jurisdictions": [
+      "Texas"
+    ],
+    "insurance": [
+      {
+        "coverage": "general_liability",
+        "minimum_limit": 2000000,
+        "currency": "USD"
+      },
+      {
+        "coverage": "products_liability",
+        "minimum_limit": 5000000,
+        "currency": "USD"
+      }
+    ],
+    "max_emr": 1.0,
+    "max_trir": 2.0,
+    "min_annual_revenue": 25000000,
+    "min_bonding_capacity": 10000000,
+    "currency": "USD",
+    "required_certifications": [
+      "ISO 9001"
+    ],
+    "required_category": "Medium-voltage dry-type transformer",
+    "min_largest_unit": 5,
+    "capacity_unit": "MVA",
+    "require_litigation_disclosure": true
+  }
+}

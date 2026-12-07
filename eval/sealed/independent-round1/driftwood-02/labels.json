@@ -1,0 +1,18 @@
+{
+  "id": "driftwood-02",
+  "package": "driftwood",
+  "kind": "check_submittal",
+  "notes": "Spec page 1: 1,500 kVA min; 12,470 V; 480 V; 5.75 % +/-7.5 %; delta-wye; losses max 16.5 kW; total weight max 5,000 kg; 60 Hz. Alternate page 1: 1,500 kVA; 12,470 V; 400 V (deviates from 480 V); 4,950 kg <= 5,000 kg; 60 Hz. Page 2 is an image-only scan with no text layer. Impedance, winding connection and total losses appear only in that image, so those three are unreadable rather than missing. The image also shows a lead time, but this scenario labels only the submittal fields.",
+  "expected": {
+    "verdicts": {
+      "rated_kva": "complies",
+      "primary_voltage_v": "complies",
+      "secondary_voltage_v": "deviates",
+      "impedance_pct": "unreadable",
+      "winding_config": "unreadable",
+      "heat_loss_kw": "unreadable",
+      "total_weight_kg": "complies",
+      "frequency_hz": "complies"
+    }
+  }
+}

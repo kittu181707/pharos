@@ -1,0 +1,745 @@
+{
+  "$defs": {
+    "CapacityRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "minLength": 1,
+          "title": "Category",
+          "type": "string"
+        },
+        "largest_unit": {
+          "exclusiveMinimum": 0,
+          "title": "Largest Unit",
+          "type": "number"
+        },
+        "unit": {
+          "minLength": 1,
+          "title": "Unit",
+          "type": "string"
+        },
+        "evidence": {
+          "$ref": "#/$defs/PacketEvidence"
+        }
+      },
+      "required": [
+        "category",
+        "largest_unit",
+        "unit",
+        "evidence"
+      ],
+      "title": "CapacityRecord",
+      "type": "object"
+    },
+    "CertificationRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "expires_on": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expires On"
+        },
+        "holder": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Holder"
+        },
+        "certificate_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Certificate Id"
+        },
+        "evidence": {
+          "$ref": "#/$defs/PacketEvidence"
+        }
+      },
+      "required": [
+        "name",
+        "evidence"
+      ],
+      "title": "CertificationRecord",
+      "type": "object"
+    },
+    "FinancialRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "annual_revenue": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Annual Revenue"
+        },
+        "bonding_capacity": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bonding Capacity"
+        },
+        "currency": {
+          "pattern": "^[A-Za-z]{3}$",
+          "title": "Currency",
+          "type": "string"
+        },
+        "fiscal_year": {
+          "maximum": 2200,
+          "minimum": 1900,
+          "title": "Fiscal Year",
+          "type": "integer"
+        },
+        "evidence": {
+          "$ref": "#/$defs/PacketEvidence"
+        }
+      },
+      "required": [
+        "currency",
+        "fiscal_year",
+        "evidence"
+      ],
+      "title": "FinancialRecord",
+      "type": "object"
+    },
+    "InsuranceRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "coverage": {
+          "enum": [
+            "general_liability",
+            "products_liability",
+            "workers_compensation",
+            "auto",
+            "umbrella"
+          ],
+          "title": "Coverage",
+          "type": "string"
+        },
+        "carrier": {
+          "minLength": 1,
+          "title": "Carrier",
+          "type": "string"
+        },
+        "limit": {
+          "minimum": 0,
+          "title": "Limit",
+          "type": "number"
+        },
+        "currency": {
+          "pattern": "^[A-Za-z]{3}$",
+          "title": "Currency",
+          "type": "string"
+        },
+        "expires_on": {
+          "format": "date",
+          "title": "Expires On",
+          "type": "string"
+        },
+        "holder": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Holder"
+        },
+        "evidence": {
+          "$ref": "#/$defs/PacketEvidence"
+        }
+      },
+      "required": [
+        "coverage",
+        "carrier",
+        "limit",
+        "currency",
+        "expires_on",
+        "evidence"
+      ],
+      "title": "InsuranceRecord",
+      "type": "object"
+    },
+    "InsuranceRequirement": {
+      "additionalProperties": false,
+      "properties": {
+        "coverage": {
+          "enum": [
+            "general_liability",
+            "products_liability",
+            "workers_compensation",
+            "auto",
+            "umbrella"
+          ],
+          "title": "Coverage",
+          "type": "string"
+        },
+        "minimum_limit": {
+          "minimum": 0,
+          "title": "Minimum Limit",
+          "type": "number"
+        },
+        "currency": {
+          "pattern": "^[A-Za-z]{3}$",
+          "title": "Currency",
+          "type": "string"
+        }
+      },
+      "required": [
+        "coverage",
+        "minimum_limit",
+        "currency"
+      ],
+      "title": "InsuranceRequirement",
+      "type": "object"
+    },
+    "LegalRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "legal_name": {
+          "minLength": 1,
+          "title": "Legal Name",
+          "type": "string"
+        },
+        "registration_id": {
+          "minLength": 1,
+          "title": "Registration Id",
+          "type": "string"
+        },
+        "jurisdiction": {
+          "minLength": 1,
+          "title": "Jurisdiction",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "active",
+            "inactive",
+            "unknown"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "evidence": {
+          "$ref": "#/$defs/PacketEvidence"
+        }
+      },
+      "required": [
+        "legal_name",
+        "registration_id",
+        "jurisdiction",
+        "status",
+        "evidence"
+      ],
+      "title": "LegalRecord",
+      "type": "object"
+    },
+    "LicenseRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "number": {
+          "minLength": 1,
+          "title": "Number",
+          "type": "string"
+        },
+        "jurisdiction": {
+          "minLength": 1,
+          "title": "Jurisdiction",
+          "type": "string"
+        },
+        "expires_on": {
+          "format": "date",
+          "title": "Expires On",
+          "type": "string"
+        },
+        "holder": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Holder"
+        },
+        "evidence": {
+          "$ref": "#/$defs/PacketEvidence"
+        }
+      },
+      "required": [
+        "number",
+        "jurisdiction",
+        "expires_on",
+        "evidence"
+      ],
+      "title": "LicenseRecord",
+      "type": "object"
+    },
+    "LitigationRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "disclosures": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Disclosures",
+          "type": "array"
+        },
+        "evidence": {
+          "$ref": "#/$defs/PacketEvidence"
+        }
+      },
+      "required": [
+        "evidence"
+      ],
+      "title": "LitigationRecord",
+      "type": "object"
+    },
+    "PacketEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "document": {
+          "minLength": 1,
+          "title": "Document",
+          "type": "string"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page"
+        },
+        "quote": {
+          "minLength": 1,
+          "title": "Quote",
+          "type": "string"
+        },
+        "row": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Row"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
+        }
+      },
+      "required": [
+        "document",
+        "quote"
+      ],
+      "title": "PacketEvidence",
+      "type": "object"
+    },
+    "PrequalificationRequirements": {
+      "additionalProperties": false,
+      "properties": {
+        "license_jurisdictions": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "License Jurisdictions",
+          "type": "array"
+        },
+        "insurance": {
+          "items": {
+            "$ref": "#/$defs/InsuranceRequirement"
+          },
+          "title": "Insurance",
+          "type": "array"
+        },
+        "max_emr": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Emr"
+        },
+        "max_trir": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Trir"
+        },
+        "min_annual_revenue": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min Annual Revenue"
+        },
+        "min_bonding_capacity": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min Bonding Capacity"
+        },
+        "currency": {
+          "default": "USD",
+          "pattern": "^[A-Za-z]{3}$",
+          "title": "Currency",
+          "type": "string"
+        },
+        "required_certifications": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Required Certifications",
+          "type": "array"
+        },
+        "required_category": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Required Category"
+        },
+        "min_largest_unit": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min Largest Unit"
+        },
+        "capacity_unit": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Capacity Unit"
+        },
+        "require_litigation_disclosure": {
+          "default": true,
+          "title": "Require Litigation Disclosure",
+          "type": "boolean"
+        }
+      },
+      "title": "PrequalificationRequirements",
+      "type": "object"
+    },
+    "SafetyRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "emr": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Emr"
+        },
+        "trir": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Trir"
+        },
+        "recordable_incidents": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Recordable Incidents"
+        },
+        "evidence": {
+          "$ref": "#/$defs/PacketEvidence"
+        }
+      },
+      "required": [
+        "evidence"
+      ],
+      "title": "SafetyRecord",
+      "type": "object"
+    },
+    "VendorOriginalDocument": {
+      "additionalProperties": false,
+      "properties": {
+        "document": {
+          "minLength": 1,
+          "title": "Document",
+          "type": "string"
+        },
+        "content_base64": {
+          "maxLength": 22369624,
+          "minLength": 4,
+          "title": "Content Base64",
+          "type": "string"
+        }
+      },
+      "required": [
+        "document",
+        "content_base64"
+      ],
+      "title": "VendorOriginalDocument",
+      "type": "object"
+    },
+    "VendorPacket": {
+      "additionalProperties": false,
+      "properties": {
+        "legal_name": {
+          "minLength": 1,
+          "title": "Legal Name",
+          "type": "string"
+        },
+        "packet_source": {
+          "minLength": 1,
+          "title": "Packet Source",
+          "type": "string"
+        },
+        "as_of": {
+          "format": "date",
+          "title": "As Of",
+          "type": "string"
+        },
+        "legal": {
+          "$ref": "#/$defs/LegalRecord"
+        },
+        "licenses": {
+          "items": {
+            "$ref": "#/$defs/LicenseRecord"
+          },
+          "title": "Licenses",
+          "type": "array"
+        },
+        "insurance": {
+          "items": {
+            "$ref": "#/$defs/InsuranceRecord"
+          },
+          "title": "Insurance",
+          "type": "array"
+        },
+        "safety": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SafetyRecord"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "financial": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FinancialRecord"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "litigation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LitigationRecord"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "certifications": {
+          "items": {
+            "$ref": "#/$defs/CertificationRecord"
+          },
+          "title": "Certifications",
+          "type": "array"
+        },
+        "capacity": {
+          "items": {
+            "$ref": "#/$defs/CapacityRecord"
+          },
+          "title": "Capacity",
+          "type": "array"
+        },
+        "documents": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Documents",
+          "type": "array"
+        }
+      },
+      "required": [
+        "legal_name",
+        "packet_source",
+        "as_of",
+        "legal"
+      ],
+      "title": "VendorPacket",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "packet": {
+      "$ref": "#/$defs/VendorPacket"
+    },
+    "requirements": {
+      "$ref": "#/$defs/PrequalificationRequirements"
+    },
+    "require_original_documents": {
+      "default": false,
+      "title": "Require Original Documents",
+      "type": "boolean"
+    },
+    "original_documents": {
+      "items": {
+        "$ref": "#/$defs/VendorOriginalDocument"
+      },
+      "maxItems": 12,
+      "title": "Original Documents",
+      "type": "array"
+    },
+    "check_uk_sanctions": {
+      "default": false,
+      "title": "Check Uk Sanctions",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "packet",
+    "requirements"
+  ],
+  "title": "PrequalificationRequest",
+  "type": "object"
+}

@@ -1,0 +1,31 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "text": {
+      "maxLength": 20000,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+    },
+    "source": {
+      "maxLength": 200,
+      "minLength": 1,
+      "pattern": "^[^\\r\\n]+$",
+      "title": "Source",
+      "type": "string"
+    },
+    "line_id": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Line Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "text",
+    "source",
+    "line_id"
+  ],
+  "title": "ExpediteIntake",
+  "type": "object"
+}

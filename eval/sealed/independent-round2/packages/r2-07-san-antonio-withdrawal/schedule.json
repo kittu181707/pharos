@@ -1,0 +1,21 @@
+{
+  "milestone": {
+    "name": "San Antonio airport mobile generator",
+    "install_test_weeks": 0,
+    "required_handoff_week": {
+      "value": 7,
+      "source": "Evaluation scenario cutoff"
+    }
+  },
+  "substituted_item": "GEN",
+  "substituted_item_label": "GEN",
+  "items": [
+    {
+      "id": "GEN",
+      "name": "GEN",
+      "baseline_arrival_week": 6,
+      "requires": true,
+      "vendor": "Stewart & Stevenson"
+    }
+  ]
+}

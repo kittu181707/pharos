@@ -1,0 +1,12 @@
+SYNTHETIC TEST DOCUMENT
+SECTION 26 12 13 - SYNTHETIC TRANSFORMER SPECIFICATION
+Project: Larkspur Pump Station
+Basis of design (original model): LP-2000-BASE, Larkspur Power
+
+Rated power: not less than 2,000 kVA
+Primary voltage: 13,800 V
+Secondary voltage: 480 V
+Impedance: 5.75 % (tolerance +/-7.5 %)
+Winding connection: delta-wye
+Total losses: maximum 20 kW
+Frequency: 60 Hz

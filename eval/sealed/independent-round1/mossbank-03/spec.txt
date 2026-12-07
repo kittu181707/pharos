@@ -1,0 +1,12 @@
+SYNTHETIC TEST DOCUMENT
+SECTION 26 12 13 - SYNTHETIC TRANSFORMER SPECIFICATION
+Project: Mossbank Terminal
+Basis of design (original model): MB-2500-OEM, Mossbank Magnetics
+
+Rated power: 2,500 kVA (exact)
+Primary voltage: 13.8 kV
+Secondary voltage: 480 V
+Impedance: 6.0 % (tolerance +/-7.5 %)
+Winding connection: delta-wye
+Total losses: maximum 22 kW
+Frequency: 60 Hz

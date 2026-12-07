@@ -1,0 +1,22 @@
+{
+  "milestone": {
+    "name": "Rhode Island mobile transformer receiving",
+    "install_test_weeks": 0,
+    "required_handoff_week": {
+      "value": 120,
+      "source": "Evaluation scenario cutoff"
+    }
+  },
+  "substituted_item": "MOBILE-TX",
+  "substituted_item_label": "MOBILE-TX",
+  "items": [
+    {
+      "id": "MOBILE-TX",
+      "name": "MOBILE-TX",
+      "baseline_arrival_week": 125,
+      "requires": true
+    }
+  ],
+  "order_release_week": 0,
+  "recovery_target_weeks": 10
+}

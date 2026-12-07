@@ -1,0 +1,9 @@
+manufacturer,model,rated_kva,primary_voltage_v,secondary_voltage_v,impedance_pct,winding_config,heat_loss_kw,frequency_hz,lead_time_weeks,document_note
+Mossbank Magnetics,MB-3000-OEM,3000,34500,4160,7.5,delta-wye,29.5,60,70,SYNTHETIC TEST DOCUMENT
+Mossbank Magnetics,MB-3000-A,3000,34500,4160,7.5,delta-wye,28.5,60,42,SYNTHETIC TEST DOCUMENT
+Mossbank Magnetics,MB-3000-B,3000,34500,4160,7.2,delta-wye,29.0,60,42,SYNTHETIC TEST DOCUMENT
+Mossbank Magnetics,MB-3750,3750,34500,4160,7.5,delta-wye,31.0,60,48,SYNTHETIC TEST DOCUMENT
+Mossbank Magnetics,MB-3000-C,3000,34500,4160,,delta-wye,27.0,60,40,SYNTHETIC TEST DOCUMENT
+Mossbank Magnetics,MB-3000-D,3000,34500,4160,7.5,wye-wye,28.0,60,44,SYNTHETIC TEST DOCUMENT
+Mossbank Magnetics,MB-3000-E,3000,33000,4160,7.5,delta-wye,28.0,60,38,SYNTHETIC TEST DOCUMENT
+Mossbank Magnetics,MB-5000,5000,34500,4160,7.5,delta-wye,33.0,60,55,SYNTHETIC TEST DOCUMENT
