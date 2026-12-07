@@ -38,7 +38,7 @@ Pharos is a suite of deterministic procurement specialists exposed as **21 MCP t
 | **MCP server & compliance** | `stdio` and Streamable HTTP (`0.3.0`) with bearer auth, idempotency keys, and structured errors | [`docs/TRACK03_COMPLIANCE.md`](docs/TRACK03_COMPLIANCE.md) · [`docs/TRACK03_JD_MATRIX.md`](docs/TRACK03_JD_MATRIX.md) |
 | **Local model extraction** | Optional offline open-weight review (`qwen2.5:0.5b` / `ministral-3b` / `qwen2.5:7b`) with deterministic quote verification | [`docs/HYBRID_EXTRACTION.md`](docs/HYBRID_EXTRACTION.md) · [`docs/HYBRID_STAGE_PROFILE.md`](docs/HYBRID_STAGE_PROFILE.md) |
 | **Video tracking (real footage)** | Offline `cv2` + MediaPipe `efficientdet_lite0` / `pose_landmarker_lite` tracking on 3 Wikimedia Commons clips (`1.58–1.99 fps`) | [`docs/VIDEO_TRACKING.md`](docs/VIDEO_TRACKING.md) |
-| **Audio & job-site media** | Local speech (`pocketsphinx` / `whisper.cpp`) and timestamped photo/audio/video intake | [`docs/NATIVE_JOB_SITE_MEDIA.md`](docs/NATIVE_JOB_SITE_MEDIA.md) |
+| **Audio & job-site media** | Local speech (`pocketsphinx` / `whisper.cpp`, 0.16–0.34× real time on 4 public-domain recordings) and timestamped photo/audio/video intake | [`docs/NATIVE_JOB_SITE_MEDIA.md`](docs/NATIVE_JOB_SITE_MEDIA.md) |
 | **Public vendor discovery** | Key-less public registry discovery and country/entity/signature prequalification | [`docs/PUBLIC_VENDOR_DISCOVERY.md`](docs/PUBLIC_VENDOR_DISCOVERY.md) · [`docs/VENDOR_EVIDENCE.md`](docs/VENDOR_EVIDENCE.md) |
 | **Bid leveling & commercial award** | Scope alignment, hidden exclusion detection, cash-flow NPV, loss-capitalized TCO, and warranty comparison | [`docs/BID_LEVELING.md`](docs/BID_LEVELING.md) · [`docs/COMMERCIAL_REVIEW.md`](docs/COMMERCIAL_REVIEW.md) |
 | **Lead-time calibration (1,642 real shipments)** | Walk-forward USAID SCMS interval calibration: P10–P90 empirical coverage **0.71 → 0.82** (`0.7083` → `0.8246`) | [`docs/LEAD_TIME_PREDICTION.md`](docs/LEAD_TIME_PREDICTION.md) |
@@ -61,8 +61,8 @@ Pharos is a suite of deterministic procurement specialists exposed as **21 MCP t
 | **Submittal stress & false-approval checks** | **300 / 300** stress (**0** false approvals); **131 / 132** labeled checks (**99.24%**, **0** false approvals) | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |
 | **MCP stdio contract replay** | **41 / 41** (**100.00%**) | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |
 | **Extended benchmark & tool latency** | **8 / 8** extended (**100.00%**); **520 / 520** latency calls across **26** tools (extended and media profile) | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |
-| **USAID SCMS walk-forward calibration (`n = 1,642`)** | Interval coverage **0.71 → 0.82** (`0.7083` → `0.8246`, P50 MAE `0.1706` wks) | [`eval/results/lead_time_scms_backtest.json`](eval/results/lead_time_scms_backtest.json) |
-| **Real Wikimedia job-site video (`2.0 fps`, i7-1355U)** | **1.58–1.99 fps**, `10` tracks on loading bay clip (`0` fabricated labels) | [`eval/results/video_tracking_real.json`](eval/results/video_tracking_real.json) |
+| **USAID SCMS walk-forward calibration (`n = 1,642`)** | Interval coverage **0.71 → 0.82** (`0.7083` → `0.8246`); band width 0.34 → 0.70 wks. The interval is the product: on this data the scheduled date alone is a better point estimate (MAE `0.0754` vs `0.1706` wks) | [`eval/results/lead_time_scms_backtest.json`](eval/results/lead_time_scms_backtest.json) |
+| **Real Wikimedia job-site video (`2.0 fps`, i7-1355U)** | **1.58–1.99 fps**. Loading-bay clip: `10` tracks (truck held for the full 13.4 s). The other 2 clips: `0` tracks, reported as "cannot confirm" with no invented labels | [`eval/results/video_tracking_real.json`](eval/results/video_tracking_real.json) |
 | **Automated test suite (`pytest --collect-only -q`)** | **1,818** tests collected; full run **1,723 passed, 0 failed** (Windows, 95 platform skips) | [`tests/`](tests/) |
 
 ---
