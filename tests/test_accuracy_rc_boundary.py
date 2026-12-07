@@ -1,0 +1,99 @@
+"""Tests for Round 1 (tolerance boundary rounding in find_alternatives) and Round 2 (delivery lead time phrasing in decide)."""
+from __future__ import annotations
+
+import json
+
+from pharos import core
+from pharos.schemas import CaseInput, DocumentInput
+from pharos.store import Store
+
+
+SPEC_IMPEDANCE = (
+    "Rated power: 1,500 kVA (exact)\n"
+    "Primary voltage: 12,470 V\n"
+    "Secondary voltage: 480 V\n"
+    "Impedance: 5.75 % (tolerance +/-7.5 %)\n"
+    "Winding connection: delta-wye\n"
+    "Total losses: maximum 13.0 kW\n"
+    "Frequency: 60 Hz\n"
+)
+
+
+def _datasheet(model: str, impedance: str, losses: str = "Total losses: 12.0 kW\n") -> str:
+    return (
+        "Manufacturer: Synthetic Electric\n"
+        f"Model: {model}\n"
+        "Rated power: 1,500 kVA\n"
+        "Primary voltage: 12,470 V\n"
+        "Secondary voltage: 480 V\n"
+        f"Impedance: {impedance}\n"
+        "Winding connection: delta-wye\n"
+        f"{losses}"
+        "Frequency: 60 Hz\n"
+    )
+
+
+def test_find_alternatives_tolerance_boundary_respects_stated_precision():
+    # 5.75 +/- 7.5% -> [5.31875, 6.18125].
+    # 6.2 % (1 decimal, +/-0.05 -> [6.15, 6.25]) and 5.3 % ([5.25, 5.35]) overlap the band -> review note, but the documented values remain deviations.
+    # 6.20 % (2 decimals, +/-0.005 -> [6.195, 6.205]) and 6.8 % ([6.75, 6.85]) are strictly outside -> falls_short.
+    docs = [
+        DocumentInput(role="spec", name="spec.txt", text=SPEC_IMPEDANCE),
+        DocumentInput(role="library", name="m_1dec_hi.txt", text=_datasheet("M-1DEC-HI", "6.2 %", losses="")),
+        DocumentInput(role="library", name="m_1dec_lo.txt", text=_datasheet("M-1DEC-LO", "5.3 %")),
+        DocumentInput(role="library", name="m_2dec_hi.txt", text=_datasheet("M-2DEC-HI", "6.20 %")),
+        DocumentInput(role="library", name="m_far_hi.txt", text=_datasheet("M-FAR-HI", "6.8 %")),
+        DocumentInput(role="library", name="m_ok.txt", text=_datasheet("M-OK", "5.8 %")),
+    ]
+    res = core.find_alternatives(CaseInput(documents=docs), Store(":memory:"))
+    by_model = {c.model: c for c in res.candidates}
+
+    assert by_model["M-OK"].verdict == "supported"
+    for model in ("M-1DEC-HI", "M-1DEC-LO", "M-2DEC-HI", "M-FAR-HI"):
+        assert by_model[model].verdict == "falls_short"
+        row = next(r for r in by_model[model].requirements if r.field == "impedance_pct")
+        assert row.verdict == "deviates"
+        note = any("rounding may overlap" in item for item in row.notes)
+        assert note == (model in {"M-1DEC-HI", "M-1DEC-LO"})
+
+    assert by_model["M-2DEC-HI"].verdict == "falls_short"
+    assert by_model["M-FAR-HI"].verdict == "falls_short"
+
+
+def test_decide_missing_lead_time_next_call_mentions_delivery():
+    spec = (
+        "Rated power: 1,500 kVA\nPrimary voltage: 12,470 V\nSecondary voltage: 480 V\n"
+        "Impedance: 5.75 % (tolerance +/-7.5 %)\nWinding connection: delta-wye\nTotal losses: maximum 13.0 kW\n"
+    )
+    original = (
+        "Manufacturer: OrigCo\nModel: ORIG-1500\nRated power: 1,500 kVA\nPrimary voltage: 12,470 V\n"
+        "Secondary voltage: 480 V\nImpedance: 5.75 %\nWinding connection: delta-wye\nTotal losses: 12.0 kW\n"
+    )
+    alternate = (
+        "Manufacturer: AltCo\nModel: ALT-1500\nRated power: 1,500 kVA\nPrimary voltage: 12,470 V\n"
+        "Secondary voltage: 480 V\nImpedance: 5.75 %\nWinding connection: delta-wye\nTotal losses: 12.0 kW\n"
+        "Dimensions: 2000 x 1500 x 2200 mm\nHeaviest transport weight: 4,000 kg\nTotal weight: 5,000 kg\n"
+    )
+    schedule = {
+        "milestone": {"name": "Energization", "install_test_weeks": 4},
+        "order_release_week": 0,
+        "submittal_approval_weeks": 4,
+        "substituted_item": "T1",
+        "items": [{"id": "T1", "name": "Transformer T1", "baseline_arrival_week": 30, "role": "substitution"}],
+    }
+    res = core.decide_and_ask(
+        CaseInput(
+            documents=[
+                DocumentInput(role="spec", name="spec.txt", text=spec),
+                DocumentInput(role="original", name="original.txt", text=original),
+                DocumentInput(role="alternate", name="alternate.txt", text=alternate),
+                DocumentInput(role="schedule", name="schedule.json", text=json.dumps(schedule)),
+            ],
+            target_weeks=2,
+        ),
+        Store(":memory:"),
+    )
+    assert res.answer == "needs_data"
+    assert res.next_call is not None
+    why = res.next_call["why"].lower()
+    assert "delivery" in why and "lead time" in why

@@ -1,0 +1,63 @@
+{
+  "synthetic": true,
+  "scope": "Five cases per fresh Python client and local MCP server process, including setup and teardown",
+  "platform": "Linux",
+  "machine": "x86_64",
+  "python": "3.12.16",
+  "fixture_script_sha256": "a5c9e80f6991680734166d6fc880b4332f60008be0e4d9cd9d9ed9dedeff6acb",
+  "runs": 5,
+  "milliseconds": [
+    1265.419,
+    1305.755,
+    1340.065,
+    1375.55,
+    1208.929
+  ],
+  "median_ms": 1305.755,
+  "min_ms": 1208.929,
+  "max_ms": 1375.55,
+  "model_configuration": "disabled in child",
+  "paid_model_api_fees_usd": 0,
+  "local_compute_cost_measured": false,
+  "trace": [
+    {
+      "scenario": "supported",
+      "policy_action": "review_recovery_options",
+      "calls": [
+        "find_alternatives",
+        "check_submittal",
+        "recovery_brief"
+      ]
+    },
+    {
+      "scenario": "missing_evidence",
+      "policy_action": "request_missing_evidence",
+      "calls": [
+        "find_alternatives"
+      ]
+    },
+    {
+      "scenario": "deviation",
+      "policy_action": "request_alternative",
+      "calls": [
+        "find_alternatives"
+      ]
+    },
+    {
+      "scenario": "availability_unknown",
+      "policy_action": "request_availability",
+      "calls": [
+        "find_alternatives",
+        "check_submittal"
+      ]
+    },
+    {
+      "scenario": "availability_declined",
+      "policy_action": "request_alternative",
+      "calls": [
+        "find_alternatives",
+        "check_submittal"
+      ]
+    }
+  ]
+}

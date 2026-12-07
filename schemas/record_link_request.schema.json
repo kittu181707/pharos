@@ -1,0 +1,117 @@
+{
+  "$defs": {
+    "ProcurementRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "record_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Record Id",
+          "type": "string"
+        },
+        "system": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "System",
+          "type": "string"
+        },
+        "source": {
+          "description": "Caller-supplied document/page, system row, or record locator.",
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "equipment_tag": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Equipment Tag"
+        },
+        "serial_number": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Serial Number"
+        },
+        "purchase_order_line": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Qualified PO and line identifier, not a bare line number.",
+          "title": "Purchase Order Line"
+        },
+        "model_number": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model Number"
+        }
+      },
+      "required": [
+        "record_id",
+        "system",
+        "source"
+      ],
+      "title": "ProcurementRecord",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "scope": {
+      "description": "Project or package scope shared by all supplied records.",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Scope",
+      "type": "string"
+    },
+    "records": {
+      "items": {
+        "$ref": "#/$defs/ProcurementRecord"
+      },
+      "maxItems": 120,
+      "minItems": 1,
+      "title": "Records",
+      "type": "array"
+    }
+  },
+  "required": [
+    "scope",
+    "records"
+  ],
+  "title": "LinkRequest",
+  "type": "object"
+}

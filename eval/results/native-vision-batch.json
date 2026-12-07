@@ -1,0 +1,26 @@
+{
+  "scope": "Vision worker only; one controlled profile, not total clip latency or production capacity.",
+  "fixture_sha256": "c8a830ed683c0276d713dd5aeda28f415f10cd6291972084a40d0d8b934ed62b",
+  "sampled_frames_per_run": 16,
+  "evidence_identical": true,
+  "profiles": [
+    {
+      "frames_per_worker": 8,
+      "run_seconds": [
+        6.391,
+        5.661,
+        6.082
+      ],
+      "median_sec": 6.082
+    },
+    {
+      "frames_per_worker": 16,
+      "run_seconds": [
+        3.765,
+        3.607,
+        3.441
+      ],
+      "median_sec": 3.607
+    }
+  ]
+}
