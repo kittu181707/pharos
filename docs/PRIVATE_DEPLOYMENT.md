@@ -1,27 +1,80 @@
 # Private deployment
 
-For a public workbench demo on Vercel, see [Hosted workbench on Vercel](DEPLOY_VERCEL.md). Use this Compose stack when you need durable case state, MCP over HTTP, or local OCR.
+Pharos runs entirely inside a private network. The default engine is deterministic and makes zero model calls. An optional open-weight model (Qwen2.5 served by Ollama) runs in a container on the same internal network, so no document, prompt or output leaves it. For a public demo on Vercel, see [Hosted workbench on Vercel](DEPLOY_VERCEL.md).
 
-Run `docker compose up --build`. Open the workbench at `http://127.0.0.1:8000`, or connect a compatible client through Streamable HTTP at `http://127.0.0.1:8808/mcp`. Both services use the same named SQLite volume. The image bundles the workbench, sample packages and Tesseract. The port bindings are loopback-only. Set `PHAROS_HTTP_PORT` or `PHAROS_MCP_PORT` to choose vacant host ports.
-
-With an existing image, use `docker compose up -d --no-build` for repeat starts. The default rules-only and local OCR paths make no external calls during inference. Image and dependency downloads are needed for the initial build.
-
-The tagged build passed all 14 MCP calls in a Linux Docker container with networking disabled. The native rules-only MCP replay was also checked on Windows 11 ARM64, a Snapdragon X X126100 CPU, and 16 GB RAM; it needs no model or GPU. These checks cover the default path. The local model benchmark below compares against the rules on the same PDFs; no cloud-model parity benchmark was run.
-
-To add local Qwen review assistance:
+## One command
 
 ```sh
-docker compose -f compose.yaml -f compose.model.yaml up -d ollama
-docker compose -f compose.yaml -f compose.model.yaml exec ollama ollama pull qwen2.5:0.5b
-docker compose -f compose.yaml -f compose.model.yaml up -d --build
+make private                       # or: scripts/deploy_private.sh
+# Windows PowerShell:  .\scripts\deploy_private.ps1
 ```
 
-Ollama keeps the downloaded model in a second named volume and does not publish a host port. The two Pharos services send their optional requests to that local service. On a native install, set `PHAROS_OCR_EXECUTABLE` to an installed Tesseract executable with English language data to make scan text available. OCR text is a transcription for review and cannot satisfy a procurement gate.
+The script pulls the pinned model once, builds the images, starts the stack, waits for the API and the MCP endpoint to answer, then prints:
 
-HTTP package paths and library paths resolve within the bundled sample directory by default. For a private MCP deployment, `PHAROS_MCP_FILE_ROOT` can point to a dedicated read-only input directory. Stdio runs under the local caller’s file permissions. Documents are limited to 16 MiB, PDFs to 200 pages, and each case request to 64 documents.
+| Service | URL |
+| --- | --- |
+| Workbench | `http://127.0.0.1:8000` |
+| MCP (Streamable HTTP) | `http://127.0.0.1:8808/mcp` |
+| Health | `http://127.0.0.1:8000/api/health` |
 
-Reports use `null` for model fees when the provider omits a charge field. A local model run has no third-party model API fee. Use [the public PDF benchmark](BLIND_EVAL.md#publisher-documents) to decide whether the extra runtime merits enabling it.
+Options: `--rules-only` (`-RulesOnly`) starts the deterministic stack without a model container; `--down` (`-Down`) stops it. If the model cannot be provisioned, the script says so and starts the rules-only stack. Set `PHAROS_LLM_MODEL` to `qwen2.5:1.5b` or `qwen2.5:3b` to use those pinned alternatives; `PHAROS_HTTP_PORT` and `PHAROS_MCP_PORT` change the host ports. The pinned model is `qwen2.5:0.5b` on `ollama/ollama:0.13.5`; the script refuses a pulled model whose Ollama image ID differs from the one measured below.
 
+The one step that needs the internet is the first model download, which runs in a throwaway container. To deploy with no internet at all, pre-load the `pharos_pharos-models` volume from another machine (`ollama pull`, then copy `~/.ollama` into the volume); the script detects the model and skips the download. Building the image needs the package registries once; use a pre-built `pharos:local` image on an isolated host.
+
+## What stays inside the network
+
+`compose.private.yaml` puts the workbench, MCP server and Ollama on a Docker network declared `internal: true`: those containers have no route to the internet. They publish no ports. The only host-facing piece is an nginx TCP gateway bound to `127.0.0.1`, which forwards bytes to the workbench and MCP ports and holds no case data. The containers set `PHAROS_OFFLINE=1` and `PHAROS_EGRESS_BLOCKED=1` (true because of the internal network), and the local model client talks only to the `ollama` service. State lives in a named SQLite volume. The deterministic path uses no model and no cloud key.
+
+## Verify offline
+
+```sh
+make verify-offline        # uv run --locked python scripts/verify_offline.py
+```
+
+`scripts/verify_offline.py` removes cloud keys from the environment, runs inside a fresh network namespace (`unshare --net`; a socket guard is the fallback and is labeled weaker), and checks that outbound DNS and TCP fail, that every labeled check on the bundled sample packages passes, that the MCP suite passes over stdio, and that `check_airgap_readiness` reports READY. It exits non-zero on any failure. `check_airgap_readiness` is ready only when offline mode is on, no cloud key is present, the provider is rules-only or `local`, and `PHAROS_EGRESS_BLOCKED=1` attests the isolation; the environment alone never proves an air gap, which is why the verifier probes the network itself.
+
+Result on the machine below: egress probe failed as required; 5 sample packages, 180 field checks and 30 decision checks passed with 0 model calls; 38 MCP calls passed over stdio; readiness READY; isolation method: network namespace.
+
+## Hardware
+
+| | Measured machine |
+| --- | --- |
+| CPU | Intel Xeon @ 2.10 GHz (AVX-512), 4 vCPUs |
+| RAM | 16 GB |
+| GPU | none (CPU inference) |
+| OS | Linux 6.18, x86-64, Python 3.12 |
+| Model server | Ollama 0.13.5, CPU backend |
+
+Planning guide (model profiles in `pharos/offline_kit.py`; sizes below the measured rows are not benchmarked): rules-only needs no model and runs in about 60 MB of process memory. Qwen2.5 0.5B, 1.5B and 3B ran on the CPU-only machine above. Larger profiles in the catalogue need a GPU and were not run.
+
+## Measured accuracy and latency
+
+Same code, same inputs, four arms. Bundled sample packages: `dev` (3 packages) and `milestone` (2). Labeled checks: Track 03 public-record set, 9 scenarios / 50 items. Each arm ran each package three times (five for rules-only) with the review cache disabled, so every repetition asks the model again. A hosted-model comparison was not possible without cloud keys and was not run: the reference is the deterministic path.
+
+| Arm | Sample-package checks (fields / findings / decisions) | Track 03 items | Median per package | p95 per package | Model calls (all runs) | Tokens in / out | Peak RAM (model server) | Fees |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Rules-only | 180/180 / 27/27 / 30/30 | 50/50 | 0.19 s dev, 0.29 s milestone | 0.30 s | 0 | 0 / 0 | none | $0 |
+| Qwen2.5 0.5B | 180/180 / 27/27 / 30/30 | 50/50 | 0.36 s dev, 0.38 s milestone | 70 s dev, 17 s milestone | 60 | 16,884 / 4,143 | 1.1 GB | $0 |
+| Qwen2.5 1.5B | 180/180 / 27/27 / 30/30 | 50/50 | 0.36 s dev and milestone | 79 s dev, 32 s milestone | 60 | 16,884 / 3,432 | 1.7 GB | $0 |
+| Qwen2.5 3B | 180/180 / 27/27 / 30/30 | 50/50 | 0.38 s dev and milestone | 80 s dev, 46 s milestone | 60 | 12,715 / 651 | 2.6 GB | $0 |
+
+How to read it:
+
+- **Accuracy matches the deterministic reference exactly.** The model only proposes review leads for missing fields, and every lead is checked against the source quote before use; it never changes a deterministic result. Each arm scored the same labeled checks as rules-only with 0 extra findings. These sets do not measure whether the model's suggestions help a reviewer; that comparison is not claimed.
+- **Latency.** Most packages never reach the model, so the median is unchanged. A package that does reach it takes the p95 shown, because each review call costs a median of 5.1 s (0.5B), 8.8 s (1.5B) and 8.1 s (3B) on this CPU. Track 03 per full pass: 0.06 s rules-only, 37 s (0.5B), 64 s (1.5B), 61 s (3B).
+- **3B caveat.** The default model timeout is 15 s. The 3B p95 call time (15.0 s) sits at that limit and its completion tokens (651) are far below the 1.5B arm, so many 3B calls likely timed out and their output was not used. Raise `PHAROS_LLM_TIMEOUT_SECONDS` before judging 3B.
+- **Samples are small:** p95 over 9 and 6 runs is the slowest run. Per-call token counts come from the model server's usage report.
+- The model is the default for none of this: the stack works with no model present.
+
+Reproduce the rules-only rows with `make eval-dev eval-milestone` and `pharos-blind` on the Track 03 set ([evaluation](EVALUATION.md)); the model arms set `PHAROS_LLM_PROVIDER=local`, `PHAROS_LLM_MODEL` and `PHAROS_LOCAL_MODEL_URL` before the same commands. The container deployment itself (`deploy_private.sh`, compose overlays) was validated with `docker compose config` and static tests; no Docker daemon was available in the measurement environment, so the end-to-end container start was not run there.
+
+## Existing details
+
+Both services use the same named SQLite volume. The image bundles the workbench, sample packages and Tesseract. Port bindings are loopback-only. On a native install, set `PHAROS_OCR_EXECUTABLE` to an installed Tesseract executable with English language data to make scan text available. OCR text is a transcription for review and cannot satisfy a procurement gate.
+
+HTTP package paths and library paths resolve within the bundled sample directory by default. For a private MCP deployment, `PHAROS_MCP_FILE_ROOT` can point to a dedicated read-only input directory. Stdio runs under the local caller's file permissions. Documents are limited to 16 MiB, PDFs to 200 pages, and each case request to 64 documents.
+
+Reports use `null` for model fees when the provider omits a charge field. A local model run has no third-party model API fee.
 
 ### Retrying a recovery brief
 
