@@ -1,0 +1,203 @@
+{
+  "$defs": {
+    "AudioUpload": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "audio_file",
+          "title": "Kind",
+          "type": "string"
+        },
+        "filename": {
+          "maxLength": 96,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_. -]*$",
+          "title": "Filename",
+          "type": "string"
+        },
+        "content_base64": {
+          "maxLength": 8000000,
+          "minLength": 16,
+          "title": "Content Base64",
+          "type": "string"
+        },
+        "format": {
+          "anyOf": [
+            {
+              "enum": [
+                "wav",
+                "mp3",
+                "webm",
+                "mp4"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Format"
+        }
+      },
+      "required": [
+        "kind",
+        "filename",
+        "content_base64"
+      ],
+      "title": "AudioUpload",
+      "type": "object"
+    },
+    "PhotoUpload": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "photo",
+          "title": "Kind",
+          "type": "string"
+        },
+        "filename": {
+          "maxLength": 96,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_. -]*$",
+          "title": "Filename",
+          "type": "string"
+        },
+        "content_base64": {
+          "maxLength": 2666668,
+          "minLength": 32,
+          "title": "Content Base64",
+          "type": "string"
+        },
+        "analyze_objects_and_pose": {
+          "default": true,
+          "title": "Analyze Objects And Pose",
+          "type": "boolean"
+        },
+        "include_annotated_preview": {
+          "default": false,
+          "title": "Include Annotated Preview",
+          "type": "boolean"
+        },
+        "text_regions": {
+          "items": {
+            "maxItems": 4,
+            "minItems": 4,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "maxItems": 4,
+          "title": "Text Regions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "filename",
+        "content_base64"
+      ],
+      "title": "PhotoUpload",
+      "type": "object"
+    },
+    "VideoUpload": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "video_file",
+          "title": "Kind",
+          "type": "string"
+        },
+        "filename": {
+          "maxLength": 96,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_. -]*$",
+          "title": "Filename",
+          "type": "string"
+        },
+        "content_base64": {
+          "maxLength": 10666668,
+          "minLength": 32,
+          "title": "Content Base64",
+          "type": "string"
+        },
+        "frame_index": {
+          "default": 0,
+          "maximum": 11,
+          "minimum": 0,
+          "title": "Frame Index",
+          "type": "integer"
+        },
+        "analysis": {
+          "default": "selected_frame",
+          "enum": [
+            "selected_frame",
+            "timeline",
+            "tracking"
+          ],
+          "title": "Analysis",
+          "type": "string"
+        },
+        "analyze_objects_and_pose": {
+          "default": true,
+          "title": "Analyze Objects And Pose",
+          "type": "boolean"
+        },
+        "include_annotated_preview": {
+          "default": false,
+          "title": "Include Annotated Preview",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "filename",
+        "content_base64"
+      ],
+      "title": "VideoUpload",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "media": {
+      "discriminator": {
+        "mapping": {
+          "audio_file": "#/$defs/AudioUpload",
+          "photo": "#/$defs/PhotoUpload",
+          "video_file": "#/$defs/VideoUpload"
+        },
+        "propertyName": "kind"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/AudioUpload"
+        },
+        {
+          "$ref": "#/$defs/VideoUpload"
+        },
+        {
+          "$ref": "#/$defs/PhotoUpload"
+        }
+      ],
+      "title": "Media"
+    }
+  },
+  "required": [
+    "media"
+  ],
+  "title": "NativeMediaRequest",
+  "type": "object"
+}
