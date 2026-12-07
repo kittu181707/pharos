@@ -98,9 +98,10 @@
     ]
   },
   "requirements": {
-    "required_jurisdiction": "Texas, US",
-    "required_license": true,
-    "required_insurance": [
+    "license_jurisdictions": [
+      "Texas, US"
+    ],
+    "insurance": [
       {
         "coverage": "general_liability",
         "minimum_limit": 2000000,
@@ -110,7 +111,7 @@
     "max_emr": 1.0,
     "max_trir": 2.0,
     "min_annual_revenue": 10000000,
-    "revenue_currency": "USD",
+    "currency": "USD",
     "required_certifications": [
       "ISO 9001"
     ],

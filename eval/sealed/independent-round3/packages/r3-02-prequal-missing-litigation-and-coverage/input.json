@@ -66,9 +66,10 @@
     ]
   },
   "requirements": {
-    "required_jurisdiction": "Ohio, US",
-    "required_license": true,
-    "required_insurance": [
+    "license_jurisdictions": [
+      "Ohio, US"
+    ],
+    "insurance": [
       {
         "coverage": "general_liability",
         "minimum_limit": 2000000,
