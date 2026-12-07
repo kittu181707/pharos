@@ -72,6 +72,9 @@ _file_root: Path | None = None
 _principal_store: ContextVar[Store | None] = ContextVar("pharos_mcp_principal_store", default=None)
 _TOOL_CONTRACT_META = {"pharos/contractVersion": "1.0"}
 _QUEUE_BUDGET = ContextVar[float | None]("pharos_mcp_queue_budget", default=None)
+_MAX_MCP_REQUEST_BYTES = 32 * 1024 * 1024
+_MAX_MCP_BODY_SECONDS = 30
+_MAX_MCP_PENDING_BODIES = 8
 _LOG = logging.getLogger(__name__)
 
 
@@ -223,6 +226,7 @@ def authenticated_http_app(
 class _BearerIsolation:
     def __init__(self, app: ASGIApp, keys: list[tuple[bytes, Store]]):
         self.app, self.keys = app, keys
+        self._pending_bodies = anyio.Semaphore(_MAX_MCP_PENDING_BODIES)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -259,13 +263,81 @@ class _BearerIsolation:
             response = JSONResponse({"error": "invalid_queue_wait_ms"}, status_code=400)
             await response(scope, receive, secure_send)
             return
-        current = _principal_store.set(store)
-        budget = _QUEUE_BUDGET.set(int(budgets[0]) / 1_000 if budgets else None)
+        async def dispatch(messages: Receive) -> None:
+            current = _principal_store.set(store)
+            budget = _QUEUE_BUDGET.set(int(budgets[0]) / 1_000 if budgets else None)
+            try:
+                await self.app(scope, messages, secure_send)
+            finally:
+                _QUEUE_BUDGET.reset(budget)
+                _principal_store.reset(current)
+
+        if scope["method"] == "POST":
+            try:
+                self._pending_bodies.acquire_nowait()
+            except anyio.WouldBlock:
+                response = JSONResponse({"error": "request_capacity"}, status_code=503, headers={"Retry-After": "1"})
+                await response(scope, receive, secure_send)
+                return
+            try:
+                await self._bounded_post(scope, receive, secure_send, dispatch)
+            finally:
+                self._pending_bodies.release()
+        else:
+            await dispatch(receive)
+
+    @staticmethod
+    async def _bounded_post(scope: Scope, receive: Receive, send: Send, dispatch) -> None:
+        # Bound and finish the authenticated envelope before the MCP SDK can dispatch
+        # a tool. Neither oversized nor incomplete requests may start a case write.
+        length = [value for name, value in scope.get("headers", []) if name.lower() == b"content-length"]
+
+        async def reject(status, code):
+            await JSONResponse({"error": code}, status_code=status)(scope, receive, send)
+
+        if length and (len(length) != 1 or not re.fullmatch(rb"[0-9]{1,18}", length[0])):
+            await reject(400, "invalid_content_length")
+            return
+        expected = int(length[0]) if length else None
+        if expected is not None and expected > _MAX_MCP_REQUEST_BYTES:
+            await reject(413, "request_limit")
+            return
+
+        buffer = bytearray()
         try:
-            await self.app(scope, receive, secure_send)
-        finally:
-            _QUEUE_BUDGET.reset(budget)
-            _principal_store.reset(current)
+            with anyio.fail_after(_MAX_MCP_BODY_SECONDS):
+                while True:
+                    message = await receive()
+                    if message["type"] == "http.disconnect":
+                        return
+                    if message["type"] != "http.request":
+                        await reject(400, "invalid_request_body")
+                        return
+                    chunk = message.get("body", b"")
+                    if len(buffer) + len(chunk) > _MAX_MCP_REQUEST_BYTES:
+                        await reject(413, "request_limit")
+                        return
+                    buffer.extend(chunk)
+                    if not message.get("more_body", False):
+                        break
+        except TimeoutError:
+            await reject(408, "request_timeout")
+            return
+        if expected is not None and len(buffer) != expected:
+            await reject(400, "invalid_content_length")
+            return
+
+        body = bytes(buffer)
+        del buffer
+
+        async def replay():
+            nonlocal body
+            if body is not None:
+                request, body = body, None
+                return {"type": "http.request", "body": request, "more_body": False}
+            return await receive()
+
+        await dispatch(replay)
 
 
 def discover_vendors_tool(

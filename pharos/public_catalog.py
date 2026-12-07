@@ -14,6 +14,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from .catalogue_freshness import MAX_CLAIM_AGE_HOURS, review_catalogue_freshness
+
 HOST = "www.se.com"
 ROCKWELL_HOST = "configurator.rockwellautomation.com"
 REGION = "US"
@@ -226,6 +228,11 @@ def _parse(url: str, body: bytes, category: str, retrieved_at: str) -> tuple[dic
     status = states.get(availability[len(prefix):], "unknown") if isinstance(availability, str) and availability.startswith(prefix) else "unknown"
     price = None
     currency = offer.get("priceCurrency")
+    valid_fields = {
+        key: (offer[key] if isinstance(offer[key], str) or offer[key] is None
+              else {"unsupported_value_type": type(offer[key]).__name__})
+        for key in ("validThrough", "priceValidUntil") if key in offer
+    }
     if status != "listed_discontinued" and isinstance(currency, str) and re.fullmatch(r"[A-Z]{3}", currency):
         try:
             amount = Decimal(str(offer.get("price")))
@@ -264,7 +271,8 @@ def _parse(url: str, body: bytes, category: str, retrieved_at: str) -> tuple[dic
         "source_url": url, "source_sha256": hashlib.sha256(body).hexdigest(),
         "retrieved_at": retrieved_at, "document_revision": None,
         "evidence": {"sku": p["sku"], "name": p["name"], "availability": availability,
-                     "price": offer.get("price") if price else None, "priceCurrency": currency if price else None},
+                     "price": offer.get("price") if price else None, "priceCurrency": currency if price else None,
+                     "offer_validity": valid_fields},
         "availability": status, "price": price, "datasheet_links": sorted(set(datasheets)),
         "manufacturer_recommended_replacements": list(replacements.values()),
         "engineering_status": "not_evaluated",
@@ -367,7 +375,18 @@ def _rockwell_discover(start_model, fetch):
     }
 
 
-def discover(category: str, *, publisher: str | None = None, start_model: str | None = None, max_pages: int = 5, index_offset: int = 0, fetch=_fetch):
+def discover(category: str, *, publisher: str | None = None, start_model: str | None = None,
+             max_pages: int = 5, index_offset: int = 0, max_claim_age_hours: int = MAX_CLAIM_AGE_HOURS,
+             fetch=_fetch):
+    """Discover bounded public listings and qualify the age of their claims."""
+    if type(max_claim_age_hours) is not int or not 1 <= max_claim_age_hours <= MAX_CLAIM_AGE_HOURS:
+        raise ValueError(f"Claim age must be 1 to {MAX_CLAIM_AGE_HOURS} hours.")
+    report = _discover(category, publisher=publisher, start_model=start_model, max_pages=max_pages,
+                       index_offset=index_offset, fetch=fetch)
+    return review_catalogue_freshness(report, max_claim_age_hours=max_claim_age_hours)
+
+
+def _discover(category: str, *, publisher: str | None = None, start_model: str | None = None, max_pages: int = 5, index_offset: int = 0, fetch=_fetch):
     """Walk bounded manufacturer product links without sending private project text."""
     alias = " ".join(re.sub(r"[^a-z0-9]+", " ", category.lower()).split())
     category = ALIASES.get(alias)
@@ -532,7 +551,10 @@ def _archive_fetch(directory: Path, fetch=_fetch):
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("category")
+    parser.add_argument("category", nargs="?")
+    parser.add_argument("--review-report", type=Path, help="Re-check the age of a saved catalogue JSON without network access.")
+    parser.add_argument("--max-claim-age-hours", type=int, default=MAX_CLAIM_AGE_HOURS,
+                        help=f"Maximum age of a listing observation (1–{MAX_CLAIM_AGE_HOURS} hours).")
     parser.add_argument("--publisher", choices=("schneider", "rockwell", "generac", "multiquip"))
     parser.add_argument("--start-model", help="Optional exact SKU to start from instead of the public index or fallback seeds.")
     parser.add_argument("--max-pages", type=int, default=5)
@@ -544,12 +566,25 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if bool(args.buyer_spec) != bool(args.datasheet):
         parser.error("Provide both --buyer-spec and at least one --datasheet to evaluate local requirements.")
+    if args.review_report and (args.category or args.publisher or args.start_model or args.source_dir
+                               or args.index_offset or args.max_pages != 5 or args.buyer_spec or args.datasheet):
+        parser.error("--review-report cannot be combined with discovery or engineering-screen options.")
+    if not args.category and not args.review_report:
+        parser.error("Provide a discovery category or --review-report.")
     try:
-        fetch = _archive_fetch(args.source_dir) if args.source_dir else _fetch
-        report = discover(args.category, publisher=args.publisher, start_model=args.start_model,
-                          max_pages=args.max_pages, index_offset=args.index_offset, fetch=fetch)
-        if args.buyer_spec and report["products"]:
-            report = screen_listings(report, args.buyer_spec, args.datasheet)
+        if args.review_report:
+            with args.review_report.open("rb") as stream:
+                saved = stream.read(MAX_BYTES + 1)
+            if len(saved) > MAX_BYTES:
+                raise ValueError("The saved catalogue report exceeds the byte limit.")
+            report = review_catalogue_freshness(json.loads(saved), max_claim_age_hours=args.max_claim_age_hours)
+        else:
+            fetch = _archive_fetch(args.source_dir) if args.source_dir else _fetch
+            report = discover(args.category, publisher=args.publisher, start_model=args.start_model,
+                              max_pages=args.max_pages, index_offset=args.index_offset,
+                              max_claim_age_hours=args.max_claim_age_hours, fetch=fetch)
+            if args.buyer_spec and report["products"]:
+                report = screen_listings(report, args.buyer_spec, args.datasheet)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     payload = json.dumps(report, indent=2, ensure_ascii=False) + "\n"

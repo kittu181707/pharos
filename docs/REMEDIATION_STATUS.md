@@ -7,8 +7,8 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 1. Catalogue-independent discovery: **Verified, scoped**. Schneider and Generac public indexes; Rockwell exact product lookup. See [public catalogue](PUBLIC_CATALOGUE.md).
 2. Previously unknown products: **Verified, scoped**. Official links lead to product records; model identifiers must be on exact product pages, not invented from slugs.
 3. Category breadth: **Partial**. Transformers, drives, breakers, UPS, starters, stationary generators and [Multiquip dewatering pumps](MULTIQUIP_CATALOGUE.md) are covered by scoped sources; other construction and mechanical equipment is not.
-4. Availability: **Verified as labeled claims or unknown**. Manufacturer listing is not independently confirmed warehouse stock or delivery.
-5. Freshness and revisions: **Partial**. Retrieval UTC, source URLs, hashes and original byte capture; reviewed local document revisions where identified. General external revision discovery and expiry policy remain open.
+4. Availability: **Verified as labeled claims or unknown** within the tested adapters. [Time-bound claim review](CATALOGUE_CLAIM_FRESHNESS.md) withholds stale or invalid listings; warehouse stock and delivery are not independently verified.
+5. Freshness and revisions: **Partial**. [UTC retrieval and advertised expiry checks](CATALOGUE_CLAIM_FRESHNESS.md), source URLs, hashes and original byte capture; reviewed local document revisions where identified. General external revision discovery and expiry policy remain open.
 6. Exact configuration: **Partial**. Exact model selection, variant tables, sourced Rockwell configuration and local comparative screening. Contractual configured order and accessory acceptance still needs review.
 7. RV-1500-C: **Verified discrepancy**. Source impedance 6.2% is above 6.18125%; missing losses are separately stated. Frozen label/report unchanged.
 8. Precision/recall: **Partial**. Reference-roster and multi-window scorer with stable roster matching. Market-wide or independent coverage is **External**.
@@ -76,7 +76,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 3. Crew/equipment capacity: **Partial**, sourced overload intervals and a separate bounded, capacity-aware resource-leveling heuristic. It is not a global optimum, split-task or multi-calendar planner.
 4. Shared manufacturing/logistics dependencies: **Partial**, explicit shared events/dependencies only.
 5. Continuous supplier commitment monitoring: **Partial**, [reviewed atomic batches and historical snapshots](COMMITMENT_CONTINUITY.md); automatic monitoring is not wired.
-6. Automatic schedule synchronization: **Partial**, [read-only P6 XER revision diff](SCHEDULE_REVISION.md) flags unresolved mappings; not live synchronization or automatic edits.
+6. Automatic schedule synchronization: **Partial**, read-only [P6 XER](SCHEDULE_REVISION.md) and [Project XML](PROJECT_XML_REVISION.md) revision diffs hold unresolved mappings; no live synchronization or automatic edits.
 7. Holidays, shutdowns and work calendars: **Partial**, tested scoped calendars.
 8. Correlated risk: **Partial**, shared events are not independently calibrated distributions.
 9. Split shipments and staged installs: **Partial**, [explicitly allocated, sourced quantities and staged readiness](SHIPMENT_STAGING.md) tested through local CLI; extraction, unit conversions, supplier verification and enterprise integration remain open.
@@ -204,9 +204,9 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 2. Case authorization: **Verified, scoped** HTTP private mode case/evidence isolation; demo is not private.
 3. Tenant isolation: **Partial** local separate stores and tests; cross-instance isolation certification open.
 4. Confidential bid protection: **Partial** isolation; managed key encryption not configured.
-5. Upload limits and quotas: **Partial** request caps and local private throttling; public/edge quota and multi-instance tuning open.
+5. Upload limits and quotas: **Partial**, request caps, local private throttling and [authenticated MCP envelope admission](MCP_REQUEST_LIMITS.md); public edge and distributed quotas remain open.
 6. Document processing isolation: **Partial**, opt-in process-level PDF CPU/memory/output/time caps and deterministic failure handling; network/filesystem sandbox and independent assessment remain open.
-7. Resource exhaustion: **Partial**, bounded request/model processing, no broad CPU/memory load claim.
+7. Resource exhaustion: **Partial**, [process-local MCP body size, deadline and admission limits](MCP_REQUEST_LIMITS.md) complement bounded document/model processing; no production saturation or memory-bound claim.
 8. Embedded instructions: **Partial**, defensive local-model verification; suite-wide adversarial evaluation open.
 9. Secrets management/history: **Open** complete history and operational secret audit.
 10. Vulnerability scanning: **Verified, scoped** runtime Python and npm dependency checks. No known advisories in the local runtime scans; development, image and secret scanning are separate.
