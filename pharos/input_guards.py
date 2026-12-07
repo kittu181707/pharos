@@ -1,9 +1,14 @@
-"""Proposed input guards for the document specialist transport contract."""
+"""Input guards for the document specialist transport contract."""
+
+from __future__ import annotations
 
 from collections.abc import Mapping
+from typing import TYPE_CHECKING
 
 from .errors import ErrorCode, make_error
-from .ingest import DocumentLimitError, ParsedDocument
+
+if TYPE_CHECKING:
+    from .ingest import ParsedDocument
 
 MAX_INLINE_TEXT_BYTES = 4 * 1024 * 1024
 
@@ -18,6 +23,8 @@ class SubmittalInputError(ValueError):
 
 def encode_inline_text(text: str) -> bytes:
     """Bound inline text before document parsing and return its UTF-8 bytes."""
+    from .ingest import DocumentLimitError
+
     if len(text) > MAX_INLINE_TEXT_BYTES:
         raise DocumentLimitError("Inline document text exceeds 4 MiB.")
     try:

@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "product": "Pharos",
-  "summary": "Seven specialist jobs, 14 callable tools, one evidence contract.",
+  "summary": "25 tools on the default MCP server, 21 in default stdio, and 18 on authenticated MCP. Opt-in native jobsite media adds one tool on supported profiles.",
   "default_path": {
     "model_calls": 0,
     "model_api_fee_usd": 0,
@@ -22,12 +22,12 @@
     {
       "id": "discovery",
       "name": "Discovery",
-      "tools": ["find_alternatives", "discover_vendors"]
+      "tools": ["find_alternatives", "discover_vendors", "discover_public_vendors"]
     },
     {
       "id": "change_impact",
       "name": "Change impact",
-      "tools": ["screen_consequences", "check_elevator_load"]
+      "tools": ["screen_consequences", "check_elevator_load", "track_site_video", "ingest_site_media"]
     },
     {
       "id": "delivery_risk",
@@ -181,6 +181,33 @@
       "human_handoff": "Every flag, fail and missing criterion is named with its finding; a named buyer still decides.",
       "does_not": ["verify signatures or issuer databases", "treat a missing certificate as a pass", "award a contract"]
     },
+    "discover_public_vendors": {
+      "job": "discovery",
+      "mcp": "discover_public_vendors",
+      "http": ["POST /api/tools/discover-public-vendors"],
+      "input_schema": "PublicVendorRequest, nested under request in MCP",
+      "output_schema": "PublicVendorDiscoveryResult",
+      "evidence": "Candidates and product leads cite dated Wikidata and manufacturer catalogue records.",
+      "human_handoff": "Review vendor suitability and confirm ratings with the manufacturer. Set offline=true or PHAROS_OFFLINE=1 for an offline response."
+    },
+    "track_site_video": {
+      "job": "change_impact",
+      "mcp": "track_site_video",
+      "http": ["POST /api/tools/track-site-video"],
+      "input_schema": "SiteVideoRequest with path, optional fps and context",
+      "output_schema": "VideoPipelineResult",
+      "evidence": "Clip-local tracks cite timestamped observations. The server operator sets PHAROS_MEDIA_ROOT to a directory of clips callers are authorized to read.",
+      "human_handoff": "Review the tracks and findings. Availability depends on local OpenCV, MediaPipe and verified model files."
+    },
+    "ingest_site_media": {
+      "job": "change_impact",
+      "mcp": "ingest_site_media",
+      "http": ["POST /api/tools/ingest-site-media"],
+      "input_schema": "SiteMediaRequest, nested under request in MCP",
+      "output_schema": "SiteMediaRecords",
+      "evidence": "Facts and blockers retain input filenames, hashes, quotes and available regions or timestamps.",
+      "human_handoff": "Confirm media-derived measurements and blockers against project documents and site conditions."
+    },
     "recovery_brief": {
       "job": "recovery_decision",
       "mcp": "recovery_brief",
@@ -192,6 +219,7 @@
       "does_not": ["recommend a non-compliant option", "price an uncited cost", "present a rerun as a blind result"]
     }
   },
+  "typed_release_additions": ["forecast_lead_time", "import_project_schedule", "simulate_schedule_risk", "link_procurement_records"],
   "extended_specialists": {
     "note": "Additional Track 03 tools registered on the default HTTP MCP server, and on stdio only with PHAROS_MCP_EXTENDED=1 (never on the authenticated per-principal server). Contract: confidence, needs_human, human_handoff_reason, sources, data, telemetry; model_calls is always 0.",
     "tools": ["evaluate_bid_tco_npv", "check_standards_and_multilingual", "trace_decision_provenance", "create_adjudication_packet"]

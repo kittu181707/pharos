@@ -298,6 +298,15 @@ def benchmark_score():
                  unit="benchmark checks", p95_ms=result["slo_compliance"]["p95_ms"])
 
 
+def tool_latency_score():
+    from eval.tool_latency_benchmark import benchmark
+
+    rows = asyncio.run(benchmark())["tools"].values()
+    return score(sum(row["iterations"] for row in rows), sum(row["successful_calls"] for row in rows),
+                 **usage({"model_calls": row["model_calls"], "cost_usd": row["model_api_cost_usd"]} for row in rows),
+                 unit="MCP calls", tools=len(rows), network_attempts=sum(row["network_attempts"] for row in rows))
+
+
 def branch_score():
     if sys.implementation.name != "cpython" or sys.version_info[:2] != (3, 12):
         raise Unavailable("The conditional-edge audit requires CPython 3.12.")
@@ -394,6 +403,7 @@ def run_inventory(scratch, forecast_csv):
         "tool_coverage.py": ("tool-coverage", lambda: audit_report(reports, "coverage")),
         "kaya_rc_mcp.py": ("mcp-stdio", run_mcp),
         "benchmark_extended.py": ("extended-benchmark", benchmark_score),
+        "tool_latency_benchmark.py": ("tool-latency", tool_latency_score),
         "decision_branch_footprint.py": ("decision-branch-footprint", branch_score),
         "forecast_backtest.py": ("forecast-backtest", lambda: forecast_score(forecast_csv)),
         "public_template_probe.py": ("guide-specification", template_score),

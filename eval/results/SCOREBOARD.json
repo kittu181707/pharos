@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "ran_at_utc": "2026-12-07T20:03:13+00:00",
+  "ran_at_utc": "2026-12-07T20:32:28+00:00",
   "python_version": "3.12.13",
   "mode": "offline deterministic",
   "sets": [
@@ -14,7 +14,7 @@
       "false_approvals": null,
       "model_calls": 0,
       "cost_usd": 0.0,
-      "runtime_seconds": 10.063501,
+      "runtime_seconds": 2.760484,
       "details": {
         "unit": "scenarios",
         "accuracy_unit": "labeled checks",
@@ -43,7 +43,7 @@
       "false_approvals": 0,
       "model_calls": 0,
       "cost_usd": 0.0,
-      "runtime_seconds": 21.648046,
+      "runtime_seconds": 12.263275,
       "details": {
         "unit": "scenarios",
         "accuracy_unit": "labeled checks",
@@ -86,7 +86,7 @@
       "false_approvals": null,
       "model_calls": 0,
       "cost_usd": 0,
-      "runtime_seconds": 0.122628,
+      "runtime_seconds": 0.016169,
       "details": {
         "unit": "labeled submittal checks",
         "outcomes": {
@@ -106,7 +106,7 @@
       "false_approvals": 0,
       "model_calls": 0,
       "cost_usd": 0,
-      "runtime_seconds": 0.002539,
+      "runtime_seconds": 0.000489,
       "details": {
         "unit": "labeled checks",
         "unexpected_unconditional_date_answers": 0
@@ -123,7 +123,7 @@
       "false_approvals": null,
       "model_calls": 0,
       "cost_usd": 0.0,
-      "runtime_seconds": 9.169336,
+      "runtime_seconds": 4.691324,
       "details": {
         "unit": "emitted citations"
       },
@@ -133,16 +133,16 @@
       "name": "extended-benchmark",
       "source": "eval/benchmark_extended.py",
       "cases": 8,
-      "passed": 7,
-      "accuracy": 0.875,
+      "passed": 8,
+      "accuracy": 1.0,
       "citation_coverage": null,
       "false_approvals": null,
       "model_calls": 0,
       "cost_usd": 0,
-      "runtime_seconds": 40.261997,
+      "runtime_seconds": 21.945455,
       "details": {
         "unit": "benchmark checks",
-        "p95_ms": 2278.253
+        "p95_ms": 1107.29
       },
       "status": "completed"
     },
@@ -156,7 +156,7 @@
       "false_approvals": null,
       "model_calls": 0,
       "cost_usd": 0,
-      "runtime_seconds": 4.130747,
+      "runtime_seconds": 2.92347,
       "details": {
         "unit": "repeated matrix benchmark",
         "runs": 25,
@@ -181,18 +181,18 @@
     {
       "name": "decision-branch-footprint",
       "source": "eval/decision_branch_footprint.py",
-      "cases": 2674,
+      "cases": 2678,
       "passed": null,
       "accuracy": null,
       "citation_coverage": null,
       "false_approvals": null,
       "model_calls": 0,
       "cost_usd": 0,
-      "runtime_seconds": 37.859742,
+      "runtime_seconds": 27.109034,
       "details": {
         "unit": "conditional bytecode edges",
-        "edges_observed": 1413,
-        "edge_coverage": 0.5284218399401646
+        "edges_observed": 1414,
+        "edge_coverage": 0.5280059746079163
       },
       "status": "completed"
     },
@@ -234,7 +234,7 @@
       "false_approvals": null,
       "model_calls": null,
       "cost_usd": null,
-      "runtime_seconds": 0.031409,
+      "runtime_seconds": 0.028662,
       "status": "skipped",
       "reason": "The pinned USAID SCMS delivery CSV is absent. Supply it with --forecast-csv."
     },
@@ -262,7 +262,7 @@
       "false_approvals": null,
       "model_calls": 0,
       "cost_usd": 0,
-      "runtime_seconds": 0.002294,
+      "runtime_seconds": 0.002072,
       "details": {
         "unit": "scenarios",
         "mismatch_count": 1
@@ -272,18 +272,18 @@
     {
       "name": "mcp-stdio",
       "source": "eval/kaya_rc_mcp.py",
-      "cases": 38,
-      "passed": 38,
+      "cases": 41,
+      "passed": 41,
       "accuracy": 1.0,
       "citation_coverage": 1.0,
       "false_approvals": null,
       "model_calls": null,
       "cost_usd": null,
-      "runtime_seconds": 28.731319,
+      "runtime_seconds": 16.098003,
       "details": {
         "unit": "MCP calls",
         "citation_claims_checked": 17,
-        "tools_listed": 18,
+        "tools_listed": 21,
         "tools_unexercised": []
       },
       "status": "completed"
@@ -298,7 +298,7 @@
       "false_approvals": null,
       "model_calls": 0,
       "cost_usd": 0,
-      "runtime_seconds": 1.865277,
+      "runtime_seconds": 1.004228,
       "details": {
         "unit": "assertion-checked runs"
       },
@@ -398,7 +398,7 @@
       "false_approvals": null,
       "model_calls": 0,
       "cost_usd": 0,
-      "runtime_seconds": 0.152196,
+      "runtime_seconds": 0.091015,
       "details": {
         "unit": "tracking checks",
         "cohorts": {
@@ -432,7 +432,7 @@
       "false_approvals": null,
       "model_calls": 0,
       "cost_usd": 0,
-      "runtime_seconds": 0.070287,
+      "runtime_seconds": 0.04715,
       "details": {
         "unit": "tracking checks",
         "cohorts": {
@@ -490,7 +490,7 @@
       "false_approvals": null,
       "model_calls": 0,
       "cost_usd": 0.0,
-      "runtime_seconds": 3.388224,
+      "runtime_seconds": 0.873372,
       "details": {
         "unit": "scenarios",
         "accuracy_unit": "labeled checks",
@@ -525,7 +525,7 @@
       "false_approvals": null,
       "model_calls": 0,
       "cost_usd": 0.0,
-      "runtime_seconds": 3.327279,
+      "runtime_seconds": 0.541291,
       "details": {
         "unit": "scenarios",
         "accuracy_unit": "labeled checks",
@@ -560,7 +560,7 @@
       "false_approvals": null,
       "model_calls": null,
       "cost_usd": null,
-      "runtime_seconds": 0.008994,
+      "runtime_seconds": 0.00328,
       "status": "skipped",
       "reason": "The pinned UFGS PDF is absent from .cache/public_docs."
     },
@@ -588,7 +588,7 @@
       "false_approvals": null,
       "model_calls": 0,
       "cost_usd": 0,
-      "runtime_seconds": 6.825721,
+      "runtime_seconds": 1.802311,
       "details": {
         "unit": "assertion-checked guard controls",
         "injected_responses": 5
@@ -605,7 +605,7 @@
       "false_approvals": null,
       "model_calls": 0,
       "cost_usd": 0,
-      "runtime_seconds": 29.462003,
+      "runtime_seconds": 10.602778,
       "details": {
         "unit": "sample recovery cases",
         "cohorts": {
@@ -655,7 +655,7 @@
       "false_approvals": null,
       "model_calls": 0,
       "cost_usd": 0,
-      "runtime_seconds": 0.094258,
+      "runtime_seconds": 0.028014,
       "details": {
         "unit": "labeled checks",
         "same_dataset_digest": false,
@@ -676,7 +676,7 @@
       "false_approvals": null,
       "model_calls": 0,
       "cost_usd": 0,
-      "runtime_seconds": 39.271181,
+      "runtime_seconds": 16.138248,
       "details": {
         "unit": "assertion-checked workload sizes"
       },
@@ -706,7 +706,7 @@
       "false_approvals": 0,
       "model_calls": 0,
       "cost_usd": 0.0,
-      "runtime_seconds": 20.935778,
+      "runtime_seconds": 5.984976,
       "details": {
         "unit": "sample packages",
         "accuracy_unit": "labeled checks",
@@ -718,14 +718,14 @@
     {
       "name": "tool-coverage",
       "source": "eval/tool_coverage.py",
-      "cases": 22,
+      "cases": 25,
       "passed": null,
       "accuracy": null,
       "citation_coverage": null,
       "false_approvals": null,
       "model_calls": 0,
       "cost_usd": 0,
-      "runtime_seconds": 4.322888,
+      "runtime_seconds": 0.991174,
       "details": {
         "unit": "registered tools",
         "labeled_tools": 3,
@@ -736,11 +736,13 @@
           "check_standards_and_multilingual",
           "compare_substitution",
           "create_adjudication_packet",
+          "discover_public_vendors",
           "discover_vendors",
           "estimate_arrival",
           "evaluate_bid_tco_npv",
           "forecast_lead_time",
           "import_project_schedule",
+          "ingest_site_media",
           "level_bids",
           "level_recovery_quote",
           "link_procurement_records",
@@ -748,8 +750,27 @@
           "preview_expedite",
           "screen_consequences",
           "simulate_schedule_risk",
-          "trace_decision_provenance"
+          "trace_decision_provenance",
+          "track_site_video"
         ]
+      },
+      "status": "completed"
+    },
+    {
+      "name": "tool-latency",
+      "source": "eval/tool_latency_benchmark.py",
+      "cases": 520,
+      "passed": 520,
+      "accuracy": 1.0,
+      "citation_coverage": null,
+      "false_approvals": null,
+      "model_calls": 0,
+      "cost_usd": 0.0,
+      "runtime_seconds": 7.229486,
+      "details": {
+        "unit": "MCP calls",
+        "tools": 26,
+        "network_attempts": 0
       },
       "status": "completed"
     },
@@ -763,7 +784,7 @@
       "false_approvals": null,
       "model_calls": null,
       "cost_usd": null,
-      "runtime_seconds": 0.025307,
+      "runtime_seconds": 0.009125,
       "status": "skipped",
       "reason": "The pinned publisher PDFs are absent from .cache/public_docs."
     },
@@ -777,7 +798,7 @@
       "false_approvals": 0,
       "model_calls": null,
       "cost_usd": null,
-      "runtime_seconds": 2.9e-05,
+      "runtime_seconds": 1.8e-05,
       "details": {
         "unit": "labeled submittal checks",
         "false_rejections": 0,
@@ -786,8 +807,6 @@
       "status": "completed"
     }
   ],
-  "thresholds_passed": false,
-  "failures": [
-    "false-approval-checks.accuracy: 0.9924242424242424 violates min_accuracy=1."
-  ]
+  "thresholds_passed": true,
+  "failures": []
 }

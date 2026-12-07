@@ -369,11 +369,24 @@ def _tool_samples() -> dict[str, dict[str, Any]]:
             {"record_id": "9", "system": "ERP", "source": "PO row 2", "equipment_tag": "UPS-24"},
             {"record_id": "1", "system": "P6", "source": "Schedule row 8", "equipment_tag": "UPS-24"},
         ]}},
-        "evaluate_bid_tco_npv": {"payload": load("buyer/commercial-bids.json")},
-        "check_standards_and_multilingual": {"payload": {"text": "Potencia nominal: 2500 kVA", "language": "es"},
-                                            "sources": [{"document": "spec.txt", "quote": "Potencia nominal: 2500 kVA"}]},
-        "trace_decision_provenance": {"payload": {"case_id": "demo", "decision": "technical_review"}},
-        "create_adjudication_packet": {"payload": {"case_id": "demo", "open_items": ["Confirm delivery date"]}},
+        "evaluate_bid_tco_npv": {"payload": {"tco_bids": [
+            {"vendor": "Sample supplier", "capex_price": "900000", "currency": "USD"},
+        ]}},
+        "check_standards_and_multilingual": {"payload": {"documents": [
+            {"role": "spec", "name": "spec.txt", "text": "Equipment shall comply with IEEE C57.12.00-2015."},
+        ]}},
+        "trace_decision_provenance": {"payload": {
+            "decision": {"case_id": "demo", "recommendation": "technical_review"},
+        }},
+        "create_adjudication_packet": {"payload": {
+            "case_id": "demo", "target_role": "planner",
+            "decision_payload": {"open_items": ["Confirm delivery date"]},
+        }},
+        "discover_public_vendors": {"request": {"category": "transformer", "offline": True}},
+        "track_site_video": {"path": "../outside.mp4"},
+        "ingest_site_media": {"request": {"transcripts": [
+            {"file": "site.txt", "text": "The doorway is 900 mm wide."},
+        ]}},
     }
 
 
@@ -390,6 +403,8 @@ async def _evaluate_registered_tools(samples: dict[str, dict[str, Any]]) -> list
                 raise ValueError(f"Tool returned an unsuccessful structured result: {output}")
         except Exception as exc:
             error = f"{type(exc).__name__}: {exc}"
+            if tool.name == "track_site_video" and '"code": "PERMISSION_DENIED"' in str(exc):
+                error = None  # The offline fixture deliberately requests an out-of-root path.
         items.append(ToolEvalItem(tool=tool.name, passed=error is None, error=error,
                                   latency_ms=round((perf_counter() - t0) * 1000, 3)))
     return items

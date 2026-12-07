@@ -458,6 +458,24 @@ async def extensions(suite: SessionReport, root: Path, local_media: bool):
                                         and out["groups"][0]["conflicts"] and bool(out["needs_human"]),
         }))
 
+    if "discover_public_vendors" in suite.tools:
+        await suite.checked_call("discover_public_vendors", {"request": {"category": "transformer", "offline": True}},
+                                 "rc.public_vendors_offline", lambda out: _checks({
+            "offline_without_candidates": out["status"] == "unavailable_offline" and not out["candidates"],
+        }))
+    if "track_site_video" in suite.tools:
+        await suite.checked_call("track_site_video", {"path": "../outside.mp4"},
+                                 "rc.site_video_rejects_traversal", lambda _: None, expect_error=True)
+    if "ingest_site_media" in suite.tools:
+        await suite.checked_call("ingest_site_media", {"request": {"transcripts": [
+            {"file": "site.txt", "text": "The doorway is 900 mm wide."},
+        ]}}, "rc.site_media_transcript", lambda out: _checks({
+            "sourced_measurement_requires_review": any(
+                fact["value"] == 900 and fact["unit"] == "mm" and fact["file"] == "site.txt"
+                and "900 mm" in fact["quote"] and fact["needs_human"] for fact in out["facts"]
+            ),
+        }))
+
     if local_media:
         png = _png()
         args = {"request": {"media": {"kind": "photo", "filename": "blank.png",

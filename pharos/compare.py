@@ -18,6 +18,7 @@ from .extract import (
     spec_clause_view,
 )
 from .ingest import ParsedDocument
+from .input_guards import require_submittal_documents
 from .multilingual import extract_multilingual_terms
 from .schemas import SubmittalCheck, CompareResult, Difference, FieldComparison, FieldValue, RequirementCheck, SupplierGap
 from . import requirement_coverage as _RC
@@ -525,12 +526,9 @@ def preserve_footnote_review_unless_restated(spec: ParsedDocument, reqs: list[Re
     return [r if _note_only_restates(spec, r) else next(reviewed) for r in reqs]
 
 
-def check_submittal(ctx: CaseContext) -> SubmittalCheck:
-
-    if not ctx.has("alternate"):
-        raise ValueError("check_submittal needs an 'alternate' (supplier submittal) document")
-    if not ctx.has("spec"):
-        raise ValueError("check_submittal needs a 'spec' (buyer specification) document")
+def check_submittal(ctx: CaseContext, *, require_readable: bool = True) -> SubmittalCheck:
+    if require_readable or not (ctx.has("spec") and ctx.has("alternate")):
+        require_submittal_documents(ctx.docs)
     reqs = requirement_checks(applicable_fields(ctx), ctx.fields.get("spec", {}), ctx.fields.get("alternate", {}), ctx.docs["alternate"])
     reqs.extend(unassessed_requirements(ctx.docs["spec"], reqs))
     reqs = preserve_footnote_review_unless_restated(ctx.docs["spec"], reqs)

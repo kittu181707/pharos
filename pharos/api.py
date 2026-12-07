@@ -16,6 +16,7 @@ from typing import Any, Literal, Optional
 import uvicorn
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -25,12 +26,17 @@ from . import core
 from .bids import BidLevelRequest, LeveledBids, level_bids
 from .checks import (ArrivalResult, ComparableObservation, MassFact, ProductionRange, WeekFact, WeightResult,
                      check_elevator_load, estimate_arrival)
-from .ingest import MAX_DOCUMENT_BYTES
+from .errors import ErrorCode, PharosError, make_error
+from .ingest import MAX_DOCUMENT_BYTES, DocumentLimitError, InvalidDocumentContent
+from .input_guards import SubmittalInputError
 from .lead_time_forecast import Request as LeadTimeRequest, forecast as forecast_lead_time, backtest as backtest_lead_time
 from .http_boundary import APISafetyBoundary
 from .native_media import (MAX_MEDIA_JSON_BYTES, MediaMode, NativeMediaCapabilities, NativeMediaRequest,
                            NativeMediaResult, configured_media_mode, ingest_jobsite_media, native_media_capabilities)
 from .quote_intake import ExpediteImport, ExpediteIntake, QuotePreview, preview_expedite
+from .public_vendor_discovery import PublicVendorDiscoveryResult, PublicVendorRequest, discover_public_vendors
+from .site_media_bridge import SiteMediaRecords, SiteMediaRequest, ingest_site_media
+from .video_pipeline import SiteVideoRequest, VideoPipelineResult, track_site_video
 from .rc_records import LinkRequest, LinkResult, link_procurement_records
 from .rc_specialists import (ForecastResult, ScheduleImportRequest, ScheduleImportResult,
                              forecast_lead_time as review_forecast, import_project_schedule)
@@ -60,6 +66,20 @@ except PackageNotFoundError:  # Vercel can import the source tree without instal
 app = FastAPI(title="Pharos", version=_VERSION, description="Substitution decision tools: workbench API")
 app.add_middleware(APISafetyBoundary)
 app.add_middleware(CORSMiddleware, allow_origins=cors_origins_from_env(), allow_methods=["*"], allow_headers=["*"])
+
+
+@app.exception_handler(RequestValidationError)
+async def request_validation_error(_request: Request, _exc: RequestValidationError) -> JSONResponse:
+    return JSONResponse(
+        {"detail": make_error(ErrorCode.INVALID_INPUT, "The request does not match its input schema.")},
+        status_code=422,
+    )
+
+
+@app.exception_handler(PharosError)
+async def domain_error(_request: Request, exc: PharosError) -> JSONResponse:
+    status = {ErrorCode.PERMISSION_DENIED: 403, ErrorCode.NOT_FOUND: 404}.get(exc.code, 400)
+    return JSONResponse({"detail": exc.to_dict()}, status_code=status)
 
 # ---------------------------------------------------------------- security
 # Optional API-key/HMAC-bearer auth, RBAC, org isolation, rate limiting and CSRF. Everything defaults to
@@ -202,6 +222,12 @@ def _guard(inp: CaseInput) -> CaseInput:
 
 
 def _err(exc: Exception) -> HTTPException:
+    if isinstance(exc, SubmittalInputError):
+        return HTTPException(400, exc.detail)
+    if isinstance(exc, DocumentLimitError):
+        return HTTPException(413, make_error(ErrorCode.DOCUMENT_LIMIT, str(exc)))
+    if isinstance(exc, InvalidDocumentContent):
+        return HTTPException(400, make_error(ErrorCode.INVALID_INPUT, str(exc)))
     return HTTPException(409 if isinstance(exc, core.CaseVersionConflict) else 400, str(exc))
 
 
@@ -312,6 +338,7 @@ def health() -> dict[str, Any]:
         "level_recovery_quote", "level_bids", "preview_expedite", "discover_vendors",
         "prequalify_vendor", "recovery_brief", "forecast_lead_time", "import_project_schedule",
         "simulate_schedule_risk", "link_procurement_records",
+        "discover_public_vendors", "track_site_video", "ingest_site_media",
     ]}
 
 
@@ -366,6 +393,30 @@ def tool_schedule_simulation(request: ScheduleSimulationRequest) -> MonteCarloRe
         return simulate_schedule_risk(request)
     except ValueError as exc:
         raise _err(exc)
+
+
+@app.post("/api/tools/discover-public-vendors", response_model=PublicVendorDiscoveryResult)
+def tool_discover_public_vendors(
+    inp: PublicVendorRequest, principal: AuthPrincipal = Depends(_principal),
+) -> PublicVendorDiscoveryResult:
+    _require_perm(principal, "read")
+    return discover_public_vendors(inp)
+
+
+@app.post("/api/tools/track-site-video", response_model=VideoPipelineResult)
+def tool_track_site_video(
+    inp: SiteVideoRequest, principal: AuthPrincipal = Depends(_principal),
+) -> VideoPipelineResult:
+    _require_perm(principal, "read")
+    return track_site_video(inp.path, fps=inp.fps, context=inp.context)
+
+
+@app.post("/api/tools/ingest-site-media", response_model=SiteMediaRecords)
+def tool_ingest_site_media(
+    inp: SiteMediaRequest, principal: AuthPrincipal = Depends(_principal),
+) -> SiteMediaRecords:
+    _require_perm(principal, "read")
+    return ingest_site_media(inp)
 
 
 @app.post("/api/tools/link-procurement-records", response_model=LinkResult)

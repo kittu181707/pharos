@@ -196,15 +196,21 @@ def assert_structured_error(transport, response):
                     error = json.JSONDecoder().raw_decode(message[start:])[0]["error"]
                     break
     assert isinstance(error, dict) and isinstance(error.get("code"), str) and error["code"], str(error)[:300]
+    return error["code"]
 
 
-@pytest.mark.parametrize("case", [
-    "missing-document", "blank-text", "empty-pdf-text", "wrong-text-type",
-    "unicode-garbage", "five-mib-text", "malformed-base64",
+@pytest.mark.parametrize(("case", "code"), [
+    ("missing-document", "MISSING_DOCUMENT"),
+    ("blank-text", "UNREADABLE_DOCUMENT"),
+    ("empty-pdf-text", "UNREADABLE_DOCUMENT"),
+    ("wrong-text-type", "INVALID_INPUT"),
+    ("unicode-garbage", "UNREADABLE_DOCUMENT"),
+    ("five-mib-text", "DOCUMENT_LIMIT"),
+    ("malformed-base64", "INVALID_INPUT"),
 ])
-def test_invalid_document_has_structured_error(endpoint, case):
+def test_invalid_document_has_structured_error(endpoint, case, code):
     transport, call, _ = endpoint
-    assert_structured_error(transport, call("check_submittal", invalid_arguments(case)))
+    assert assert_structured_error(transport, call("check_submittal", invalid_arguments(case))) == code
 
 
 @pytest.mark.parametrize(("field", "buyer", "offer", "expected", "verdict"), [

@@ -26,6 +26,8 @@ from pydantic import BaseModel, Field
 from . import units as U
 from .multimodal import _parse_technical_text, _parse_transcript_segments
 from .schemas import Evidence, Finding, FollowUp, ScreenResult
+from .errors import ErrorCode, PharosError
+from .telemetry import RunMeta, measured
 
 ROLE = "site_media"
 _NUM_UNIT = r"(\d[\d,]*(?:\.\d+)?)\s*(mm|cm|m|ft|feet|foot|inches|inch|in|\"|')(?![A-Za-z])"
@@ -85,6 +87,7 @@ class SiteMediaFact(BaseModel):
 
 
 class SiteMediaRecords(BaseModel):
+    meta: RunMeta | None = None
     facts: list[SiteMediaFact] = Field(default_factory=list)
     blockers: list[SiteMediaFact] = Field(default_factory=list)
     needs_human: list[str] = Field(default_factory=list)
@@ -99,7 +102,10 @@ def _sha(data: bytes) -> str:
 
 def _photo_records(photos: list[PhotoMedia], out: SiteMediaRecords) -> None:
     for i, p in enumerate(photos, 1):
-        data = base64.b64decode(p.content_base64) if p.content_base64 else None
+        try:
+            data = base64.b64decode(p.content_base64, validate=True) if p.content_base64 else None
+        except ValueError as exc:
+            raise PharosError(ErrorCode.INVALID_INPUT, "Invalid base64 photo content.") from exc
         name = p.file or p.photo_id or f"photo-{i}"
         sid = p.photo_id or Path(name).stem
         digest = _sha(data if data is not None else (p.ocr_text or name).encode())
@@ -179,7 +185,8 @@ def _transcript_records(transcripts: list[TranscriptMedia], out: SiteMediaRecord
                                                   value=kw, note="Observed on walkthrough; unverified.", **base))
 
 
-def ingest_site_media(request: dict[str, Any] | SiteMediaRequest) -> SiteMediaRecords:
+@measured
+def ingest_site_media(request: SiteMediaRequest | dict[str, Any]) -> SiteMediaRecords:
     """MCP-callable: turn job-site photos (OCR text) and walkthrough transcripts into cited facts."""
     req = request if isinstance(request, SiteMediaRequest) else SiteMediaRequest.model_validate(request)
     out = SiteMediaRecords()
