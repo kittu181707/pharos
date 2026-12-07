@@ -176,25 +176,29 @@ def check_standards_and_multilingual(payload: dict[str, Any], sources: Optional[
             spec_refs = [r for d in spec_docs for r in extract_standards(d)]
             alt_refs = [r for d in alt_docs for r in extract_standards(d)]
             findings = [f.model_dump(mode="json") for f in compare_standards(spec_refs, alt_refs)]
-        flagged = [f for f in findings if f.get("severity") in ("conflict", "warning") or f.get("kind") == "missing_standard"]
+        # Every standards finding is a reviewer item: conflicts, deviations, mismatched or unstated editions,
+        # cross-reference-only families and missing supplier statements. Only "info" findings are benign.
+        flagged = [f for f in findings if f.get("severity") != "info"]
         data = {"documents": per_doc, "findings": findings, "multilingual_review_required": review_needed}
         if sum(len(d["standards"]) for d in per_doc) == 0:
             return {"specialist": name, "status": "needs_data", "confidence": 0.0, "needs_human": True,
                     "human_handoff_reason": "No standards references were found in the supplied documents.",
                     "sources": out_sources, "data": data}
-        missing_statement = any(f["kind"] in {"missing_standard", "supplier_statement_unconfirmed"} for f in findings)
-        needs_human = review_needed or bool(flagged) or missing_statement
+        missing_kinds = {"missing_standard", "supplier_statement_unconfirmed"}
+        missing_statement = any(f["kind"] in missing_kinds for f in findings)
+        needs_human = review_needed or bool(flagged)
         reasons = []
         if review_needed:
             reasons.append("Translated multilingual terms are review-only and cannot clear requirements.")
         if flagged:
-            reasons.append(f"{len(flagged)} standards finding(s) need reviewer confirmation.")
+            reasons.append(f"{len(flagged)} standards finding(s) need reviewer confirmation: "
+                           + " | ".join(f"[{f['severity']}/{f['kind']}] {f['message']}" for f in flagged[:5])
+                           + (" | ..." if len(flagged) > 5 else ""))
         if missing_statement:
             reasons.append("No supplier statement confirms one or more buyer standards.")
-        has_deviation = any(f["kind"] == "deviation" for f in findings)
-        only_missing = bool(findings) and all(
-            f["kind"] in {"missing_standard", "supplier_statement_unconfirmed"} for f in findings)
-        status = "needs_human" if has_deviation else "needs_data" if only_missing else "ok"
+        # status is "ok" only when nothing is flagged; a conflicting edition can never ride along with "ok".
+        only_missing = bool(flagged) and all(f["kind"] in missing_kinds for f in flagged) and not review_needed
+        status = "ok" if not needs_human else "needs_data" if only_missing else "needs_human"
         return {"specialist": name, "status": status, "confidence": 0.6 if needs_human else 0.9,
                 "needs_human": needs_human, "human_handoff_reason": " ".join(reasons) if needs_human else None,
                 "sources": out_sources, "data": data}

@@ -681,14 +681,25 @@ def discover_vendors(request: VendorDiscoveryRequest) -> VendorDiscoveryResult:
         **public,
         status="candidates_found", request=request, candidates=candidates, excluded=excluded, none_found=False,
         summary=summary,
-        confidence=round(sum(c.confidence for c in candidates) / len(candidates), 3),
+        confidence=_capped_confidence(sum(c.confidence for c in candidates) / len(candidates), bool(needs_human)),
         confidence_basis=(
             f"{len(candidates)} of {len(request.registry)} registry entries matched all required criteria with cited claims; "
-            "the registry is buyer-supplied and not independently verified."
+            "the registry is buyer-supplied and not independently verified. "
+            f"Capped at {CONFIDENCE_CAP_PENDING_REVIEW} while needs_human items (availability, capacity, price, lead time "
+            "and credential owner confirmation) remain open; confidence measures citation coverage, not supplier suitability."
         ),
         needs_human=needs_human,
         limitations=limitations,
     )
+
+
+CONFIDENCE_CAP_PENDING_REVIEW = 0.95
+
+
+def _capped_confidence(value: float, pending_human_review: bool) -> float:
+    """Evidence-completeness confidence never reads 1.0 while any item still needs a human or more data."""
+    value = round(value, 3)
+    return min(value, CONFIDENCE_CAP_PENDING_REVIEW) if pending_human_review else value
 
 
 class PacketEvidence(BaseModel, extra="forbid"):
@@ -894,10 +905,67 @@ def _has_number(quote: str, label: str, number: float, currency: str | None = No
     return values == {Decimal(str(number))}
 
 
-def _bound_credential(record, entity: str, reference: str) -> bool:
+_SCALE = {"k": 1000, "thousand": 1000, "m": 10**6, "mm": 10**6, "mn": 10**6, "million": 10**6,
+          "b": 10**9, "bn": 10**9, "billion": 10**9}
+_CURRENCY_SYMBOLS = {"USD": r"\$|US\$", "EUR": "€", "GBP": "£", "JPY": "¥", "INR": "₹"}
+_AMOUNT_BODY = r"([0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?)(?:\s?(thousand|million|billion|mm|mn|bn|[kmb])\b)?"
+_FY_NOTE = r"(?:\(?\s*(?:FY|fiscal\s+year)\s*'?\d{2,4}\s*\)?\s*)?"
+
+
+def _scaled(raw: str, scale: str | None) -> Decimal:
+    value = Decimal(raw.replace(",", ""))
+    return value * _SCALE[scale.casefold()] if scale else value
+
+
+def _amount_values(quote: str, label: str, currency: str) -> set[Decimal]:
+    """Every amount the quote ties to ``label``, with currency code/symbol and thousand/million/bn scale words.
+
+    The amount may follow the label ("revenue USD 48,000,000", "revenue of $48M") or precede a trailing label
+    ("USD 2,000,000 per occurrence"). The currency must be present, so a figure in another currency never matches.
+    """
+    code = re.escape(currency)
+    symbol = _CURRENCY_SYMBOLS.get(currency)
+    cur = rf"(?:{code}|{symbol})" if symbol else code
+    lead = (rf"(?:{label})\s*{_FY_NOTE}(?:[:=\-–]|\b(?:of|was|were|is|totall?ed|at|approximately|approx\.?|about)\b|\s)*")
+    patterns = (
+        rf"{lead}{cur}\s?{_AMOUNT_BODY}(?!\d|[.,]\d)",
+        rf"{cur}\s?{_AMOUNT_BODY}(?!\d|[.,]\d)\s*(?:{label})",
+        rf"{_AMOUNT_BODY}\s+{cur}\s*(?:{label})",
+        rf"{lead}{_AMOUNT_BODY}\s+{cur}(?![A-Za-z])",
+    )
+    values: set[Decimal] = set()
+    for pattern in patterns:
+        values |= {_scaled(raw, scale or None) for raw, scale in re.findall(pattern, quote, re.I)}
+    return values
+
+
+def _has_amount(quote: str, label: str, number: float, currency: str) -> bool:
+    """The quote states exactly this amount for the label; any other amount for it is a contradiction."""
+    return _amount_values(quote, label, currency) == {Decimal(str(number))}
+
+
+_UNLABELLED_HOLDER = re.compile(r"\b(?:issued to|granted to|named insured|licensee|holder)\s*[:=]?\s+([^·;\n,]+)", re.I)
+
+
+def _own_document_binding(record, entity: str, own_documents) -> bool:
+    """The structured holder is the packet vendor and the excerpt is from one of that vendor's listed documents.
+
+    Used only when the excerpt itself names no labelled holder: the buyer-supplied structured holder then carries
+    the binding. An excerpt that names a different holder, or a structured holder that differs, never qualifies.
+    """
+    quote = record.evidence.quote
+    if record.holder is None or not _same_entity(record.holder, entity) or _HOLDER.search(quote):
+        return False
+    if not own_documents or record.evidence.document not in own_documents:
+        return False
+    return all(_same_entity(named.strip(), entity) for named in _UNLABELLED_HOLDER.findall(quote))
+
+
+def _bound_credential(record, entity: str, reference: str, own_documents=None) -> bool:
     quote = record.evidence.quote
     holders = _HOLDER.findall(quote)
-    return (bool(holders) and all(_same_entity(holder, entity) for holder in holders)
+    return (((bool(holders) and all(_same_entity(holder, entity) for holder in holders))
+             or _own_document_binding(record, entity, own_documents))
             and (record.holder is None or _same_entity(record.holder, entity))
             and not _NEGATIVE.search(quote) and _clause_supports(reference, quote)
             and record.expires_on is not None and _expiry(quote) == {record.expires_on})
@@ -927,6 +995,13 @@ def _expired_on_evidence(records, entity: str, as_of: date, reference) -> list:
     return evidenced if len(evidenced) == len(records) else []
 
 
+_INSURANCE_LIMIT = (r"each occurrence|per occurrence|occurrence limit|limit of liability|liability limit|"
+                    r"combined single limit|limit|liability ·")
+_REVENUE_LABEL = r"(?:(?:annual|audited|total|net|gross|group|consolidated)\s+)*(?:revenues?|turnover|net sales|sales)"
+_BONDING_LABEL = (r"(?:(?:single|aggregate|surety)\s+)*(?:bonding|bond|bonded)\s+(?:capacity|limit|program)"
+                  r"|surety\s+(?:capacity|limit)")
+
+
 def _insurance_disqualified(records, wanted, entity: str, as_of: date):
     """Definitive insurance disqualifier from excerpts that state the limit, even if they omit the holder."""
     findings: list[str] = []
@@ -936,7 +1011,7 @@ def _insurance_disqualified(records, wanted, entity: str, as_of: date):
         if (not all(_same_entity(holder, entity) for holder in holders)
                 or (record.holder is not None and not _same_entity(record.holder, entity))
                 or _NEGATIVE.search(quote)
-                or not _has_number(quote, r"each occurrence|limit|liability ·", record.limit, record.currency)):
+                or not _has_amount(quote, _INSURANCE_LIMIT, record.limit, record.currency)):
             return None
         if record.expires_on is not None and record.expires_on < as_of and _expiry(quote) == {record.expires_on}:
             findings.append(f"The certificate expired on {record.expires_on.isoformat()}.")
@@ -1160,13 +1235,14 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
         criteria.append(_criterion("legal", "Legal registration", "pass",
                                    f"{legal.legal_name} is recorded active in {legal.jurisdiction}.", [legal.evidence]))
 
+    own_docs = set(packet.documents)
     for jurisdiction in req.license_jurisdictions:
         held_records = [license for license in packet.licenses if _matches(jurisdiction, license.jurisdiction)]
         if not held_records:
             criteria.append(absent(f"license:{jurisdiction}", f"License · {jurisdiction}",
                                    f"No license record for {jurisdiction} was supplied."))
             continue
-        proven = [record for record in held_records if _bound_credential(record, packet.legal_name, record.number)
+        proven = [record for record in held_records if _bound_credential(record, packet.legal_name, record.number, own_docs)
                   and _matches(jurisdiction, record.evidence.quote)]
         expired = _expired_on_evidence(held_records, packet.legal_name, packet.as_of, lambda record: record.number)
         if expired and not proven:
@@ -1209,8 +1285,8 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
                                    f"No {wanted.coverage.replace('_', ' ')} certificate was supplied."))
             continue
         proven = [record for record in held_records
-                  if _bound_credential(record, packet.legal_name, wanted.coverage.replace("_", " "))
-                  and _has_number(record.evidence.quote, r"each occurrence|limit|liability ·", record.limit, record.currency)]
+                  if _bound_credential(record, packet.legal_name, wanted.coverage.replace("_", " "), own_docs)
+                  and _has_amount(record.evidence.quote, _INSURANCE_LIMIT, record.limit, record.currency)]
         if not proven:
             disqualified = _insurance_disqualified(held_records, wanted, packet.legal_name, packet.as_of)
             if disqualified:
@@ -1295,10 +1371,12 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
     ):
         if required is None:
             continue
-        expression = r"annual revenue" if key == "financial:revenue" else r"bonding capacity"
+        expression = _REVENUE_LABEL if key == "financial:revenue" else _BONDING_LABEL
+        fiscal_text = (financial.evidence.document + " " + financial.evidence.quote) if financial else ""
         if (financial is None or stated is None
-                or not _has_number(financial.evidence.quote, expression, stated, financial.currency)
-                or not re.search(rf"(?<!\d){financial.fiscal_year}(?!\d)", financial.evidence.document + " " + financial.evidence.quote)
+                or not _has_amount(financial.evidence.quote, expression, stated, financial.currency)
+                or not (re.search(rf"(?<!\d){financial.fiscal_year}(?!\d)", fiscal_text)
+                        or re.search(rf"\b(?:FY|fiscal\s+year)\s*'?{str(financial.fiscal_year)[-2:]}\b", fiscal_text, re.I))
                 or financial.fiscal_year > packet.as_of.year):
             criteria.append(_criterion(key, label, "needs_data", "No sourced financial figure was supplied."))
         elif financial.currency != req.currency:
@@ -1340,8 +1418,9 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
             criteria.append(absent(f"certification:{required}", f"Certification · {required}",
                                    f"No {required} certificate was supplied."))
             continue
-        proven = [record for record in held_records if _bound_credential(record, packet.legal_name, required)
-                  and _credential_assertion(required, record.evidence.quote, packet.legal_name, holder_required=True)
+        proven = [record for record in held_records if _bound_credential(record, packet.legal_name, required, own_docs)
+                  and _credential_assertion(required, record.evidence.quote, packet.legal_name,
+                                            holder_required=not _own_document_binding(record, packet.legal_name, own_docs))
                   and (not record.certificate_id or _clause_supports(record.certificate_id, record.evidence.quote))]
         contradicted = any(_NEGATIVE.search(record.evidence.quote) for record in held_records)
         expired = [] if contradicted else _expired_on_evidence(
@@ -1455,10 +1534,13 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
         source_verification="buyer_document_bytes_checked" if check_originals else "buyer_excerpts_only",
         original_document_checks=original_document_checks,
         sanctions_screen=sanctions_screen, document_signatures=signature_checks,
-        confidence=round(assessed / len(criteria), 3) if criteria else 0.0,
+        confidence=_capped_confidence(assessed / len(criteria) if criteria else 0.0, True),
         confidence_basis=(
             f"{assessed}/{len(criteria)} criteria have supplied evidence; this is evidence completeness, "
-            "not a probability that the vendor performs."
+            "not a probability that the vendor performs. "
+            + f"Capped at {CONFIDENCE_CAP_PENDING_REVIEW} because needs_human is always set: "
+            + (f"{len(human)} criterion(s) are flagged, failed or lack data and need follow-up."
+               if human else "a named buyer must still approve the pre-screen.")
         ),
         needs_human=human or ["A named buyer still approves or rejects the vendor; this scorecard is a pre-screen."],
         limitations=[

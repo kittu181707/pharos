@@ -18,6 +18,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from pharos import core  # noqa: E402
+from pharos.ingest import parse_bytes  # noqa: E402
 from pharos.provenance import build_decision_provenance, run_fabrication_audit  # noqa: E402
 from pharos.reliability import SLOTracker, percentile, run_local_security_probe  # noqa: E402
 from pharos.schemas import CaseInput  # noqa: E402
@@ -165,7 +166,14 @@ def run_extended_benchmark(
         screen_result=last_outputs["screen_consequences"],
         compare_result=last_outputs["compare_substitution"],
     )
-    fabrication = run_fabrication_audit(last_outputs["decide_and_ask"])
+    source_texts: dict[str, str] = {}
+    for pdf in sorted(Path(pkg).glob("*.pdf")):
+        parsed = parse_bytes(pdf.name, pdf.read_bytes(), "reference")
+        source_texts[pdf.name] = "\n".join(page.text for page in parsed.pages)
+    schedule_path = Path(pkg) / "schedule.json"
+    if schedule_path.exists():
+        source_texts[schedule_path.name] = schedule_path.read_text(encoding="utf-8")
+    fabrication = run_fabrication_audit(last_outputs["decide_and_ask"], source_texts=source_texts)
     security = run_local_security_probe()
 
     report: dict[str, Any] = {

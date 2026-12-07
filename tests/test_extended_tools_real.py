@@ -88,7 +88,8 @@ def test_standards_version_mismatch_and_multilingual_review():
         {"name": "spec.txt", "role": "spec", "text": SPEC},
         {"name": "submittal.txt", "role": "submittal", "text": SUBMITTAL},
     ]})
-    assert res["status"] == "ok" and res["needs_human"] is True and res["human_handoff_reason"]
+    # A version_mismatch conflict is never reported as "ok" (old expectation contradicted its own finding).
+    assert res["status"] == "needs_human" and res["needs_human"] is True and res["human_handoff_reason"]
     spec_doc, sub_doc = res["data"]["documents"]
     assert any("C57.12.00" in cid for cid in spec_doc["canonical_ids"])
     kinds = {f["kind"] for f in res["data"]["findings"]}
