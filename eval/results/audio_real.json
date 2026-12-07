@@ -15,8 +15,8 @@
       "duration_seconds": 30.0,
       "whisper_status": "review_only",
       "model_version": "ggml-base.en@5359861c739e955e79d9a303bcbc70fb988958b1",
-      "elapsed_seconds": 4.713,
-      "real_time_factor": 0.1571,
+      "elapsed_seconds": 8.476,
+      "real_time_factor": 0.2825,
       "segment_count": 2,
       "transcript_excerpt": "Coming down now. We have to train our engines.",
       "extracted_facts": [],
@@ -48,44 +48,11 @@
       "duration_seconds": 30.0,
       "whisper_status": "review_only",
       "model_version": "ggml-base.en@5359861c739e955e79d9a303bcbc70fb988958b1",
-      "elapsed_seconds": 3.429,
-      "real_time_factor": 0.1143,
+      "elapsed_seconds": 5.889,
+      "real_time_factor": 0.1963,
       "segment_count": 6,
       "transcript_excerpt": "This is an important message from the U.S. Department of Health and Human Services. Power outages and flooding can cause electrical hazards. Never touch a down power line or anything in contact with one. If a power line falls on...",
-      "extracted_facts": [
-        {
-          "observation_id": "audio-bf6f0f50-06",
-          "category": "equipment_tag",
-          "timestamp_start": "00:22",
-          "timestamp_end": "00:29",
-          "fields": {
-            "equipment_tag": {
-              "field": "equipment_tag",
-              "status": "documented",
-              "value": "CDC-INFO",
-              "unit": null,
-              "qualifier": null,
-              "detail": null,
-              "evidence": [
-                {
-                  "document": "hurricane_electrical_safety.wav",
-                  "role": "logistics",
-                  "revision": null,
-                  "sha256": "bf6f0f506ae53f379337409528806892650ffab498440317d386224db92e76eb",
-                  "page": 1,
-                  "quote": "longer in contact with the electrical source. To learn more, call the CDC at 1-800-CDC-INFO.",
-                  "verified": true,
-                  "provenance_kind": "local_document_quote"
-                }
-              ],
-              "confidence": 0.88,
-              "notes": [],
-              "unreadable_pages": []
-            }
-          },
-          "quote": "longer in contact with the electrical source. To learn more, call the CDC at 1-800-CDC-INFO."
-        }
-      ],
+      "extracted_facts": [],
       "findings": [
         {
           "observation_id": "audio-bf6f0f50-02",
@@ -93,14 +60,6 @@
           "timestamp_start": "00:04",
           "timestamp_end": "00:09",
           "quote": "Power outages and flooding can cause electrical hazards. Never touch a down",
-          "confidence": 0.88
-        },
-        {
-          "observation_id": "audio-bf6f0f50-06",
-          "category": "equipment_tag",
-          "timestamp_start": "00:22",
-          "timestamp_end": "00:29",
-          "quote": "longer in contact with the electrical source. To learn more, call the CDC at 1-800-CDC-INFO.",
           "confidence": 0.88
         }
       ],
@@ -128,6 +87,12 @@
           "timestamp_start": "00:19",
           "timestamp_end": "00:22",
           "reason": "Segment could not be classified into a site constraint, delay, rigging issue, or action item."
+        },
+        {
+          "observation_id": "audio-bf6f0f50-06",
+          "timestamp_start": "00:22",
+          "timestamp_end": "00:29",
+          "reason": "Segment could not be classified into a site constraint, delay, rigging issue, or action item."
         }
       ]
     },
@@ -143,8 +108,8 @@
       "duration_seconds": 30.0,
       "whisper_status": "review_only",
       "model_version": "ggml-base.en@5359861c739e955e79d9a303bcbc70fb988958b1",
-      "elapsed_seconds": 3.004,
-      "real_time_factor": 0.1001,
+      "elapsed_seconds": 4.75,
+      "real_time_factor": 0.1583,
       "segment_count": 5,
       "transcript_excerpt": "Our current electric grid was conceived more than 100 years ago when electricity needs were simple. Power generation was localized and built around communities. Most homes had only small energy demands such as a few light bulbs in a radio....",
       "extracted_facts": [],
@@ -194,8 +159,8 @@
       "duration_seconds": 30.0,
       "whisper_status": "review_only",
       "model_version": "ggml-base.en@5359861c739e955e79d9a303bcbc70fb988958b1",
-      "elapsed_seconds": 5.657,
-      "real_time_factor": 0.1886,
+      "elapsed_seconds": 10.07,
+      "real_time_factor": 0.3357,
       "segment_count": 12,
       "transcript_excerpt": "- My name is Paul Muyetsky. I'm the dredge material manager, St. Paul District. I record of engineers standing here in Buck Creek, dredge material placesite, about two miles north of Guttenberg, Iowa, and pool 10 of the Upper Mississippi...",
       "extracted_facts": [],

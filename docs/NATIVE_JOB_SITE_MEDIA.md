@@ -254,10 +254,10 @@ Four 30-second public-domain U.S. government clips from Wikimedia Commons (16 kH
 
 | Clip | Source & license | Segments | RTF (i7-1355U) | Facts / findings |
 | --- | --- | ---: | ---: | --- |
-| `miller_park_crane.wav` | Wikimedia Commons (Public domain, OSHA) | 2 | 0.1571 | 0 facts, 0 findings (2 `needs_human`) |
-| `hurricane_electrical_safety.wav` | Wikimedia Commons (Public domain, CDC) | 6 | 0.1143 | 1 fact (`equipment_tag`), 2 findings |
-| `smart_grid_doe.wav` | Wikimedia Commons (Public domain, DOE) | 5 | 0.1001 | 0 facts, 0 findings (5 `needs_human`) |
-| `usace_lock_dam.wav` | Wikimedia Commons (Public domain, USACE) | 12 | 0.1886 | 0 facts, 0 findings (12 `needs_human`) |
+| `miller_park_crane.wav` | Wikimedia Commons (Public domain, OSHA) | 2 | 0.2825 | 0 facts, 0 findings (2 `needs_human`) |
+| `hurricane_electrical_safety.wav` | Wikimedia Commons (Public domain, CDC) | 6 | 0.1963 | 0 facts, 1 finding (`site_constraint`, 5 `needs_human`) |
+| `smart_grid_doe.wav` | Wikimedia Commons (Public domain, DOE) | 5 | 0.1583 | 0 facts, 0 findings (5 `needs_human`) |
+| `usace_lock_dam.wav` | Wikimedia Commons (Public domain, USACE) | 12 | 0.3357 | 0 facts, 0 findings (12 `needs_human`) |
 
 Because these general public-information narrations do not read transformer nameplate kVA, impedance, or doorway dimensions aloud, Pharos cleanly surfaces unclassifiable speech segments in `needs_human` rather than fabricating equipment facts.
 
