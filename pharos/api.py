@@ -32,6 +32,7 @@ from .schedule_network import NetworkRequest, assess_network
 from .schedule_leveling import LevelingRequest, level_resources
 from .scope import LeveledScope, ScopeRequest, level_recovery_quote
 from .stages import Stage, StagePlan, assess_stage_path
+from .store import RecoveryReceiptLimit
 from .vendors import (PrequalificationRequest, VendorDiscoveryRequest, VendorDiscoveryResult,
                       VendorPrequalification, discover_vendors, prequalify_vendor)
 
@@ -408,9 +409,23 @@ def tool_find_alternatives(inp: CaseInput, hints: DemoHints = Depends(_demo_hint
 
 
 @app.post("/api/tools/decide")
-def tool_decide(inp: CaseInput, hints: DemoHints = Depends(_demo_hints)) -> Any:
+def tool_decide(inp: CaseInput, hints: DemoHints = Depends(_demo_hints),
+                idempotency_keys: Optional[list[str]] = Header(default=None, alias="Idempotency-Key")) -> Any:
+    key = None
+    if idempotency_keys is not None:
+        if not core.has_request_store():
+            raise HTTPException(400, {"code": "private_idempotency_required"})
+        if len(idempotency_keys) != 1 or not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", idempotency_keys[0]):
+            raise HTTPException(400, {"code": "invalid_idempotency_key"})
+        if not inp.case_id or inp.expected_version is None:
+            raise HTTPException(400, {"code": "missing_case_version_for_idempotency"})
+        key = idempotency_keys[0]
     try:
-        return core.decide_and_ask(_guard(_demo_input(inp, hints))).model_dump(mode="json")
+        return core.decide_and_ask(_guard(_demo_input(inp, hints)), idempotency_key=key).model_dump(mode="json")
+    except core.RecoveryKeyConflict:
+        raise HTTPException(409, {"code": "idempotency_conflict"}) from None
+    except RecoveryReceiptLimit:
+        raise HTTPException(422, {"code": "idempotency_limit"}) from None
     except (ValueError, FileNotFoundError) as exc:
         raise _err(exc)
 

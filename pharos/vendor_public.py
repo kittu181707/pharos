@@ -44,6 +44,44 @@ def _items(value) -> list:
     return value if isinstance(value, list) else []
 
 
+def _lot_id(value) -> bool:
+    return (isinstance(value, str) and 1 <= len(value) <= 200 and value == value.strip()
+            and not any(ord(char) < 32 for char in value))
+
+
+def _tender_lot_index(tender: dict) -> dict[str, dict] | None:
+    rows = tender.get("lots", [])
+    if not isinstance(rows, list):
+        return None
+    lots = {}
+    for row in rows:
+        if not isinstance(row, dict) or not _lot_id(row.get("id")) or row["id"] in lots:
+            return None
+        lots[row["id"]] = row
+    return lots
+
+
+def _award_scope(tender: dict, lots: dict[str, dict] | None, award: dict,
+                 single_declared_award: bool) -> tuple[list[dict], list[str]] | None:
+    related = award.get("relatedLots", [])
+    if lots is None or not isinstance(related, list) or not all(_lot_id(key) for key in related):
+        return None
+    if len(related) != len(set(related)) or any(key not in lots for key in related):
+        return None
+    if not related:
+        return ([tender], []) if single_declared_award and not lots else None
+
+    keys = sorted(related)
+    scopes = [lots[key] for key in keys]
+    if single_declared_award and len(lots) == len(scopes) == 1:
+        title = scopes[0].get("title")
+        # Find a Tender uses an untitled placeholder lot for some single-scope
+        # notices. A malformed title is not equivalent to an untitled lot.
+        if title is None or (isinstance(title, str) and not title.strip()):
+            return [tender], keys
+    return scopes, keys
+
+
 def find_uk_award_leads(category: str, start: date, end: date, limit: int, *, fetch=None) -> dict:
     """Read one finite publisher window without sending buyer/category data off device."""
     from .vendors import _matches
@@ -66,7 +104,7 @@ def find_uk_award_leads(category: str, start: date, end: date, limit: int, *, fe
     report = {"publisher": "UK Find a Tender", "source_url": url,
               "source_sha256": hashlib.sha256(body).hexdigest(),
               "retrieved_at": datetime.now(timezone.utc).date().isoformat(),
-              "release_count": len(releases),
+              "release_count": len(releases), "withheld_scope_award_count": 0,
               "more_pages": bool(links.get("next") if isinstance(links, dict) else None) or len(package["releases"]) > limit,
               "leads": []}
     seen = set()
@@ -85,23 +123,17 @@ def find_uk_award_leads(category: str, start: date, end: date, limit: int, *, fe
         tender = release.get("tender") or {}
         if not isinstance(tender, dict):
             continue
-        lot_rows = {str(row.get("id")): row for row in _items(tender.get("lots")) if isinstance(row, dict)}
+        lot_rows = _tender_lot_index(tender)
         parties = {str(row.get("id")): row for row in _items(release.get("parties"))
                    if isinstance(row, dict) and "supplier" in _items(row.get("roles"))}
-        awards = [row for row in _items(release.get("awards")) if isinstance(row, dict) and row.get("status") == "active"]
+        declared_awards = _items(release.get("awards"))
+        awards = [row for row in declared_awards if isinstance(row, dict) and row.get("status") == "active"]
         for award in awards:
-            related = {str(i) for i in _items(award.get("relatedLots"))}
-            if related:
-                scopes = [lot_rows[i] for i in sorted(related & lot_rows.keys())]
-                # Find a Tender uses a single untitled placeholder lot for many
-                # single-scope notices. Its title is safe only with no other lots.
-                if (len(awards) == len(lot_rows) == len(scopes) == 1
-                        and not isinstance(scopes[0].get("title"), str)):
-                    scopes = [tender]
-            elif len(awards) == 1 and not lot_rows:
-                scopes = [tender]
-            else:
-                scopes = []
+            resolved = _award_scope(tender, lot_rows, award, len(declared_awards) == 1)
+            if resolved is None:
+                report["withheld_scope_award_count"] += 1
+                continue
+            scopes, related = resolved
             titles = sorted({row["title"].strip() for row in scopes if isinstance(row.get("title"), str)
                              and _matches(category, row["title"])})
             if not titles:
@@ -137,7 +169,7 @@ def find_uk_award_leads(category: str, start: date, end: date, limit: int, *, fe
                 else:
                     website = None
                 evidence = {"award_id": _text_or_none(award.get("id")), "notice_id": notice_id, "matched_award_titles": titles,
-                            "related_lots": sorted(related), "published_date": released.isoformat(),
+                            "related_lots": related, "published_date": released.isoformat(),
                             "source_url": HOST + "/Notice/" + notice_id}
                 report["leads"].append({
                     "supplier_id": supplier_id, "display_name": name.strip(),

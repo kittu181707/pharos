@@ -510,6 +510,19 @@
           "default": null,
           "title": "Location Excluded Count"
         },
+        "withheld_scope_award_count": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Withheld Scope Award Count"
+        },
         "supplier_concentration": {
           "anyOf": [
             {

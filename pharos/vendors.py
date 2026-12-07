@@ -316,6 +316,7 @@ class PublicAwardSearch(BaseModel):
     release_count: int | None = None
     more_pages: bool | None = None
     location_excluded_count: int | None = None
+    withheld_scope_award_count: int | None = Field(default=None, ge=0)
     supplier_concentration: PublicAwardConcentration | None = None
     award_identity: AwardIdentityReport | None = None
     leads: list[PublicVendorAwardLead] = Field(default_factory=list)

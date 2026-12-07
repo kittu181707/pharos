@@ -19,7 +19,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 ## 2. Vendor discovery
 
 1. Independent vendor discovery: **Verified, scoped**, UK Find a Tender and US USAspending public awards, both live-checked. No verified global sourcing or current availability.
-2. Supplier/manufacturer directories: **Partial**, historical public contracting records are leads, not comprehensive directories.
+2. Supplier/manufacturer directories: **Partial**, historical public contracting records are leads, not comprehensive directories. [Exact UK lot joins](VENDOR_UK_AWARD_SCOPE.md) no longer inherit unverifiable tender scope.
 3. Websites and claims: **Open** for independent current vendor website and claim corroboration.
 4. Freshness: **Partial** where date rules are enforced; refresh cadence and continuous revalidation open.
 5. Capabilities, capacity, geography, certificates and risk ranking: **Partial**; no annotation-free ranking guarantee.
@@ -77,7 +77,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 4. Shared manufacturing/logistics dependencies: **Partial**, explicit shared events/dependencies only.
 5. Continuous supplier commitment monitoring: **Partial**, [reviewed atomic batches and historical snapshots](COMMITMENT_CONTINUITY.md); automatic monitoring is not wired.
 6. Automatic schedule synchronization: **Partial**, read-only [P6 XER](SCHEDULE_REVISION.md) and [Project XML](PROJECT_XML_REVISION.md) revision diffs hold unresolved mappings; no live synchronization or automatic edits.
-7. Holidays, shutdowns and work calendars: **Partial**, tested scoped calendars.
+7. Holidays, shutdowns and work calendars: **Partial**, [exclusive-boundary semantics](SCHEDULE_CALENDAR_BOUNDARIES.md) and independent local calendar properties verified; alternate contract semantics and calendars remain unverified.
 8. Correlated risk: **Partial**, shared events are not independently calibrated distributions.
 9. Split shipments and staged installs: **Partial**, [explicitly allocated, sourced quantities and staged readiness](SHIPMENT_STAGING.md) tested through local CLI; extraction, unit conversions, supplier verification and enterprise integration remain open.
 10. Transportation disruptions: **Partial**, require sourced inputs; external live feeds open.
@@ -165,7 +165,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 8. Timeout/recovery: **Partial**, keyed recovery replay and [local snapshot recovery after process loss](SQLITE_OPERATIONS.md#local-restore-drill); broad interruption coverage and production failover remain open.
 9. Protocol/tool versioning: **Partial** baseline schemas, compatibility policy open.
 10. Tool selection and routing: **Partial**, evidence-driven local policy demo. Unfamiliar-task and real agent routing validation remain external.
-11. Idempotency: **Partial**. Keyed MCP recovery briefs replay the originally committed result after a lost response, with one write across concurrent retries, tenant/case scoping, and rollback if the receipt cannot be persisted. Other stateful actions are not covered. See [private deployment](PRIVATE_DEPLOYMENT.md#retrying-a-recovery-brief).
+11. Idempotency: **Partial**. Keyed MCP recovery briefs replay the originally committed result after a lost response, with one write across concurrent retries, tenant/case scoping, and rollback if the receipt cannot be persisted. The same recovery mechanism is available to [authenticated private HTTP](PRIVATE_HTTP_RECOVERY_RETRIES.md). Other stateful actions are not covered. See [private deployment](PRIVATE_DEPLOYMENT.md#retrying-a-recovery-brief).
 12. Independent clients: **Verified, scoped** local raw JSON-RPC and SDK clients exercised authenticated MCP; public Amber and deployment remain external.
 13. Negotiated authentication: **Open** for OAuth/discovery and issuer integration.
 14. Actionable errors: **Partial** across added paths, contract-wide audit open.
@@ -224,7 +224,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 2. Public scenarios: **Partial**, more scoped source demonstrations without broad accuracy claim.
 3. Round 1 recorded failures: **Partial** known discrepancies documented; preserved results unchanged.
 4. Round 2 known failure: **Verified, regression only**: 11 scenarios/66 labels passed in the retained case set, not a fresh blind score.
-5. Sealed holdout: **Partial**, artifact seal/verification and exact-byte overlap guard are implemented; fresh independent data and labels remain external. See [independent evaluation handoff](INDEPENDENT_EVALUATION.md).
+5. Sealed holdout: **Partial**, artifact sealing and exact-byte plus opt-in [normalized text/JSON overlap](HOLDOUT_NORMALIZED_OVERLAP.md) guards are implemented; fresh independent data and labels remain external. See [independent evaluation handoff](INDEPENDENT_EVALUATION.md).
 6. AI-authored labels: **External**, human domain validation.
 7. External benchmark: **External**, independent authorship and evaluation.
 8. Natural documents: **Partial**, scoped live and repository sources.

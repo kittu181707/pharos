@@ -24,10 +24,10 @@ class Calendar(BaseModel, extra="forbid"):
 
 class Activity(BaseModel, extra="forbid"):
     id: ID
-    duration: Days
+    duration: Days = Field(description="Whole working days; zero is a milestone at the working start boundary.")
     source: ID
     predecessors: list[ID] = Field(default_factory=list)
-    release: date | None = None
+    release: date | None = Field(default=None, description="Earliest calendar date; move to the next working day if needed.")
     resource_demand: dict[ID, Units] = Field(default_factory=dict, max_length=MAX_RESOURCES)
 
     @field_validator("resource_demand", mode="before")
@@ -76,7 +76,12 @@ class NetworkRequest(BaseModel, extra="forbid"):
     calendar: Calendar = Field(default_factory=Calendar)
     activities: list[Activity] = Field(min_length=1, max_length=20_000)
     plans: list[Plan] = Field(default_factory=list, max_length=20)
-    required_finish: date | None = None
+    required_finish: date | None = Field(
+        default=None,
+        description=("Latest acceptable exclusive finish boundary, not an inclusive end-of-day deadline. "
+                     "Compare to finish_boundary without snapping this date to a working day. "
+                     "Lateness is measured in calendar days."),
+    )
     risk_cases: list[RiskCase] = Field(default_factory=list, max_length=20)
     resources: list[ResourceCapacity] = Field(default_factory=list, max_length=MAX_RESOURCES)
 
