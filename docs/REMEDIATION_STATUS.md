@@ -125,7 +125,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 
 1. Clarification failure: **Verified in preserved-case regression**; missing on-site commitments now prompt for a date or documented lead time and trigger. Historical blind results were not changed.
 2. Optimization of complex alternatives: **Partial**, deterministic evaluated plans.
-3. Contract cost structures: **Partial**, explicit labeled types; unsupported contracts abstain.
+3. Contract cost structures: **Partial**, explicit labeled types; [conflicting delay terms](DELAY_TERM_PROVENANCE.md) withhold financial exposure without erasing schedule fit; unsupported contracts abstain.
 4. Sourced cost ranges: **Partial**, [exact low/high scenarios](RECOVERY_COST_RANGE.md) for a narrow sourced standalone expedite case; no firm price, improved ranking or general uncertain optimization.
 5. Procurement manager evaluation: **External**.
 6. Cost/time/compliance/risk: **Partial**, tradeoff boundaries and unverified outcomes.
@@ -144,7 +144,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 5. Caller vs independently sourced facts: **Verified, scoped** for common document evidence: caller assertions carry a separate provenance label and are not flagged as verified document quotes. Vendor evidence and external authority use distinct checks.
 6. Expiry and revalidation: **Partial**. [Catalogue observations](CATALOGUE_CLAIM_FRESHNESS.md), [dated FX](BID_FX_FRESHNESS.md), and [corporate contact observations](VENDOR_CONTACT_CHANNELS.md) have bounded freshness checks. A suite-wide policy, live revalidation and third-party confirmation remain open.
 7. All-tool citations audit: **Partial**, JSON contract report verifies a nonempty evidence reference across all 14 smoke samples; semantic support audit remains open.
-8. Conflicts: **Partial**, [native thresholds](NATIVE_LOGISTICS_THRESHOLDS.md) and [logistics claims](LOGISTICS_CONSTRAINT_PROVENANCE.md) withhold physical clearance; [conflicting controlling schedule inputs](SCHEDULE_INPUT_PROVENANCE.md) withhold recovery. Suite-wide tests remain open.
+8. Conflicts: **Partial**, [native thresholds](NATIVE_LOGISTICS_THRESHOLDS.md) and [logistics claims](LOGISTICS_CONSTRAINT_PROVENANCE.md) withhold physical clearance, and [exact mass boundaries](NATIVE_LIFT_PRECISION.md) avoid clearance based on rounded display figures; [component and gross reconciliation](NATIVE_LIFT_RECONCILIATION.md) rejects conflicting loads without rounding exact sums into false conflicts; [conflicting controlling schedule inputs](SCHEDULE_INPUT_PROVENANCE.md) withhold recovery. Suite-wide tests remain open.
 9. Hallucination audit: **Open** suite-wide independent verification.
 10. Forged/adversarial inputs: **Partial**, test local defensive handling; independent assessment open.
 11. Source authority: **Partial**, explicit source kinds do not establish universal rank.
@@ -370,7 +370,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 - Scans and rotated PDFs, multipage tables, hidden exclusions: **Partial** focused repository fixtures, broader verification open.
 - Conflicting values and revisions, misleading genuine quotes, fabricated sources/models/vendors: **Partial** local safeguards, general rate unverified.
 - Embedded instructions, long inputs, missing and ambiguous facts: **Partial** bounded defensive tests and abstention.
-- Malformed responses, invalid JSON and hallucinated calculation values: **Partial** strict extraction tests with arithmetic kept outside model.
+- Malformed responses, invalid JSON and hallucinated calculation values: **Partial** strict extraction tests with arithmetic kept outside model; [review-only range guard](MODEL_REVIEW_RANGE_GUARD.md) rejects an endpoint presented as a scalar.
 - Unavailable endpoint, timeouts and OOM: **Partial** failure handling; actual OOM tests open.
 - Concurrent requests, complete disconnection and cold start: **Partial**, standalone offline inference proved on a provisioned artifact; full HTTP isolation and deployment-load/cold-start results remain external.
 - Repeated consistency, deterministic-vs-model disagreement, incorrect confidence, human escalation: **Partial** focused tests; full comparative run open.

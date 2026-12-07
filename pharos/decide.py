@@ -818,9 +818,28 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
                 option["target_status"] = "compliance_hold"
             elif option["recovery_weeks_conservative"] < tgt.value:
                 option["target_status"] = "best_case_only"
-    add_delay_exposure([o for o in options if o["id"] not in expired and o["recovery_weeks_best"] is not None], ctx.facts.get("delay_cost_per_week", sched.get("delay_cost_per_week")),
-                       ms_cfg.get("name"), baseline_risk.baseline.milestone_week, install_test is not None and install_test >= 0,
-                       cost_ranges=cost_ranges)
+    delay_key = "delay_cost_per_week"
+    native_term = schedule_doc.data.get(delay_key) if schedule_doc and isinstance(schedule_doc.data, dict) else None
+    caller_schedule = ctx.facts.get("schedule")
+    delay_conflict = native_term is not None and (
+        (delay_key in ctx.facts and ctx.facts[delay_key] != native_term)
+        or (isinstance(caller_schedule, dict) and delay_key in caller_schedule
+            and caller_schedule[delay_key] != native_term)
+    )
+    delay_hold = None
+    dated_options = [o for o in options if o["id"] not in expired and o["recovery_weeks_best"] is not None]
+    if delay_conflict and schedule_doc is not None:
+        revision = f", revision {schedule_doc.effective_revision}" if schedule_doc.effective_revision else ""
+        delay_hold = (
+            f"The delay terms in uploaded {schedule_doc.name}{revision} and caller-supplied project facts differ. "
+            "Confirm the controlling terms before relying on delay exposure or committing recovery spend."
+        )
+        for option in dated_options:
+            option["delay_exposure"] = {"status": "needs_data", "reason": delay_hold}
+    else:
+        term = native_term if native_term is not None else ctx.facts.get(delay_key, sched.get(delay_key))
+        add_delay_exposure(dated_options, term, ms_cfg.get("name"), baseline_risk.baseline.milestone_week,
+                           install_test is not None and install_test >= 0, cost_ranges=cost_ranges)
     viable = [o for o in options if o["meets_target"] and o["eligible_for_recommendation"]]
     recommendation: Optional[str] = None
     recommended_plan_id: Optional[str] = None
@@ -1049,6 +1068,13 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
             quotes = best_option.get("quote_dates") or []
             if len(quotes) == 1 and quotes[0]["line_id"] in baseline:
                 milestone.weeks_earlier_alternate_ships = baseline[quotes[0]["line_id"]] - quotes[0]["best"]["week"]
+
+    if delay_hold:
+        missing.append(delay_hold)
+        if buyer_action in {"switch", "expedite", "switch_and_expedite"}:
+            buyer_action, recommended_plan_id = "ask", None
+            recommendation = delay_hold
+            next_call = {"party": "Procurement team", "why": delay_hold}
 
     ranking = []
     for row in baseline_risk.baseline.lines_by_urgency:

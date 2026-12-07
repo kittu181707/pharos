@@ -10,7 +10,6 @@ from typing import Any, Optional
 from decimal import Decimal
 
 from . import units as U
-from .checks import MassFact, check_elevator_load
 from .compare import applicable_fields, spec_deviation
 from .context import CaseContext
 from .extract import FIELD_LABELS
@@ -130,19 +129,21 @@ def _constraint_dict(name: str, fv: FieldValue) -> dict[str, Any]:
 
 
 # ----------------------------------------------------------------------- physical
-def _src(evs: list[Evidence]) -> str:
-    if not evs:
-        return "project fact"
-    e = evs[0]
-    return f"{e.document}{', rev ' + e.revision if e.revision else ''} p.{e.page}: {e.quote}"[:400]
+def _native_mass(value: float) -> Decimal:
+    mass = Decimal(str(value))
+    if not mass.is_finite() or mass < 0:
+        raise ValueError("Document-derived masses must be finite and nonnegative.")
+    return mass
 
 
-def _mass(value: float, evs: list[Evidence]) -> MassFact:
-    return MassFact(value=Decimal(str(round(float(value), 3))), source=_src(evs))
+def _above_mass(load: Decimal, limit: Decimal) -> bool:
+    # Native unit conversion uses floats. Ignore binary roundoff, not a reporting
+    # increment or an engineering allowance on the documented limit.
+    return load - limit > max(abs(load), abs(limit)) * Decimal("1e-15")
 
 
 def _elevator(ctx: CaseContext, missing: list[str]) -> Optional[Finding]:
-    """Freight elevator, through the deterministic check: a section under the limit clears only with the gross lift known."""
+    """A section under the elevator limit clears only when gross load is known and consistent."""
     cap = ctx.constraints["elevator_capacity_kg"]
     if cap.status != "documented":
         missing.append(_missing("freight elevator capacity (needed to check the heaviest transported section)", cap))
@@ -152,6 +153,7 @@ def _elevator(ctx: CaseContext, missing: list[str]) -> Optional[Finding]:
     total = ctx.f("alternate", "total_weight_kg")
     handling, gross = ctx.constraints["handling_load_kg"], ctx.constraints["gross_lift_kg"]
     cap_kg = float(cap.value)
+    native_limit = _native_mass(cap_kg)
     cdict = _constraint_dict("elevator_capacity_kg", cap)
     ask_gross = (f"Please state the complete gross weight of each lift, including rigging, pallets and handling equipment (or the weight of all additional payload). "
                  f"The freight elevator limit is {U.fmt(cap_kg)} kg.")
@@ -162,7 +164,7 @@ def _elevator(ctx: CaseContext, missing: list[str]) -> Optional[Finding]:
         if bound is None:
             return _gap_finding(ctx, "weight:elevator", "physical", hv, "Heaviest shipping section",
                                 f"Please state the shipping sections and the weight of each. The freight elevator limit is {U.fmt(cap_kg)} kg.")
-        if float(bound.value) > cap_kg:
+        if _above_mass(_native_mass(bound.value), native_limit):
             return Finding(
                 key="weight:elevator", topic="physical", label="not_stated",
                 title="Shipping split not stated; total weight exceeds the elevator limit",
@@ -172,42 +174,68 @@ def _elevator(ctx: CaseContext, missing: list[str]) -> Optional[Finding]:
                 follow_up=FollowUp(kind="vendor", question=f"Please state the shipping sections and the weight of each. The freight elevator limit is {U.fmt(cap_kg)} kg and the stated total is {U.fmt(float(bound.value))} kg."),
                 confidence=bound.confidence)
         section, bounded = bound, True
-    kwargs: dict[str, MassFact] = {}
-    if handling.status == "documented":
-        kwargs["additional_load_kg"] = _mass(handling.value, handling.evidence)
-    if gross.status == "documented":
-        kwargs["documented_gross_kg"] = _mass(gross.value, gross.evidence)
-    res = check_elevator_load(section_kg=_mass(section.value, section.evidence), limit_kg=_mass(cap_kg, cap.evidence), **kwargs)
     ev = section.evidence + handling.evidence + gross.evidence
     conf = _min_conf(section, cap)
-    comp = {"section_kg": float(section.value), "limit_kg": cap_kg, "gross_kg": float(res.gross_kg) if res.gross_kg is not None else None, "bounded_by_total": bounded}
+    native_section = _native_mass(section.value)
+    if native_section == 0 or native_limit == 0:
+        raise ValueError("Section mass and elevator limit must both be positive.")
+    summed_gross = native_section + _native_mass(handling.value) if handling.status == "documented" else None
+    declared_gross = _native_mass(gross.value) if gross.status == "documented" else None
+    native_gross = None
+    # Compare document-derived quantities before reporting precision or the
+    # standalone API's three-decimal validation can affect reconciliation.
+    if declared_gross is not None and (
+        _above_mass(native_section, declared_gross)
+        or (summed_gross is not None and _above_mass(max(summed_gross, declared_gross), min(summed_gross, declared_gross)))
+    ):
+        status = "needs_review"
+    else:
+        stated_loads = [mass for mass in (summed_gross, declared_gross) if mass is not None]
+        if stated_loads:
+            native_gross = max(stated_loads)
+        load = native_section if native_gross is None else max(native_section, native_gross)
+        if _above_mass(load, native_limit):
+            status = "exceeds_limit"
+        else:
+            status = "needs_data" if native_gross is None else "within_weight_limit"
+    comp = {"section_kg": float(native_section), "limit_kg": cap_kg, "gross_kg": float(native_gross) if native_gross is not None else None, "bounded_by_total": bounded}
     scope = "Clears the weight on this one lift only: the route, turns and installation are checked separately."
-    if res.status == "exceeds_limit":
-        gross_txt = f" With rigging and handling the gross lift is {U.fmt(float(res.gross_kg))} kg." if res.gross_kg is not None and float(section.value) <= cap_kg else ""
+    if status == "exceeds_limit":
+        load_txt = U.fmt(float(load))
+        limit_txt = U.fmt(cap_kg)
+        section_txt = U.fmt(float(native_section))
+        if load_txt == limit_txt:
+            load_txt = format(load.normalize(), ",f")
+            limit_txt = format(native_limit.normalize(), ",f")
+            if _above_mass(native_section, native_limit):
+                section_txt = format(native_section.normalize(), ",f")
+        gross_txt = f" With rigging and handling the gross lift is {load_txt} kg." if native_gross is not None and not _above_mass(native_section, native_limit) else ""
         return Finding(
             key="weight:elevator", topic="physical", label="conclusive",
             title="Transported weight exceeds the freight elevator limit",
-            summary=f"The heaviest shipping section is {U.fmt(float(section.value))} kg ({_page_ref(section.evidence)}); the freight elevator is limited to {U.fmt(cap_kg)} kg.{gross_txt} The elevator route fails.",
+            summary=f"The heaviest shipping section is {section_txt} kg ({_page_ref(section.evidence)}); the freight elevator is limited to {limit_txt} kg.{gross_txt} The elevator route fails.",
             constraint=cdict, requirement_evidence=cap.evidence, supplier_evidence=ev,
-            formula=f"{U.fmt(float(res.gross_kg if res.gross_kg is not None else section.value))} kg > {U.fmt(cap_kg)} kg",
-            computed={**comp, "excess_kg": round(float(res.gross_kg if res.gross_kg is not None else section.value) - cap_kg, 1)},
-            follow_up=FollowUp(kind="route", question=f"The lift weighs {U.fmt(float(res.gross_kg if res.gross_kg is not None else section.value))} kg but the freight elevator limit is {U.fmt(cap_kg)} kg. Can the unit ship in lifts no heavier than {U.fmt(cap_kg)} kg gross, or is another documented route available?"),
+            formula=f"{load_txt} kg > {limit_txt} kg",
+            computed={**comp, "excess_kg": float(load - native_limit)},
+            follow_up=FollowUp(kind="route", question=f"The lift weighs {load_txt} kg but the freight elevator limit is {limit_txt} kg. Can the unit ship in lifts no heavier than {limit_txt} kg gross, or is another documented route available?"),
             confidence=conf)
-    if res.status == "within_weight_limit":
+    if status == "within_weight_limit":
         note = scope + (" Bounded by the stated total weight, not by a stated shipping split." if bounded else "")
         return Finding(
             key="weight:elevator", topic="physical", label="cleared",
             title="Gross lift is within the freight elevator limit",
-            summary=f"Section {U.fmt(float(section.value))} kg plus handling gives a gross lift of {U.fmt(float(res.gross_kg))} kg ({_page_ref(ev)}); the limit is {U.fmt(cap_kg)} kg.",
+            summary=f"Section {U.fmt(float(section.value))} kg plus handling gives a gross lift of {U.fmt(float(native_gross))} kg ({_page_ref(ev)}); the limit is {U.fmt(cap_kg)} kg.",
             constraint=cdict, requirement_evidence=cap.evidence, supplier_evidence=ev,
-            formula=f"{U.fmt(float(res.gross_kg))} kg ≤ {U.fmt(cap_kg)} kg", computed=comp, scope_note=note,
+            formula=f"{U.fmt(float(native_gross))} kg ≤ {U.fmt(cap_kg)} kg", computed=comp, scope_note=note,
             confidence=min(conf, 0.8 if bounded else 0.95))
-    if res.status == "needs_review":
+    if status == "needs_review":
         return Finding(
             key="weight:elevator", topic="physical", label="not_stated",
             title="Weight records for the lift disagree",
             summary="The documented gross weight does not reconcile with the section weight and the stated additional payload.",
-            constraint=cdict, requirement_evidence=cap.evidence, supplier_evidence=ev, computed=comp,
+            constraint=cdict, requirement_evidence=cap.evidence, supplier_evidence=ev,
+            computed={**comp, "declared_gross_kg": float(declared_gross),
+                      "section_plus_payload_kg": float(summed_gross) if summed_gross is not None else None},
             follow_up=FollowUp(kind="vendor", question="Please reconcile the gross weight of the lift with the section weight and the weight of rigging and handling equipment."),
             confidence=0.0)
     return Finding(

@@ -65,7 +65,7 @@ _CACHE: OrderedDict[str, tuple[float, str]] = OrderedDict()
 _CACHE_LOCK = Lock()
 _CACHE_TTL_SECONDS = 300
 _CACHE_MAX_ENTRIES = 64
-_CACHE_RULE_VERSION = "strict-citations-v2"
+_CACHE_RULE_VERSION = "strict-citations-v3"
 
 
 def _cache_read(key: str | None) -> str | None:
@@ -377,6 +377,9 @@ _ALIAS_QUANTITIES = {
 }
 _UNSAFE_NUMERIC_LINE = re.compile(r"\b(?:not|optional|or|range|exception|provisional|if)\b|±", re.I)
 _ALIAS_EXCLUSIONS = re.compile(r"\b(?:not|optional|up to|minimum|maximum|range|tolerance|exception|provisional|if)\b|±", re.I)
+# A range may give the unit only after its upper endpoint ("7–11 months").
+# Counting unit-bearing tokens alone would make it look like a scalar.
+_ALIAS_NUMERIC_RANGE = re.compile(r"[0-9]\s*(?:[-‐‑‒–—−~∼]|\b(?:to|through)\b)\s*[0-9]", re.I)
 _MAX_CONTEXT_CHARS = 16_000
 _MAX_WINDOWS = 3
 
@@ -396,7 +399,7 @@ def _numeric_value(doc: ParsedDocument, name: str, quote: str, value: float, uni
         return float(converted) if Decimal(str(converted)) == Decimal(str(field.value)) else None
     alias = _NUMERIC_ALIASES.get(name)
     if (field and field.status == "not_stated" and alias and alias.search(quote)
-            and not _ALIAS_EXCLUSIONS.search(quote)):
+            and not _ALIAS_EXCLUSIONS.search(quote) and not _ALIAS_NUMERIC_RANGE.search(quote)):
         # Count every compatible quantity, not only instances of the
         # provider's proposed unit. Even apparent duplicate conversions or
         # alternative configurations must be resolved by a human here.
