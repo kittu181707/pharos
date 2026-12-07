@@ -45,8 +45,14 @@ def proof(result: dict, revision: str, expected: dict) -> dict:
     after = milestone["alternate_week_best"] + milestone["install_test_weeks"]
     require(before == expected["baseline_week"], "baseline energization drifted")
     require(after == expected["conditional_milestone_if_all_holds_resolve"], "conditional energization drifted")
-    require(result["substitute_recovery_weeks"] == expected["conditional_recovery_if_all_holds_resolve"],
-            "conditional recovery drifted")
+    potential = milestone["max_recoverable_weeks"]
+    require(potential == expected["conditional_recovery_if_all_holds_resolve"], "conditional recovery drifted")
+    if expected[revision]["elevator"] == "conclusive":
+        # A conclusive physical blocker with no cited route: the weeks are potential only, never credited.
+        require(result["substitute_recovery_weeks"] == 0 and result["schedule_answer"] == "not_met",
+                "blocked recovery was credited")
+    else:
+        require(result["substitute_recovery_weeks"] == potential, "conditional recovery drifted")
     require(lift["label"] == expected[revision]["elevator"]
             and lift["computed"]["gross_kg"] == expected[revision]["gross_lift_kg"]
             and lift["computed"]["limit_kg"] == expected["elevator_limit_kg"], "lift finding drifted")
@@ -64,7 +70,7 @@ def proof(result: dict, revision: str, expected: dict) -> dict:
     return {
         "revision": revision, "version": result["version"], "baseline_energization_week": before,
         "conditional_energization_week": after, "schedule_answer": result["schedule_answer"],
-        "conditional_recovery_weeks": result["substitute_recovery_weeks"],
+        "conditional_recovery_weeks": potential, "credited_recovery_weeks": result["substitute_recovery_weeks"],
         "lift": {"finding": lift["label"], **lift["computed"]}, "thermal_finding": thermal["label"],
         "buyer_action": result["buyer_action"], "buyer_plan_id": result["buyer_plan_id"],
         "source_quotes": [
