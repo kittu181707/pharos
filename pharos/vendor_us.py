@@ -46,6 +46,30 @@ def _fetch(payload: dict) -> bytes:
     return data
 
 
+def _conflicting_award_ids(rows: list) -> set[str]:
+    """Find divergent requested claim fields before any eligibility filter."""
+    claims_by_id: dict[str, str] = {}
+    conflicts: set[str] = set()
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        source_id = row.get("generated_internal_id")
+        if not isinstance(source_id, str) or not _PUBLIC_ID.fullmatch(source_id) or source_id in conflicts:
+            continue
+        classification = row.get("PSC")
+        claims = [row.get(field) for field in FIELDS if field not in {"generated_internal_id", "PSC"}]
+        claims.extend(
+            [classification.get("code"), classification.get("description")]
+            if isinstance(classification, dict) else [classification, None]
+        )
+        # Compare published values without accepting a later normalized or
+        # filtered row as the authoritative version of the same award.
+        signature = json.dumps(claims, sort_keys=True, separators=(",", ":"))
+        if claims_by_id.setdefault(source_id, signature) != signature:
+            conflicts.add(source_id)
+    return conflicts
+
+
 def find_us_award_leads(
     psc_code: str, start: date, end: date, limit: int, performance_state: str | None = None, *, fetch=None,
 ) -> dict:
@@ -72,7 +96,9 @@ def find_us_award_leads(
     if (not isinstance(response, dict) or response.get("spending_level") != "awards"
             or not isinstance(response.get("results"), list)):
         raise ValueError("The federal awards response does not establish prime award results.")
-    rows = response["results"][:limit]
+    all_rows = response["results"]
+    rows = all_rows[:limit]
+    conflicts = _conflicting_award_ids(all_rows)
     pages = response.get("page_metadata")
     report = {
         "publisher": "USAspending.gov", "source_status": "queried", "source_url": ENDPOINT,
@@ -91,10 +117,14 @@ def find_us_award_leads(
         ],
     }
     seen = set()
+    withheld_conflicting_rows = 0
     for row in rows:
         if not isinstance(row, dict):
             continue
         source_id = row.get("generated_internal_id")
+        if isinstance(source_id, str) and source_id in conflicts:
+            withheld_conflicting_rows += 1
+            continue
         award_id = _text_or_none(row.get("Award ID"))
         name = _text_or_none(row.get("Recipient Name"))
         classification = row.get("PSC")
@@ -105,7 +135,7 @@ def find_us_award_leads(
             started = date.fromisoformat(row["Start Date"])
         except (KeyError, TypeError, ValueError):
             continue
-        if source_id in seen or not start <= started <= end:
+        if row["Start Date"] != started.isoformat() or source_id in seen or not start <= started <= end:
             continue
         reported_state = row.get("Place of Performance State Code")
         reported_country = row.get("Place of Performance Country Code")
@@ -148,5 +178,10 @@ def find_us_award_leads(
     report["leads"].sort(key=lambda lead: (
         lead["evidence"]["performance_start_date"], lead["evidence"]["publisher_award_id"],
     ), reverse=True)
+    if withheld_conflicting_rows:
+        report["limitations"].append(
+            f"Withheld {withheld_conflicting_rows} considered award row(s) due to conflicting publisher rows "
+            "for the same award identifier in this response."
+        )
     report["withheld_count"] = len(rows) - len(report["leads"])
     return report

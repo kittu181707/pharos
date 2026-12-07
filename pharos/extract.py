@@ -1764,8 +1764,57 @@ _BUS_WRAP = re.compile(rf"\b{_MAIN_BUS_LABEL}\s*:?\s*$", re.I)
 _BLANK_BUS_CONTINUATION = re.compile(rf"^\s*{_BUS_RATING_VERB}\s*{_BLANK_BUS_AMPS}", re.I)
 
 
+_FREQ_UNIT = r"(?:Hz|hertz)"
+_FREQ_LABEL = r"(?:system\s+|rated\s+|nominal\s+|operating\s+)?frequency"
+_BLANK_FREQ = re.compile(
+    rf"^(?:(?:[a-z]|\d+)\.\s+)?{_FREQ_LABEL}\s*[:=]?\s*\[\s*_{{2,}}\s*\]"
+    rf"\s*(?:{_FREQ_UNIT}\b)?\s*\.?\s*$",
+    re.I,
+)
+_FREQ_CHOICES = re.compile(
+    rf"\[\s*(50|60)\s*{_FREQ_UNIT}\s*\]\s*\[\s*(50|60)\s*{_FREQ_UNIT}\s*\]",
+    re.I,
+)
+_FREQ_SYSTEM_VOLTAGE = re.compile(r"\bsystem\s+voltage\s*[:=]", re.I)
+_FREQ_CHOICE_PREFIX = re.compile(rf"^\s*(?:(?:[a-z]|\d+)\.\s+)?{_FREQ_LABEL}\s*[:=]?\s*$", re.I)
+_FREQ_SYSTEM_WRAP = re.compile(r"\[\s*(?:un)?grounded\s*\]\s*,?\s*", re.I)
+
+
+def _unfilled_frequency_evidence(doc: ParsedDocument) -> list[Evidence]:
+    """Only explicit system-frequency blanks or bracketed 50/60 selections are a hold."""
+    evidence = []
+    previous = None
+    for page, line in _lines(doc):
+        choice = _FREQ_CHOICES.search(line)
+        quotes = []
+        if _BLANK_FREQ.fullmatch(line.strip()):
+            quotes = [line]
+        elif choice and choice[1] != choice[2]:
+            prefix = line[:choice.start()]
+            if _FREQ_CHOICE_PREFIX.search(prefix) or _FREQ_SYSTEM_VOLTAGE.search(prefix):
+                quotes = [line]
+            elif (previous is not None and previous[0] == page
+                  and _FREQ_SYSTEM_VOLTAGE.search(previous[1])
+                  and _FREQ_SYSTEM_WRAP.fullmatch(prefix.strip())
+                  and _evidence(doc, page, previous[1] + " " + line).verified):
+                quotes = [previous[1], line]
+        for quote in quotes:
+            item = _evidence(doc, page, quote)
+            if item.verified and item not in evidence:
+                evidence.append(item)
+        previous = (page, line)
+    return evidence
+
+
 def _flag_unfilled_spec_ratings(doc: ParsedDocument, fields: dict[str, FieldValue]) -> None:
     """An explicit blank selection outweighs incidental numeric references."""
+    if frequency_evidence := _unfilled_frequency_evidence(doc):
+        fields["frequency_hz"] = FieldValue(
+            field="frequency_hz", status="could_not_read", unit=FIELD_UNITS["frequency_hz"],
+            evidence=frequency_evidence, confidence=0, detail={"unfilled_requirement": True},
+            notes=["The system frequency is blank or unselected. Request the issued project frequency; "
+                   "instrument or auxiliary-power ratings do not fill that selection."],
+        )
     voltage_choices = []
     blank_bus = []
     previous = None
