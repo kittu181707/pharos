@@ -4,10 +4,10 @@
 
 **Kaya AI Grand Challenge · Track 03: Vertical Agents · Students division**
 
-**[Public workbench demo](https://pharos-five-delta.vercel.app)** · **[Demo video (4:57)](https://www.youtube.com/watch?v=V7tdCIW-b28)** · **[Evaluation](docs/EVALUATION.md)** · **[Tool contracts](docs/SPECIALISTS.md)**
+**[Public workbench demo (earlier release)](https://pharos-five-delta.vercel.app)** · **[Demo video (4:57)](https://www.youtube.com/watch?v=V7tdCIW-b28)** · **[Evaluation](docs/EVALUATION.md)** · **[Tool contracts](docs/SPECIALISTS.md)**
 
 [![Verify Pharos](https://github.com/kittu181707/pharos/actions/workflows/verify.yml/badge.svg)](https://github.com/kittu181707/pharos/actions/workflows/verify.yml)
-![MCP tools](https://img.shields.io/badge/MCP%20tools-14-1f4fd8)
+![MCP tools](https://img.shields.io/badge/MCP%20tools-18-1f4fd8)
 ![Default deterministic path](https://img.shields.io/badge/default-no%20model%20API%20fees-success)
 ![Python](https://img.shields.io/badge/python-3.12%2B-3776ab)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
@@ -22,7 +22,7 @@ An alternate can ship 52 weeks early and recover only 2, because a different ord
 
 ## What Pharos does
 
-Pharos exposes seven specialist workflows through 14 MCP tools. Outputs carry evidence references where available, distinguish caller-supplied facts from verified sources, and can abstain. Local MCP clients have been tested; Kaya Amber integration has not been independently verified.
+Pharos exposes 18 default MCP tools, plus opt-in native media. Outputs carry evidence references where available, distinguish caller-supplied facts from verified sources, and can abstain. Local MCP clients have been tested; Kaya Amber integration has not been independently verified.
 
 | Job | Tools | The question it answers |
 | --- | --- | --- |
@@ -32,6 +32,9 @@ Pharos exposes seven specialist workflows through 14 MCP tools. Outputs carry ev
 | Delivery risk | `assess_delivery_risk`, `estimate_arrival`, `assess_stage_path` | Which order controls the date, and when will it arrive? |
 | Commercial | `level_bids`, `level_recovery_quote`, `preview_expedite` | What is the delivered cost and the exact premium? |
 | Vendor qualification | `prequalify_vendor` | Does the vendor evidence meet the buyer's criteria? |
+| Historical forecast | `forecast_lead_time` | Does prior observable history support a delivery estimate and range? |
+| Schedule interoperability | `import_project_schedule`, `simulate_schedule_risk` | What does a reviewed XER/XML export contain, and what happens under supplied scenarios? |
+| Record linkage | `link_procurement_records` | Which cited ERP, schedule, or submittal rows share exact anchors, and where do they conflict? |
 | Recovery decision | `recovery_brief` | Which plan meets the target, and who is called next? |
 
 Specialists publish typed output schemas and return native structured JSON over MCP. The [product verification guide](docs/PRODUCT_VERIFICATION.md) covers local setup, restart recovery, runtime contracts, and limits. Selected [handoffs](docs/MCP_HANDOFF_MATRIX.md) were tested; they are not a guarantee of arbitrary orchestration.
@@ -91,7 +94,7 @@ does not populate procurement decisions. [Setup, formats and measured limits](do
 | Evidence | Scope |
 | --- | --- |
 | [Track 03 public-record replay](docs/TOOL_EVALUATION_COVERAGE.md) | 50 / 50 retained checks across nine scenarios; original run was 47 / 50. This is a regression replay, not a fresh blind score. |
-| [Labeled tool coverage](docs/TOOL_EVALUATION_COVERAGE.md) | Four of 14 MCP tools have labels in the retained reports. Contract checks cover all 14, not independent accuracy for all 14. |
+| [Labeled tool coverage](docs/TOOL_EVALUATION_COVERAGE.md) | Four original tools have retained labels. Compare that historical coverage with the RC contract and additional authored checks, not industry accuracy. |
 | [Authenticated local workload](docs/LOCAL_MCP_WORKLOAD.md) | 936 tool calls in one synthetic loopback run. It does not establish production capacity or Amber interoperability. |
 | [Remediation checklist](docs/REMEDIATION_STATUS.md) | Scoped implementation, remaining work, and outside evaluation and deployment dependencies. |
 
@@ -105,7 +108,7 @@ The 4:57 walkthrough uploads an example project package, reads the answer and it
 
 ## Reproduce the judging demo
 
-From the [Kaya release branch](https://github.com/kittu181707/pharos/tree/remediation/product-discovery),
+From this checkout,
 run the deterministic showcase through a real local MCP session:
 
 ```sh
@@ -119,6 +122,8 @@ The commercial controls are separate scenarios, not inputs to Harbor.
 See [the five-minute runbook](docs/HACKATHON_RELEASE.md#five-minute-storyboard)
 for narration, scope and limits. No account key, paid model call, live Amber
 connection or product approval is part of this demonstration.
+
+**Release-candidate evidence:** [Kaya requirements, evaluation commands and limits](docs/KAYA_RC_REQUIREMENTS.md).
 
 ## Run it
 

@@ -1,6 +1,8 @@
 """Replay every exported tool using the public MCP client and bundled inputs."""
 import argparse
 import asyncio
+import base64
+from datetime import date, timedelta
 import hashlib
 import json
 import os
@@ -70,8 +72,40 @@ async def verify(report_path: Path | None = None):
         "discover_vendors": sample("vendor/discovery-request.json"),
         "prequalify_vendor": sample("vendor/prequalification-request.json"),
     }
+    # Fixtures generated from known dates and a small schedule whose outcome is
+    # independently computable; they are not construction outcomes or holdout labels.
+    first = date(2025, 1, 1)
+    history = [{
+        "id": f"test-order-{i}", "family": "UPS", "region": "south", "supplier": "demo",
+        "ordered": str(first + timedelta(days=30 * i)),
+        "delivered": str(first + timedelta(days=30 * i + 18)),
+        "observed_at": str(first + timedelta(days=30 * i + 19)), "source": f"synthetic orders row {i + 1}",
+    } for i in range(18)]
+    xml = ("<Project xmlns='http://schemas.microsoft.com/project'><MinutesPerDay>480</MinutesPerDay>"
+           "<StartDate>2026-12-07T08:00:00</StartDate><Tasks><Task><UID>1</UID>"
+           "<Duration>PT16H</Duration></Task></Tasks></Project>")
+    fixtures.update({
+        "forecast_lead_time": {"request": {
+            "family": "UPS", "region": "south", "supplier": "demo", "as_of": "2026-10-01",
+            "history": history,
+        }},
+        "import_project_schedule": {"request": {
+            "filename": "pilot.xml", "content_base64": base64.b64encode(xml.encode()).decode(),
+            "reviewed_calendar": {"weekdays": [0, 1, 2, 3, 4]},
+            "calendar_source": "pilot shift policy p1",
+        }},
+        "simulate_schedule_risk": {"request": {
+            "tasks": [{"task_id": "ship", "duration_weeks": 3, "source": "PO 97 row 2"},
+                      {"task_id": "finish", "is_milestone": True, "predecessors": ["ship"], "source": "schedule row 8"}],
+            "n_simulations": 8, "deadline_week": 2, "deadline_source": "buyer milestone row 1",
+        }},
+        "link_procurement_records": {"request": {"scope": "demo building", "records": [
+            {"record_id": "9", "system": "ERP", "source": "PO 97 row 2", "equipment_tag": "UPC-24"},
+            {"record_id": "1", "system": "P6", "source": "schedule row 8", "equipment_tag": "UPC-24"},
+        ]}},
+    })
     env = {key: value for key, value in os.environ.items()
-           if not key.startswith(("PHAROS_LLM_", "PHAROS_MODEL_"))}
+           if not key.startswith(("PHAROS_LLM_", "PHAROS_MODEL_", "PHAROS_NATIVE_MEDIA"))}
     server = StdioServerParameters(command=sys.executable, args=["-m", "pharos.server"],
                                    cwd=str(ROOT), env={**env, "PHAROS_DB": ":memory:"})
     audit_rows = []
@@ -104,6 +138,19 @@ async def verify(report_path: Path | None = None):
                 assert meta["model_calls"] == 0 and meta["cost_usd"] == 0 and not meta["models_used"], (name, meta)
                 assert meta["latency_ms"] >= 0, (name, meta)
                 source_rows[name] = audit_source_claims(name, args, output, ROOT)
+                if name == "forecast_lead_time":
+                    assert output["estimate_days"] == 18 and output["interval_days"] == [18, 18]
+                    assert len(output["source_records"]) == len(history)
+                elif name == "import_project_schedule":
+                    assert output["status"] == "imported_for_review"
+                    assert output["source"]["sha256"] == hashlib.sha256(xml.encode()).hexdigest()
+                    assert output["network"]["activities"][0]["duration"] == 2
+                elif name == "simulate_schedule_risk":
+                    assert output["completion"]["p50"] == 3 and output["prob_on_time"] == 0
+                    assert output["task_sources"] == {"ship": "PO 97 row 2", "finish": "schedule row 8"}
+                elif name == "link_procurement_records":
+                    group, = output["groups"]
+                    assert group["status"] == "review_link" and group["evidence"][0]["value"] == "UPC-24"
                 audit_rows.append({
                     "tool": name, "passed": True, "nonempty_evidence_reference": True,
                     "published_output_fields": len(schemas[name]["properties"]),

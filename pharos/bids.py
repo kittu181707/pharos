@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 from datetime import date
-from decimal import Decimal, ROUND_DOWN, ROUND_HALF_EVEN
+from decimal import Decimal, ROUND_DOWN, ROUND_HALF_EVEN, localcontext
 from fractions import Fraction
 from statistics import median
 from typing import Annotated, Literal
@@ -187,6 +187,23 @@ def _pricing_qualifications(bid: CommercialBid) -> list[BidEvidence]:
     return list(observed.values())
 
 
+class PlanningDiscount(BaseModel, extra="forbid"):
+    annual_rate: Annotated[Decimal, Field(ge=0, lt=1, max_digits=7, decimal_places=6)]
+    evidence: BidEvidence
+
+
+class DiscountedPlanningTotal(BaseModel):
+    amount: Decimal
+    currency: Currency
+    decision_date: date
+    assumption: PlanningDiscount
+    quoted_subtotal_present_value: Decimal
+    operating_cost_present_value: Decimal | None = None
+    end_of_life_present_value: Decimal | None = None
+    sources: list[BidEvidence]
+    notice: str = "Present value under buyer-supplied assumptions; not a binding offer, savings guarantee or award score."
+
+
 class BidLevelRequest(BaseModel, extra="forbid"):
     requirements: Annotated[list[BidRequirement], Field(min_length=1, max_length=250)]
     bids: Annotated[list[CommercialBid], Field(min_length=2, max_length=50)]
@@ -197,6 +214,7 @@ class BidLevelRequest(BaseModel, extra="forbid"):
     fx_max_age_days: Annotated[int, Field(ge=0, le=90, strict=True)] = 7
     lifecycle_years: Annotated[int, Field(gt=0, le=50, strict=True)] | None = None
     lifecycle_usage_basis: Text | None = None
+    planning_discount: PlanningDiscount | None = None
 
 
 class LinePricingAudit(BaseModel):
@@ -231,6 +249,8 @@ class BidReview(BaseModel):
     payment_cash_flow: list[DatedPayment] = Field(default_factory=list)
     commercial_notes: list[str] = Field(default_factory=list)
     lifecycle_planning_total: LifecyclePlanningTotal | None = None
+    discounted_cash_flow: DiscountedPlanningTotal | None = None
+    discounted_lifecycle: DiscountedPlanningTotal | None = None
 
 
 class LeveledBids(ReviewedOutput):
@@ -385,6 +405,55 @@ def _lifecycle(bid: CommercialBid, request: BidLevelRequest, workable: bool) -> 
                                   usage_basis=data.usage_basis), []
 
 
+def _discounted_planning(
+    bid: CommercialBid,
+    request: BidLevelRequest,
+    dated_payments: list[DatedPayment],
+    nominal_lifecycle: LifecyclePlanningTotal | None,
+    workable: bool,
+) -> tuple[DiscountedPlanningTotal | None, DiscountedPlanningTotal | None, list[str]]:
+    assumption = request.planning_discount
+    if assumption is None:
+        return None, None, []
+    if not workable or request.required_basis is None:
+        return None, None, ["Discounted planning withheld until a firm, comparable quote on the buyer's stated commercial basis is available."]
+    if not dated_payments or dated_payments[0].due_date < request.decision_as_of:
+        return None, None, ["Discounted planning withheld: supply a complete dated 100% schedule with no past-due amounts."]
+    with localcontext() as context:
+        context.prec = 40
+        growth = 1 + assumption.annual_rate
+        payment_pv = sum(
+            (payment.subtotal_share / growth ** (Decimal((payment.due_date - request.decision_as_of).days) / 365)
+             for payment in dated_payments), Decimal(0)
+        )
+        subtotal = payment_pv.quantize(_CENT, rounding=ROUND_HALF_EVEN)
+        cited = [bid.subtotal_evidence, bid.validity_evidence, bid.terms.basis_evidence,
+                 bid.terms.pricing_evidence, assumption.evidence, *[p.evidence for p in dated_payments]]
+        def unique_sources(evidence: list[BidEvidence]) -> list[BidEvidence]:
+            return list({(e.document, e.page, e.quote): e for e in evidence}.values())
+        base = dict(currency=bid.currency, decision_date=request.decision_as_of, assumption=assumption,
+                    quoted_subtotal_present_value=subtotal)
+        cash = DiscountedPlanningTotal(**base, amount=subtotal, sources=unique_sources(cited))
+        if nominal_lifecycle is None:
+            return cash, None, []
+        data = bid.terms.lifecycle
+        years = nominal_lifecycle.horizon_years
+        annual_costs = [data.annual_energy, data.annual_maintenance, data.annual_other_operation]
+        annual_sum = sum(cost.amount for cost in annual_costs)
+        operating_pv = sum(annual_sum / growth ** year for year in range(1, years + 1))
+        end_pv = data.end_of_life.amount / growth ** years
+        life = DiscountedPlanningTotal(
+            **base, amount=(payment_pv + operating_pv + end_pv).quantize(_CENT, rounding=ROUND_HALF_EVEN),
+            operating_cost_present_value=operating_pv.quantize(_CENT, rounding=ROUND_HALF_EVEN),
+            end_of_life_present_value=end_pv.quantize(_CENT, rounding=ROUND_HALF_EVEN),
+            sources=unique_sources([*cited, *[c.evidence for c in annual_costs], data.end_of_life.evidence]),
+            notice="Decision-date present value: quoted payment dates use actual days / 365; "
+                   "operations and disposal are assumed at year end. Rounded components may differ "
+                   "from the total by one cent. Planning only, not an offer or award score.",
+        )
+    return cash, life, []
+
+
 @measured
 def level_bids(request: BidLevelRequest) -> LeveledBids:
     """Audit itemized base bids and compare complete, same-basis prices. Plugs are estimates."""
@@ -464,11 +533,13 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
         converted, fx_notes = _planning_fx(bid, request)
         flow, cash_notes = _payment_schedule(bid, request.decision_as_of)
         lifecycle, lifecycle_notes = _lifecycle(bid, request, not holds)
+        cash_pv, life_pv, discount_notes = _discounted_planning(bid, request, flow, lifecycle, not holds)
         reviews.append(BidReview(bid=bid, rows=rows, repriced_subtotal=calculated,
                                  subtotal_difference=difference, comparable_subtotal=calculated if not holds else None,
                                  holds=holds, converted_planning_subtotal=converted, payment_cash_flow=flow,
-                                 commercial_notes=fx_notes + cash_notes + lifecycle_notes,
-                                 lifecycle_planning_total=lifecycle))
+                                 commercial_notes=fx_notes + cash_notes + lifecycle_notes + discount_notes,
+                                 lifecycle_planning_total=lifecycle, discounted_cash_flow=cash_pv,
+                                 discounted_lifecycle=life_pv))
 
     for review in reviews:
         if (review.bid.vendor in qualified_sources or review.subtotal_difference != 0
@@ -511,7 +582,7 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
         limitations=[
             "Prices are transcribed evidence, not offers. Without a buyer and supplier basis only itemized subtotals are compared; no tax jurisdiction or freight charges are inferred.",
             "Dated payment shares apply to the quoted subtotal only. Sourced exchange conversions are planning estimates and cannot qualify a foreign-currency bid.",
-            "Lifecycle scenarios require a common usage basis and all documented cost categories; they exclude discounting and escalation and do not rank awards.",
+            "Nominal lifecycle requires a common usage basis and all cost categories. Optional present values use sourced buyer discount assumptions and full dated payment schedules; neither view models escalation or ranks awards.",
             "Planning plugs are medians of prices from at least two complete, comparable bids and cannot qualify a bid for award.",
             "Volume schedules apply only to an exact buyer/quote quantity on an all-units line basis. Fixed charges are not discounted; final extensions use half-even cent rounding.",
             "No technical compliance, delivery date or vendor pre-qualification is assessed here.",

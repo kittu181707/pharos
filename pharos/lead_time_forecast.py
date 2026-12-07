@@ -118,6 +118,21 @@ def forecast(request: Request) -> dict:
 def _forecast_at(replay: _MarketReplay, target: int, supplier: str, *, with_sources: bool = False) -> dict:
     request = replay.request
     matched = replay.eligible(target)
+    if with_sources:
+        sightings = {}
+        aliases = []
+        for row in matched:
+            order = row.order
+            key = (row.supplier, order.ordered, order.delivered, order.observed_at,
+                   " ".join(order.source.casefold().split()))
+            prior = sightings.setdefault(key, order.id)
+            if prior != order.id:
+                aliases.append({"order_ids": [prior, order.id], "source": order.source})
+        if aliases:
+            return {"status": "possible_duplicate_observations", "estimate_days": None,
+                    "interval_days": None, "eligible_orders": len(matched),
+                    "reason": "Matching source and outcome details with different IDs require confirmation before counting distinct deliveries.",
+                    "possible_duplicates": aliases}
     fit = replay.fit(target, supplier, matched)
     if fit is None:
         return {"status": "insufficient_comparable_history", "estimate_days": None,
@@ -135,13 +150,25 @@ def _forecast_at(replay: _MarketReplay, target: int, supplier: str, *, with_sour
         candidates = [row for row in matched if row.supplier == supplier]
     candidates = sorted(candidates, key=lambda item: (item.ordered, item.order.id))[-MAX_CALIBRATION_CANDIDATES:]
     errors = []
+    calibration_source_records = []
     # Replay each candidate using its own lookback window from the supplied
     # market history. Restricting training to today's window truncates older
     # replay windows, but _predict still enforces then-observed outcomes.
     for row in candidates:
         historical = replay.fit(row.ordered, row.supplier)
         if historical is not None and historical[2] == fit_level:
-            errors.append(abs(historical[0] - row.duration))
+            residual = abs(historical[0] - row.duration)
+            errors.append(residual)
+            if with_sources:
+                calibration_source_records.append({
+                    "order_id": row.order.id,
+                    "source": row.order.source,
+                    "order_date": row.order.ordered.isoformat(),
+                    "outcome_observed_at": row.order.observed_at.isoformat(),
+                    "absolute_error_days": residual,
+                })
+    if with_sources:
+        point["calibration_source_records"] = calibration_source_records
     rank = ceil((len(errors) + 1) * request.coverage)
     interval = None
     if len(errors) < MIN_CALIBRATION_RESIDUALS:

@@ -46,8 +46,16 @@ def _suffix(tokens: list[str], pred) -> tuple[list[str], list[str]]:
 
 def _header(line: str) -> Optional[list[str]]:
     toks = line.split()
-    _label, hdr = _suffix(toks, _is_header_token)
-    if len(hdr) < 3 or len(set(hdr)) != len(hdr):
+    label, hdr = _suffix(toks, _is_header_token)
+    # Two cities/dates or two lines of prose are not a header. Two positively
+    # identified model codes following an explicit header can be bound just as
+    # safely as three codes, provided measurement rows corroborate below.
+    explicit_two = (
+        len(hdr) == 2 and " ".join(label).casefold().rstrip(":") in
+        {"model", "models", "model no.", "model number", "catalogue model", "catalog model"}
+        and all(re.fullmatch(r"[A-Za-z][A-Za-z0-9-]*\d[A-Za-z0-9-]*", model) for model in hdr)
+    )
+    if (len(hdr) < 3 and not explicit_two) or len(set(hdr)) != len(hdr):
         return None
     ints = all(re.fullmatch(r"\d{3,5}", t) for t in hdr)
     if ints and [int(t) for t in hdr] != sorted(int(t) for t in hdr):
@@ -92,7 +100,9 @@ def find_tables(page: Page) -> list[MultiTable]:
                     break
                 rows.append((r[0], r[1], lines[j], r[2]))
                 j += 1
-            if len(rows) >= 2:
+            corroborated = len({re.sub(r"[^a-z]", "", row[0].casefold()) for row in rows
+                                 if _UNIT_LABEL.match(row[0]) or row[3]})
+            if len(rows) >= 2 and (len(hdr) >= 3 or corroborated >= 2):
                 out.append(MultiTable(page.number, lines[i], hdr, rows))
                 i = j
                 continue

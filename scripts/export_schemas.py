@@ -7,6 +7,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from pharos.bids import BidLevelRequest, LeveledBids
 from pharos.checks import ArrivalResult, WeightResult
+from pharos.lead_time_forecast import Request as ForecastRequest
+from pharos.rc_records import LinkRequest, LinkResult
+from pharos.rc_specialists import ForecastResult, ScheduleImportRequest, ScheduleImportResult
+from pharos.schedule_sim import MonteCarloResult, ScheduleSimulationRequest
 from pharos.native_media import NativeMediaCapabilities, NativeMediaRequest, NativeMediaResult
 from pharos.quote_intake import ExpediteIntake, QuotePreview
 from pharos.schedule import DeliveryRiskResult
@@ -39,6 +43,14 @@ contracts = {
     "vendor_discovery_result": VendorDiscoveryResult,
     "vendor_prequalification_input": PrequalificationRequest,
     "vendor_prequalification_result": VendorPrequalification,
+    "forecast_request": ForecastRequest,
+    "forecast_result": ForecastResult,
+    "schedule_import_request": ScheduleImportRequest,
+    "schedule_import_result": ScheduleImportResult,
+    "schedule_simulation_request": ScheduleSimulationRequest,
+    "schedule_simulation_result": MonteCarloResult,
+    "record_link_request": LinkRequest,
+    "record_link_result": LinkResult,
     "native_media_capabilities": NativeMediaCapabilities,
     "native_media_request": NativeMediaRequest,
     "native_media_result": NativeMediaResult,

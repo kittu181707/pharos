@@ -115,8 +115,10 @@ def test_sdk_client_negotiates_and_concurrent_calls_stay_isolated(protected_endp
                     assert handshake.serverInfo.name == "Pharos"
                     assert session_id() is None
                     listed = await session.list_tools()
-                    assert len(listed.tools) == 14
+                    assert len(listed.tools) == 18
                     by_name = {tool.name: tool for tool in listed.tools}
+                    assert {"forecast_lead_time", "import_project_schedule", "simulate_schedule_risk",
+                            "link_procurement_records"} <= by_name.keys()
                     assert {t.meta.get("pharos/contractVersion") for t in listed.tools} == {"1.0"}
                     assert {"max_registry_age_days", "public_uk_awards", "public_us_awards"} <= set(
                         by_name["discover_vendors"].inputSchema["properties"])

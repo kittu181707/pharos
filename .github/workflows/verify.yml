@@ -8,6 +8,9 @@ on:
 permissions:
   contents: read
 
+env:
+  UV_PYTHON: "3.12"
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -49,12 +52,14 @@ jobs:
       - run: uv run --locked python examples/judge_release_check.py > /tmp/pharos-kaya-release.json
       - run: uv run --locked python examples/mcp_client_demo.py samples/buyer/scope-tradeoff
       - run: uv run --locked python examples/mcp_verify.py --json-report /tmp/pharos-mcp-contract.json
+      - run: uv run --locked --extra media python -m eval.kaya_rc_mcp --strict-registry --local-media --json-report /tmp/pharos-kaya-rc-mcp.json
       - run: uv run --locked python eval/issue_taxonomy.py eval/results/blind-first-run.json > /tmp/pharos-historical-error-taxonomy.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: pharos-mcp-contract
           path: |
             /tmp/pharos-mcp-contract.json
+            /tmp/pharos-kaya-rc-mcp.json
             /tmp/pharos-kaya-release.json
             /tmp/pharos-historical-error-taxonomy.json
           if-no-files-found: error

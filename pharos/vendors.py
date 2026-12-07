@@ -19,6 +19,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from .equipment_catalog import category_synonym
 from .ingest import MAX_DOCUMENT_BYTES, ParsedDocument, parse_bytes
 from .scope import Currency, Text
 from .telemetry import ReviewedOutput, measured
@@ -151,6 +152,16 @@ def _find_claim(required: str, claims: list[VendorClaim], entry: VendorRegistryE
 
 def _has_direct_citation(claim: VendorClaim) -> bool:
     return claim.source_url is not None and claim.retrieved_at is not None
+
+
+def _category_matches(required: str, offered: str) -> bool:
+    if _NEGATIVE.search(offered):
+        return False
+    request_key = " ".join(required.casefold().split())
+    source_key = " ".join(offered.casefold().split())
+    # Do not broaden technology, ratings, or qualifiers through normalization.
+    canonical = category_synonym(request_key)
+    return bool(canonical and category_synonym(source_key) == canonical) or _matches(required, offered)
 
 
 class VendorClaim(BaseModel, extra="forbid"):
@@ -466,6 +477,25 @@ def discover_vendors(request: VendorDiscoveryRequest) -> VendorDiscoveryResult:
     seen_entries: set[tuple] = set()
     score_date = request.as_of or max((row.retrieved_at for row in request.registry if row.retrieved_at), default=None)
     ordered_entries = sorted(request.registry, key=lambda row: -(row.retrieved_at.toordinal() if row.retrieved_at else 0))
+    def entry_identity(entry: VendorRegistryEntry) -> tuple:
+        return (_entity(entry.legal_name), tuple(sorted(_tokens(entry.location))), entry.source_url)
+
+    newest_rows: dict[tuple, tuple[date, VendorRegistryEntry]] = {}
+    conflicted: set[tuple] = set()
+    for entry in ordered_entries:
+        if not entry.source_url or not entry.retrieved_at or (request.as_of and entry.retrieved_at > request.as_of):
+            continue
+        key = entry_identity(entry)
+        newest = newest_rows.setdefault(key, (entry.retrieved_at, entry))
+        if entry.retrieved_at == newest[0]:
+            # Compare meaningful category and assertion content, not presentation order.
+            def assertions(row: VendorRegistryEntry) -> tuple:
+                groups = tuple(frozenset(claim.model_dump_json() for claim in group)
+                               for group in (row.capabilities, row.certifications))
+                return (frozenset(row.categories), row.website, *groups)
+            if assertions(entry) != assertions(newest[1]):
+                conflicted.add(key)
+
     for entry in ordered_entries:
         if not entry.source_url or not entry.retrieved_at:
             excluded.append(ExcludedVendor(
@@ -482,13 +512,17 @@ def discover_vendors(request: VendorDiscoveryRequest) -> VendorDiscoveryResult:
             excluded.append(ExcludedVendor(legal_name=entry.legal_name, source_url=entry.source_url,
                                           reason="Registry row is older than the requested evidence window."))
             continue
-        identity = (_entity(entry.legal_name), tuple(sorted(_tokens(entry.location))), entry.source_url)
+        identity = entry_identity(entry)
+        if identity in conflicted:
+            excluded.append(ExcludedVendor(legal_name=entry.legal_name, source_url=entry.source_url,
+                                          reason="Conflicting latest same-date registry rows; reconcile their claims with the cited source."))
+            continue
         if identity in seen_entries:
             excluded.append(ExcludedVendor(legal_name=entry.legal_name, source_url=entry.source_url,
                                           reason="Duplicate name, location and source; only the newest record was evaluated."))
             continue
         seen_entries.add(identity)
-        if not any(_matches(request.category, category) for category in entry.categories):
+        if not any(_category_matches(request.category, category) for category in entry.categories):
             excluded.append(ExcludedVendor(
                 legal_name=entry.legal_name, source_url=entry.source_url,
                 reason=f"Registry categories do not cover {request.category!r}.",

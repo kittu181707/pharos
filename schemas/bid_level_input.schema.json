@@ -431,6 +431,33 @@
       "title": "PaymentMilestone",
       "type": "object"
     },
+    "PlanningDiscount": {
+      "additionalProperties": false,
+      "properties": {
+        "annual_rate": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Annual Rate"
+        },
+        "evidence": {
+          "$ref": "#/$defs/BidEvidence"
+        }
+      },
+      "required": [
+        "annual_rate",
+        "evidence"
+      ],
+      "title": "PlanningDiscount",
+      "type": "object"
+    },
     "ScopeBasis": {
       "additionalProperties": false,
       "properties": {
@@ -709,6 +736,17 @@
       ],
       "default": null,
       "title": "Lifecycle Usage Basis"
+    },
+    "planning_discount": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PlanningDiscount"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     }
   },
   "required": [

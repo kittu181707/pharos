@@ -102,6 +102,16 @@
           "default": "pdf",
           "title": "Kind",
           "type": "string"
+        },
+        "drawing_detected": {
+          "default": false,
+          "title": "Drawing Detected",
+          "type": "boolean"
+        },
+        "needs_engineering_drawing_review": {
+          "default": false,
+          "title": "Needs Engineering Drawing Review",
+          "type": "boolean"
         }
       },
       "required": [

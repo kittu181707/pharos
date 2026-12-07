@@ -33,7 +33,7 @@ def test_measured_loopback_smoke_covers_both_tenants_and_formats():
     assert result["config"]["model_enabled"] is False
     tier = result["tiers"][0]
     assert tier["startup_through_initialize_and_list_ms"] > 0
-    assert tier["tools_advertised"] == 14
+    assert tier["tools_advertised"] == 18
     assert tier["flows_completed"] == tier["flows_planned"] == 4
     assert tier["flows_aborted"] == 0
     assert tier["calls"]["successful"] == tier["calls"]["attempted"] == 12

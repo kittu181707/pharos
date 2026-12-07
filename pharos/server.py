@@ -39,6 +39,9 @@ from .checks import check_elevator_load, estimate_arrival
 from .ingest import DocumentLimitError
 from .native_media import configured_media_mode, ingest_jobsite_media
 from .quote_intake import preview_expedite
+from .rc_records import link_procurement_records
+from .rc_specialists import forecast_lead_time, import_project_schedule
+from .schedule_sim import simulate_schedule_risk
 from .schedule import assess_delivery_risk
 from .scope import level_recovery_quote
 from .stages import assess_stage_path
@@ -58,7 +61,7 @@ from .schemas import (
 from .store import RecoveryReceiptLimit, Store
 
 INSTRUCTIONS = (
-    "Pharos is a recovery-plan pre-screen for equipment substitutions (transformers and switchgear first), with 14 tools across seven specialist jobs. Callable specialists: "
+    "Pharos is a recovery-plan pre-screen for equipment substitutions (transformers and switchgear first), with 18 tools in the default procurement and planning suite. Callable specialists: "
     "check_submittal (does a supplier submittal meet the buyer spec, requirement by requirement), "
     "compare_substitution (which documented fields changed and what the supplier never supplied), "
     "find_alternatives (which models in a library the caller supplies could meet the spec), "
@@ -73,6 +76,10 @@ INSTRUCTIONS = (
     "discover_vendors (rank sourced registry entries and optionally retrieve bounded UK and US public award leads, not supplier commitments), "
     "prequalify_vendor (screen a supplied vendor packet, with optional original-document and UK sanctions-list checks), "
     "recovery_brief runs the document path end to end and returns options, ranking, recommendation and drafted questions. "
+    "forecast_lead_time (estimate from genuinely prior, source-located outcomes; abstain on sparse or duplicate history), "
+    "import_project_schedule (import a bounded whole-working-day XER or Project XML subset with a reviewed calendar), "
+    "simulate_schedule_risk (run conditional schedule scenarios against stated assumptions and resource inputs), "
+    "link_procurement_records (join exact anchors across records for review, never detect people or merge source systems), "
     "Every finding is labelled conclusive, cleared (that one constraint only), needs_engineer, not_stated or could_not_read with page and quote evidence. "
     "Pharos never approves engineering and never invents a vendor, a price or a date; open items become questions."
 )
@@ -144,6 +151,9 @@ class _ProtectedMCP(FastMCP):
             if isinstance(cause, core.CaseVersionConflict):
                 return _protected_error("CASE_VERSION_CONFLICT", "The case changed after the supplied version.",
                                         "Read the current case and review its version before a new write.")
+            if isinstance(cause, core.AmbiguousDocumentRole):
+                return _protected_error("AMBIGUOUS_DOCUMENT_ROLE", "Several documents claim the same current case role.",
+                                        "Send one current document per non-library role or one explicit revision.")
             if isinstance(cause, core.CasePageLimitError):
                 return _protected_error("CASE_PAGE_LIMIT", "The combined incoming or active case page limit was exceeded.",
                                         "Use fewer or shorter documents in the request and active case, or start a smaller case.")
@@ -541,8 +551,15 @@ def _make_mcp(*, protected: bool = False, local_stdio: bool = False, transport_s
         ("level_recovery_quote", level_recovery_quote), ("level_bids", level_bids),
         ("preview_expedite", preview_expedite), ("discover_vendors", discover_vendors_tool),
         ("prequalify_vendor", prequalify_vendor_tool),
+        ("forecast_lead_time", forecast_lead_time),
+        ("import_project_schedule", import_project_schedule),
+        ("simulate_schedule_risk", simulate_schedule_risk),
+        ("link_procurement_records", link_procurement_records),
     ):
-        if slots is not None and name in {"discover_vendors", "prequalify_vendor"}:
+        if slots is not None and name in {
+            "discover_vendors", "prequalify_vendor", "forecast_lead_time", "import_project_schedule",
+            "simulate_schedule_risk", "link_procurement_records",
+        }:
             tool = _require_case_identity(tool, slots, admission_seconds=admission_seconds)
         server.add_tool(tool, name=name, structured_output=True, meta=dict(_TOOL_CONTRACT_META))
     for name, tool, description in (

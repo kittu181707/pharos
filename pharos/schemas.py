@@ -62,6 +62,8 @@ class DocumentRef(BaseModel):
     unreadable_pages: list[int] = Field(default_factory=list)
     ocr_review_pages: list[int] = Field(default_factory=list)
     kind: str = "pdf"
+    drawing_detected: bool = False
+    needs_engineering_drawing_review: bool = False
 
 
 class DocumentInput(BaseModel):

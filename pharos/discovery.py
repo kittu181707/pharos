@@ -9,6 +9,7 @@ from __future__ import annotations
 import csv
 import io
 import math
+from decimal import Decimal
 import re
 from typing import Any, Optional
 
@@ -56,7 +57,12 @@ def _csv_candidates(doc: ParsedDocument) -> list[tuple[str, dict[str, FieldValue
                     value = float(raw.replace(",", ""))
                     if not math.isfinite(value):
                         raise ValueError("catalogue number must be finite")
-                    fields[name] = FieldValue(field=name, status="documented", value=value, unit=FIELD_UNITS.get(name), evidence=[ev], confidence=0.9)
+                    decimal_text = raw if name == "impedance_pct" and re.fullmatch(r"\d{1,3}(?:\.\d{1,8})?", raw) else None
+                    fields[name] = FieldValue(
+                        field=name, status="documented", value=value, unit=FIELD_UNITS.get(name),
+                        evidence=[ev], confidence=0.9,
+                        detail={"catalogue_impedance_pct_text": decimal_text} if decimal_text else None,
+                    )
                 except ValueError:
                     fields[name] = FieldValue(field=name, status="could_not_read", unit=FIELD_UNITS.get(name), evidence=[ev], notes=[f"'{raw}' is not a number"])
             else:
@@ -132,6 +138,52 @@ def _original_models(ctx: CaseContext) -> set[str]:
     return out
 
 
+_IMPEDANCE_READING = re.compile(
+    r"^\s*(?:impedance(?:\s*\(%[zZ]\))?|%\s*[zZ])\s*[:=]\s*"
+    r"(\d{1,3}(?:\.\d{1,8})?)\s*(?:%|percent)\s*\.?\s*$", re.I,
+)
+
+
+def _impedance_rounding_overlaps(spec: FieldValue | None, offered: FieldValue | None) -> bool:
+    """Flag a possible near-boundary quote; never clear an engineering requirement."""
+    if (spec is None or offered is None or spec.field != "impedance_pct"
+            or offered.field != spec.field or spec.unit != "%" or offered.unit != "%"
+            or spec.status != "documented" or offered.status != "documented"
+            or not isinstance(spec.detail, dict) or not offered.evidence
+            or not all(e.verified for e in offered.evidence) or offered.qualifier is not None):
+        return False
+    keys: set[str] = set()
+    if isinstance(offered.detail, dict) and (token := offered.detail.get("catalogue_impedance_pct_text")):
+        if re.fullmatch(r"\d{1,3}(?:\.\d{1,8})?", str(token)):
+            keys.add(token)
+    else:
+        for ev in offered.evidence:
+            if (match := _IMPEDANCE_READING.fullmatch(ev.quote)) is not None:
+                keys.add(match[1])
+            else:
+                return False
+    if len(keys) != 1:
+        return False
+    token = next(iter(keys))
+    if not isinstance(offered.value, (int, float)) or not isinstance(spec.value, (int, float)):
+        return False
+    observed, nominal = Decimal(token), Decimal(str(spec.value))
+    if observed != Decimal(str(offered.value)):
+        return False
+    bounds = spec.detail.get("range")
+    tol = spec.detail.get("tolerance_pct")
+    if isinstance(bounds, (list, tuple)) and len(bounds) == 2 and all(isinstance(v, (int, float)) and math.isfinite(v) for v in bounds):
+        lower, upper = sorted(Decimal(str(v)) for v in bounds)
+    elif isinstance(tol, (int, float)) and math.isfinite(tol) and 0 <= tol < 100 and nominal.is_finite():
+        band = nominal * Decimal(str(tol)) / 100
+        lower, upper = nominal - band, nominal + band
+    else:
+        return False
+    half_increment = Decimal("0.5") * Decimal(10) ** observed.as_tuple().exponent
+    return (observed < lower <= observed + half_increment or observed - half_increment <= upper < observed)
+
+
+
 def find_alternatives(ctx: CaseContext, max_candidates: int = 10) -> AlternativesResult:
     if not ctx.has("spec"):
         raise ValueError("find_alternatives needs a 'spec' (buyer requirements) document")
@@ -148,6 +200,14 @@ def find_alternatives(ctx: CaseContext, max_candidates: int = 10) -> Alternative
             if model and _norm_model(model) in originals:
                 continue
             reqs = requirement_checks(fields, spec_f, f, doc)
+            for row in reqs:
+                if row.field == "impedance_pct" and row.verdict == "deviates" and _impedance_rounding_overlaps(
+                    spec_f.get(row.field), f.get(row.field),
+                ):
+                    # The quoted nominal is outside the contractual band.
+                    # Keep the demonstrated deviation and report measurement
+                    # precision separately; uncertain rounding is not compliance.
+                    row.notes = [*row.notes, "Reported rounding may overlap the limit; confirm exact guaranteed impedance."]
             reqs.extend(unassessed_requirements(ctx.docs["spec"], reqs))
             reqs = preserve_footnote_review(ctx.docs["spec"], reqs)
             reqs = preserve_reference_review(ctx.docs["spec"], reqs)

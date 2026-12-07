@@ -296,6 +296,28 @@
             }
           ],
           "default": null
+        },
+        "discounted_cash_flow": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DiscountedPlanningTotal"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "discounted_lifecycle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DiscountedPlanningTotal"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -514,6 +536,97 @@
         "evidence"
       ],
       "title": "DatedPayment",
+      "type": "object"
+    },
+    "DiscountedPlanningTotal": {
+      "properties": {
+        "amount": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Amount"
+        },
+        "currency": {
+          "pattern": "^[A-Za-z]{3}$",
+          "title": "Currency",
+          "type": "string"
+        },
+        "decision_date": {
+          "format": "date",
+          "title": "Decision Date",
+          "type": "string"
+        },
+        "assumption": {
+          "$ref": "#/$defs/PlanningDiscount"
+        },
+        "quoted_subtotal_present_value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Quoted Subtotal Present Value"
+        },
+        "operating_cost_present_value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Operating Cost Present Value"
+        },
+        "end_of_life_present_value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End Of Life Present Value"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/BidEvidence"
+          },
+          "title": "Sources",
+          "type": "array"
+        },
+        "notice": {
+          "default": "Present value under buyer-supplied assumptions; not a binding offer, savings guarantee or award score.",
+          "title": "Notice",
+          "type": "string"
+        }
+      },
+      "required": [
+        "amount",
+        "currency",
+        "decision_date",
+        "assumption",
+        "quoted_subtotal_present_value",
+        "sources"
+      ],
+      "title": "DiscountedPlanningTotal",
       "type": "object"
     },
     "ExchangeObservation": {
@@ -843,6 +956,33 @@
         "evidence"
       ],
       "title": "PaymentMilestone",
+      "type": "object"
+    },
+    "PlanningDiscount": {
+      "additionalProperties": false,
+      "properties": {
+        "annual_rate": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Annual Rate"
+        },
+        "evidence": {
+          "$ref": "#/$defs/BidEvidence"
+        }
+      },
+      "required": [
+        "annual_rate",
+        "evidence"
+      ],
+      "title": "PlanningDiscount",
       "type": "object"
     },
     "RunMeta": {

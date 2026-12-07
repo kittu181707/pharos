@@ -100,6 +100,27 @@ class CasePageLimitError(DocumentLimitError):
     """The combined incoming or active case pages exceed the case budget."""
 
 
+class AmbiguousDocumentRole(ValueError):
+    """One request batch cannot silently replace one active singleton with another."""
+
+
+def _check_singleton_document_roles(batch: Iterable[DocumentInput], label: str) -> None:
+    seen: set[str] = set()
+    duplicate: set[str] = set()
+    for document in batch:
+        if document.role == "library":
+            continue
+        if document.role in seen:
+            duplicate.add(document.role)
+        seen.add(document.role)
+    if duplicate:
+        roles = ", ".join(sorted(duplicate))
+        raise AmbiguousDocumentRole(
+            f"Multiple documents were supplied for singleton roles in {label}: {roles}. "
+            "Choose one current document per role; send intentional replacements as a separate revision."
+        )
+
+
 def _check_active_page_budget(documents: Iterable[ParsedDocument]) -> None:
     if sum(len(doc.pages) for doc in documents) > MAX_CASE_PARSED_PAGES:
         raise CasePageLimitError(
@@ -200,6 +221,11 @@ def prepare_case(inp: CaseInput, store: Store, *, save_brief: bool = False,
         docs_in.extend(DocumentInput(role="library", path=str(f), name=str(f.relative_to(lib))) for f in sorted(discovered))
     if len(docs_in) + len(inp.revised_documents) > MAX_CASE_DOCUMENTS:
         raise ValueError(f"Use at most {MAX_CASE_DOCUMENTS} documents per request.")
+    # Storage retains one active document per non-library role. Do not let
+    # incoming list order select which competing submission determines a verdict.
+    # The explicitly separated revision batch may intentionally replace a role.
+    _check_singleton_document_roles(docs_in, "documents")
+    _check_singleton_document_roles(inp.revised_documents, "revised_documents")
     incoming = _docs_from_inputs(docs_in + list(inp.revised_documents), base, root)
     loaded = incoming[:len(docs_in)]
 

@@ -29,6 +29,10 @@ from .http_boundary import APISafetyBoundary
 from .native_media import (MAX_MEDIA_JSON_BYTES, MediaMode, NativeMediaCapabilities, NativeMediaRequest,
                            NativeMediaResult, configured_media_mode, ingest_jobsite_media, native_media_capabilities)
 from .quote_intake import ExpediteImport, ExpediteIntake, QuotePreview, preview_expedite
+from .rc_records import LinkRequest, LinkResult, link_procurement_records
+from .rc_specialists import (ForecastResult, ScheduleImportRequest, ScheduleImportResult,
+                             forecast_lead_time as review_forecast, import_project_schedule)
+from .schedule_sim import MonteCarloResult, ScheduleSimulationRequest, simulate_schedule_risk
 from .schemas import CaseInput, DocumentInput, Role
 from .schedule import DeliveryRiskResult, PurchaseOrderLine, assess_delivery_risk
 from .schedule_network import NetworkRequest, assess_network
@@ -180,8 +184,35 @@ def health() -> dict[str, Any]:
         "check_submittal", "find_alternatives", "compare_substitution", "screen_consequences",
         "assess_delivery_risk", "estimate_arrival", "assess_stage_path", "check_elevator_load",
         "level_recovery_quote", "level_bids", "preview_expedite", "discover_vendors",
-        "prequalify_vendor", "recovery_brief",
+        "prequalify_vendor", "recovery_brief", "forecast_lead_time", "import_project_schedule",
+        "simulate_schedule_risk", "link_procurement_records",
     ]}
+
+
+@app.post("/api/tools/forecast-lead-time", response_model=ForecastResult)
+def tool_forecast(request: LeadTimeRequest) -> ForecastResult:
+    try:
+        return review_forecast(request)
+    except ValueError as exc:
+        raise _err(exc)
+
+
+@app.post("/api/tools/import-project-schedule", response_model=ScheduleImportResult)
+def tool_schedule_import(request: ScheduleImportRequest) -> ScheduleImportResult:
+    return import_project_schedule(request)
+
+
+@app.post("/api/tools/simulate-schedule-risk", response_model=MonteCarloResult)
+def tool_schedule_simulation(request: ScheduleSimulationRequest) -> MonteCarloResult:
+    try:
+        return simulate_schedule_risk(request)
+    except ValueError as exc:
+        raise _err(exc)
+
+
+@app.post("/api/tools/link-procurement-records", response_model=LinkResult)
+def tool_record_links(request: LinkRequest) -> LinkResult:
+    return link_procurement_records(request)
 
 
 def _native_media_access(request: Request) -> MediaMode:

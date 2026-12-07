@@ -185,7 +185,7 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
             vendor_q.append("The submittal gives conflicting lead times. Please confirm one lead time and whether it counts from order placement or from approved drawings.")
             why = "The alternate's submittal gives conflicting lead times."
         else:
-            vendor_q.append("Please confirm the earliest committed on-site delivery date, or state the quoted lead time and whether it counts from order placement or from approved drawings.")
+            vendor_q.append("Please confirm the earliest committed on-site delivery date, or state the quoted delivery lead time and whether it counts from order placement or from approved drawings.")
             why = "The alternate's quoted lead time is not stated."
         timing_hold = f"Cannot say how many weeks this swap recovers. {why}"
         timing_question = (copy_q if lt.status == "could_not_read" else vendor_q)[-1]
