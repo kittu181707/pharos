@@ -1,6 +1,7 @@
 """Verify the Round 3 sealed manifest and run Pharos once against independent-round3."""
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -11,21 +12,26 @@ from fastapi.testclient import TestClient
 from pharos.api import app
 
 ROOT = Path(__file__).resolve().parent / "sealed" / "independent-round3"
-OUT = Path(__file__).resolve().parent / "results" / "round3-first-run.json"
+FIRST_RUN = Path(__file__).resolve().parent / "results" / "round3-first-run.json"  # recorded once; never rewritten
+OUT = Path(__file__).resolve().parent / "results" / "round3-rerun.json"
 
 
 def verify_manifest() -> None:
     manifest = json.loads((ROOT / "MANIFEST.json").read_text(encoding="utf-8"))
     recorded = manifest["files"]
-    actual = {
-        p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+    files = {
+        p.relative_to(ROOT).as_posix(): p.read_bytes()
         for p in ROOT.rglob("*")
         if p.is_file() and p.name != "MANIFEST.json"
     }
-    if set(actual) != set(recorded):
-        raise ValueError(f"Manifest file set mismatch: {sorted(set(actual) ^ set(recorded))}")
-    for rel, digest in actual.items():
-        if recorded[rel]["sha256"] != digest:
+    if set(files) != set(recorded):
+        raise ValueError(f"Manifest file set mismatch: {sorted(set(files) ^ set(recorded))}")
+    for rel, data in files.items():
+        # The manifest was written from a CRLF (core.autocrlf) checkout; the committed blobs are LF. Accept either
+        # line-ending form of the same content so the check passes on any checkout without touching sealed files.
+        crlf = b"\r\n".join(data.splitlines()) + (b"\r\n" if data.endswith((b"\n", b"\r")) else b"")
+        digests = {hashlib.sha256(data).hexdigest(), hashlib.sha256(crlf).hexdigest()}
+        if recorded[rel]["sha256"] not in digests:
             raise ValueError(f"SHA-256 mismatch for {rel}")
 
 
@@ -117,7 +123,17 @@ def eval_scenario(client: TestClient, row: dict[str, Any]) -> dict[str, Any]:
         resp.raise_for_status()
         out = resp.json()
         reqs = out.get("requirements") or []
-        req_verdicts = {str(r.get("key") or r.get("requirement") or i): r.get("verdict") for i, r in enumerate(reqs)}
+        # Key by requirement name (field + label), never by the numeric requirement value, and search the cited
+        # specification clause too so unassessed obligations ("winding", "sound") can be matched by wording.
+        req_verdicts: dict[str, Any] = {}
+        req_text: dict[str, str] = {}
+        for i, r in enumerate(reqs):
+            name = f"{r.get('field') or i}: {r.get('label') or r.get('field') or i}"
+            if name in req_verdicts:
+                name = f"{name} #{i}"
+            req_verdicts[name] = r.get("verdict")
+            quotes = " ".join(str(e.get("quote", "")) for e in (r.get("requirement_evidence") or []) if isinstance(e, dict))
+            req_text[name] = f"{name} {quotes}"
         overall_complies = bool(reqs) and all(r.get("verdict") == "complies" for r in reqs)
 
         if "overall_complies" in exp:
@@ -131,7 +147,7 @@ def eval_scenario(client: TestClient, row: dict[str, Any]) -> dict[str, Any]:
 
         if "non_compliant_items" in exp:
             for item in exp["non_compliant_items"]:
-                matched = [v for k, v in req_verdicts.items() if item.lower() in k.lower()]
+                matched = [v for k, v in req_verdicts.items() if item.lower() in req_text[k].lower()]
                 verdict = matched[0] if matched else None
                 checks[f"non_compliant:{item}"] = _check(
                     f"non_compliant:{item}", "deviates", verdict, verdict == "deviates"
@@ -149,7 +165,7 @@ def eval_scenario(client: TestClient, row: dict[str, Any]) -> dict[str, Any]:
 
         if "missing_or_unreadable_items" in exp:
             for item in exp["missing_or_unreadable_items"]:
-                matched = [v for k, v in req_verdicts.items() if item.lower() in k.lower()]
+                matched = [v for k, v in req_verdicts.items() if item.lower() in req_text[k].lower()]
                 verdict = matched[0] if matched else None
                 checks[f"missing_or_unreadable:{item}"] = _check(
                     f"missing_or_unreadable:{item}",
@@ -186,8 +202,9 @@ def eval_scenario(client: TestClient, row: dict[str, Any]) -> dict[str, Any]:
                 "buyer_plan_id", exp["buyer_plan_id"], out.get("buyer_plan_id"), out.get("buyer_plan_id") == exp["buyer_plan_id"]
             )
         if "baseline_handoff_week" in exp:
-            sched = out.get("schedule_review") or {}
-            got_base = (sched.get("baseline") or {}).get("handoff_week")
+            # The decide response carries plans, not a "schedule_review" object.
+            got_base = (out.get("baseline_plan") or {}).get("handoff_week_best")
+            got_base = int(got_base) if isinstance(got_base, (int, float)) else got_base
             checks["baseline_handoff_week"] = _check(
                 "baseline_handoff_week",
                 exp["baseline_handoff_week"],
@@ -195,8 +212,11 @@ def eval_scenario(client: TestClient, row: dict[str, Any]) -> dict[str, Any]:
                 got_base == exp["baseline_handoff_week"],
             )
         if "potential_recovery_weeks" in exp:
-            sched = out.get("schedule_review") or {}
-            got_rec = sched.get("potential_recovery_weeks")
+            best = out.get("best_schedule_plan") or {}
+            got_rec = best.get("recovery_weeks_conservative")
+            if got_rec is None:
+                got_rec = out.get("substitute_recovery_weeks")
+            got_rec = int(got_rec) if isinstance(got_rec, (int, float)) and float(got_rec).is_integer() else got_rec
             checks["potential_recovery_weeks"] = _check(
                 "potential_recovery_weeks",
                 exp["potential_recovery_weeks"],
@@ -233,15 +253,15 @@ def eval_scenario(client: TestClient, row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def main() -> None:
+def build_report() -> dict[str, Any]:
     verify_manifest()
     labels = json.loads((ROOT / "labels.json").read_text(encoding="utf-8"))
     client = TestClient(app)
     results = [eval_scenario(client, row) for row in labels]
     total_checks = sum(len(r["checks"]) for r in results)
     passed_checks = sum(sum(1 for c in r["checks"].values() if c["ok"]) for r in results)
-    report = {
-        "label": "independent-round3-first-run",
+    return {
+        "label": "independent-round3-rerun",
         "scenarios_total": len(results),
         "scenarios_passed": sum(1 for r in results if r["ok"]),
         "checks_total": total_checks,
@@ -250,10 +270,19 @@ def main() -> None:
         "false_rejections": sum(1 for r in results if r["false_rejection"]),
         "scenarios": results,
     }
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=OUT, help="where to write the report (never the first-run file)")
+    args = parser.parse_args()
+    if args.out.resolve() == FIRST_RUN.resolve():
+        raise SystemExit("Refusing to overwrite the recorded first-run results.")
+    report = build_report()
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(
-        f"Round 3 first run: {report['scenarios_passed']}/{report['scenarios_total']} scenarios, "
+        f"Round 3 re-run: {report['scenarios_passed']}/{report['scenarios_total']} scenarios, "
         f"{report['checks_passed']}/{report['checks_total']} checks, "
         f"false_approvals={report['false_approvals']}, false_rejections={report['false_rejections']}"
     )

@@ -794,6 +794,14 @@ class PrequalificationRequirements(BaseModel, extra="forbid"):
     min_largest_unit: Annotated[float, Field(gt=0)] | None = None
     capacity_unit: Text | None = None
     require_litigation_disclosure: bool = True
+    missing_mandatory_item_policy: Literal["needs_data", "fail"] = Field(
+        default="needs_data",
+        description=(
+            "How a mandatory item with no supplied record (license, insurance certificate, certification, "
+            "capacity, litigation disclosure) is scored. 'needs_data' asks the vendor for it; 'fail' applies a buyer "
+            "policy that an omitted mandatory item disqualifies the packet."
+        ),
+    )
 
 
 class VendorDetachedSignature(BaseModel, extra="forbid"):
@@ -893,6 +901,51 @@ def _bound_credential(record, entity: str, reference: str) -> bool:
             and (record.holder is None or _same_entity(record.holder, entity))
             and not _NEGATIVE.search(quote) and _clause_supports(reference, quote)
             and record.expires_on is not None and _expiry(quote) == {record.expires_on})
+
+
+def _expiry_evidenced(record, entity: str, reference: str) -> bool:
+    """The record's own excerpt states its number and expiry date. A holder named in the excerpt must match.
+
+    This is enough to disqualify on an expired credential even when the excerpt does not repeat the holder: the
+    structured holder field is the buyer-supplied binding, and naming the holder cannot cure an expired credential.
+    """
+    quote = record.evidence.quote
+    holders = _HOLDER.findall(quote)
+    return (all(_same_entity(holder, entity) for holder in holders)
+            and (record.holder is None or _same_entity(record.holder, entity))
+            and not _NEGATIVE.search(quote) and _clause_supports(reference, quote)
+            and record.expires_on is not None and _expiry(quote) == {record.expires_on})
+
+
+def _expired_on_evidence(records, entity: str, as_of: date, reference) -> list:
+    """Records that are evidenced expired, when no held record is unexpired or ambiguous; else []."""
+    if any(record.expires_on is None or record.expires_on >= as_of for record in records):
+        return []
+    if _credential_conflict(records, reference):
+        return []
+    evidenced = [record for record in records if _expiry_evidenced(record, entity, reference(record))]
+    return evidenced if len(evidenced) == len(records) else []
+
+
+def _insurance_disqualified(records, wanted, entity: str, as_of: date):
+    """Definitive insurance disqualifier from excerpts that state the limit, even if they omit the holder."""
+    findings: list[str] = []
+    for record in records:
+        quote = record.evidence.quote
+        holders = _HOLDER.findall(quote)
+        if (not all(_same_entity(holder, entity) for holder in holders)
+                or (record.holder is not None and not _same_entity(record.holder, entity))
+                or _NEGATIVE.search(quote)
+                or not _has_number(quote, r"each occurrence|limit|liability ·", record.limit, record.currency)):
+            return None
+        if record.expires_on is not None and record.expires_on < as_of and _expiry(quote) == {record.expires_on}:
+            findings.append(f"The certificate expired on {record.expires_on.isoformat()}.")
+        elif record.currency == wanted.currency and record.limit < wanted.minimum_limit:
+            findings.append(f"The stated limit {record.limit:,.0f} {record.currency} is below the required "
+                            f"{wanted.minimum_limit:,.0f} {wanted.currency}.")
+        else:
+            return None
+    return (findings[0], [record.evidence for record in records]) if findings else None
 
 
 def _credential_conflict(records, identity) -> bool:
@@ -1084,6 +1137,12 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
     packet, req = request.packet, request.requirements
     criteria: list[CriterionResult] = []
     credential_refs: dict[str, tuple[str, str, date]] = {}
+    absent_status: VendorStatus = "fail" if req.missing_mandatory_item_policy == "fail" else "needs_data"
+
+    def absent(key: str, label: str, finding: str) -> CriterionResult:
+        # Buyer policy decides whether an omitted mandatory item fails or is requested from the vendor.
+        suffix = " Buyer policy treats an omitted mandatory item as a failure." if absent_status == "fail" else ""
+        return _criterion(key, label, absent_status, finding + suffix)
 
     legal = packet.legal
     name_match = _same_entity(legal.legal_name, packet.legal_name)
@@ -1104,11 +1163,17 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
     for jurisdiction in req.license_jurisdictions:
         held_records = [license for license in packet.licenses if _matches(jurisdiction, license.jurisdiction)]
         if not held_records:
-            criteria.append(_criterion(f"license:{jurisdiction}", f"License · {jurisdiction}", "needs_data",
-                                       f"No license record for {jurisdiction} was supplied."))
+            criteria.append(absent(f"license:{jurisdiction}", f"License · {jurisdiction}",
+                                   f"No license record for {jurisdiction} was supplied."))
             continue
         proven = [record for record in held_records if _bound_credential(record, packet.legal_name, record.number)
                   and _matches(jurisdiction, record.evidence.quote)]
+        expired = _expired_on_evidence(held_records, packet.legal_name, packet.as_of, lambda record: record.number)
+        if expired and not proven:
+            held = max(expired, key=lambda license: license.expires_on)
+            criteria.append(_criterion(f"license:{jurisdiction}", f"License · {jurisdiction}", "fail",
+                                       f"License {held.number} expired on {held.expires_on.isoformat()}.", [held.evidence]))
+            continue
         if not proven or _credential_conflict(held_records, lambda record: record.number):
             criteria.append(_criterion(f"license:{jurisdiction}", f"License · {jurisdiction}", "needs_data",
                                        "Confirm one cited holder, license identifier and expiry for this jurisdiction.",
@@ -1140,13 +1205,17 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
         held_records = [record for record in packet.insurance if record.coverage == wanted.coverage]
         label = f"Insurance · {wanted.coverage.replace('_', ' ')}"
         if not held_records:
-            criteria.append(_criterion(f"insurance:{wanted.coverage}", label, "needs_data",
-                                       f"No {wanted.coverage.replace('_', ' ')} certificate was supplied."))
+            criteria.append(absent(f"insurance:{wanted.coverage}", label,
+                                   f"No {wanted.coverage.replace('_', ' ')} certificate was supplied."))
             continue
         proven = [record for record in held_records
                   if _bound_credential(record, packet.legal_name, wanted.coverage.replace("_", " "))
                   and _has_number(record.evidence.quote, r"each occurrence|limit|liability ·", record.limit, record.currency)]
         if not proven:
+            disqualified = _insurance_disqualified(held_records, wanted, packet.legal_name, packet.as_of)
+            if disqualified:
+                criteria.append(_criterion(f"insurance:{wanted.coverage}", label, "fail", disqualified[0], disqualified[1]))
+                continue
             criteria.append(_criterion(f"insurance:{wanted.coverage}", label, "needs_data",
                                        "Confirm the named insured, coverage, limit basis, currency and expiry on the certificate.",
                                        [record.evidence for record in held_records]))
@@ -1251,8 +1320,8 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
 
     if req.require_litigation_disclosure:
         if packet.litigation is None:
-            criteria.append(_criterion("litigation", "Legal · litigation disclosure", "needs_data",
-                                       "No litigation or disclosure record was supplied."))
+            criteria.append(absent("litigation", "Legal · litigation disclosure",
+                                   "No litigation or disclosure record was supplied."))
         elif packet.litigation.disclosures:
             criteria.append(_criterion("litigation", "Legal · litigation disclosure", "flag",
                                        "The packet discloses matters that need legal review: "
@@ -1268,13 +1337,20 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
     for required in req.required_certifications:
         held_records = [record for record in packet.certifications if _matches(required, record.name)]
         if not held_records:
-            criteria.append(_criterion(f"certification:{required}", f"Certification · {required}", "needs_data",
-                                       f"No {required} certificate was supplied."))
+            criteria.append(absent(f"certification:{required}", f"Certification · {required}",
+                                   f"No {required} certificate was supplied."))
             continue
         proven = [record for record in held_records if _bound_credential(record, packet.legal_name, required)
                   and _credential_assertion(required, record.evidence.quote, packet.legal_name, holder_required=True)
                   and (not record.certificate_id or _clause_supports(record.certificate_id, record.evidence.quote))]
         contradicted = any(_NEGATIVE.search(record.evidence.quote) for record in held_records)
+        expired = [] if contradicted else _expired_on_evidence(
+            held_records, packet.legal_name, packet.as_of, lambda record: record.certificate_id or record.name)
+        if expired and not proven:
+            held = max(expired, key=lambda record: record.expires_on)
+            criteria.append(_criterion(f"certification:{required}", f"Certification · {required}", "fail",
+                                       f"The certificate expired on {held.expires_on.isoformat()}.", [held.evidence]))
+            continue
         if not proven or contradicted or _credential_conflict(held_records, lambda record: record.certificate_id):
             criteria.append(_criterion(f"certification:{required}", f"Certification · {required}", "needs_data",
                                        "Resolve certificate holder, affirmative status and expiry against the issuer.",
@@ -1298,8 +1374,8 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
                         if req.required_category is None or _matches(req.required_category, record.category)]
         label = "Capacity · " + (req.required_category or "largest unit")
         if not held_records:
-            criteria.append(_criterion("capacity", label, "needs_data",
-                                       f"No capacity record for {req.required_category or 'the required category'} was supplied."))
+            criteria.append(absent("capacity", label,
+                                   f"No capacity record for {req.required_category or 'the required category'} was supplied."))
         else:
             compatible = [record for record in held_records
                           if (req.capacity_unit is None or _matches(req.capacity_unit, record.unit))

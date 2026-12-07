@@ -319,6 +319,9 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         order_wk = _num(sched.get("order_release_week"))
         appr = _num(sched.get("submittal_approval_weeks"))
         transit = _num(sched.get("transit_weeks"))
+        quoted_includes_transit = bool((lt.detail or {}).get("includes_transit"))
+        if quoted_includes_transit:
+            transit = 0.0  # the quoted duration already runs to on-site arrival; do not add transit again
         alt_text = " ".join(page.text for page in ctx.docs["alternate"].pages) if "alternate" in ctx.docs else ""
         if transit is None and re.search(
             r"\bexw\b|\bex[- ]works?\b|\b(?:transport|freight|carriage)\s+(?:is\s+)?(?:excluded|not\s+included)\b",
@@ -335,7 +338,7 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         short: list[str] = []
         lt_src = _src(lt.evidence)
         pr = ProductionRange(minimum=_ceil(lt_min), maximum=_ceil(lt_max), source=lt_src)  # part weeks round up
-        tw = WeekFact(value=_ceil(transit or 0), source="schedule: transit_weeks" if transit is not None else "quoted delivery terms; no separate transit duration supplied")
+        tw = WeekFact(value=_ceil(transit or 0), source="quoted on-site arrival already includes transit" if quoted_includes_transit else "schedule: transit_weeks" if transit is not None else "quoted delivery terms; no separate transit duration supplied")
         ow = WeekFact(value=_ceil(order_wk), source="schedule: order_release_week") if order_wk is not None else None
         obs_raw = (ctx.facts.get("arrival_observations") or (sched or {}).get("arrival_observations") or [])
         observations = [ComparableObservation(quoted_weeks=_ceil(o["quoted_weeks"]), actual_weeks=_ceil(o["actual_weeks"]), source=str(o["source"]), observation_id=o.get("observation_id")) for o in obs_raw if isinstance(o, dict) and o.get("quoted_weeks") and o.get("actual_weeks") is not None and o.get("source")]

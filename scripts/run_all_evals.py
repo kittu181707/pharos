@@ -208,10 +208,24 @@ class Unavailable(Exception):
 
 
 def discover_datasets(eval_dir):
-    datasets = {path.parent.parent for path in eval_dir.rglob("labels.json")
+    # Round 3 keeps a flat label list scored by eval/run_round3.py, not the blind_eval directory format.
+    labels = [path for path in eval_dir.rglob("labels.json") if not path.read_text(encoding="utf-8").lstrip().startswith("[")]
+    datasets = {path.parent.parent for path in labels
                 if path.with_name("request.json").is_file() or path.with_name("manifest.json").is_file()
                 or any(path.parent.glob("spec.*"))}
     return sorted(datasets)
+
+
+def round3_score():
+    from eval import run_round3
+
+    report = run_round3.build_report()
+    return score(report["scenarios_total"], report["scenarios_passed"],
+                 accuracy=report["checks_passed"] / report["checks_total"],
+                 false_approvals=report["false_approvals"], unit="scenarios", accuracy_unit="labeled checks",
+                 labeled_checks=report["checks_total"], labeled_checks_passed=report["checks_passed"],
+                 false_rejections=report["false_rejections"],
+                 failed_cases=[row["id"] for row in report["scenarios"] if not row["ok"]])
 
 
 def replay_prepared(prepare, name, scratch, reports):
@@ -453,6 +467,7 @@ def run_inventory(scratch, forecast_csv):
         "scms_walkforward.py": ("scms-walkforward", lambda: scms_score(scms_csv())),
         "public_template_probe.py": ("guide-specification", template_score),
         "vendor_pdf_probe.py": ("publisher-pdfs", vendor_score),
+        "run_round3.py": ("independent-round3", round3_score),
         "round1_failure_disposition.py": ("round1-failure-disposition", lambda: round1_disposition(reports, scratch)),
     }
     modules = sorted(path.relative_to(EVAL).as_posix() for path in EVAL.rglob("*.py"))
