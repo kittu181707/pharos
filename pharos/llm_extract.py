@@ -96,14 +96,21 @@ class HTTPClient:
 
 
 def client_from_env() -> Optional[LLMClient]:
-    provider = os.environ.get("PHAROS_LLM_PROVIDER", "").lower()
-    model = os.environ.get("PHAROS_LLM_MODEL", "")
+    provider = (os.environ.get("PHAROS_LOCAL_PROVIDER") or os.environ.get("PHAROS_LLM_PROVIDER", "")).lower()
+    model = os.environ.get("PHAROS_LOCAL_MODEL") or os.environ.get("PHAROS_LLM_MODEL", "")
+    if provider in {"ollama", "openai_compat", "openai-compat", "llamacpp", "llama.cpp", "offline", "mock", "offline/mock"}:
+        from .hybrid import create_adapter
+
+        return create_adapter(provider, model=model)
     if provider not in {"anthropic", "openai"} or not model:
         return None
     key = "ANTHROPIC_API_KEY" if provider == "anthropic" else "OPENAI_API_KEY"
     if provider == "anthropic" and not os.environ.get(key):
         return None
     return HTTPClient(provider, model)
+
+
+PROMPT_VERSION = "v2"
 
 
 SYSTEM = (
@@ -218,3 +225,17 @@ def augment(doc: ParsedDocument, fields: dict[str, FieldValue], client: Optional
         fv.notes.append(f"Model review lead, verify the rating and its role in the supplier document: p.{page} “{norm_ws(quote)}”")
         record_guardrail("model_review_candidate")
     return notes
+
+
+def sanitize_for_prompt(text: str) -> str:
+    """Wrap and sanitize untrusted document text before passing it to an LLM."""
+    from .hybrid import sanitize_document_text
+
+    return sanitize_document_text(text).sanitized_text
+
+
+def augment_hybrid(doc: ParsedDocument, fields: dict[str, FieldValue], client: Optional[LLMClient], **kwargs: Any) -> dict[str, Any]:
+    """Delegate to the routed, cached, disagreement-aware hybrid orchestrator."""
+    from .hybrid import hybrid_augment
+
+    return hybrid_augment(doc, fields, client, **kwargs)  # type: ignore[arg-type]

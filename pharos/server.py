@@ -12,12 +12,20 @@ No network is needed at run time; it can be deployed privately.
 from __future__ import annotations
 
 import argparse
+import hashlib
+import hmac
+import json
 import os
+import threading
+import time
 from pathlib import Path
 from datetime import date
 from typing import Any, Optional
 
 from mcp.server.fastmcp import FastMCP
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.requests import Request
+from starlette.responses import JSONResponse, Response
 
 from . import core
 from .bids import level_bids
@@ -51,8 +59,68 @@ INSTRUCTIONS = (
     "Pharos never approves engineering and never invents a vendor, a price or a date; open items become questions."
 )
 
+MCP_SERVER_VERSION = "0.3.0"
+MCP_SCHEMA_VERSION = "2025-03-26"
+
 mcp = FastMCP("Pharos", instructions=INSTRUCTIONS)
+mcp._mcp_server.version = MCP_SERVER_VERSION
 _file_root: Path | None = None
+
+
+def get_server_metadata() -> dict[str, Any]:
+    """Return explicit MCP server and schema version metadata."""
+    return {
+        "name": "Pharos",
+        "version": MCP_SERVER_VERSION,
+        "schema_version": MCP_SCHEMA_VERSION,
+        "tools_count": 14,
+    }
+
+
+def format_error(
+    code: str,
+    message: str,
+    action: str,
+    *,
+    retryable: bool = False,
+    details: Optional[dict[str, Any]] = None,
+) -> dict[str, Any]:
+    """Build a standardized, actionable structured error payload (T10.14)."""
+    return {
+        "error": {
+            "code": code,
+            "message": message,
+            "action": action,
+            "retryable": retryable,
+            "details": details or {},
+            "server_version": MCP_SERVER_VERSION,
+        }
+    }
+
+
+def _raise_structured_tool_error(exc: Exception) -> None:
+    if isinstance(exc, core.CaseVersionConflict):
+        payload = format_error(
+            "CASE_VERSION_CONFLICT",
+            str(exc),
+            "Reload the latest case decision to obtain the current version and retry with expected_version.",
+            retryable=True,
+        )
+    elif isinstance(exc, ValueError):
+        payload = format_error(
+            "INVALID_INPUT",
+            str(exc),
+            "Verify the supplied document roles, paths, and required parameters, then retry.",
+            retryable=False,
+        )
+    else:
+        payload = format_error(
+            "INTERNAL_ERROR",
+            f"{type(exc).__name__}: {exc}",
+            "Inspect the input payload or server logs and retry.",
+            retryable=True,
+        )
+    raise ValueError(json.dumps(payload)) from exc
 
 
 def discover_vendors_tool(
@@ -147,8 +215,11 @@ def compare_substitution(
     revised_documents: Optional[list[dict[str, Any]]] = None,
     project_facts: Optional[dict[str, Any]] = None,
 ) -> dict[str, Any]:
-    res = core.compare_substitution(_input(case_id, package_dir, documents, revised_documents, project_facts, None))
-    return res.model_dump(mode="json")
+    try:
+        res = core.compare_substitution(_input(case_id, package_dir, documents, revised_documents, project_facts, None))
+        return res.model_dump(mode="json")
+    except Exception as exc:
+        _raise_structured_tool_error(exc)
 
 
 @mcp.tool(description=_SCREEN_CONSEQUENCES_DOC + " " + _DOC_HELP)
@@ -159,8 +230,11 @@ def screen_consequences(
     revised_documents: Optional[list[dict[str, Any]]] = None,
     project_facts: Optional[dict[str, Any]] = None,
 ) -> dict[str, Any]:
-    res = core.screen_consequences(_input(case_id, package_dir, documents, revised_documents, project_facts, None))
-    return res.model_dump(mode="json")
+    try:
+        res = core.screen_consequences(_input(case_id, package_dir, documents, revised_documents, project_facts, None))
+        return res.model_dump(mode="json")
+    except Exception as exc:
+        _raise_structured_tool_error(exc)
 
 
 @mcp.tool(name="recovery_brief", description=_DECIDE_AND_ASK_DOC + " " + _DOC_HELP)
@@ -173,10 +247,13 @@ def recovery_brief(
     recovery_target_weeks: Optional[float] = None,
     expected_version: Optional[int] = None,
 ) -> dict[str, Any]:
-    inp = _input(case_id, package_dir, documents, revised_documents, project_facts, recovery_target_weeks,
-                 expected_version=expected_version)
-    res = core.decide_and_ask(inp)
-    return res.model_dump(mode="json")
+    try:
+        inp = _input(case_id, package_dir, documents, revised_documents, project_facts, recovery_target_weeks,
+                     expected_version=expected_version)
+        res = core.decide_and_ask(inp)
+        return res.model_dump(mode="json")
+    except Exception as exc:
+        _raise_structured_tool_error(exc)
 
 
 _CHECK_SUBMITTAL_DOC = (
@@ -201,8 +278,11 @@ def check_submittal(
     project_facts: Optional[dict[str, Any]] = None,
     offered_model: Optional[str] = None,
 ) -> dict[str, Any]:
-    res = core.check_submittal(_input(case_id, package_dir, documents, revised_documents, project_facts, None, None, offered_model))
-    return res.model_dump(mode="json")
+    try:
+        res = core.check_submittal(_input(case_id, package_dir, documents, revised_documents, project_facts, None, None, offered_model))
+        return res.model_dump(mode="json")
+    except Exception as exc:
+        _raise_structured_tool_error(exc)
 
 
 @mcp.tool(description=_FIND_ALTERNATIVES_DOC + " " + _DOC_HELP)
@@ -214,8 +294,119 @@ def find_alternatives(
     library_dir: Optional[str] = None,
     max_candidates: int = 10,
 ) -> dict[str, Any]:
-    res = core.find_alternatives(_input(case_id, package_dir, documents, None, project_facts, None, library_dir), max_candidates=max_candidates)
-    return res.model_dump(mode="json")
+    try:
+        res = core.find_alternatives(_input(case_id, package_dir, documents, None, project_facts, None, library_dir), max_candidates=max_candidates)
+        return res.model_dump(mode="json")
+    except Exception as exc:
+        _raise_structured_tool_error(exc)
+
+
+class IdempotencyStore:
+    """Thread-safe TTL store for Idempotency-Key deduplication on mutating MCP HTTP calls."""
+
+    def __init__(self, ttl_s: float = 300.0) -> None:
+        self.ttl_s = ttl_s
+        self._lock = threading.Lock()
+        self._entries: dict[str, tuple[float, str, int, dict[str, str], bytes]] = {}
+
+    def lookup(self, key: str, fingerprint: str) -> tuple[str, Optional[tuple[int, dict[str, str], bytes]]]:
+        now = time.monotonic()
+        with self._lock:
+            expired = [k for k, (ts, *_) in self._entries.items() if now - ts > self.ttl_s]
+            for k in expired:
+                del self._entries[k]
+            entry = self._entries.get(key)
+            if entry is None:
+                return "miss", None
+            _, fp, status, headers, body = entry
+            if fp != fingerprint:
+                return "conflict", None
+            return "hit", (status, headers, body)
+
+    def save(self, key: str, fingerprint: str, status: int, headers: dict[str, str], body: bytes) -> None:
+        with self._lock:
+            self._entries[key] = (time.monotonic(), fingerprint, status, headers, body)
+
+
+class BearerAuthMiddleware(BaseHTTPMiddleware):
+    """Require Authorization: Bearer <token> when PHAROS_MCP_AUTH_TOKEN is configured."""
+
+    def __init__(self, app: Any, auth_token: Optional[str] = None) -> None:
+        super().__init__(app)
+        self._explicit_token = auth_token
+
+    async def dispatch(self, request: Request, call_next: Any) -> Response:
+        expected = self._explicit_token if self._explicit_token is not None else os.environ.get("PHAROS_MCP_AUTH_TOKEN", "")
+        if expected:
+            auth_header = request.headers.get("authorization", "")
+            prefix = "Bearer "
+            if not auth_header.startswith(prefix) or not hmac.compare_digest(auth_header[len(prefix):], expected):
+                return JSONResponse(
+                    status_code=401,
+                    content=format_error(
+                        "UNAUTHORIZED",
+                        "Missing or invalid bearer token for Pharos MCP HTTP endpoint.",
+                        "Provide header 'Authorization: Bearer <PHAROS_MCP_AUTH_TOKEN>' and retry.",
+                        retryable=False,
+                    ),
+                )
+        return await call_next(request)
+
+
+class IdempotencyMiddleware(BaseHTTPMiddleware):
+    """Deduplicate mutating POST calls carrying an Idempotency-Key header."""
+
+    def __init__(self, app: Any, store: Optional[IdempotencyStore] = None) -> None:
+        super().__init__(app)
+        self.store = store or IdempotencyStore()
+
+    async def dispatch(self, request: Request, call_next: Any) -> Response:
+        idem_key = request.headers.get("idempotency-key")
+        if request.method != "POST" or not idem_key:
+            return await call_next(request)
+
+        body = await request.body()
+        fingerprint = hashlib.sha256(f"{request.method}:{request.url.path}:".encode() + body).hexdigest()
+        outcome, cached = self.store.lookup(idem_key, fingerprint)
+        if outcome == "conflict":
+            return JSONResponse(
+                status_code=409,
+                content=format_error(
+                    "IDEMPOTENCY_CONFLICT",
+                    f"Idempotency-Key {idem_key!r} was already used with a different request payload.",
+                    "Generate a fresh Idempotency-Key for a new request payload.",
+                    retryable=False,
+                ),
+            )
+        if outcome == "hit" and cached is not None:
+            status, headers, cached_body = cached
+            replay_headers = {**headers, "X-Idempotency-Replayed": "true"}
+            replay_headers.pop("content-length", None)
+            return Response(content=cached_body, status_code=status, headers=replay_headers)
+
+        async def _receive() -> dict[str, Any]:
+            return {"type": "http.request", "body": body, "more_body": False}
+
+        rebuilt_request = Request(request.scope, _receive)
+        resp = await call_next(rebuilt_request)
+        resp_body = b""
+        async for chunk in resp.body_iterator:
+            resp_body += chunk
+        resp_headers = {k: v for k, v in resp.headers.items() if k.lower() != "content-length"}
+        if resp.status_code < 500:
+            self.store.save(idem_key, fingerprint, resp.status_code, resp_headers, resp_body)
+        return Response(content=resp_body, status_code=resp.status_code, headers=resp_headers)
+
+
+def build_http_app(
+    auth_token: Optional[str] = None,
+    idempotency_ttl_s: float = 300.0,
+) -> Any:
+    """Build the Streamable HTTP ASGI app with Bearer auth and Idempotency-Key middleware."""
+    app = mcp.streamable_http_app()
+    app.add_middleware(IdempotencyMiddleware, store=IdempotencyStore(ttl_s=idempotency_ttl_s))
+    app.add_middleware(BearerAuthMiddleware, auth_token=auth_token)
+    return app
 
 
 def main(argv: Optional[list[str]] = None) -> None:
@@ -225,11 +416,13 @@ def main(argv: Optional[list[str]] = None) -> None:
     ap.add_argument("--port", type=int, default=8808)
     args = ap.parse_args(argv)
     if args.http:
+        import uvicorn
+
         global _file_root
         _file_root = Path(os.environ.get("PHAROS_MCP_FILE_ROOT") or Path(__file__).resolve().parent.parent / "samples")
         mcp.settings.host = args.host
         mcp.settings.port = args.port
-        mcp.run(transport="streamable-http")
+        uvicorn.run(build_http_app(), host=args.host, port=args.port)
     else:
         mcp.run()
 
