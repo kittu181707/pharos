@@ -137,11 +137,12 @@ class HTTPClient:
     def __init__(self, provider: str, model: str, timeout: float = 60.0) -> None:
         self.provider, self.model, self.timeout = provider, model, timeout
         self.selective_review_routing = provider == "local"
+        self.response_format = _local_format() if provider == "local" else "json_object"
         self.calls = 0
         self.last_usage: dict[str, Any] = {}
         fingerprint = os.environ.get("PHAROS_LOCAL_MODEL_FINGERPRINT", "")
         if provider == "local" and re.fullmatch(r"sha256:[a-f0-9]{64}", fingerprint):
-            self.review_cache_namespace = f"{_local_base()}:{model}:{fingerprint}"
+            self.review_cache_namespace = f"{_local_base()}:{model}:{fingerprint}:{self.response_format}"
         else:
             self.review_cache_namespace = None
 
@@ -171,9 +172,15 @@ class HTTPClient:
         else:
             base = _local_base() if self.provider == "local" else _openai_base()
             key = os.environ.get("OPENAI_API_KEY") if self.provider != "local" else None
+            response_format = _schema_response(system, user) if self.response_format == "json_schema" else None
+            if response_format is not None:
+                system = SYSTEM.split("Reply with JSON only:", 1)[0] + (
+                    "Return a JSON object with the exact requested field names. Each field is either null "
+                    "or an object containing value, unit, page and a full verbatim quote."
+                )
             req = urllib.request.Request(
                 base + "/chat/completions",
-                data=json.dumps({"model": self.model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}], "temperature": 0, "max_tokens": 950, "response_format": {"type": "json_object"}}).encode(),
+                data=json.dumps({"model": self.model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}], "temperature": 0, "max_tokens": 950, "response_format": response_format or {"type": "json_object"}}).encode(),
                 headers={"content-type": "application/json", **({"authorization": f"Bearer {key}"} if key else {})},
             )
         if self.provider == "local":
@@ -213,6 +220,7 @@ def client_from_env() -> Optional[LLMClient]:
             raise ValueError
         if provider == "local":
             _local_base()
+            _local_format()
         elif provider == "openai":
             _openai_base()
     except ValueError:
@@ -227,6 +235,56 @@ SYSTEM = (
     "quote (copy the whole line, do not paraphrase). If the document does not state the field, return null. Never guess. "
     'Reply with JSON only: {"field_name": {"value": <requested format>, "unit": "<unit>", "page": <int>, "quote": "<verbatim line>"} | null, ...}'
 )
+
+
+def _local_format() -> str:
+    selected = os.environ.get("PHAROS_LOCAL_MODEL_RESPONSE_FORMAT", "json_object")
+    if selected not in {"json_object", "json_schema"}:
+        raise ValueError("Unsupported local model response format.")
+    return selected
+
+
+def _schema_response(system: str, user: str) -> dict | None:
+    """Constrain generation with a schema built only from Pharos's requested field names."""
+    if system != SYSTEM:
+        return None
+    header, separator, _document = user.partition("\n\nDocument:\n")
+    lines = header.splitlines()
+    if not separator or not lines or lines[0] != "Fields:" or len(lines) < 2:
+        return None
+    names = []
+    for line in lines[1:]:
+        match = re.match(r"- ([a-z_]+): ", line)
+        if not match or match[1] not in (SUPPORTED.keys() | STRUCTURED.keys()):
+            return None
+        names.append(match[1])
+    if len(set(names)) != len(names):
+        return None
+
+    properties = {}
+    for name in names:
+        if name in SUPPORTED:
+            value_schema = {"type": "number", "minimum": 0}
+        elif name == "dimensions_mm":
+            value_schema = {
+                "type": "object", "properties": {
+                    axis: {"type": "number", "minimum": 0} for axis in ("length", "width", "height")
+                }, "required": ["length", "width", "height"], "additionalProperties": False,
+            }
+        elif name == "lead_time_start":
+            value_schema = {"type": "string", "enum": ["order", "approval"]}
+        else:
+            value_schema = {"type": "string"}
+        properties[name] = {"anyOf": [{"type": "null"}, {
+            "type": "object", "additionalProperties": False,
+            "properties": {"value": value_schema, "unit": {"type": "string", "maxLength": 20},
+                           "page": {"type": "integer", "minimum": 1}, "quote": {"type": "string", "maxLength": 4000}},
+            "required": ["value", "unit", "page", "quote"],
+        }]}
+    return {"type": "json_schema", "json_schema": {
+        "name": "pharos_equipment_review", "strict": True,
+        "schema": {"type": "object", "properties": properties, "required": names, "additionalProperties": False},
+    }}
 
 
 def _parse(reply: str, allowed_fields: set[str]) -> dict[str, Any]:

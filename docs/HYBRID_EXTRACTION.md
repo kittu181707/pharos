@@ -35,4 +35,33 @@ PHAROS_LLM_MODEL='your-installed-model' \
 
 Run each installed model and quantization on the same frozen holdout with the same hardware, dependency lock, batch size, and configuration. Keep cold and warm measurements separate. The harness reports deterministic decisions, untrusted model-only candidate values, and hybrid review leads separately. It counts calls, cases requiring inference, provider/contract errors, abstentions, field-level precision/recall, wrong authoritative values, tokens when reported, and median/p95/p99 elapsed time. Without model provisioning, the deterministic arm still runs. The model-only arm cannot be used by application decisions. Automated fixtures verify the harness behavior, not how a real model performs.
 
-**Not measured by this change:** stronger-model/quantization comparisons or licenses and redistribution, hardware/RAM/VRAM/energy costs, language coverage, scanned-PDF/diagram generalization, operator inference speed or throughput, real cold starts, cross-tool accuracy and acceptance, expert adjudication, sealed external holdouts, or cloud/local parity. Model API fees in explicit local mode are zero, not operating cost. Neither the synthetic tests nor the field-level harness establish a partner-level compliance approval rate. New accuracy claims need a representative, independently adjudicated end-to-end benchmark.
+**Still unverified:** controlled size/quantization comparisons, redistribution obligations, deployment-scale hardware/VRAM/energy costs, language coverage, scanned-PDF/diagram generalization, capacity and throughput, cross-tool accuracy and acceptance, expert adjudication, sealed external holdouts, or cloud/local parity. The two measured CPU profiles below are an implementation smoke, not evidence for those claims. Model API fees in explicit local mode are zero, not operating cost. Neither the synthetic tests nor the field-level harness establish a partner-level compliance approval rate. New accuracy claims need a representative, independently adjudicated end-to-end benchmark.
+
+### Optional constrained generation
+
+A compatible local server can be asked to enforce the actual per-request JSON schema:
+
+```sh
+export PHAROS_LOCAL_MODEL_RESPONSE_FORMAT=json_schema
+```
+
+This adds allowed field names and typed value slots to the request, but it is not semantic validation or proof that a claim is true. Unsupported servers return a contained provider error; Pharos neither retries with weaker checks nor contacts a different endpoint. The default remains `json_object` for runtime compatibility. The same evidence, abstention and review-only rules apply in both modes. The schema is derived only from the requested Pharos fields, not from supplier text.
+
+Test corpus: `eval/hybrid_local_smoke_cases.json` is a deliberately tiny **synthetic development smoke**, not a holdout. It includes an ordinary rating, two semantic gaps, an unrelated component's voltage and an unresolved conflict. Do not use these five cases as a production accuracy estimate.
+
+#### December 7, 2026: measured CPU smoke
+
+Actual inference ran on Linux x86-64 (AMD EPYC 9V74), with two CPU threads, a 4,096-token context and one inference slot in [llama.cpp build b13044](https://github.com/ggml-org/llama.cpp/releases/tag/b13044) ([MIT license](https://github.com/ggml-org/llama.cpp/blob/d9fdc03b8/LICENSE)). Both pinned files matched the publisher-declared digest. The official [SmolLM2 360M GGUF card](https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct-GGUF/tree/593b5a2e04c8f3e4ee880263f93e0bd2901ad47f) and [Qwen2.5 0.5B GGUF card](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/9217f5db79a29953eb74d5343926648285ec7e67) state Apache-2.0 for these artifacts. That identifies the published license; it is not a legal assessment of redistribution obligations.
+
+| CPU profile | Local response mode | Contract errors over model calls | Hybrid recovered values out of 3 | Hybrid median / p95 across 5 cases | Server peak RSS |
+|---|---|---:|---:|---:|---:|
+| SmolLM2 360M Q8_0 | Generic JSON | 8/8 | 1 | 854 / 1,820 ms | 625 MiB |
+| SmolLM2 360M Q8_0 | Constrained schema | 0/8 | 2 | 308 / 1,129 ms | 614 MiB |
+| Qwen2.5 0.5B Q2_K | Generic JSON | 8/8 | 1 | 646 / 801 ms | 672 MiB |
+| Qwen2.5 0.5B Q2_K | Constrained schema | 0/8 | 1 | 150 / 215 ms | 663 MiB |
+
+The deterministic control recovered one value and correctly abstained on both negatives. In schema mode, SmolLM2's raw model-only arm proposed three wrong or unsupported values and one correct value. The hybrid path retained only the correct increase, a **review-only** 5.2 kW lead, with no changed authoritative result. Qwen returned no usable added lead in this sample. The two models use different architectures and quantizations, so this does not rank their general capability. The total runtime and two weight downloads were about 787 MiB. Local model API fees were zero; neither energy nor operating cost is measured.
+
+Full [smoke record](../eval/results/hybrid_local_smoke.json) includes per-case outcomes, hashes, tokens, timings and the limits of the comparison. To rerun with the same pinned local artifact, start `llama-server -m model.gguf --alias local-eval --host 127.0.0.1 --port 18081 -ngl 0 -t 2 -tb 2 -c 4096 --parallel 1`, set the local provider URL to `http://127.0.0.1:18081/v1` and model to `local-eval`, then run `uv run --locked python -m pharos.hybrid_eval eval/hybrid_local_smoke_cases.json --local` in each response mode. Keep benchmark manifests synthetic or authorized for local use.
+
+**Separate offline inference smoke.** The already provisioned llama.cpp b13044 `llama-completion` and SmolLM2 360M Q8_0 ran on two CPU threads in a Linux user/network namespace that listed only loopback and had no default IPv4 route. No server, additional download, or network access was needed for the standalone prompt. It returned the expected synthetic 5.2 kW value (34 prompt tokens / 138 ms prompt processing; 10 generation steps / 166 ms). Bringing loopback up for the HTTP pipeline was denied by this runner. This verifies one standalone offline inference, **not** a fully isolated Pharos HTTP hybrid workflow.

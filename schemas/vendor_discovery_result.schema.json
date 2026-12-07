@@ -1240,6 +1240,18 @@
       ],
       "default": null
     },
+    "confidence_semantics": {
+      "const": "evidence_heuristic",
+      "default": "evidence_heuristic",
+      "description": "If a confidence score is present, it summarizes evidence, not the likelihood of a correct decision.",
+      "title": "Confidence Semantics",
+      "type": "string"
+    },
+    "decision_confidence": {
+      "default": null,
+      "title": "Decision Confidence",
+      "type": "null"
+    },
     "confidence": {
       "default": 0.0,
       "description": "Completeness of the supplied evidence for this calculation, not a probability of a business outcome.",
@@ -1299,11 +1311,6 @@
         }
       ],
       "default": null
-    },
-    "decision_confidence": {
-      "default": null,
-      "title": "Decision Confidence",
-      "type": "null"
     },
     "status": {
       "enum": [

@@ -1,3 +1,0 @@
-Example data hall specification
-Rated power (ONAN): not less than 2,500 kVA
-Impedance 5.00 % (tolerance +/-7.5 %)

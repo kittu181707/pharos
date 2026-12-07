@@ -1,8 +1,0 @@
-{
-  "po_lines": [{
-    "line_id": "transformer-procurement",
-    "baseline": {"week": 13, "source": "Austin agenda item 26, Aug 18 2005, p. 1: normal delivery mid-February 2006; approximately 13 weeks after mid-November 2005"}
-  }],
-  "required_handoff_week": {"value": 0, "source": "Austin agenda item 26, Aug 18 2005, p. 1: delivery no later than mid-November 2005; week origin for this replay"},
-  "post_handoff_weeks": {"value": 0, "source": "Replay scope: equipment delivery only"}
-}

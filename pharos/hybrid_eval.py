@@ -203,6 +203,7 @@ def main(argv=None):
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     result["configured_model"] = client.model if client is not None else None
+    result["configured_response_format"] = client.response_format if client is not None else None
     print(json.dumps(result, indent=2, allow_nan=False))
     return 0
 

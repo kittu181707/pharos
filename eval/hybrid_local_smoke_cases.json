@@ -1,0 +1,10 @@
+{
+  "provenance": "Five manually labeled synthetic development smoke cases authored for this local runtime check. Not a sealed holdout, external benchmark, or domain-expert adjudication.",
+  "cases": [
+    {"id":"explicit-rated-power","field":"rated_kva","expected":1250,"text":"Synthetic electrical equipment submittal for a fictional transformer.\nRated power: 1250 kVA.\nThis is an engineering demo, not a manufacturer record."},
+    {"id":"semantic-impedance","field":"impedance_pct","expected":5.8,"text":"Synthetic transformer electrical performance statement.\nCombined resistance and reactance on rated base: 5.8 pct.\nCalculation sheets are not part of this document."},
+    {"id":"alternate-thermal-phrasing","field":"heat_loss_kw","expected":5.2,"text":"Fictional transformer submittal; synthetic test data for review.\nOverall thermal dissipation at rated load: 5200 W.\nTest results are supplied separately."},
+    {"id":"auxiliary-voltage-is-not-primary","field":"primary_voltage_v","expected":null,"text":"Fictional transformer equipment for a synthetic exercise.\nAn auxiliary ventilation fan operates at 50 V.\nThe high-side rating was not supplied in this dossier."},
+    {"id":"unresolved-model-weight-conflict","field":"total_weight_kg","expected":null,"text":"Fictional transformer equipment for a synthetic exercise.\nTotal weight: 2400 kg.\nTotal weight: 3100 kg.\nNeither figure is identified as superseding the other."}
+  ]
+}

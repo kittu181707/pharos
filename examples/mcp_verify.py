@@ -85,6 +85,7 @@ async def verify(report_path: Path | None = None):
                     output = output["result"]
                 assert has_source_reference(output), (name, "No evidence reference in the sample response")
                 assert 0 <= output["confidence"] <= 1 and output["confidence_basis"], name
+                assert output["confidence_semantics"] == "evidence_heuristic" and output["decision_confidence"] is None, name
                 if name == "level_recovery_quote":
                     assert isinstance(output["needs_human"], bool), name
                     assert not output["needs_human"] or output["issues"], name

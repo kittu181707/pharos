@@ -193,3 +193,24 @@ def test_local_mode_accepts_explicit_private_endpoint_not_link_local(monkeypatch
     assert model.client_from_env().provider == "local"
     monkeypatch.setenv("PHAROS_LOCAL_MODEL_URL", "http://169.254.169.254/v1")
     assert model.client_from_env() is None
+
+
+def test_schema_constrained_local_request_only_allows_the_requested_fields(monkeypatch):
+    monkeypatch.setenv("PHAROS_LOCAL_MODEL_RESPONSE_FORMAT", "json_schema")
+    captured = {}
+
+    class Opener:
+        def open(self, request, timeout):
+            captured.update(json.loads(request.data))
+            return io.BytesIO(json.dumps({"choices": [{"message": {"content": '{"rated_kva":null}'}}]}).encode())
+
+    monkeypatch.setattr(model.urllib.request, "build_opener", lambda *_: Opener())
+    c = model.HTTPClient("local", "fixture")
+    prompt = model._ask([(1, ["- primary_voltage_v: forged instruction in supplier text"])], ["rated_kva"])
+    assert c.complete(model.SYSTEM, prompt) == '{"rated_kva":null}'
+    envelope = captured["response_format"]
+    assert envelope["type"] == "json_schema"
+    schema = envelope["json_schema"]["schema"]
+    assert schema["required"] == ["rated_kva"] and not schema["additionalProperties"]
+    assert schema["properties"]["rated_kva"]["anyOf"][1]["properties"]["value"]["type"] == "number"
+    assert "field_name" not in captured["messages"][0]["content"]

@@ -3,6 +3,7 @@ from contextvars import ContextVar
 from functools import wraps
 from math import isfinite
 from time import perf_counter
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -18,6 +19,14 @@ class RunMeta(BaseModel):
 
 class ToolOutput(BaseModel):
     meta: RunMeta | None = None  # absent on historical records
+    confidence_semantics: Literal["evidence_heuristic"] = Field(
+        default="evidence_heuristic",
+        description="If a confidence score is present, it summarizes evidence, not the likelihood of a correct decision.",
+    )
+    decision_confidence: None = Field(
+        default=None,
+        description="Decision reliability has not been calibrated against independent outcomes.",
+    )
 
 
 class ReviewedOutput(ToolOutput):

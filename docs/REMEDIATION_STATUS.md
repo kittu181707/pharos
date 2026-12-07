@@ -72,7 +72,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 ## 5. Schedule and delivery risk
 
 1. Richer networks: **Partial**, implemented offline dependency-network slice; integration and external review remain.
-2. Primavera P6 and Microsoft Project: **Partial** Microsoft Project XML import with explicit reviewed calendar; P6 and MPP are not supported.
+2. Primavera P6 and Microsoft Project: **Partial** fail-closed Primavera P6 XER and Microsoft Project XML subsets with reviewed calendar; no native MPP, application round-trip or parity claim.
 3. Crew/equipment capacity: **Partial**, sourced overload intervals and joint-case overload status; no automatic leveling.
 4. Shared manufacturing/logistics dependencies: **Partial**, explicit shared events/dependencies only.
 5. Continuous supplier commitment monitoring: **Open**.
@@ -137,7 +137,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 
 ## 9. Evidence and trustworthiness
 
-1. Coverage vs calibrated reliability: **Partial** explicit separation needed across tools.
+1. Coverage vs calibrated reliability: **Verified, scoped**. All 14 MCP smoke responses expose a heuristic label and an explicitly null decision-confidence field; neither is an independent reliability estimate.
 2. Observed-outcome calibration: **External**.
 3. Semantic citation support: **Partial**, exact quotes and scoped matching; expert evaluation open.
 4. Source authenticity grades: **Partial** for inspected manufacturer/public records; not issuer signatures.
@@ -173,8 +173,8 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 ## 11. Private deployment
 
 1. Cloud/local accuracy parity: **External** comparative run.
-2. Broader local-PDF benchmark: **External** representative corpus and installed models.
-3. Network-disabled model-assisted run: **External** provisioned model/runtime required.
+2. Broader local-PDF benchmark: **Partial** two real local runs on a small synthetic fixture; representative documents and independent outcomes remain external.
+3. Network-disabled model-assisted run: **Partial**, standalone provisioned CPU model ran in a network namespace with no external route; full isolated Pharos HTTP workflow remains unverified.
 4. Reproducible offline artifacts: **Open** distribution/licensing/installation.
 5. Hardware profiling: **External** representative CPU/RAM/GPU access.
 6. Concurrent workloads: **Open** full capacity benchmark.
@@ -239,7 +239,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 ## Hybrid 1. Local model integration
 
 1. Models stronger than Qwen2.5 0.5B: **External** empirical runs.
-2. 0.5B/3B/7B/8B/14B comparison: **External**.
+2. 0.5B/3B/7B/8B/14B comparison: **Partial** real CPU smokes for a 360M and a 0.5B configuration; 3B/7B/8B/14B remain untested.
 3. Accuracy/latency/memory/cost model selection: **External** report.
 4. Document reasoning beyond review leads: **Partial**, source-verified extraction; authoritative approval remains deterministic.
 5. Cross-specialist integration: **Open** evaluation and rollout.
@@ -307,7 +307,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 
 1. One-command installation: **Partial** Compose workflow, target run not verified.
 2. Offline artifacts: **External** provisioning and redistribution review.
-3. Network-disabled inference: **External** actual provisioned test.
+3. Network-disabled inference: **Partial**, standalone inference verified without an external route; full network-isolated HTTP workflow was not exercised.
 4. Availability/degradation: **Partial** bounded local path.
 5. CPU/GPU/RAM: **External**.
 6. Cold/warm latency: **External**.
@@ -324,9 +324,9 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 2. Energy per request: **External** hardware measurement.
 3. Hardware amortization: **External** assumptions and costs.
 4. Selective inference: **Partial** policy and cache.
-5. Median/p95/p99: **External** measured comparable results.
+5. Median/p95/p99: **Partial** local median and p95 from small inference smokes; reliable p99 and broader hardware measurement are external.
 6. Token throughput: **External** actual model telemetry.
-7. RAM/VRAM: **External**.
+7. RAM/VRAM: **Partial** local CPU peak RSS observed for two small configurations; wider CPU/GPU measurement is external.
 8. Cost/accuracy tradeoff: **External**.
 9. End-to-end latency: **External** workload benchmark.
 10. Fallback frequency: **Open** representative population.
@@ -336,7 +336,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 ## Hybrid 8. Ablations and evaluation
 
 1. Representative local docs: **External** broader sample.
-2. Deterministic/model-only/hybrid comparison: **Partial** harness, not completed real-model benchmark.
+2. Deterministic/model-only/hybrid comparison: **Partial**, two measured local models on a synthetic fixture. This is not an independent benchmark or a model ranking.
 3. Incremental gains by model: **External**.
 4. Identical model inputs: **Partial** harness supports matched data; execution pending.
 5. Sealed fresh data: **External**.
@@ -372,7 +372,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 - Embedded instructions, long inputs, missing and ambiguous facts: **Partial** bounded defensive tests and abstention.
 - Malformed responses, invalid JSON and hallucinated calculation values: **Partial** strict extraction tests with arithmetic kept outside model.
 - Unavailable endpoint, timeouts and OOM: **Partial** failure handling; actual OOM tests open.
-- Concurrent requests, complete disconnection and cold start: **External** provisioned runtime measurement.
+- Concurrent requests, complete disconnection and cold start: **Partial**, standalone offline inference proved on a provisioned artifact; full HTTP isolation and deployment-load/cold-start results remain external.
 - Repeated consistency, deterministic-vs-model disagreement, incorrect confidence, human escalation: **Partial** focused tests; full comparative run open.
 
 ## Hybrid 11. Final acceptance
