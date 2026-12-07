@@ -19,7 +19,7 @@ Pharos is measured on scenarios the engine never reads labels for. Each evaluati
 | Manufacturer and publisher PDFs, field and page checks | **32 / 32** |
 | UFGS 26 11 16 guide specification checks | **4 / 4** |
 | MCP calls by an offline client with networking disabled, default stdio profile | **41 / 41** calls, all **21** listed tools exercised |
-| Automated tests collected by `pytest --collect-only` | **1,818** (full run: 1,723 passed, 0 failed) |
+| Automated tests collected by `pytest --collect-only` | **1,956** (full run: 1,861 passed, 0 failed) |
 
 Round 1, Round 2, citation, MCP and test numbers are measured from the regenerated [scoreboard](../eval/results/SCOREBOARD.md) and `pytest --collect-only` on the current checkout. The manufacturer PDF (32 / 32) and UFGS (4 / 4) rows come from the last run with the pinned public PDFs present; the offline scoreboard skips them when `.cache/public_docs` is empty. Historical first-run numbers, kept only for context: Round 1 scored 203 / 205 checks on 2026-12-02, Round 2 scored 10 / 11 scenarios and 65 / 66 checks on 2026-12-04, citations 268 / 268, the MCP replay 14 / 14 tools and 344 CI tests at that time. They were superseded by later contract fixes.
 
