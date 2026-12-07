@@ -9,6 +9,7 @@ from . import units as U
 from .context import CaseContext
 from .extract import FIELD_LABELS, SPEC_DIRECTIVE, SPEC_OBLIGATION, spec_clause_view
 from .requirement_coverage import preserve_footnote_review
+from .spec_reference_coverage import has_spec_reference, preserve_reference_review
 from .schemas import SubmittalCheck, CompareResult, Difference, FieldComparison, FieldValue, SupplierGap
 
 COMMON_FIELDS = [
@@ -314,6 +315,7 @@ _TABLE_REQUIREMENTS_HEADER = re.compile(
 _SECTION_HEADER = re.compile(r"^(?:[\d.]+\s+)?(?:notes|examples|references|definitions|scope|general|products|execution)\s*:?$", re.I)
 _NUMBERED_HEADER = re.compile(r"^\d+(?:\.\d+)+\s+[^:=]+$")
 _LABELLED_VALUE = re.compile(r"^[A-Za-z][\w /()&,-]{2,55}?(?:[:=≤≥]|\s{2,}|\t)\s*\S")
+_CLAUSE_SPLIT = re.compile(r";|(?<!\bStd\.)(?<!\bRev\.)(?<!\bNo\.)(?<!\bEd\.)(?<=[.!?])\s+", re.I)
 _LIST_PREFIX = re.compile(r"^(?:[•*–-]\s+|[A-Z]\.\s+|\d+(?:\.\d+)*[.)]\s+)")
 
 
@@ -327,9 +329,10 @@ def _coverage_clauses(spec_doc):
             continue
         if _SECTION_HEADER.fullmatch(line) or _NUMBERED_HEADER.fullmatch(line):
             requirement_section = False
-        for raw in re.split(r";|(?<=[.!?])\s+", line):
+        for raw in _CLAUSE_SPLIT.split(line):
             candidate = _LIST_PREFIX.sub("", raw.strip())
             if (SPEC_OBLIGATION.search(candidate) or SPEC_DIRECTIVE.match(candidate) or _REQUIREMENT_LABEL.search(candidate)
+                    or has_spec_reference(candidate)
                     or _BARE_INSULATION_CLASS.fullmatch(candidate)
                     or (requirement_section and _LABELLED_VALUE.search(candidate))):
                 yield page, raw.strip()
@@ -390,6 +393,7 @@ def check_submittal(ctx: CaseContext) -> SubmittalCheck:
     reqs = requirement_checks(applicable_fields(ctx), ctx.fields.get("spec", {}), ctx.fields.get("alternate", {}), ctx.docs["alternate"])
     reqs.extend(unassessed_requirements(ctx.docs["spec"], reqs))
     reqs = preserve_footnote_review(ctx.docs["spec"], reqs)
+    reqs = preserve_reference_review(ctx.docs["spec"], reqs)
     counts = {v: sum(1 for r in reqs if r.verdict == v) for v in ("complies", "deviates", "missing", "unreadable", "conflicting", "needs_review")}
     warnings = sorted({n for role in ("spec", "original", "alternate") for fv in ctx.fields.get(role, {}).values() for n in fv.notes if "table lists" in n})
     assessed = counts["complies"] + counts["deviates"]

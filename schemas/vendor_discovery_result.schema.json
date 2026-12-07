@@ -319,6 +319,15 @@
           ],
           "default": null,
           "title": "Retrieved At"
+        },
+        "citation_basis": {
+          "default": "registry_fallback",
+          "enum": [
+            "claim_source_and_date",
+            "registry_fallback"
+          ],
+          "title": "Citation Basis",
+          "type": "string"
         }
       },
       "required": [
@@ -1084,9 +1093,26 @@
           "type": "string"
         },
         "ranking_basis": {
-          "default": "Matched requested evidence; fresher dated assertions rank higher.",
+          "default": "Buyer-supplied citation quality and freshness only; not supplier performance, verified risk or award suitability.",
           "title": "Ranking Basis",
           "type": "string"
+        },
+        "ranking_evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VendorRankingEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tied_candidate_count": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Tied Candidate Count",
+          "type": "integer"
         },
         "matched_capabilities": {
           "items": {
@@ -1339,6 +1365,86 @@
         "category"
       ],
       "title": "VendorDiscoveryRequest",
+      "type": "object"
+    },
+    "VendorRankingEvidence": {
+      "properties": {
+        "method": {
+          "const": "registry_citation_quality_v1",
+          "default": "registry_citation_quality_v1",
+          "title": "Method",
+          "type": "string"
+        },
+        "oldest_evidence_date": {
+          "format": "date",
+          "title": "Oldest Evidence Date",
+          "type": "string"
+        },
+        "age_days_at_reference": {
+          "minimum": 0,
+          "title": "Age Days At Reference",
+          "type": "integer"
+        },
+        "reference_date": {
+          "format": "date",
+          "title": "Reference Date",
+          "type": "string"
+        },
+        "directly_cited_capabilities": {
+          "minimum": 0,
+          "title": "Directly Cited Capabilities",
+          "type": "integer"
+        },
+        "directly_cited_certifications": {
+          "minimum": 0,
+          "title": "Directly Cited Certifications",
+          "type": "integer"
+        },
+        "matched_claim_count": {
+          "minimum": 0,
+          "title": "Matched Claim Count",
+          "type": "integer"
+        },
+        "direct_citation_fraction": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Direct Citation Fraction"
+        },
+        "freshness_component": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Freshness Component",
+          "type": "number"
+        },
+        "location_evidence": {
+          "enum": [
+            "not_requested",
+            "buyer_registry_label_only"
+          ],
+          "title": "Location Evidence",
+          "type": "string"
+        }
+      },
+      "required": [
+        "oldest_evidence_date",
+        "age_days_at_reference",
+        "reference_date",
+        "directly_cited_capabilities",
+        "directly_cited_certifications",
+        "matched_claim_count",
+        "freshness_component",
+        "location_evidence"
+      ],
+      "title": "VendorRankingEvidence",
       "type": "object"
     },
     "VendorRegistryEntry": {

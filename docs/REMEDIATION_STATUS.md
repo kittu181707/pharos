@@ -23,7 +23,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 3. Websites and claims: **Open** for independent current vendor website and claim corroboration.
 4. Freshness: **Partial** where date rules are enforced; refresh cadence and continuous revalidation open.
 5. Capabilities, capacity, geography, certificates and risk ranking: **Partial**; no annotation-free ranking guarantee.
-6. Identical scores: **Open** for validated ranking differentiation across equally qualified vendors.
+6. Identical scores: **Partial**, [citation quality and freshness rank eligible suppliers](VENDOR_EVIDENCE_RANKING.md) and true ties are surfaced; verified capacity differentiation remains open.
 7. Availability versus capability: **Partial**; historical awards/capability do not establish current capacity or availability.
 8. Geographic discovery: **Partial**, UK/US official awards and reported performance regions. These are not worldwide distribution, recipient facilities or office locations.
 9. Company identity: **Partial**, recognized publisher identifiers group [in-window aliases](VENDOR_AWARD_IDENTITY.md); independent entity, subsidiary, and cross-publisher reconciliation remain open.
@@ -59,8 +59,8 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 9. Handwritten notes: **Open**, no affirmative support claim.
 10. Nested and multipage tables: **Partial** for deterministic supported layouts; broad test corpus open.
 11. Footnotes: **Partial**, [explicitly marked buyer notes](SPEC_FOOTNOTE_COVERAGE.md) trigger a cited review hold across submittal, alternatives and recovery; deep semantic/cross-document resolution remains open.
-12. Cross-document standards: **Open** for complete retrieval and interpretation.
-13. Exact standards editions: **Open** across integrations.
+12. Cross-document standards: **Partial**, [explicit buyer references](SPEC_REFERENCE_COVERAGE.md) hold the decision until a reviewer verifies the material; no standard retrieval or interpretation.
+13. Exact standards editions: **Partial**, report only explicit printed edition years/revisions or flag absence; no edition-equivalence assumptions.
 14. Extraction coverage: **Partial**; unsupported/unevaluated evidence must be reported.
 15. Tolerances: **Partial**, absolute/relative regressions; contractual interpretation not established.
 16. Units/locales: **Partial**, existing conversions; edge-case corpus open.
@@ -75,7 +75,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 2. Primavera P6 and Microsoft Project: **Partial** fail-closed Primavera P6 XER and Microsoft Project XML subsets with reviewed calendar; no native MPP, application round-trip or parity claim.
 3. Crew/equipment capacity: **Partial**, sourced overload intervals and a separate bounded, capacity-aware resource-leveling heuristic. It is not a global optimum, split-task or multi-calendar planner.
 4. Shared manufacturing/logistics dependencies: **Partial**, explicit shared events/dependencies only.
-5. Continuous supplier commitment monitoring: **Open**.
+5. Continuous supplier commitment monitoring: **Partial**, [reviewed atomic batches and historical snapshots](COMMITMENT_CONTINUITY.md); automatic monitoring is not wired.
 6. Automatic schedule synchronization: **Open**.
 7. Holidays, shutdowns and work calendars: **Partial**, tested scoped calendars.
 8. Correlated risk: **Partial**, shared events are not independently calibrated distributions.
@@ -84,7 +84,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 11. Interacting substitutions/expedites: **Partial**, modeled cases not a broad validation.
 12. Thousands of PO lines: **Verified, scoped**: [4,000 synthetic PO lines](SCHEDULE_SCALE.md), 16,202 activities and 24,100 dependencies evaluated against an independent constructed oracle. Production and real-project workload validation remain open.
 13. Planner validation: **External**.
-14. Contract delay structures: **Partial**, scoped tiered/capped and named-milestone terms; expert validation open.
+14. Contract delay structures: **Partial**, [scoped tiered/capped and named-milestone terms](CONTRACT_EXPOSURE_BOUNDS.md) with independent boundary tests; shared caps, stacking, and expert validation remain open.
 15. Probabilistic critical path: **Partial**, weighted joint-case p50/p90 and path criticality; no calibrated Monte Carlo claim.
 
 ## 6. Lead-time prediction
@@ -119,7 +119,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 11. Warranties and exclusions: **Partial**, distinguish supplier declarations from validated terms.
 12. Quote validity and commercial uncertainty: **Partial**, test and expand.
 13. Estimator adjudication: **External**.
-14. Dozens of complex bids: **Open** scalability evidence.
+14. Dozens of complex bids: **Verified, scoped**, [48- and 50-bid synthetic structured workloads](BID_LEVEL_SCALE.md) passed independent checks; natural commercial packets and production performance remain open.
 
 ## 8. Recovery decision engine
 
@@ -210,7 +210,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 8. Embedded instructions: **Partial**, defensive local-model verification; suite-wide adversarial evaluation open.
 9. Secrets management/history: **Open** complete history and operational secret audit.
 10. Vulnerability scanning: **Verified, scoped** runtime Python and npm dependency checks. No known advisories in the local runtime scans; development, image and secret scanning are separate.
-11. Supply chain: **Partial** lockfiles, commit-pinned actions and runtime advisory checks. Attestations, software bills of materials and wider policy are open.
+11. Supply chain: **Partial**, commit-pinned actions, runtime advisory checks and [locked Python/npm inventories](RUNTIME_INVENTORY.md); signed attestations, model and image inventories and wider policy remain open.
 12. Audit trail: **Partial** controlled access log, no durable central audit store.
 13. Retention/deletion: **Partial**, private case delete requires a current preview and removes case documents/history atomically. Automatic retention and backup/exports erasure remain operational work.
 14. Transport/storage encryption: **External** target TLS/at-rest validation.
@@ -325,11 +325,11 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 3. Hardware amortization: **External** assumptions and costs.
 4. Selective inference: **Partial** policy and cache.
 5. Median/p95/p99: **Partial** local median and p95 from small inference smokes; reliable p99 and broader hardware measurement are external.
-6. Token throughput: **External** actual model telemetry.
+6. Token throughput: **Partial**, [stage profiler](HYBRID_STAGE_PROFILE.md) distinguishes evaluator CPU, round-trip wall time, and reported prompt/output tokens; real new model throughput and server CPU are unmeasured.
 7. RAM/VRAM: **Partial** local CPU peak RSS observed for two small configurations; wider CPU/GPU measurement is external.
 8. Cost/accuracy tradeoff: **External**.
 9. End-to-end latency: **External** workload benchmark.
-10. Fallback frequency: **Open** representative population.
+10. Fallback frequency: **Partial**, scoped replay/cache instrumentation; representative frequency remains unmeasured.
 11. Cost accounting: **Partial** explicit fields, measured compute still open.
 12. Accuracy and latency thresholds: **External** baseline and agreed targets.
 

@@ -54,6 +54,19 @@ jobs:
         working-directory: ui
       - run: npm audit --omit=dev --audit-level=high
         working-directory: ui
+      - name: Export locked runtime inventories
+        run: |
+          mkdir -p /tmp/pharos-sbom
+          uv export --locked --offline --no-dev --format cyclonedx1.5 --output-file /tmp/pharos-sbom/python.cdx.json
+          npm --offline --prefix ui sbom --omit=dev --package-lock-only --sbom-format=cyclonedx > /tmp/pharos-sbom/ui.cdx.json
+          uv run --locked python scripts/verify_runtime_sbom.py --python /tmp/pharos-sbom/python.cdx.json --npm /tmp/pharos-sbom/ui.cdx.json
+          sha256sum uv.lock ui/package-lock.json > /tmp/pharos-sbom/lockfiles.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: pharos-runtime-inventory
+          path: /tmp/pharos-sbom/
+          if-no-files-found: error
+          retention-days: 14
       - run: npm run build
         working-directory: ui
       - run: git diff --exit-code -- ui/dist

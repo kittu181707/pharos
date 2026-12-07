@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+from collections import Counter
 import hashlib
 from http.client import HTTPException
 import json
@@ -136,7 +137,20 @@ def _find_claim(required: str, claims: list[VendorClaim], entry: VendorRegistryE
                 return None, "unsupported"
         if _matches(required, claim.value) and _clause_supports(required, quote):
             candidates.append(claim)
-    return (candidates[0], "supported") if candidates else (None, "unsupported")
+    if not candidates:
+        return None, "unsupported"
+    # Prefer a claim which has both its own source and retrieval date. Within the
+    # same evidence tier use the freshest date, then stable citation text.
+    best = min(candidates, key=lambda claim: (
+        not _has_direct_citation(claim),
+        -(claim.retrieved_at or entry.retrieved_at).toordinal(),
+        claim.source_url or entry.source_url or "", claim.quote, claim.value,
+    ))
+    return best, "supported"
+
+
+def _has_direct_citation(claim: VendorClaim) -> bool:
+    return claim.source_url is not None and claim.retrieved_at is not None
 
 
 class VendorClaim(BaseModel, extra="forbid"):
@@ -213,6 +227,20 @@ class MatchedClaim(BaseModel):
     quote: str
     source_url: str | None = None
     retrieved_at: date | None = None
+    citation_basis: Literal["claim_source_and_date", "registry_fallback"] = "registry_fallback"
+
+
+class VendorRankingEvidence(BaseModel):
+    method: Literal["registry_citation_quality_v1"] = "registry_citation_quality_v1"
+    oldest_evidence_date: date
+    age_days_at_reference: int = Field(ge=0)
+    reference_date: date
+    directly_cited_capabilities: int = Field(ge=0)
+    directly_cited_certifications: int = Field(ge=0)
+    matched_claim_count: int = Field(ge=0)
+    direct_citation_fraction: float | None = Field(default=None, ge=0, le=1)
+    freshness_component: float = Field(ge=0, le=1)
+    location_evidence: Literal["not_requested", "buyer_registry_label_only"]
 
 
 class VendorCandidate(BaseModel):
@@ -225,7 +253,11 @@ class VendorCandidate(BaseModel):
     retrieved_at: date | None = None
     current_availability: Literal["unknown"] = "unknown"
     supplier_risk: Literal["not_assessed"] = "not_assessed"
-    ranking_basis: str = "Matched requested evidence; fresher dated assertions rank higher."
+    ranking_basis: str = (
+        "Buyer-supplied citation quality and freshness only; not supplier performance, verified risk or award suitability."
+    )
+    ranking_evidence: VendorRankingEvidence | None = None
+    tied_candidate_count: int = Field(default=1, ge=1)
     matched_capabilities: list[MatchedClaim]
     missing_capabilities: list[str]
     matched_certifications: list[MatchedClaim]
@@ -473,6 +505,7 @@ def discover_vendors(request: VendorDiscoveryRequest) -> VendorDiscoveryResult:
                     value=claim.value, quote=claim.quote,
                     source_url=claim.source_url or entry.source_url,
                     retrieved_at=claim.retrieved_at or entry.retrieved_at,
+                    citation_basis="claim_source_and_date" if _has_direct_citation(claim) else "registry_fallback",
                 ))
         matched_certifications, missing_certifications, unsupported_certifications = [], [], []
         for required in request.certifications:
@@ -490,6 +523,7 @@ def discover_vendors(request: VendorDiscoveryRequest) -> VendorDiscoveryResult:
                     value=claim.value, quote=claim.quote,
                     source_url=claim.source_url or entry.source_url,
                     retrieved_at=claim.retrieved_at or entry.retrieved_at,
+                    citation_basis="claim_source_and_date" if _has_direct_citation(claim) else "registry_fallback",
                 ))
 
         location_match = request.location is None or _matches(request.location, entry.location)
@@ -517,8 +551,21 @@ def discover_vendors(request: VendorDiscoveryRequest) -> VendorDiscoveryResult:
         oldest = min([entry.retrieved_at, *(
             claim.retrieved_at for claim in matched_capabilities + matched_certifications if claim.retrieved_at
         )])
-        age_days = max(0, (score_date - oldest).days) if score_date else 0
-        ranking_score = round(0.75 + 0.25 * (365 / (365 + age_days)), 6)
+        reference_date = score_date or entry.retrieved_at
+        age_days = max(0, (reference_date - oldest).days)
+        freshness = 365 / (365 + age_days)
+        direct_caps = sum(claim.citation_basis == "claim_source_and_date" for claim in matched_capabilities)
+        direct_certs = sum(claim.citation_basis == "claim_source_and_date" for claim in matched_certifications)
+        claim_count = len(matched_capabilities) + len(matched_certifications)
+        direct_share = (direct_caps + direct_certs) / claim_count if claim_count else None
+        ranking_score = round(0.75 + 0.15 * freshness + 0.10 * (direct_share or 0), 6)
+        ranking_evidence = VendorRankingEvidence(
+            oldest_evidence_date=oldest, age_days_at_reference=age_days, reference_date=reference_date,
+            directly_cited_capabilities=direct_caps, directly_cited_certifications=direct_certs,
+            matched_claim_count=claim_count, direct_citation_fraction=direct_share,
+            freshness_component=freshness,
+            location_evidence="buyer_registry_label_only" if request.location is not None else "not_requested",
+        )
         needs_human = [
             f"Contact {entry.legal_name} to confirm current availability, capacity, price and lead time.",
             "Re-check the cited registry page and credential owner before relying on the packet.",
@@ -529,7 +576,7 @@ def discover_vendors(request: VendorDiscoveryRequest) -> VendorDiscoveryResult:
             matched_capabilities=matched_capabilities, missing_capabilities=[],
             matched_certifications=matched_certifications, missing_certifications=[],
             location_match=location_match,
-            score=ranking_score, confidence=coverage, evidence_coverage=coverage,
+            score=ranking_score, ranking_evidence=ranking_evidence, confidence=coverage, evidence_coverage=coverage,
             confidence_basis=(
                 "Every required capability and certification is matched to a quoted registry claim with a source URL "
                 "and retrieval date; the registry itself is buyer-supplied."
@@ -538,6 +585,9 @@ def discover_vendors(request: VendorDiscoveryRequest) -> VendorDiscoveryResult:
         ))
 
     candidates.sort(key=lambda c: (-c.score, -(c.retrieved_at.toordinal() if c.retrieved_at else 0), c.legal_name.casefold()))
+    score_counts = Counter(candidate.score for candidate in candidates)
+    for candidate in candidates:
+        candidate.tied_candidate_count = score_counts[candidate.score]
     total_matches = len(candidates)
     candidates = candidates[: request.max_candidates]
     omitted = total_matches - len(candidates)
@@ -566,7 +616,7 @@ def discover_vendors(request: VendorDiscoveryRequest) -> VendorDiscoveryResult:
     needs_human = sorted({item for candidate in candidates for item in candidate.needs_human})
     if omitted:
         limitations.insert(0, f"{omitted} additional matching entr{'y was' if omitted == 1 else 'ies were'} omitted by "
-                               f"max_candidates={request.max_candidates}; no judgement was made that they rank lower.")
+                               f"max_candidates={request.max_candidates}; this cutoff is not a supplier suitability judgement.")
         needs_human.append(f"Review the {omitted} omitted match{'es' if omitted != 1 else ''} by raising max_candidates.")
     summary = (
         f"{len(candidates)} of {total_matches} matching supplied registry entr"

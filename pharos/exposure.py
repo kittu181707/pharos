@@ -1,5 +1,5 @@
 """Compare completion scenarios under explicit, sourced late-week contract terms."""
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, TypeAdapter, ValidationError, model_validator
@@ -90,7 +90,14 @@ def add_delay_exposure(options: list[dict], raw_term: object, milestone_name: st
         exposure.update(status="conditional_scenario", baseline_completion_week=baseline_completion,
                         baseline_late_weeks=baseline_late, baseline_exposure=float(baseline_penalty))
         cost = option["incremental_cost"]
-        comparable = cost is not None and cost["currency"] == term.currency
+        same_currency = cost is not None and cost["currency"] == term.currency
+        spend = None
+        if same_currency:
+            # Apply the reviewed money precision to cost as well as the contract
+            # rate. Never round a sub-cent quote into a free (or priced) option.
+            candidate = Decimal(str(cost["amount"]))
+            if candidate.is_finite() and candidate.normalize().as_tuple().exponent >= -2 and candidate.adjusted() < 12:
+                spend = candidate
         for bound in ("best", "conservative"):
             completion = baseline_completion - option[f"recovery_weeks_{bound}"]
             late = max(0, completion - term.due_week)
@@ -98,14 +105,23 @@ def add_delay_exposure(options: list[dict], raw_term: object, milestone_name: st
             option_penalty = _penalty(term, late)
             gross = baseline_penalty - option_penalty
             net = roi = None
-            if comparable:
-                spend = Decimal(str(cost["amount"]))
+            if spend is not None:
                 net = gross - spend
                 if spend > 0:
-                    roi = round(100 * net / spend, 2)
+                    try:
+                        roi = round(100 * net / spend, 2)
+                    except InvalidOperation:
+                        # An unrepresentably large percentage must not erase
+                        # a known gross exposure or otherwise block review.
+                        pass
             exposure[bound] = dict(completion_week=completion, late_weeks=late, avoided_late_weeks=avoided,
                                    option_exposure=float(option_penalty), gross_avoided=float(gross),
                                    net_benefit=float(net) if net is not None else None,
                                    roi_percent=float(roi) if roi is not None else None)
-        exposure["reason"] = ("Conditional on the option dates, open approvals and the stated single-milestone term; fractional weeks are prorated."
-                              if comparable else "Net benefit and ROI withheld: the full incremental cost in the term currency is unavailable.")
+        if spend is not None:
+            exposure["reason"] = ("Conditional on the modeled completion weeks, open approvals and the stated single-milestone term.")
+        elif same_currency:
+            exposure["reason"] = ("Net benefit and ROI withheld: the incremental cost is outside the modeled money "
+                                  "precision or range (at most 12 integral and two fractional digits).")
+        else:
+            exposure["reason"] = ("Net benefit and ROI withheld: the full incremental cost in the term currency is unavailable.")
