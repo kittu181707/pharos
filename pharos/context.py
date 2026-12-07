@@ -12,7 +12,7 @@ from .ingest import ParsedDocument
 from .schemas import Evidence, FieldValue
 
 ROLES = ("spec", "original", "alternate", "logistics", "schedule")
-RECOVERY_POLICY_GENERATION = b"pharos-recovery-v31\0"
+RECOVERY_POLICY_GENERATION = b"pharos-recovery-v33\0"
 
 
 @dataclass
@@ -81,17 +81,25 @@ def _merge_constraint(name: str, doc_fv: Optional[FieldValue], fact_fv: Optional
         return fact_fv  # type: ignore[return-value]
     if fact_fv is None:
         return doc_fv
+    if doc_fv.status == "conflicting":
+        # A caller assertion is an additional claim, not a resolution of contradictory source evidence.
+        return doc_fv.model_copy(update={
+            "detail": {**(doc_fv.detail or {}), "project_fact": fact_fv.value},
+            "evidence": doc_fv.evidence + fact_fv.evidence,
+            "notes": [*doc_fv.notes, "the supplied project fact does not resolve the document conflict"],
+        })
     if doc_fv.status == "documented" and fact_fv.status == "documented":
-        if abs(float(doc_fv.value) - float(fact_fv.value)) <= 1e-3 * max(abs(float(doc_fv.value)), 1.0):
-            doc_fv.evidence = doc_fv.evidence + fact_fv.evidence
-            return doc_fv
+        # Physical bounds have no implicit agreement tolerance: nearby values can straddle a limit.
+        if doc_fv.value == fact_fv.value:
+            return doc_fv.model_copy(update={"evidence": doc_fv.evidence + fact_fv.evidence})
         return FieldValue(
             field=name,
             status="conflicting",
             unit=doc_fv.unit,
             evidence=doc_fv.evidence + fact_fv.evidence,
             detail={"document": doc_fv.value, "project_fact": fact_fv.value},
-            notes=["the logistics document and the supplied project fact disagree"],
+            notes=[*doc_fv.notes, "the logistics document and the supplied project fact disagree"],
+            unreadable_pages=doc_fv.unreadable_pages,
         )
     return fact_fv if fact_fv.status == "documented" else doc_fv
 

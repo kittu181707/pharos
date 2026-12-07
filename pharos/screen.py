@@ -116,6 +116,8 @@ def _gap_finding(ctx: CaseContext, key: str, topic: str, fv: FieldValue, what: s
 
 
 def _missing(base: str, *fvs: FieldValue) -> str:
+    if any(fv.status == "conflicting" for fv in fvs):
+        return f"{base} (conflicting sourced limits; confirm which applies)"
     bad = [fv for fv in fvs if fv.status == "could_not_read"]
     if bad:
         q = bad[0].evidence[0].quote if bad[0].evidence else ""
@@ -143,10 +145,7 @@ def _elevator(ctx: CaseContext, missing: list[str]) -> Optional[Finding]:
     """Freight elevator, through the deterministic check: a section under the limit clears only with the gross lift known."""
     cap = ctx.constraints["elevator_capacity_kg"]
     if cap.status != "documented":
-        if cap.status == "conflicting":
-            missing.append("freight elevator capacity (the logistics document and project facts disagree)")
-        else:
-            missing.append(_missing("freight elevator capacity (needed to check the heaviest transported section)", cap))
+        missing.append(_missing("freight elevator capacity (needed to check the heaviest transported section)", cap))
         return None
     hv = ctx.f("alternate", "heaviest_transport_weight_kg")
     ship_total = ctx.f("alternate", "shipping_total_weight_kg")
@@ -348,7 +347,9 @@ def _door(ctx: CaseContext, missing: list[str]) -> Optional[Finding]:
 def _ceiling(ctx: CaseContext, missing: list[str]) -> Optional[Finding]:
     cl = ctx.constraints["ceiling_clearance_mm"]
     if cl.status != "documented":
-        return None  # optional constraint: not listed as missing unless a document discusses it
+        if cl.status == "conflicting":
+            missing.append(_missing("overhead clearance (needed to check height)", cl))
+        return None  # optional constraint unless there is evidence of a conflict
     dims = ctx.f("alternate", "dimensions_mm")
     cdict = _constraint_dict("ceiling_clearance_mm", cl)
     if dims.status != "documented":

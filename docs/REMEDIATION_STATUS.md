@@ -144,7 +144,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 5. Caller vs independently sourced facts: **Verified, scoped** for common document evidence: caller assertions carry a separate provenance label and are not flagged as verified document quotes. Vendor evidence and external authority use distinct checks.
 6. Expiry and revalidation: **Partial**. [Catalogue observations](CATALOGUE_CLAIM_FRESHNESS.md), [dated FX](BID_FX_FRESHNESS.md), and [corporate contact observations](VENDOR_CONTACT_CHANNELS.md) have bounded freshness checks. A suite-wide policy, live revalidation and third-party confirmation remain open.
 7. All-tool citations audit: **Partial**, JSON contract report verifies a nonempty evidence reference across all 14 smoke samples; semantic support audit remains open.
-8. Conflicts: **Partial**, abstention paths need suite-wide tests.
+8. Conflicts: **Partial**, [native hard threshold conflicts](NATIVE_LOGISTICS_THRESHOLDS.md) and [caller-versus-document conflicts](LOGISTICS_CONSTRAINT_PROVENANCE.md) withhold physical clearance; suite-wide tests remain open.
 9. Hallucination audit: **Open** suite-wide independent verification.
 10. Forged/adversarial inputs: **Partial**, test local defensive handling; independent assessment open.
 11. Source authority: **Partial**, explicit source kinds do not establish universal rank.

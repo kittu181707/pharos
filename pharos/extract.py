@@ -1409,6 +1409,16 @@ def _mention_other(doc: ParsedDocument, field_name: str, used: set[str]) -> Opti
     return None
 
 
+_HARD_LOGISTICS_LIMIT_FIELDS = frozenset({
+    "elevator_capacity_kg",
+    "slab_limit_kg_m2",
+    "door_width_mm",
+    "door_height_mm",
+    "ceiling_clearance_mm",
+    "cooling_capacity_kw",
+})
+
+
 def _resolve_numeric(field_name: str, doc: ParsedDocument, cands: list[Cand], key: Callable[[Cand], Any] = lambda c: c.value) -> FieldValue:
     if not cands:
         return _absent(field_name, doc)
@@ -1420,7 +1430,13 @@ def _resolve_numeric(field_name: str, doc: ParsedDocument, cands: list[Cand], ke
         if field_name == "impedance_pct" and doc.role == "spec" else set()
     )
     tolerance_conflict = len(tolerances) > 1
-    agree = len(bands) <= 1 and all(U.same_number(base, v, rel=2e-3) for v in values)
+    if field_name in _HARD_LOGISTICS_LIMIT_FIELDS:
+        # These values are decision boundaries, not nominal ratings. Allow only
+        # floating-point conversion roundoff, not a tolerance on the limit.
+        values_agree = all(math.isclose(base, v, rel_tol=1e-15, abs_tol=0.0) for v in values)
+    else:
+        values_agree = all(U.same_number(base, v, rel=2e-3) for v in values)
+    agree = len(bands) <= 1 and values_agree
     if not agree or tolerance_conflict:
         return FieldValue(
             field=field_name,
