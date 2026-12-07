@@ -1,8 +1,9 @@
 """Optional review-only model assistance for gaps in rules extraction.
 
 A provider can propose a cited value. Pharos checks the cited line and numeric unit, then attaches
-the proposal for a person to review. The authoritative field remains missing until independently
-documented. Keep private documents on a private endpoint.
+the proposal for a person to review (origin=local_model, with quote, page and a capped
+verification confidence). A rules value is never overridden; the authoritative field remains
+missing until independently documented. Keep private documents on a private endpoint.
 """
 from __future__ import annotations
 
@@ -207,7 +208,7 @@ class HTTPClient:
         return result
 
 
-_ADAPTER_PROVIDERS = {"ollama", "openai_compat", "openai-compat", "llamacpp", "llama.cpp", "offline", "mock", "offline/mock"}
+_ADAPTER_PROVIDERS = {"ollama", "openai_compat", "openai-compat", "vllm", "lmstudio", "llamacpp", "llama.cpp", "llama_cpp", "offline", "mock", "offline/mock"}
 
 
 def client_from_env() -> Optional[LLMClient]:
@@ -217,7 +218,8 @@ def client_from_env() -> Optional[LLMClient]:
     if adapter_provider in _ADAPTER_PROVIDERS:
         from .hybrid import create_adapter
 
-        return create_adapter(adapter_provider, model=os.environ.get("PHAROS_LOCAL_MODEL", ""))
+        return create_adapter(adapter_provider, model=os.environ.get("PHAROS_LOCAL_MODEL", ""),
+                              profile=os.environ.get("PHAROS_LOCAL_PROFILE", ""))
     provider = os.environ.get("PHAROS_LLM_PROVIDER", "").lower()
     model = os.environ.get("PHAROS_LLM_MODEL", "")
     if provider not in {"anthropic", "openai", "local"} or not model or len(model) > 200:
