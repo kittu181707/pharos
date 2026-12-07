@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal, ROUND_DOWN, ROUND_HALF_EVEN, localcontext
 from fractions import Fraction
 from statistics import median
@@ -767,6 +767,45 @@ _WARRANTY_START = re.compile(r"\bfrom\s+(shipment|delivery|commissioning|energi[
 _PCT = re.compile(r"(\d+(?:\.\d+)?)\s*%")
 
 
+_NEGATED_EXCLUSION = re.compile(
+    r"\b(?:no|nothing|none|not)\b[^.;]{0,30}\b(?:excluded|exclusions?|excepted)\b|\bwithout (?:any )?exclusions?\b", re.I)
+_DATE_PAT = (r"(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4}|\d{1,2}-[A-Za-z]{3}-\d{4}"
+             r"|[A-Za-z]{3,9} \d{1,2},? \d{4}|\d{1,2} [A-Za-z]{3,9},? \d{4})")
+_EXPIRY_CUES = [
+    re.compile(r"\b(?:expires?|expiry|expiration|expired)\b(?:\s+date)?\s*(?:on|at|by|is|:|-)?\s*(" + _DATE_PAT + ")", re.I),
+    re.compile(r"\b(?:valid|validity|open|firm|held)\b[^.;]{0,25}?\b(?:until|till|through|thru|to|up to|by)\s+(" + _DATE_PAT + ")", re.I),
+    re.compile(r"\bvalidity\s*(?:date)?\s*[:=-]\s*(" + _DATE_PAT + ")", re.I),
+]
+_EXPIRY_DAYS = re.compile(
+    r"\b(?:valid|validity|open|firm|held)\b[^.;]{0,40}?\b(\d{1,3})\s*(?:calendar |working |business )?days?\s+(?:from|after|of)\s+"
+    r"(?:the\s+)?(?:[A-Za-z]+\s+){0,2}?(" + _DATE_PAT + ")", re.I)
+
+
+def _clause_expiries(clause: str) -> list[date]:
+    """Dates on which a clause says the offer lapses (explicit expiry date, or N days from a date)."""
+    found: list[date] = []
+    if re.search(r"warrant", clause, re.I):
+        return found
+    for m in _EXPIRY_DAYS.finditer(clause):
+        for d in _expiry_values(m.group(2)):
+            found.append(d + timedelta(days=int(m.group(1))))
+    for pattern in _EXPIRY_CUES:
+        for m in pattern.finditer(clause):
+            options = _expiry_values(m.group(1))
+            if options:
+                found.append(max(options))
+    return found
+
+
+def _clause_expiry_evidence(bid: CommercialBid) -> list[tuple[date, BidEvidence]]:
+    out = []
+    for source in _evidence_pool(bid):
+        for ev in _clause_evidence(source):
+            for d in _clause_expiries(ev.quote):
+                out.append((d, ev))
+    return out
+
+
 def _evidence_pool(bid: CommercialBid) -> list[BidEvidence]:
     pool = [bid.subtotal_evidence, bid.validity_evidence, *bid.clauses]
     if bid.terms:
@@ -804,7 +843,8 @@ def _finding(vendor, category, severity, message, evidence, *, item_id=None, blo
 
 
 def _scan_bid_text(bid: CommercialBid, requirements: dict[str, BidRequirement],
-                   cell_status: dict[str, str]) -> tuple[list[AwardFinding], dict[str, AwardFinding], dict]:
+                   cell_status: dict[str, str], as_of: date | None = None,
+                   freight_priced_by_buyer_basis: bool = False) -> tuple[list[AwardFinding], dict[str, AwardFinding], dict]:
     """Return findings, findings that qualify a priced requirement, and parsed warranty/LD facts."""
     findings: list[AwardFinding] = []
     conditions: dict[str, AwardFinding] = {}
@@ -812,16 +852,18 @@ def _scan_bid_text(bid: CommercialBid, requirements: dict[str, BidRequirement],
     req_groups = {k: _groups(f"{k} {r.item}") for k, r in requirements.items()}
     seen: set[tuple] = set()
 
-    def emit(cat, sev, msg, ev, *, mapped=None, blocking=False, estimate=False):
+    def emit(cat, sev, msg, ev, *, mapped=None, blocking=False, estimate=False, also=()):
         key = (cat, ev.document, ev.page, ev.line, ev.quote)
         if key in seen:
             return
         seen.add(key)
         f = _finding(bid.vendor, cat, sev, msg, [ev], item_id=mapped, blocking=blocking, needs_estimate=estimate)
         findings.append(f)
-        if mapped:
-            conditions.setdefault(mapped, f)
+        for item in (mapped, *also):
+            if item:
+                conditions.setdefault(item, f)
 
+    own_line = {id(line.evidence): line.id for line in bid.lines}
     for source in _evidence_pool(bid):
         for ev in _clause_evidence(source):
             clause = ev.quote
@@ -845,17 +887,44 @@ def _scan_bid_text(bid: CommercialBid, requirements: dict[str, BidRequirement],
                     mapped = next((k for k, g in req_groups.items() if "freight" in g), None)
                     if mapped and cell_status.get(mapped) in {"excluded", "silent"}:
                         continue  # already normalized as excluded and plugged
-                    emit(cat, sev, message, ev, mapped=mapped, blocking=blocking, estimate=estimate and not mapped)
+                    # Freight left to the buyer while the buyer basis wants delivered cost leaves the price unpriced.
+                    emit(cat, sev, message, ev, mapped=mapped,
+                         blocking=blocking or (not mapped and freight_priced_by_buyer_basis),
+                         estimate=estimate and not mapped)
                     continue
                 emit(cat, sev, message, ev, blocking=blocking, estimate=estimate)
-            if _EXCLUSION.search(clause) and not handled_freight:
+            if _EXCLUSION.search(clause) and not _NEGATED_EXCLUSION.search(clause) and not handled_freight:
                 if "warrant" in low:
                     emit("warranty_exclusion", "medium", "Warranty exclusion stated", ev)
-                elif not (mapped_to and cell_status.get(mapped_to) in {"excluded", "silent"}):
-                    emit("hidden_exclusion", "high",
-                         "Hidden exclusion qualifies required item '%s' priced as included" % mapped_to if mapped_to
-                         else "Exclusion of scope outside the buyer's list: cost is unpriced",
-                         ev, mapped=mapped_to, estimate=True)
+                else:
+                    # A clause can exclude several required items ("installation and commissioning").
+                    live = [k for k, g in req_groups.items()
+                            if g & _groups(clause) and cell_status.get(k) not in {"excluded", "silent"}]
+                    covered = any(g & _groups(clause) for g in req_groups.values())
+                    if live:
+                        # A carve-out inside a priced line's own text stays a high-risk condition; an exclusion stated
+                        # elsewhere (general clauses, exclusion lists) leaves the required item unpriced.
+                        stated_elsewhere = [k for k in live if own_line.get(id(source)) != k]
+                        names = ", ".join(f"'{k}'" for k in live)
+                        emit("hidden_exclusion", "high",
+                             (f"Bid text excludes required item(s) {names} that the buyer requires: cost is unpriced"
+                              if stated_elsewhere else
+                              f"Hidden exclusion qualifies required item {names} priced as included"),
+                             ev, mapped=live[0], also=live[1:], blocking=bool(stated_elsewhere), estimate=True)
+                    elif not covered:
+                        emit("hidden_exclusion", "high", "Exclusion of scope outside the buyer's list: cost is unpriced",
+                             ev, estimate=True)
+            if as_of is not None:
+                for lapse in _clause_expiries(clause):
+                    if lapse == bid.valid_through:
+                        continue
+                    if lapse < as_of:
+                        emit("price_expired", "high",
+                             f"Offer lapsed on {lapse}, {(as_of - lapse).days} day(s) before the decision date: the price is not firm",
+                             ev, blocking=True)
+                    elif (lapse - as_of).days <= 14:
+                        emit("price_expiring", "medium",
+                             f"Offer lapses on {lapse}, {(lapse - as_of).days} day(s) after the decision date; award in time or extend", ev)
             v = _SHORT_VALIDITY.search(clause)
             if v and int(v.group(1)) <= 30:
                 emit("short_validity", "medium", f"Price valid only {v.group(1)} days: confirm issue date and extension to award", ev)
@@ -880,6 +949,10 @@ def _dedupe(evidence) -> list[BidEvidence]:
     return list({(x.document, x.page, x.line, x.quote): x for x in evidence}.values())
 
 
+def _lapsed_clause(bid: CommercialBid, as_of: date) -> list[tuple[date, BidEvidence]]:
+    return [(d, e) for d, e in _clause_expiry_evidence(bid) if d < as_of and d != bid.valid_through]
+
+
 def _award(request: BidLevelRequest, reviews: list[BidReview],
            conflicts: dict[str, list[AwardFinding]], qualifications: dict[str, list[BidEvidence]]) -> AwardRecommendation:
     requirements = {r.id: r for r in request.requirements}
@@ -888,7 +961,7 @@ def _award(request: BidLevelRequest, reviews: list[BidReview],
     # Peer prices (request currency) for plugs: any bid's included, matched, non-mismatched line.
     peers: dict[str, list[tuple[Decimal, BidEvidence, str]]] = {k: [] for k in requirements}
     for rv in reviews:
-        if conflicts[rv.bid.vendor] or qualifications[rv.bid.vendor]:
+        if conflicts[rv.bid.vendor] or qualifications[rv.bid.vendor] or _lapsed_clause(rv.bid, request.decision_as_of):
             continue
         for key, row in rv.rows.items():
             ln = row.line
@@ -908,7 +981,9 @@ def _award(request: BidLevelRequest, reviews: list[BidReview],
         vendor = bid.vendor
         findings = list(conflicts[vendor])
         statuses = {k: row.status for k, row in rv.rows.items()}
-        text_findings, conditions, facts = _scan_bid_text(bid, requirements, statuses)
+        text_findings, conditions, facts = _scan_bid_text(
+            bid, requirements, statuses, request.decision_as_of,
+            bool(request.required_basis and request.required_basis.freight == "included"))
         facts_by_vendor[vendor] = facts
         findings += text_findings
         # arithmetic
@@ -958,7 +1033,7 @@ def _award(request: BidLevelRequest, reviews: list[BidReview],
                     if got != want:
                         findings.append(_finding(vendor, "basis_mismatch", "high",
                             f"{dim.capitalize()} is {got} but the buyer basis is {want}: delivered cost is unpriced",
-                            [bid.terms.basis_evidence], needs_estimate=True))
+                            [bid.terms.basis_evidence], blocking=True, needs_estimate=True))
         for q in qualifications[vendor]:
             if not any(q.quote == e.quote for f in findings if f.category in {"factory_slot", "price_condition"} for e in f.evidence):
                 findings.append(_finding(vendor, "price_condition", "high", f'Conditional price wording: "{q.quote}"', [q], blocking=True))
@@ -1290,6 +1365,8 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
             holds.append("Reconcile the re-added subtotal with the supplier's stated subtotal.")
         if bid.valid_through < request.decision_as_of:
             holds.append("Request refreshed bid validity.")
+        for lapse, source in _lapsed_clause(bid, request.decision_as_of):
+            holds.append(f"Offer lapsed on {lapse} ({source.document}, p. {source.page}): request refreshed bid validity.")
         if bid.currency != request.currency:
             holds.append(f"Confirm a bid on the requested {request.currency} currency basis.")
         extra = sorted(lines.keys() - requirements.keys())
@@ -1349,7 +1426,8 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
         if (qualifications_by_vendor[review.bid.vendor] or conflicts_by_vendor[review.bid.vendor]
                 or review.subtotal_difference != 0
                 or review.bid.currency != request.currency
-                or review.bid.valid_through < request.decision_as_of):
+                or review.bid.valid_through < request.decision_as_of
+                or _lapsed_clause(review.bid, request.decision_as_of)):
             continue
         if any(row.status in {"qualified", "alternate"} or (row.status == "included" and not row.matches_quantity_and_unit)
                for row in review.rows.values()):
