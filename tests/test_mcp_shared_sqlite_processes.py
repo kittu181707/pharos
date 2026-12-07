@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import closing
 from threading import Barrier
 
-from test_mcp_disaster_recovery import _server
+from test_mcp_disaster_recovery import _request_shutdown, _server
 
 
 def _request(client, arguments, rpc_id):
@@ -107,7 +107,7 @@ def test_two_authenticated_workers_share_versioned_case_updates_and_replay(tmp_p
             assert _success(_request(other_client, winner_request, 23)) == committed
             assert _success(_request(other_client, create, 24)) == initial_a
 
-            process_b.terminate()
+            _request_shutdown(process_b)
             process_b.wait(timeout=5)
             assert b"Application shutdown complete" in process_b.stderr.read()
 

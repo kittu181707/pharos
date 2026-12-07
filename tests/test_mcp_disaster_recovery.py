@@ -13,6 +13,30 @@ import httpx
 from pharos.persistence import copy_snapshot, verify_checksum
 
 
+# A stdin pipe works even when the Windows runner has no shared console.
+_WINDOWS_SERVER = """
+import _thread
+import sys
+from threading import Thread
+
+from pharos.server import main
+
+def stop_on_eof():
+    sys.stdin.buffer.read()
+    _thread.interrupt_main()
+
+Thread(target=stop_on_eof, daemon=True).start()
+main()
+"""
+
+
+def _request_shutdown(proc):
+    if proc.stdin is not None:
+        proc.stdin.close()
+    else:
+        proc.terminate()
+
+
 @contextmanager
 def _server(state, token):
     with socket.socket() as sock:
@@ -21,8 +45,11 @@ def _server(state, token):
     env = {**os.environ, "PHAROS_MCP_STATE_DIR": str(state),
            "PHAROS_MCP_BEARER_KEYS": json.dumps({"drill-principal": token}),
            "PHAROS_MCP_ALLOWED_HOSTS": f"127.0.0.1:{port}"}
+    windows = sys.platform == "win32"
+    entrypoint = ["-c", _WINDOWS_SERVER] if windows else ["-m", "pharos.server"]
     with subprocess.Popen(
-        [sys.executable, "-m", "pharos.server", "--http", "--authenticated", "--port", str(port)],
+        [sys.executable, *entrypoint, "--http", "--authenticated", "--port", str(port)],
+        stdin=subprocess.PIPE if windows else None,
         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=env,
     ) as proc:
         try:
@@ -45,7 +72,7 @@ def _server(state, token):
                 yield proc, client
         finally:
             if proc.poll() is None:
-                proc.terminate()
+                _request_shutdown(proc)
                 try:
                     proc.wait(timeout=5)
                 except subprocess.TimeoutExpired:

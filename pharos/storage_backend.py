@@ -521,11 +521,16 @@ class SchemaMigrator:
 
     def migrate(self, target_version: Optional[int] = None) -> list[int]:
         """Apply all pending migrations up to `target_version` and return applied version numbers."""
-        self.ensure_migrations_table()
         pending = self.pending_migrations(target_version=target_version)
         applied_now: list[int] = []
         for mig in pending:
             with self.backend.transaction(write=True) as conn:
+                # SQLite's BEGIN IMMEDIATE serializes this check with the DDL and
+                # ledger insert. Another writer may have applied it since the scan.
+                if self.backend.fetchone(
+                    conn, "SELECT version FROM schema_migrations WHERE version = ?", (mig.version,)
+                ) is not None:
+                    continue
                 if mig.sql:
                     self.backend.execute_ddl(conn, mig.sql)
                 if mig.fn is not None:

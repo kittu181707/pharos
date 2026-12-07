@@ -15,12 +15,18 @@ from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import httpx
+
 from eval.mcp_workload import ROOT, CallFailure, _call, _client, _initialize, _rpc, _submittal_expected, fixture
 
 CASE = "synthetic-readiness-probe"
 PRINCIPAL = "readiness-project"
 RATING = 1500
 PER_REQUEST_SECONDS = 0.3
+DEFAULT_STARTUP_SECONDS = 20.0 if sys.platform == "win32" else 6.0
+MAX_STARTUP_SECONDS = 24 if sys.platform == "win32" else 8
+# Winsock can take about two seconds to report a refused loopback connection.
+STOP_CONNECT_SECONDS = 3.0 if sys.platform == "win32" else PER_REQUEST_SECONDS
 POLL_SECONDS = 0.07
 
 
@@ -98,8 +104,7 @@ def _rollup(rows):
 
 def _wait_ready(worker, client, deadline, elapsed_from, *, reopened_case):
     rows = []
-    # Finite polls, bounded HTTP request time, and no unbounded retry on semantic errors.
-    while time.perf_counter() < deadline and len(rows) < 144:
+    while time.perf_counter() < deadline:
         if worker.poll() is not None:
             rows.append({"ms": 0.0, "error": "worker_exited"})
             break
@@ -124,9 +129,9 @@ def _sample(client, attempts):
     return _rollup(events)
 
 
-def run(samples: int = 6, startup_seconds: float = 6.0) -> dict:
-    if type(samples) is not int or not 1 <= samples <= 12 or not 1 <= startup_seconds <= 8:
-        raise ValueError("Use 1–12 samples per phase and a 1–8 second startup budget per worker.")
+def run(samples: int = 6, startup_seconds: float = DEFAULT_STARTUP_SECONDS) -> dict:
+    if type(samples) is not int or not 1 <= samples <= 12 or not 1 <= startup_seconds <= MAX_STARTUP_SECONDS:
+        raise ValueError(f"Use 1–12 samples per phase and a 1–{MAX_STARTUP_SECONDS} second startup budget per worker.")
     aggregate_start = time.perf_counter()
     with TemporaryDirectory(prefix="pharos-readiness-") as temp:
         state = Path(temp) / "private-state"
@@ -158,6 +163,7 @@ def run(samples: int = 6, startup_seconds: float = 6.0) -> dict:
                 if sys.platform != "win32":
                     ownership.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
                 ownership.bind(("127.0.0.1", port))
+                client.timeout = httpx.Timeout(PER_REQUEST_SECONDS, connect=STOP_CONNECT_SECONDS)
                 outage = _sample(client, samples)
             recovery_start = time.perf_counter()
             with _worker(port, state, key) as worker, _client(url, key, PER_REQUEST_SECONDS) as client:
@@ -175,7 +181,8 @@ def run(samples: int = 6, startup_seconds: float = 6.0) -> dict:
         "environment": {"python": platform.python_version(), "os": platform.system(),
                         "machine": platform.machine(), "model_enabled": False},
         "parameters": {"samples_per_stable_phase": samples, "startup_budget_seconds": startup_seconds,
-                       "per_http_request_timeout_seconds": PER_REQUEST_SECONDS, "poll_interval_seconds": POLL_SECONDS},
+                       "per_http_request_timeout_seconds": PER_REQUEST_SECONDS,
+                       "planned_stop_connect_timeout_seconds": STOP_CONNECT_SECONDS, "poll_interval_seconds": POLL_SECONDS},
         "phases": {"cold_start": cold, "seed": seed_check, "steady": steady, "planned_stop": outage,
                    "recovery_start": recovery, "recovered_steady": restored},
         "elapsed_ms": _elapsed_ms(aggregate_start),
@@ -193,7 +200,7 @@ def run(samples: int = 6, startup_seconds: float = 6.0) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--samples", type=int, default=6)
-    parser.add_argument("--startup-seconds", type=float, default=6.0)
+    parser.add_argument("--startup-seconds", type=float, default=DEFAULT_STARTUP_SECONDS)
     args = parser.parse_args()
     try:
         result = run(args.samples, args.startup_seconds)
