@@ -43,6 +43,38 @@ class LocalModelAdapter(Protocol):
     def complete(self, system: str, user: str) -> str: ...
 
 
+def _strip_bounds(node: Any) -> Any:
+    """Drop numeric/length bounds: Ollama 0.23's grammar converter crashes the runner on them.
+
+    Bounds are re-checked by the unchanged verifiers (value >= 0, quote length, unit), so nothing is lost.
+    """
+    if isinstance(node, dict):
+        return {k: _strip_bounds(v) for k, v in node.items() if k not in {"minimum", "maximum", "maxLength", "minLength"}}
+    if isinstance(node, list):
+        return [_strip_bounds(v) for v in node]
+    return node
+
+
+def _structured_request(system: str, user: str, portable: bool = False) -> tuple[str, Optional[dict[str, Any]]]:
+    """Return (system prompt, JSON Schema) so small models are constrained to the proposal contract.
+
+    The schema is built only from Pharos's own requested field names (llm_extract._schema_response);
+    when the prompt is not a standard Pharos extraction request the original prompt is kept, schema-free.
+    Verification of the quote and unit is unchanged and still applies to whatever the model returns.
+    """
+    from . import llm_extract as L
+
+    wrapper = L._schema_response(system, user)
+    if wrapper is None:
+        return system, None
+    short = L.SYSTEM.split("Reply with JSON only:", 1)[0] + (
+        "Return a JSON object with the exact requested field names. Each field is either null "
+        "or an object containing value, unit, page and a full verbatim quote."
+    )
+    schema = wrapper["json_schema"]["schema"]
+    return short, _strip_bounds(schema) if portable else schema
+
+
 class OllamaAdapter:
     """Adapter for a local Ollama server (/api/chat)."""
 
@@ -63,6 +95,7 @@ class OllamaAdapter:
         self.calls += 1
         usage: dict[str, Any] = {}
         try:
+            system, schema = _structured_request(system, user, portable=True)
             payload = {
                 "model": self.model_id,
                 "messages": [
@@ -70,8 +103,9 @@ class OllamaAdapter:
                     {"role": "user", "content": user},
                 ],
                 "stream": False,
-                "format": "json",
-                "options": {"temperature": 0},
+                # Ollama structured outputs: the JSON Schema itself goes in `format`.
+                "format": schema if schema is not None else "json",
+                "options": {"temperature": 0, "num_ctx": 8192, "num_predict": 900},
             }
             req = urllib.request.Request(
                 f"{self.base_url}/api/chat",
@@ -117,6 +151,7 @@ class OpenAICompatAdapter:
         self.calls += 1
         usage: dict[str, Any] = {}
         try:
+            system, schema = _structured_request(system, user)
             payload = {
                 "model": self.model_id,
                 "messages": [
@@ -125,7 +160,9 @@ class OpenAICompatAdapter:
                 ],
                 "temperature": 0,
                 "max_tokens": 950,
-                "response_format": {"type": "json_object"},
+                "response_format": ({"type": "json_schema", "json_schema": {
+                    "name": "pharos_equipment_review", "strict": True, "schema": schema}}
+                    if schema is not None else {"type": "json_object"}),
             }
             headers = {"content-type": "application/json"}
             if self.api_key:
@@ -189,12 +226,16 @@ class LlamaCppAdapter:
                 return str(out["choices"][0]["message"]["content"])
 
             target_url = self.base_url or "http://127.0.0.1:8080"
+            system, schema = _structured_request(system, user, portable=True)
             payload = {
                 "model": self.model_id,
                 "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
                 "temperature": 0,
                 "max_tokens": 950,
             }
+            if schema is not None:
+                # llama-server converts the schema to a grammar (also accepted as `json_schema`).
+                payload["response_format"] = {"type": "json_object", "schema": schema}
             req = urllib.request.Request(
                 f"{target_url}/v1/chat/completions",
                 data=json.dumps(payload).encode("utf-8"),
@@ -250,11 +291,40 @@ class OfflineMockAdapter:
         return reply
 
 
-def create_adapter(provider: str, model: str = "", **kwargs: Any) -> Optional[LocalModelAdapter]:
-    """Instantiate an interchangeable local model adapter by provider name."""
+# Size labels map to model ids already catalogued (with license data) in offline_kit.MODEL_PROFILES.
+LOCAL_PROFILE_MODEL_IDS = {"0.5b": "qwen2.5:0.5b", "3b": "qwen2.5:3b", "7b": "qwen2.5:7b"}
+
+
+def local_model_profile(size: str) -> dict[str, Any]:
+    """Return the planning profile (size, RAM, license and its source) for a 0.5B, 3B or 7B label.
+
+    License fields are copied from offline_kit.MODEL_PROFILES, never restated here.
+    """
+    from .offline_kit import MODEL_PROFILES
+
+    key = (size or "").strip().lower().replace(" ", "")
+    model_id = LOCAL_PROFILE_MODEL_IDS.get(key)
+    if model_id is None:
+        raise ValueError(f"Unknown local model profile {size!r}; choose one of {sorted(LOCAL_PROFILE_MODEL_IDS)}.")
+    prof = next(p for p in MODEL_PROFILES if p.model_id == model_id)
+    return {
+        "profile": key, "model_id": prof.model_id, "parameter_billions": prof.parameter_billions,
+        "quantization": prof.quantization, "min_ram_gb": prof.min_ram_gb, "min_vram_gb": prof.min_vram_gb,
+        "license": prof.license, "license_source": prof.license_source,
+        "commercial_use_allowed": prof.commercial_use_allowed, "evidence_status": prof.evidence_status,
+    }
+
+
+def create_adapter(provider: str, model: str = "", profile: str = "", **kwargs: Any) -> Optional[LocalModelAdapter]:
+    """Instantiate an interchangeable local model adapter by provider name.
+
+    ``profile`` ("0.5b", "3b", "7b") selects a catalogued model id when ``model`` is not given.
+    """
     norm = (provider or "").strip().lower()
     if norm in {"", "none", "disabled"}:
         return None
+    if profile and not model:
+        model = local_model_profile(profile)["model_id"]
     if norm == "ollama":
         return OllamaAdapter(model=model or "llama3.2", **kwargs)
     if norm in {"openai_compat", "openai-compat", "vllm", "lmstudio"}:
@@ -270,9 +340,9 @@ def adapter_from_env() -> Optional[LocalModelAdapter]:
     provider = os.environ.get("PHAROS_LOCAL_PROVIDER") or os.environ.get("PHAROS_LLM_PROVIDER", "")
     model = os.environ.get("PHAROS_LOCAL_MODEL") or os.environ.get("PHAROS_LLM_MODEL", "")
     norm = provider.strip().lower()
-    if norm not in {"ollama", "openai_compat", "openai-compat", "llamacpp", "llama.cpp", "offline", "mock", "offline/mock"}:
+    if norm not in {"ollama", "openai_compat", "openai-compat", "llamacpp", "llama.cpp", "llama_cpp", "offline", "mock", "offline/mock"}:
         return None
-    return create_adapter(norm, model=model)
+    return create_adapter(norm, model=model, profile=os.environ.get("PHAROS_LOCAL_PROFILE", ""))
 
 
 # ---------------------------------------------------------------------------
@@ -692,8 +762,15 @@ def get_process_memory_mb() -> tuple[float, float]:
 
             counters = _ProcCounters()
             counters.cb = ctypes.sizeof(_ProcCounters)
-            handle = ctypes.windll.kernel32.GetCurrentProcess()  # type: ignore[attr-defined]
-            if ctypes.windll.psapi.GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.cb):  # type: ignore[attr-defined]
+            from ctypes import wintypes
+
+            kernel32, psapi = ctypes.WinDLL("kernel32"), ctypes.WinDLL("psapi")  # type: ignore[attr-defined]
+            # Explicit 64-bit-safe signatures: the default int return truncates the process handle.
+            kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+            psapi.GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD]
+            psapi.GetProcessMemoryInfo.restype = wintypes.BOOL
+            handle = kernel32.GetCurrentProcess()
+            if psapi.GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.cb):
                 ram_mb = round(counters.WorkingSetSize / (1024**2), 2)
         else:
             import resource
@@ -854,8 +931,17 @@ def hybrid_augment(
         usage = getattr(adapter, "last_usage", {}) or {}
         tokens = int(usage.get("total_tokens") or (int(usage.get("prompt_tokens") or 0) + int(usage.get("completion_tokens") or 0)))
 
-    disagreements = detect_disagreements(fields, proposed)
-    escalations = escalate_disagreements(fields, disagreements)
+    gap_fill: dict[str, Any] = {"accepted": [], "rejected": [], "needs_human": []}
+
+    def _reject(name: str, reason: str, item: Any = None) -> None:
+        record_guardrail("model_evidence_rejected")
+        notes.append(f"{name}: model proposal rejected ({reason})")
+        quote = item.get("quote") if isinstance(item, dict) else None
+        gap_fill["rejected"].append({"field": name, "reason": reason, "quote": quote if isinstance(quote, str) else None})
+
+    # Rules values are never overridden: a model value that differs from a documented rules value
+    # is only recorded as a disagreement for a person. Gap fields are handled after verification.
+    disagreements = detect_disagreements(fields, {k: v for k, v in proposed.items() if k not in gaps})
 
     for name in gaps:
         item = proposed.get(name)
@@ -873,16 +959,17 @@ def hybrid_augment(
             unit = unit.strip()
         except (KeyError, TypeError, ValueError, OverflowError):
             record_guardrail("model_invalid_proposal")
+            gap_fill["rejected"].append({"field": name, "reason": "malformed proposal", "quote": None})
             continue
 
         rel = verify_quotation_and_relevance(doc, name, page, quote)
         if not rel.quote_verified:
-            record_guardrail("model_evidence_rejected")
-            notes.append(f"{name}: model proposal rejected ({rel.reason})")
+            _reject(name, rel.reason, item)
             continue
         if not rel.semantically_relevant:
             record_guardrail("model_semantic_mismatch")
             notes.append(f"{name}: model proposal flagged for semantic mismatch ({rel.reason})")
+            gap_fill["rejected"].append({"field": name, "reason": rel.reason, "quote": quote})
             continue
 
         if name in L.STRUCTURED:
@@ -895,21 +982,39 @@ def hybrid_augment(
                 converted = None
 
         if converted is None:
-            record_guardrail("model_evidence_rejected")
-            notes.append(f"{name}: model proposal rejected (cited value, format or unit did not match)")
+            _reject(name, "cited value, format or unit did not match", item)
             continue
 
         fv = fields[name]
-        fv.detail = {**(fv.detail or {}), "review_candidate": {
+        # Verification confidence, not model likelihood: a small model's self-reported
+        # confidence is not trusted, so it can only lower the capped value.
+        reported = item.get("confidence")
+        confidence = 0.6
+        if isinstance(reported, (int, float)) and not isinstance(reported, bool) and 0 <= reported <= 1:
+            confidence = min(confidence, float(reported))
+        candidate = {
             "source_type": "model",
+            "origin": "local_model",
             "model_id": model_id,
             "value": converted,
             "unit": FIELD_UNITS.get(name),
+            "quote": norm_ws(quote),
+            "page": page,
+            "confidence": confidence,
             "evidence": _evidence(doc, page, norm_ws(quote)).model_dump(),
             "status": "needs_review",
-        }}
+            "needs_human": True,
+        }
+        fv.detail = {**(fv.detail or {}), "review_candidate": candidate}
         fv.notes.append(f"Model review lead, verify the rating and its role in the supplier document: p.{page} “{norm_ws(quote)}”")
         record_guardrail("model_review_candidate")
+        gap_fill["accepted"].append({"field": name, **{k: candidate[k] for k in ("origin", "model_id", "value", "unit", "quote", "page", "confidence")}})
+        gap_fill["needs_human"].append(name)
+
+    escalations = escalate_disagreements(fields, disagreements)
+    for d in disagreements:
+        if d.escalate_to_human and d.field not in gap_fill["needs_human"]:
+            gap_fill["needs_human"].append(d.field)
 
     ram_mb, vram_mb = get_process_memory_mb()
     telemetry.record(TelemetryEvent(
@@ -928,5 +1033,8 @@ def hybrid_augment(
         "disagreements": [d.model_dump() for d in disagreements],
         "escalations": escalations,
         "cache_hit": cache_hit,
+        "gap_fill": gap_fill,
+        "model_calls": 0 if cache_hit else 1,
+        "tokens": tokens,
         "telemetry": telemetry.summary().model_dump(),
     }
