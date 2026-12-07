@@ -114,13 +114,16 @@ async def verify(report_path: Path | None = None):
             response = await client.call_tool("check_elevator_load", lift | {"limit_kg": {}})
             assert response.isError, "The service accepted an unsourced weight limit."
     print(f"{len(fixtures)}/{len(fixtures)} MCP tool contracts passed.")
+    all_claims = [claim for row in source_rows.values() for claim in row["claims"]]
     source_summary = {
         "tools_with_mapped_claims": sum(bool(row["claims"]) for row in source_rows.values()),
         "tools_unavailable": sum(row["status"] == "unavailable" for row in source_rows.values()),
-        "claims_supported": sum(claim["status"] == "supported" for row in source_rows.values()
-                                for claim in row["claims"]),
-        "claims_mismatched": sum(claim["status"] == "mismatch" for row in source_rows.values()
-                                 for claim in row["claims"]),
+        "claims_supported": sum(claim["status"] == "supported" for claim in all_claims),
+        "claims_supported_by_bundled_buyer_excerpts": sum(
+            claim["status"] == "supported" and claim["source"].get("support_kind") == "bundled_buyer_excerpt"
+            for claim in all_claims
+        ),
+        "claims_mismatched": sum(claim["status"] == "mismatch" for claim in all_claims),
     }
     print("Selected source-claim audit:", json.dumps(source_summary))
     if report_path is not None:
@@ -136,7 +139,8 @@ async def verify(report_path: Path | None = None):
             "limitations": [
                 "One success sample per registered tool; not an independent accuracy benchmark.",
                 "A nonempty evidence reference does not establish semantic support or source authenticity.",
-                "Source-claim audit checks only named fixture claims against specific bundled source lines.",
+                "Source-claim audit checks only named fixture claims against specific bundled source lines or JSON excerpts.",
+                "A bundled buyer excerpt is not the original supplier document; its hash covers the fixture JSON only.",
                 "Unavailable tools lack reviewed mappings or original source documents; they do not count as supported.",
                 "Timing is descriptive for this runner only.",
             ],

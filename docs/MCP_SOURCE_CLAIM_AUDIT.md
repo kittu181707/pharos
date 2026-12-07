@@ -21,10 +21,16 @@ The report keeps these checks distinct:
 - `unavailable`: no suitable retained original source or reviewed mapping for this sample.
 - `fixture_invalid`: a mapped source cannot be located or unambiguously parsed.
 
-The current bundled inputs map 13 claims across 6 tools: comparison,
+The current bundled inputs map 17 claims across 7 tools. The comparison,
 consequence screening, submittal inspection, recovery, alternatives and
-expedite preview. Eight tools are reported unavailable for this additional
-audit. Mismatches and invalid mapped fixtures fail the verifier; the report
+expedite preview samples account for 13 named source-line checks. The bid
+leveling sample contributes four separately counted buyer-excerpt checks.
+Those checks cross-check normalized bid cells against the quotation excerpt
+at the reported JSON pointer, match the exact vendor and scope in the tool
+response, and retain the fixture JSON hash. The original supplier quotations
+are not shipped: the excerpt's declared page and document are checked only
+for consistency with the fixture, not as independently verified locators.
+Seven tools are reported unavailable for this additional audit. Mismatches and invalid mapped fixtures fail the verifier; the report
 is written first when requested. This is a bounded regression on overlapping
 bundled inputs, not a claim of general citation correctness, external issuer
 authenticity, independent adjudication, or holdout accuracy.

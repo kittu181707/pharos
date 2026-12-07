@@ -6,7 +6,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 
 The original checklist still contains 314 tracked entries. The current user-directed scope excludes 11 unresolved acceptance entries requiring actual construction delivery records, outside domain-expert adjudication, or live Kaya Amber access. The active denominator is 303. The exclusions remain visible with their original status; they are not verified, and the original judging criteria and historical scores are unchanged.
 
-Local forecasting and baseline mechanics, synthetic and existing public-source fixture tests, local MCP interoperability, and the in-product human-review boundary remain in scope. These do not substitute for observed delivery outcomes, independent expert approval, or live Amber integration.
+The [Kaya Track 03 release brief](HACKATHON_RELEASE.md) separately identifies the narrow showcase deliverables and defers enterprise and broad-market work from this release. Local forecasting and baseline mechanics, synthetic and existing public-source fixture tests, local MCP interoperability, and the in-product human-review boundary remain in the retained repository scope. These do not substitute for observed delivery outcomes, independent expert approval, or live Amber integration.
 
 ## 1. Product discovery
 
@@ -83,7 +83,7 @@ Local forecasting and baseline mechanics, synthetic and existing public-source f
 4. Shared manufacturing/logistics dependencies: **Partial**, explicit shared events/dependencies only.
 5. Continuous supplier commitment monitoring: **Partial**, [reviewed atomic batches and historical snapshots](COMMITMENT_CONTINUITY.md), plus [same-source qualifications retained](PROCUREMENT_COMMITMENTS.md). Automatic monitoring is not wired.
 6. Automatic schedule synchronization: **Partial**, read-only [P6 XER](SCHEDULE_REVISION.md) and [Project XML](PROJECT_XML_REVISION.md) revision diffs hold unresolved mappings; no live synchronization or automatic edits.
-7. Holidays, shutdowns and work calendars: **Partial**, [exclusive-boundary semantics](SCHEDULE_CALENDAR_BOUNDARIES.md) and independent local calendar properties verified; alternate contract semantics and calendars remain unverified.
+7. Holidays, shutdowns and work calendars: **Verified, scoped**. [HTTP and CLI project-calendar tests](PUBLIC_PROJECT_CALENDAR.md) cover a custom recurring workweek, holiday and shutdown dates taking precedence, both blackout edges, and a dependent handoff; see [exclusive boundaries](SCHEDULE_CALENDAR_BOUNDARIES.md). One-off reopening, shift calendars and enterprise parity are not verified.
 8. Correlated risk: **Partial**, shared events are not independently calibrated distributions.
 9. Split shipments and staged installs: **Partial**, [explicitly allocated, sourced quantities and staged readiness](SHIPMENT_STAGING.md) tested through local CLI; extraction, unit conversions, supplier verification and enterprise integration remain open.
 10. Transportation disruptions: **Partial**, require sourced inputs; external live feeds open.
@@ -102,7 +102,7 @@ Local forecasting and baseline mechanics, synthetic and existing public-source f
 5. Comparable orders: **Partial**, explicit family/location/supplier filters.
 6. Market drift/correlated errors: **Partial**, chronological observed error cohorts; structural change and correlated-error calibration are not validated.
 7. Interval coverage: **Partial**, [historical as-of supplier/region residuals](FORECAST_INTERVAL_VALIDATION.md) prevent tested window truncation and supplier-sample bias; no target-domain calibration claim.
-8. Sparse data: **Partial**, distinguish sparse history from insufficient residuals for the requested interval; no borrowed confidence from unrelated suppliers/markets.
+8. Sparse data: **Verified, scoped**. The [public-API quote-only fallback](SPARSE_ARRIVAL_FALLBACK.md) preserves a sourced conditional range when comparable history is insufficient, with no unsupported forecast bound; the historical endpoint abstains rather than borrowing unrelated histories. Synthetic verification does not establish target-domain accuracy.
 9. Supplier delivery history: **Partial** when documented history supplied.
 10. Seasonality: **Partial**, [retrospective matched-quarter diagnostics](FORECAST_QUARTER_DIAGNOSTICS.md) abstain on sparse and unresolved cohorts; no seasonal forecasting or sector-accuracy claim.
 11. Verified plant capacity: **External**.
@@ -149,7 +149,7 @@ Local forecasting and baseline mechanics, synthetic and existing public-source f
 4. Source authenticity grades: **Partial** for inspected manufacturer/public records; not issuer signatures.
 5. Caller vs independently sourced facts: **Verified, scoped** for common document evidence: caller assertions carry a separate provenance label and are not flagged as verified document quotes. Vendor evidence and external authority use distinct checks.
 6. Expiry and revalidation: **Partial**. [Catalogue observations](CATALOGUE_CLAIM_FRESHNESS.md), [dated FX](BID_FX_FRESHNESS.md), and [corporate contact observations](VENDOR_CONTACT_CHANNELS.md) have bounded freshness checks. A suite-wide policy, live revalidation and third-party confirmation remain open.
-7. All-tool citations audit: **Partial**, [exact source-claim smoke audit](MCP_SOURCE_CLAIM_AUDIT.md) checks 13 claim bindings across six applicable tool fixtures and explains eight unavailable paths; semantic generalization and remaining fixtures are open.
+7. All-tool citations audit: **Partial**, [exact source-claim smoke audit](MCP_SOURCE_CLAIM_AUDIT.md) checks 17 claim bindings across seven applicable tool fixtures, including four independently parsed bundled buyer excerpts, and explains seven unavailable paths; semantic generalization and remaining fixtures are open.
 8. Conflicts: **Partial**, [native thresholds](NATIVE_LOGISTICS_THRESHOLDS.md) and [logistics claims](LOGISTICS_CONSTRAINT_PROVENANCE.md) withhold physical clearance, and [exact mass boundaries](NATIVE_LIFT_PRECISION.md) avoid clearance based on rounded display figures; [component and gross reconciliation](NATIVE_LIFT_RECONCILIATION.md) rejects conflicting loads without rounding exact sums into false conflicts; [conflicting controlling schedule inputs](SCHEDULE_INPUT_PROVENANCE.md) withhold recovery. Suite-wide tests remain open.
 9. Hallucination audit: **Open** suite-wide independent verification.
 10. Forged/adversarial inputs: **Partial**, test local defensive handling; independent assessment open.
@@ -265,7 +265,7 @@ Local forecasting and baseline mechanics, synthetic and existing public-source f
 7. Prevent unverified overrides: **Partial**, model output is review-only in supported path.
 8. Rule/model disagreements: **Partial**, expand formal comparison.
 9. Human escalation: **Partial** explicit abstentions, workflow integration open.
-10. Model unavailable: **Partial** tested degradation paths.
+10. Model unavailable: **Verified, scoped**. [Differential replay](MODEL_ENTRY_REPLAY.md) contains 79 injected provider connection errors on tested local review paths without changing deterministic outputs. It does not test an actual deployed outage.
 11. Cache verification: **Partial** pinned local results only, multi-instance evidence open.
 
 ## Hybrid 3. Document understanding
@@ -390,7 +390,7 @@ Local forecasting and baseline mechanics, synthetic and existing public-source f
 5. Zero third-party model API fees offline: **Partial** local route prevents third-party forwarding; end-to-end offline run still needed.
 6. Actual compute costs: **External**.
 7. Verify or label material facts: **Partial** scoped model path.
-8. No unverified model facts in engineering calculations: **Partial** review-only path and integrated regression required.
+8. No unverified model facts in engineering calculations: **Verified, scoped**. [Differential replay](MODEL_ENTRY_REPLAY.md) compares authoritative projections across 45 local API, MCP and core entry/branch cases and checks a model-assisted handoff. Verified leads remain review-only; wider deployments and inputs are not assessed.
 9. Zero fabricated entities on final evaluation: **External** blind evaluation.
 10. Zero critical false approvals on final evaluation: **External**.
 11. Agreed accuracy threshold on fresh independent holdout: **External**, no threshold/result assumed.

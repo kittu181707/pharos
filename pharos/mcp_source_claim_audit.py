@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from pharos.extract import verify_quote
+from pharos.mcp_bid_fixture_claims import audit_bid_fixture
 
 
 @dataclass(frozen=True)
@@ -71,7 +72,6 @@ _UNAVAILABLE = {
     "assess_delivery_risk": "Fixture supplies normalized order and schedule values, not original records.",
     "assess_stage_path": "Fixture supplies normalized schedule values and source names only.",
     "level_recovery_quote": "Fixture supplies normalized requirement and offer rows without original documents.",
-    "level_bids": "Fixture JSON supplies normalized bids and source names without original quotation bytes.",
     "discover_vendors": "Fixture supplies a synthetic vendor registry, not independently retained vendor records.",
     "prequalify_vendor": "Fixture supplies caller-provided excerpts, not the original qualification documents.",
 }
@@ -96,7 +96,9 @@ def _audit(name: str, args: dict, output: dict, root: Path) -> dict:
         _, line = source.line(prefix)
         rows.append(_source_row(label, source, prefix, _number(line, unit), actual, citations))
 
-    if name == "compare_substitution":
+    if name == "level_bids":
+        rows = audit_bid_fixture(args, output, root)
+    elif name == "compare_substitution":
         claim = _match(output.get("fields", []), "field", "rated_kva")
         for role, prefix in [("spec", "Rated power (ONAN):"), ("original", "Rated capacity:"),
                              ("alternate", "Rated capacity:")]:
