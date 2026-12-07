@@ -46,10 +46,32 @@ def _matches(required: str, offered: str) -> bool:
 
 _NEGATIVE = re.compile(
     r"\b(?:no|not|never|without|non[- ]certified|uncertified|expired|revoked|suspended|cancel(?:l)?ed|"
-    r"pending|awaiting|planned|applied for|subject to|does(?:n.t| not)|excludes?|unlisted)\b", re.I,
+    r"lapsed?|terminated|pending|awaiting|planned|applied for|subject to|does(?:n.t| not)|excludes?|unlisted)\b", re.I,
 )
-_DATE = r"(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4})"
-_EXPIRY = re.compile(rf"\b(?:expir(?:es|y|ation)(?: on| date)?|valid through)\s*[:=]?\s*({_DATE})", re.I)
+_MONTH = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|"
+          r"sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)")
+_DATE = (rf"(?:\d{{4}}-\d{{2}}-\d{{2}}|\d{{1,2}}/\d{{1,2}}/\d{{4}}"
+         rf"|\d{{1,2}}(?:st|nd|rd|th)?[\s-]+(?:of\s+)?{_MONTH}\.?,?[\s-]+\d{{4}}"
+         rf"|{_MONTH}\.?\s+\d{{1,2}}(?:st|nd|rd|th)?,?\s+\d{{4}})")
+_EXPIRY = re.compile(
+    rf"\b(?:expir(?:es|ed|ing|y|ation)(?:\s+(?:on|date|day))*|valid\s+(?:until|till|through|thru)(?:\s+(?:on|date))?"
+    rf"|good\s+(?:until|through))\s*[:=]?\s*({_DATE})(?![\w/-])", re.I)
+_MONTH_NUMBER = {name: number for number, name in enumerate(
+    ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)}
+
+
+def _parse_date(value: str) -> date:
+    """Parse one ISO, US numeric (MM/DD/YYYY) or spelled-out ("30 June 2027", "June 30, 2027") date."""
+    value = value.strip()
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        return date.fromisoformat(value)
+    if "/" in value:
+        return datetime.strptime(value, "%m/%d/%Y").date()
+    match = (re.fullmatch(rf"(?P<d>\d{{1,2}})(?:st|nd|rd|th)?[\s-]+(?:of\s+)?(?P<m>{_MONTH})\.?,?[\s-]+(?P<y>\d{{4}})", value, re.I)
+             or re.fullmatch(rf"(?P<m>{_MONTH})\.?\s+(?P<d>\d{{1,2}})(?:st|nd|rd|th)?,?\s+(?P<y>\d{{4}})", value, re.I))
+    if not match:
+        raise ValueError(value)
+    return date(int(match["y"]), _MONTH_NUMBER[match["m"][:3].casefold()], int(match["d"]))
 _HOLDER = re.compile(r"\b(?:certificate holder|credential holder|named insured|licensee|issued to|holder)\s*[:=]\s*([^·;\n]+)", re.I)
 
 
@@ -82,7 +104,7 @@ def _expiry(quote: str) -> set[date]:
     dates: set[date] = set()
     for value in _EXPIRY.findall(quote):
         try:
-            dates.add(date.fromisoformat(value) if "-" in value else datetime.strptime(value, "%m/%d/%Y").date())
+            dates.add(_parse_date(value))
         except ValueError:
             return set()
     return dates
@@ -900,7 +922,8 @@ def _criterion(key: str, label: str, status: VendorStatus, finding: str,
 
 def _has_number(quote: str, label: str, number: float, currency: str | None = None) -> bool:
     unit = rf"\s+{re.escape(currency)}" if currency else ""
-    pattern = rf"(?:{label})\s*[:=]?{unit}\s+([0-9]+(?:,[0-9]{{3}})*(?:\.[0-9]+)?)(?!\d|[.,]\d)"
+    pattern = (rf"(?:{label})\s*(?:\([^()\n]{{0,30}}\)\s*)?(?:[:=]|\b(?:of|was|is|at)\b)?{unit}\s*"
+               rf"([0-9]+(?:,[0-9]{{3}})*(?:\.[0-9]+)?)(?!\d|[.,]\d)")
     values = {Decimal(x.replace(",", "")) for x in re.findall(pattern, quote, re.I)}
     return values == {Decimal(str(number))}
 
@@ -909,7 +932,9 @@ _SCALE = {"k": 1000, "thousand": 1000, "m": 10**6, "mm": 10**6, "mn": 10**6, "mi
           "b": 10**9, "bn": 10**9, "billion": 10**9}
 _CURRENCY_SYMBOLS = {"USD": r"\$|US\$", "EUR": "€", "GBP": "£", "JPY": "¥", "INR": "₹"}
 _AMOUNT_BODY = r"([0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?)(?:\s?(thousand|million|billion|mm|mn|bn|[kmb])\b)?"
-_FY_NOTE = r"(?:\(?\s*(?:FY|fiscal\s+year)\s*'?\d{2,4}\s*\)?\s*)?"
+_FY_NOTE = r"(?:(?:\([^()\n]{0,80}\)|(?:FY|fiscal\s+year)\s*'?\d{2,4})\s*)?"
+_CURRENCY_MARK = re.compile(r"[$€£¥₹]|\b(?:USD|EUR|GBP|JPY|INR|CAD|AUD|CHF|CNY|RMB|SAR|AED)\b", re.I)
+_BARE_BODY = r"((?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?)(?:\s?(thousand|million|billion|mm|mn|bn|[kmb])\b)?"
 
 
 def _scaled(raw: str, scale: str | None) -> Decimal:
@@ -936,6 +961,13 @@ def _amount_values(quote: str, label: str, currency: str) -> set[Decimal]:
     values: set[Decimal] = set()
     for pattern in patterns:
         values |= {_scaled(raw, scale or None) for raw, scale in re.findall(pattern, quote, re.I)}
+    if not _CURRENCY_MARK.search(quote):
+        # A bare figure ("Revenue: 30,000,000") is read in the record's declared currency only when the excerpt
+        # names no currency at all, so a figure in another currency can never match.
+        bare = (rf"{lead}{_BARE_BODY}(?![\w.,%])", rf"{_BARE_BODY}(?![\w.,%])\s*(?:{label})")
+        for pattern in bare:
+            values |= {_scaled(raw, scale or None) for raw, scale in re.findall(pattern, quote, re.I)
+                       if scale or "," in raw or len(raw.split(".")[0]) >= 5}
     return values
 
 
@@ -995,9 +1027,24 @@ def _expired_on_evidence(records, entity: str, as_of: date, reference) -> list:
     return evidenced if len(evidenced) == len(records) else []
 
 
+_EMR_LABEL = (r"\b(?:EMR|E\.M\.R\.|experience\s+modification\s+(?:rate|factor|rating|ratio)|"
+              r"experience\s+modifier|experience\s+mod(?:\s+(?:rate|factor))?)(?:\s*\(\s*EMR\s*\))?")
+_TRIR_LABEL = (r"\b(?:TRIR|T\.R\.I\.R\.|TRCR|total\s+recordable\s+(?:incident|injury|case)\s+(?:rate|frequency)|"
+               r"recordable\s+(?:incident|injury)\s+rate)(?:\s*\(\s*TRIR\s*\))?")
+_UNVERIFIED_FIGURE = re.compile(
+    r"\b(?:project(?:ed|ion|ions)|forecast\w*|estimat(?:ed|e|es)|pro[- ]?forma|unaudited|un-audited|budget(?:ed)?|"
+    r"anticipated|expected|plan(?:ned)?|target(?:ed)?|guidance|draft|management\s+accounts)\b", re.I)
+_POLICY_DEAD = re.compile(
+    r"\b(?:cancel+ed|cancel+ation\s+(?:notice\s+)?(?:issued|received|sent|served|effective|in\s+effect)|"
+    r"notice\s+of\s+(?:cancel+ation|termination)\s+(?:has\s+been\s+|was\s+)?(?:issued|received|sent|served|given)|"
+    r"(?<!no\s)(?<!without\s)laps(?:e[ds]?|ing)|terminated|suspended|rescinded|revoked|void(?:ed)?)\b", re.I)
+_POLICY_AT_RISK = re.compile(
+    r"\b(?:non[- ]?renew\w*|not\s+(?:be\s+)?renew\w*|pending\s+cancel+ation|cancel+ation\s+pending|"
+    r"intent\s+to\s+cancel|notice\s+of\s+non[- ]?renew\w*)\b", re.I)
+
 _INSURANCE_LIMIT = (r"each occurrence|per occurrence|occurrence limit|limit of liability|liability limit|"
                     r"combined single limit|limit|liability ·")
-_REVENUE_LABEL = r"(?:(?:annual|audited|total|net|gross|group|consolidated)\s+)*(?:revenues?|turnover|net sales|sales)"
+_REVENUE_LABEL = r"(?:(?:annual|audited|total|net|gross|group|consolidated|yearly|operating)\s+)*(?:revenues?|turnover|net sales|sales)"
 _BONDING_LABEL = (r"(?:(?:single|aggregate|surety)\s+)*(?:bonding|bond|bonded)\s+(?:capacity|limit|program)"
                   r"|surety\s+(?:capacity|limit)")
 
@@ -1284,6 +1331,27 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
             criteria.append(absent(f"insurance:{wanted.coverage}", label,
                                    f"No {wanted.coverage.replace('_', ' ')} certificate was supplied."))
             continue
+        dead = [record for record in held_records if _POLICY_DEAD.search(record.evidence.quote)]
+        at_risk = [record for record in held_records if record not in dead and _POLICY_AT_RISK.search(record.evidence.quote)]
+        if dead or at_risk:
+            # A cancellation, lapse or suspension notice defeats the certificate unless a clearly separate
+            # numbered policy is still in force. Non-renewal or a pending cancellation needs the issuer's word.
+            flagged_ids = {_exact_policy_id(record.evidence.quote) for record in dead + at_risk}
+            live = [record for record in held_records if record not in dead and record not in at_risk
+                    and None not in flagged_ids and _exact_policy_id(record.evidence.quote) not in {None, *flagged_ids}]
+            if not live:
+                hit = (dead or at_risk)[0]
+                if dead:
+                    criteria.append(_criterion(f"insurance:{wanted.coverage}", label, "fail",
+                                               f"The certificate states the policy is not in force: \u201c{hit.evidence.quote}\u201d",
+                                               [record.evidence for record in dead]))
+                else:
+                    criteria.append(_criterion(f"insurance:{wanted.coverage}", label, "needs_data",
+                                               "The certificate reports a non-renewal or pending cancellation; confirm "
+                                               f"coverage with the issuer: \u201c{hit.evidence.quote}\u201d",
+                                               [record.evidence for record in at_risk]))
+                continue
+            held_records = live
         proven = [record for record in held_records
                   if _bound_credential(record, packet.legal_name, wanted.coverage.replace("_", " "), own_docs)
                   and _has_amount(record.evidence.quote, _INSURANCE_LIMIT, record.limit, record.currency)]
@@ -1340,7 +1408,7 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
                                        "Supply a same-currency limit.", [held.evidence]))
 
     if req.max_emr is not None:
-        if packet.safety is None or packet.safety.emr is None or not _has_number(packet.safety.evidence.quote, r"\bEMR", packet.safety.emr):
+        if packet.safety is None or packet.safety.emr is None or not _has_number(packet.safety.evidence.quote, _EMR_LABEL, packet.safety.emr):
             criteria.append(_criterion("safety:emr", "Safety · EMR", "needs_data", "No sourced EMR was supplied."))
         elif packet.safety.emr > req.max_emr:
             criteria.append(_criterion("safety:emr", "Safety · EMR", "fail",
@@ -1351,7 +1419,7 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
                                        f"EMR {packet.safety.emr:.2f} is at or below {req.max_emr:.2f}.",
                                        [packet.safety.evidence]))
     if req.max_trir is not None:
-        if packet.safety is None or packet.safety.trir is None or not _has_number(packet.safety.evidence.quote, r"\bTRIR", packet.safety.trir):
+        if packet.safety is None or packet.safety.trir is None or not _has_number(packet.safety.evidence.quote, _TRIR_LABEL, packet.safety.trir):
             criteria.append(_criterion("safety:trir", "Safety · TRIR", "needs_data", "No sourced TRIR was supplied."))
         elif packet.safety.trir > req.max_trir:
             criteria.append(_criterion("safety:trir", "Safety · TRIR", "fail",
@@ -1373,7 +1441,12 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
             continue
         expression = _REVENUE_LABEL if key == "financial:revenue" else _BONDING_LABEL
         fiscal_text = (financial.evidence.document + " " + financial.evidence.quote) if financial else ""
-        if (financial is None or stated is None
+        if financial is not None and stated is not None and _UNVERIFIED_FIGURE.search(financial.evidence.quote):
+            criteria.append(_criterion(key, label, "needs_data",
+                                       "The figure is described as projected, estimated, forecast, budgeted or unaudited, "
+                                       "so it cannot meet a financial requirement. Supply an audited actual: "
+                                       f"\u201c{financial.evidence.quote}\u201d", [financial.evidence]))
+        elif (financial is None or stated is None
                 or not _has_amount(financial.evidence.quote, expression, stated, financial.currency)
                 or not (re.search(rf"(?<!\d){financial.fiscal_year}(?!\d)", fiscal_text)
                         or re.search(rf"\b(?:FY|fiscal\s+year)\s*'?{str(financial.fiscal_year)[-2:]}\b", fiscal_text, re.I))

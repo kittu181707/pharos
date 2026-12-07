@@ -91,7 +91,10 @@ def _normalize_code(body: str, code: str) -> tuple[str, Optional[str]]:
 
 _NEGATED = re.compile(
     r"\b(?:not\s+compl(?:y|ies|iant)\b|non[- ]complian\w*|not\s+in\s+accordance\s+with|"
-    r"not\s+conform\w*|exceptions?\s+(?:is\s+)?taken|deviations?\s+from)\b", re.I
+    r"not\s+conform\w*|exceptions?\s+(?:is\s+)?taken|deviations?\s+from|"
+    r"not\s+(?:applicable|required|supplied|provided|certified|listed)|inapplicable|"
+    r"(?:does|do)\s+not\s+apply|exempt(?:ed|ion)?\s+(?:from|to)|waived|excluded|omitted|"
+    r"out\s+of\s+scope)\b|(?<![\w/])N/A(?![\w/])", re.I
 )
 _QUALIFIED = re.compile(r"\b(?:except\b|subject\s+to|with\s+(?:the\s+)?exceptions?)\b", re.I)
 _AFFIRMATIVE = re.compile(r"\b(?:compl(?:y|ies|iant|iance)|conform\w*|in\s+accordance\s+with|meet(?:s)?|per)\b", re.I)

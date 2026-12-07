@@ -7,6 +7,7 @@ never raise.
 from __future__ import annotations
 
 import base64
+import hashlib
 from typing import Any, Optional
 
 from pydantic import ValidationError
@@ -244,6 +245,8 @@ def trace_decision_provenance(payload: dict[str, Any], sources: Optional[list[di
             elif node.quote and node.document:
                 out_sources.append({"document": node.document, "page": node.page, "quote": node.quote,
                                     **({"sha256": node.sha256} if node.sha256 else {})})
+        for doc_name, doc_text in (source_texts or {}).items():
+            out_sources.append({"document": doc_name, "sha256": hashlib.sha256(doc_text.encode("utf-8")).hexdigest()})
         deduped: list[dict[str, Any]] = []
         for s in out_sources:
             if s not in deduped:
