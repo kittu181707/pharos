@@ -569,6 +569,10 @@ def parse_bytes(name: str, data: bytes, role: str, revision: Optional[str] = Non
     return doc
 
 
+class InvalidDocumentContent(ValueError):
+    """A document payload could not be decoded."""
+
+
 def load_document(inp: DocumentInput, base_dir: Optional[Path] = None) -> ParsedDocument:
     if inp.path:
         p = Path(inp.path)
@@ -585,10 +589,12 @@ def load_document(inp: DocumentInput, base_dir: Optional[Path] = None) -> Parsed
         try:
             data = base64.b64decode(inp.content_base64, validate=True)
         except (binascii.Error, ValueError) as exc:
-            raise ValueError("Invalid base64 document content.") from exc
+            raise InvalidDocumentContent("Invalid base64 document content.") from exc
         name = inp.name or f"{inp.role}.bin"
     elif inp.text is not None:
-        data = inp.text.encode("utf-8")
+        from .input_guards import encode_inline_text
+
+        data = encode_inline_text(inp.text)
         name = inp.name or f"{inp.role}.txt"
     else:
         raise ValueError(f"document for role '{inp.role}' needs path, text or content_base64")

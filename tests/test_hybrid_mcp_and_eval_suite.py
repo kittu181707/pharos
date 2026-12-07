@@ -174,9 +174,8 @@ def test_mcp_server_version_and_structured_errors():
     meta = S.get_server_metadata()
     assert meta["version"] == "0.3.0"
     assert S.mcp._mcp_server.version == "0.3.0"
-    # Adjusted: the draft hard-coded 14 tools; the release serves 18 vetted tools plus the extended specialists.
     registered = {t.name for t in S.mcp._tool_manager.list_tools()}
-    assert meta["tools_count"] == len(registered) >= 18
+    assert meta["tools_count"] == len(registered) == 25
     assert {"evaluate_bid_tco_npv", "check_standards_and_multilingual", "trace_decision_provenance",
             "create_adjudication_packet"} <= registered
 
@@ -253,7 +252,7 @@ def test_eval_suite_ablation_tools_mutation_invariants_fuzz():
     assert ablation.architectures["hybrid"].hallucination_rate <= ablation.architectures["local_model_only"].hallucination_rate
 
     tools = E.evaluate_all_tools()
-    assert tools.total_tools >= 22
+    assert tools.total_tools == 25
     assert tools.passed_tools == tools.total_tools, [r for r in tools.results if not r.passed]
 
     mut = E.run_mutation_suite()

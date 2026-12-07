@@ -9,6 +9,7 @@ from pydantic import BaseModel, ValidationError
 
 class ErrorCode(StrEnum):
     INVALID_INPUT = "INVALID_INPUT"
+    DOCUMENT_LIMIT = "DOCUMENT_LIMIT"
     MISSING_DOCUMENT = "MISSING_DOCUMENT"
     UNREADABLE_DOCUMENT = "UNREADABLE_DOCUMENT"
     NOT_FOUND = "NOT_FOUND"

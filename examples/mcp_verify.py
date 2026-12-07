@@ -108,6 +108,13 @@ async def verify(report_path: Path | None = None):
            if not key.startswith(("PHAROS_LLM_", "PHAROS_MODEL_", "PHAROS_NATIVE_MEDIA"))}
     server = StdioServerParameters(command=sys.executable, args=["-m", "pharos.server"],
                                    cwd=str(ROOT), env={**env, "PHAROS_DB": ":memory:", "PHAROS_MCP_EXTENDED": "1"})
+    additional = {
+        "discover_public_vendors": {"request": {"category": "transformer", "offline": True}},
+        "track_site_video": {"path": "../outside.mp4"},
+        "ingest_site_media": {"request": {"transcripts": [
+            {"file": "site.txt", "text": "The doorway is 900 mm wide."},
+        ]}},
+    }
     audit_rows = []
     source_rows = {}
     async with stdio_client(server) as (read, write):
@@ -116,7 +123,7 @@ async def verify(report_path: Path | None = None):
             registry = {tool.name: tool for tool in (await client.list_tools()).tools}
             extended = {"evaluate_bid_tco_npv", "check_standards_and_multilingual",
                         "trace_decision_provenance", "create_adjudication_packet"}
-            assert set(registry) - extended == set(fixtures), registry.keys() ^ fixtures.keys()
+            assert set(registry) - extended == fixtures.keys() | additional.keys(), set(registry)
             assert extended <= set(registry), extended - set(registry)
             print("Extended Track 03 tools listed:", ", ".join(sorted(extended)))
             for name in sorted(extended):
@@ -171,6 +178,20 @@ async def verify(report_path: Path | None = None):
                     "latency_ms": meta["latency_ms"], "model_calls": meta["model_calls"], "model_api_cost_usd": meta["cost_usd"],
                 })
                 print(f"{name}: {meta['latency_ms']} ms, {meta['model_calls']} model calls, USD {meta['cost_usd']}")
+            for name, args in additional.items():
+                response = await client.call_tool(name, args)
+                if name == "track_site_video":
+                    assert response.isError and "PERMISSION_DENIED" in response.content[0].text
+                    continue
+                assert not response.isError, (name, response.content)
+                output = response.structuredContent
+                Draft202012Validator(schemas[name]).validate(output)
+                assert output["meta"]["model_calls"] == 0
+                if name == "discover_public_vendors":
+                    assert output["status"] == "unavailable_offline" and not output["candidates"]
+                else:
+                    assert any(fact["value"] == 900 and fact["file"] == "site.txt" and fact["needs_human"]
+                               for fact in output["facts"])
             lift = fixtures["check_elevator_load"]
             response = await client.call_tool("check_elevator_load", lift | {"additional_load_kg": None})
             assert not response.isError, response.content
@@ -200,7 +221,11 @@ async def verify(report_path: Path | None = None):
             "tools": audit_rows,
             "source_claim_audit": source_rows,
             "source_claim_summary": source_summary,
-            "extra_checks": ["elevator abstains on missing gross load", "unsourced elevator limit rejected"],
+            "extra_checks": [
+                "elevator abstains on missing gross load", "unsourced elevator limit rejected",
+                "public vendor discovery abstains offline", "video path traversal is rejected",
+                "site transcript measurement retains a source and requires review",
+            ],
             "limitations": [
                 "One success sample per registered tool; not an independent accuracy benchmark.",
                 "A nonempty evidence reference does not establish semantic support or source authenticity.",

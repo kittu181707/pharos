@@ -9,12 +9,15 @@ import os
 import subprocess
 import time
 from collections import defaultdict
+from math import isfinite
 from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
 from . import local_vision, vision_tracking
+from .errors import ErrorCode, PharosError
+from .telemetry import RunMeta, measured
 
 INSTALL_HINT = "uv sync --extra vision"
 
@@ -165,6 +168,7 @@ class SiteFinding(BaseModel):
 
 
 class VideoPipelineResult(BaseModel):
+    meta: RunMeta | None = None
     status: Literal["ok", "unavailable", "not_configured", "checksum_error", "error"]
     install_hint: str | None = None
     message: str | None = None
@@ -594,6 +598,44 @@ def findings(tracks: list[VideoTrack], context: dict[str, Any] | None = None) ->
         )
 
     return out
+
+
+class SiteVideoRequest(BaseModel):
+    path: str
+    fps: float = 2.0
+    context: dict[str, Any] | None = None
+
+
+@measured
+def track_site_video(path: str, fps: float = 2.0, context: dict[str, Any] | None = None) -> VideoPipelineResult:
+    """Track a local MP4 or MOV file inside the configured PHAROS_MEDIA_ROOT."""
+    if not isfinite(fps) or fps <= 0:
+        raise PharosError(ErrorCode.INVALID_INPUT, "fps must be positive and finite.", field="fps")
+    candidate = Path(path)
+    parts = candidate.parts[1:] if candidate.anchor else candidate.parts
+    if (not path.strip() or ".." in parts or candidate.drive.startswith("\\\\")
+            or any(":" in part for part in parts)):
+        raise PharosError(ErrorCode.PERMISSION_DENIED, "Use a file inside PHAROS_MEDIA_ROOT.", field="path")
+    configured_root = os.environ.get("PHAROS_MEDIA_ROOT")
+    if not configured_root:
+        raise PharosError(ErrorCode.PERMISSION_DENIED, "The server must configure PHAROS_MEDIA_ROOT.", field="path")
+    try:
+        root = Path(configured_root).resolve()
+        video = (root / candidate).resolve()
+        video.relative_to(root)
+        if not video.is_file():
+            raise PharosError(ErrorCode.NOT_FOUND, "The video file was not found.", field="path")
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise PharosError(ErrorCode.PERMISSION_DENIED, "Use a file inside PHAROS_MEDIA_ROOT.", field="path") from exc
+    if video.suffix.lower() not in {".mp4", ".mov"}:
+        raise PharosError(ErrorCode.INVALID_INPUT, "Use an MP4 or MOV video file.", field="path")
+    if any(_import_optional(module) is None for module in ("cv2", "mediapipe")):
+        return VideoPipelineResult(status="unavailable", install_hint=INSTALL_HINT,
+                                   message="Local video tracking requires OpenCV and MediaPipe.")
+    result = run_video_pipeline(video, fps=fps, context=context)
+    if result.status == "error":
+        raise PharosError(ErrorCode.INVALID_INPUT, "The video could not be decoded.", field="path")
+    return result
 
 
 def run_video_pipeline(

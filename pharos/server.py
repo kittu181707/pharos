@@ -32,13 +32,16 @@ from jsonschema import Draft202012Validator
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 from mcp.types import CallToolResult, TextContent
+from pydantic import ValidationError
 from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import core
 from .bids import level_bids
 from .checks import check_elevator_load, estimate_arrival
-from .ingest import DocumentLimitError
+from .errors import ErrorCode, PharosError
+from .ingest import DocumentLimitError, InvalidDocumentContent
+from .input_guards import SubmittalInputError
 from .native_media import configured_media_mode, ingest_jobsite_media
 from .quote_intake import preview_expedite
 from .rc_records import link_procurement_records
@@ -47,6 +50,11 @@ from .schedule_sim import simulate_schedule_risk
 from .schedule import assess_delivery_risk
 from .scope import level_recovery_quote
 from .stages import assess_stage_path
+from .public_vendor_discovery import PublicVendorDiscoveryResult, PublicVendorRequest
+from .public_vendor_discovery import discover_public_vendors as _discover_public_vendors
+from .site_media_bridge import SiteMediaRecords, SiteMediaRequest
+from .site_media_bridge import ingest_site_media as _ingest_site_media
+from .video_pipeline import track_site_video
 from .vendors import (PrequalificationRequest, PrequalificationRequirements, PublicAwardWindow, PublicUSAwardWindow,
                       VendorDiscoveryRequest, VendorDiscoveryResult, VendorOriginalDocument,
                       VendorPacket, VendorPrequalification, VendorRegistryEntry, discover_vendors,
@@ -196,6 +204,9 @@ class _ProtectedMCP(FastMCP):
             if isinstance(cause, DocumentLimitError):
                 return _protected_error("DOCUMENT_LIMIT", "A supplied document exceeded a processing limit.",
                                         "Reduce the file size or page count, then submit again.")
+            if isinstance(cause, SubmittalInputError):
+                return _protected_error(cause.detail["code"], cause.detail["message"],
+                                        "Provide a readable supplier submittal and buyer specification.")
             if isinstance(cause, sqlite3.OperationalError):
                 return _protected_error("STORAGE_UNAVAILABLE", "Case storage could not complete this request.",
                                         "Check service storage and current case state before retrying a write.")
@@ -206,6 +217,27 @@ class _ProtectedMCP(FastMCP):
             _LOG.error("Protected MCP tool failed: %s (%s)", name, type(cause).__name__)
             return _protected_error("TOOL_FAILED", "The tool could not complete this request.",
                                     "Check service status and current case state before retrying a write.")
+
+
+class _DefaultMCP(FastMCP):
+    async def call_tool(self, name, arguments):
+        try:
+            return await super().call_tool(name, arguments)
+        except ToolError as exc:
+            cause = exc.__cause__
+            if isinstance(cause, ValidationError):
+                code, message = ErrorCode.INVALID_INPUT, "The tool arguments do not match its input schema."
+            elif isinstance(cause, SubmittalInputError):
+                code, message = cause.detail["code"], cause.detail["message"]
+            elif isinstance(cause, DocumentLimitError):
+                code, message = ErrorCode.DOCUMENT_LIMIT, str(cause)
+            elif isinstance(cause, InvalidDocumentContent):
+                code, message = ErrorCode.INVALID_INPUT, str(cause)
+            elif isinstance(cause, PharosError):
+                code, message = cause.code, cause.message
+            else:
+                raise
+            raise ToolError(json.dumps(format_error(code, message, "Review the tool inputs and retry."))) from None
 
 _PRINCIPAL = re.compile(r"[a-z][a-z0-9-]{0,62}")
 _CREDENTIAL = re.compile(r"[A-Za-z0-9_-]{43,512}")
@@ -585,12 +617,26 @@ check_submittal = _structured_errors(check_submittal)
 find_alternatives = _structured_errors(find_alternatives)
 
 
+def discover_public_vendors(request: PublicVendorRequest) -> PublicVendorDiscoveryResult:
+    """Find sourced company and product leads from public datasets."""
+    return _discover_public_vendors(request)
+
+
+def ingest_site_media(request: SiteMediaRequest) -> SiteMediaRecords:
+    """Extract reviewable facts from submitted photo OCR text and transcripts."""
+    return _ingest_site_media(request)
+
+
 def _make_mcp(*, protected: bool = False, local_stdio: bool = False, transport_security=None, max_concurrent_cases: int = 4,
               admission_seconds: float = 5) -> FastMCP:
     slots = anyio.Semaphore(max_concurrent_cases) if protected else None
-    server_type = _ProtectedMCP if protected else FastMCP
+    server_type = _ProtectedMCP if protected else _DefaultMCP
     server = server_type(
-        "Pharos", instructions=INSTRUCTIONS,
+        "Pharos", instructions=INSTRUCTIONS if protected else INSTRUCTIONS + (
+            " Additional tools: discover_public_vendors (source public vendor and product leads), "
+            "track_site_video (track objects in a local clip for review), and "
+            "ingest_site_media (extract reviewable facts from submitted OCR text and transcripts)."
+        ),
         stateless_http=protected, json_response=protected,
         transport_security=transport_security,
     )
@@ -623,6 +669,9 @@ def _make_mcp(*, protected: bool = False, local_stdio: bool = False, transport_s
         server.add_tool(tool, name=name, description=description + " " + _DOC_HELP, structured_output=True,
                         meta=dict(_TOOL_CONTRACT_META))
     media_mode = configured_media_mode()
+    if not protected:
+        for tool in (discover_public_vendors, track_site_video, ingest_site_media):
+            server.add_tool(_structured_errors(tool), structured_output=True, meta=dict(_TOOL_CONTRACT_META))
     if (protected and media_mode == "private") or (local_stdio and media_mode == "local"):
         tool = ingest_jobsite_media
         if slots is not None:
@@ -631,8 +680,8 @@ def _make_mcp(*, protected: bool = False, local_stdio: bool = False, transport_s
     server._mcp_server.version = MCP_SERVER_VERSION
     if not protected and (not local_stdio or os.environ.get("PHAROS_MCP_EXTENDED") == "1"):
         # Extended Track 03 specialists on the default/HTTP server (set PHAROS_MCP_EXTENDED=1 to add them to
-        # stdio). The release stdio surface and the authenticated multi-tenant server keep the vetted 18 tools
-        # unless opted in. Release tools keep their names and schemas; ingest_jobsite_media stays gated by media mode.
+        # stdio). The authenticated multi-tenant registry keeps its vetted tools.
+        # ingest_jobsite_media remains gated by media mode.
         from .specialists_extended import register_extended_mcp_tools
 
         register_extended_mcp_tools(server, skip_existing=True, exclude={"ingest_jobsite_media"})

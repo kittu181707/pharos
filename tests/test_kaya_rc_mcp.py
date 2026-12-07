@@ -10,13 +10,14 @@ from test_mcp_authenticated_http import KEY_A, _headers, protected_endpoint  # n
 
 
 NEW_TOOLS = {"forecast_lead_time", "import_project_schedule", "simulate_schedule_risk", "link_procurement_records"}
+LOCAL_TOOLS = {"discover_public_vendors", "track_site_video", "ingest_site_media", "ingest_jobsite_media"}
 
 
 def test_actual_stdio_release_surface_and_source_handoffs():
     report = asyncio.run(run_suite(ROOT, strict_registry=True, local_media=True,
-                                   require_tools=NEW_TOOLS | {"ingest_jobsite_media"}))
+                                   require_tools=NEW_TOOLS | LOCAL_TOOLS))
     assert report["passed"], report
-    assert set(report["tools_listed"]) == BASELINE_TOOLS | NEW_TOOLS | {"ingest_jobsite_media"}
+    assert set(report["tools_listed"]) == BASELINE_TOOLS | NEW_TOOLS | LOCAL_TOOLS
     assert report["summary"]["fixture_claims_checked"] >= 17
     assert report["summary"]["fixture_claims_supported"] == report["summary"]["fixture_claims_checked"]
     assert report["summary"]["model_api_usd_on_reported_calls"] == 0
