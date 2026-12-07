@@ -37,6 +37,78 @@
       "title": "ExcludedVendor",
       "type": "object"
     },
+    "FederalAwardCitation": {
+      "properties": {
+        "award_id": {
+          "title": "Award Id",
+          "type": "string"
+        },
+        "publisher_award_id": {
+          "title": "Publisher Award Id",
+          "type": "string"
+        },
+        "psc_code": {
+          "title": "Psc Code",
+          "type": "string"
+        },
+        "psc_title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Psc Title"
+        },
+        "performance_start_date": {
+          "format": "date",
+          "title": "Performance Start Date",
+          "type": "string"
+        },
+        "awarding_agency": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Awarding Agency"
+        },
+        "description_excerpt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description Excerpt"
+        },
+        "source_url": {
+          "maxLength": 500,
+          "pattern": "^https?://[^\\s]+$",
+          "title": "Source Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "award_id",
+        "publisher_award_id",
+        "psc_code",
+        "performance_start_date",
+        "source_url"
+      ],
+      "title": "FederalAwardCitation",
+      "type": "object"
+    },
     "MatchedClaim": {
       "properties": {
         "value": {
@@ -304,6 +376,270 @@
         "to_date"
       ],
       "title": "PublicAwardWindow",
+      "type": "object"
+    },
+    "PublicFederalAwardLead": {
+      "properties": {
+        "recipient_name": {
+          "title": "Recipient Name",
+          "type": "string"
+        },
+        "publisher_recipient_uei": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Publisher Recipient Uei"
+        },
+        "reported_performance_state": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reported Performance State"
+        },
+        "reported_performance_country": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reported Performance Country"
+        },
+        "availability": {
+          "const": "unknown",
+          "default": "unknown",
+          "title": "Availability",
+          "type": "string"
+        },
+        "current_capacity": {
+          "const": "unknown",
+          "default": "unknown",
+          "title": "Current Capacity",
+          "type": "string"
+        },
+        "source_status": {
+          "const": "publisher_reported_historical_prime_contract",
+          "title": "Source Status",
+          "type": "string"
+        },
+        "evidence": {
+          "$ref": "#/$defs/FederalAwardCitation"
+        }
+      },
+      "required": [
+        "recipient_name",
+        "source_status",
+        "evidence"
+      ],
+      "title": "PublicFederalAwardLead",
+      "type": "object"
+    },
+    "PublicFederalAwardSearch": {
+      "properties": {
+        "publisher": {
+          "const": "USAspending.gov",
+          "title": "Publisher",
+          "type": "string"
+        },
+        "source_status": {
+          "enum": [
+            "queried",
+            "unavailable"
+          ],
+          "title": "Source Status",
+          "type": "string"
+        },
+        "source_url": {
+          "maxLength": 500,
+          "pattern": "^https?://[^\\s]+$",
+          "title": "Source Url",
+          "type": "string"
+        },
+        "source_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Sha256"
+        },
+        "retrieved_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retrieved At"
+        },
+        "from_date": {
+          "format": "date",
+          "title": "From Date",
+          "type": "string"
+        },
+        "to_date": {
+          "format": "date",
+          "title": "To Date",
+          "type": "string"
+        },
+        "requested_psc_code": {
+          "title": "Requested Psc Code",
+          "type": "string"
+        },
+        "performance_state_filter": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Performance State Filter"
+        },
+        "returned_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Returned Count"
+        },
+        "more_pages": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "More Pages"
+        },
+        "withheld_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Withheld Count"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "leads": {
+          "items": {
+            "$ref": "#/$defs/PublicFederalAwardLead"
+          },
+          "title": "Leads",
+          "type": "array"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "publisher",
+        "source_status",
+        "source_url",
+        "from_date",
+        "to_date",
+        "requested_psc_code"
+      ],
+      "title": "PublicFederalAwardSearch",
+      "type": "object"
+    },
+    "PublicUSAwardWindow": {
+      "additionalProperties": false,
+      "properties": {
+        "from_date": {
+          "format": "date",
+          "title": "From Date",
+          "type": "string"
+        },
+        "to_date": {
+          "format": "date",
+          "title": "To Date",
+          "type": "string"
+        },
+        "max_releases": {
+          "default": 30,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Max Releases",
+          "type": "integer"
+        },
+        "psc_code": {
+          "pattern": "^[A-Z0-9]{4}$",
+          "title": "Psc Code",
+          "type": "string"
+        },
+        "performance_state": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z]{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Performance State"
+        }
+      },
+      "required": [
+        "from_date",
+        "to_date",
+        "psc_code"
+      ],
+      "title": "PublicUSAwardWindow",
       "type": "object"
     },
     "PublicVendorAwardLead": {
@@ -788,6 +1124,17 @@
             }
           ],
           "default": null
+        },
+        "public_us_awards": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublicUSAwardWindow"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -935,6 +1282,17 @@
       "anyOf": [
         {
           "$ref": "#/$defs/PublicAwardSearch"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "public_us_award_search": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PublicFederalAwardSearch"
         },
         {
           "type": "null"

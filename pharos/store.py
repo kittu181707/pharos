@@ -1,6 +1,8 @@
 """SQLite persistence: immutable document revisions and versioned decisions."""
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import os
 import sqlite3
@@ -12,7 +14,7 @@ from typing import Any, Iterator, Optional
 
 from .ingest import ParsedDocument, european_numbers
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS cases (
@@ -56,6 +58,29 @@ CREATE TABLE IF NOT EXISTS decisions (
 """
 
 
+JOB_SCHEMA = """
+CREATE TABLE IF NOT EXISTS jobs (
+  id INTEGER PRIMARY KEY,
+  kind TEXT NOT NULL,
+  idempotency_key TEXT NOT NULL,
+  request_json TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('queued', 'leased', 'succeeded', 'failed')),
+  attempts INTEGER NOT NULL DEFAULT 0,
+  max_attempts INTEGER NOT NULL,
+  ready_at REAL NOT NULL,
+  owner TEXT,
+  lease_until REAL,
+  checkpoint_json TEXT,
+  result_json TEXT,
+  last_error TEXT,
+  UNIQUE(kind, idempotency_key)
+);
+CREATE INDEX IF NOT EXISTS idx_jobs_claim ON jobs(kind, state, ready_at, lease_until, id);
+"""
+JOB_COLUMNS = {"id", "kind", "idempotency_key", "request_json", "state", "attempts", "max_attempts",
+               "ready_at", "owner", "lease_until", "checkpoint_json", "result_json", "last_error"}
+
+
 SCHEMA_COLUMNS = {
     "cases": {"id", "created", "title", "facts_json", "target"},
     "documents": {"case_id", "seq", "role", "sha256", "revision", "name", "created", "doc_json", "raw_b64"},
@@ -64,8 +89,9 @@ SCHEMA_COLUMNS = {
 }
 
 
-def verify_structure(conn: sqlite3.Connection) -> None:
-    for table, required in SCHEMA_COLUMNS.items():
+def verify_structure(conn: sqlite3.Connection, version: int = SCHEMA_VERSION) -> None:
+    columns_by_table = {**SCHEMA_COLUMNS, "jobs": JOB_COLUMNS} if version >= 2 else SCHEMA_COLUMNS
+    for table, required in columns_by_table.items():
         columns = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
         if not required <= columns:
             raise ValueError(f"Missing Pharos tables or columns: {table}.")
@@ -92,6 +118,11 @@ class Store:
                     raise ValueError(f"Invalid database schema version {version}.")
                 if version == 0:
                     for statement in SCHEMA.split(";"):
+                        if statement.strip():
+                            c.execute(statement)
+                if version < 2:
+                    verify_structure(c, version=1)
+                    for statement in JOB_SCHEMA.split(";"):
                         if statement.strip():
                             c.execute(statement)
                     verify_structure(c)
@@ -156,6 +187,38 @@ class Store:
     def case_exists(self, case_id: str) -> bool:
         with self._conn() as c:
             return c.execute("SELECT 1 FROM cases WHERE id=?", (case_id,)).fetchone() is not None
+
+    @staticmethod
+    def _deletion_fingerprint(c: sqlite3.Connection, case_id: str) -> Optional[str]:
+        row = c.execute("SELECT * FROM cases WHERE id=?", (case_id,)).fetchone()
+        if row is None:
+            return None
+        queries = (
+            "SELECT seq, role, sha256, revision, name FROM documents WHERE case_id=? ORDER BY seq",
+            "SELECT version, inputs_hash FROM decisions WHERE case_id=? ORDER BY version",
+            "SELECT qkey, question, party, sent, updated FROM clarifications WHERE case_id=? ORDER BY qkey",
+        )
+        snapshot = [list(row), *[[list(item) for item in c.execute(q, (case_id,))] for q in queries]]
+        return hashlib.sha256(json.dumps(snapshot, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+
+    def case_deletion_fingerprint(self, case_id: str) -> Optional[str]:
+        with self.transaction(write=False), self._conn() as c:
+            return self._deletion_fingerprint(c, case_id)
+
+    def delete_case(self, case_id: str, expected_fingerprint: str) -> str:
+        """Delete only the exact case state reviewed by an authorized caller."""
+        with self.transaction(write=True), self._conn() as c:
+            current = self._deletion_fingerprint(c, case_id)
+            if current is None:
+                return "not_found"
+            if not hmac.compare_digest(current, expected_fingerprint):
+                return "stale"
+            c.execute("PRAGMA secure_delete=ON")
+            c.execute("DELETE FROM clarifications WHERE case_id=?", (case_id,))
+            c.execute("DELETE FROM decisions WHERE case_id=?", (case_id,))
+            c.execute("DELETE FROM documents WHERE case_id=?", (case_id,))
+            c.execute("DELETE FROM cases WHERE id=?", (case_id,))
+            return "deleted"
 
     def set_case_inputs(self, case_id: str, facts: Optional[dict[str, Any]], target: Optional[float]) -> None:
         with self._write_conn() as c:

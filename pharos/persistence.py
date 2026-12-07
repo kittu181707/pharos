@@ -21,9 +21,12 @@ def _details(conn: sqlite3.Connection) -> dict:
         raise ValueError(f"Unsupported schema version {version}.")
     if conn.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
         raise ValueError("SQLite integrity check did not pass.")
-    verify_structure(conn)
+    verify_structure(conn, version)
     counts = {table: conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0] for table in SCHEMA_COLUMNS}
-    return {"schema_version": version, "row_counts": counts}
+    result = {"schema_version": version, "row_counts": counts}
+    if version >= 2:
+        result["job_row_count"] = conn.execute("SELECT count(*) FROM jobs").fetchone()[0]
+    return result
 
 
 def _open_existing(path: Path) -> sqlite3.Connection:

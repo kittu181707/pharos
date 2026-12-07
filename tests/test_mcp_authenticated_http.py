@@ -118,7 +118,7 @@ def test_sdk_client_negotiates_and_concurrent_calls_stay_isolated(protected_endp
                     assert len(listed.tools) == 14
                     by_name = {tool.name: tool for tool in listed.tools}
                     assert {t.meta.get("pharos/contractVersion") for t in listed.tools} == {"1.0"}
-                    assert {"max_registry_age_days", "public_uk_awards"} <= set(
+                    assert {"max_registry_age_days", "public_uk_awards", "public_us_awards"} <= set(
                         by_name["discover_vendors"].inputSchema["properties"])
                     assert {"require_original_documents", "original_documents", "check_uk_sanctions"} <= set(
                         by_name["prequalify_vendor"].inputSchema["properties"])
@@ -133,6 +133,10 @@ def test_sdk_client_negotiates_and_concurrent_calls_stay_isolated(protected_endp
                     result = json.loads(get.content[0].text)
                     value = next(item for item in result["requirements"] if item["field"] == "rated_kva")
                     assert float(value["requirement"]) == float(rating)
+                    invalid = await session.call_tool("check_submittal", {"offered_model": 33})
+                    assert invalid.isError
+                    assert invalid.meta["pharos/error"]["code"] == "INVALID_ARGUMENTS"
+                    assert invalid.structuredContent is None
 
     async def run():
         await asyncio.gather(client_work(KEY_A, 1500), client_work(KEY_B, 2000))
@@ -168,6 +172,15 @@ def test_uploaded_recovery_case_hands_off_across_existing_tools(protected_endpoi
     assert decision["case_id"] == comparison["case_id"] == consequences["case_id"] == case["case_id"]
     assert decision["options"] and comparison["summary"] and consequences["findings"]
     assert _invoke(protected_endpoint, KEY_B, case)["isError"]
+    stale = _post(protected_endpoint, headers=_headers(KEY_A), json=_rpc("tools/call", {
+        "name": "recovery_brief", "arguments": {**case, "expected_version": 999},
+    })).json()["result"]
+    assert stale["isError"]
+    assert stale["_meta"]["pharos/error"] == {
+        "code": "CASE_VERSION_CONFLICT",
+        "action": "Read the current case and review its version before a new write.",
+        "safeToRetryWithoutRechecking": False,
+    }
 
 
 def test_admission_timeout_does_not_start_or_repeat_case_work(tmp_path):
@@ -198,3 +211,80 @@ def test_admission_timeout_does_not_start_or_repeat_case_work(tmp_path):
             _principal_store.reset(ctx)
 
     asyncio.run(run())
+
+
+def test_raw_errors_have_no_echoed_argument_values_and_unknown_tools_are_typed(protected_endpoint):
+    confidential = "spec-from-my-private-project"
+    for name, args, expected in [
+        ("not_a_pharos_tool", {"private": confidential}, "UNKNOWN_TOOL"),
+        ("check_submittal", {"documents": confidential}, "INVALID_ARGUMENTS"),
+        ("check_submittal", {"case_id": confidential}, "INVALID_INPUT"),
+    ]:
+        result = _post(protected_endpoint, headers=_headers(KEY_A), json=_rpc("tools/call", {
+            "name": name, "arguments": args,
+        })).json()["result"]
+        assert result["isError"] is True
+        assert result["_meta"]["pharos/contractVersion"] == "1.0"
+        assert result["_meta"]["pharos/error"]["code"] == expected
+        assert result["_meta"]["pharos/error"]["safeToRetryWithoutRechecking"] is False
+        assert "structuredContent" not in result
+        assert confidential not in json.dumps(result)
+
+
+def test_request_queue_budget_is_validated_and_zero_allows_idle_work(protected_endpoint):
+    payload = _rpc("tools/call", {"name": "check_submittal",
+                                  "arguments": {"documents": DOCS, "case_id": "idle"}})
+    invalid = _post(protected_endpoint, headers={**_headers(KEY_A), "X-Pharos-Queue-Wait-Ms": "-2"}, json=payload)
+    assert invalid.status_code == 400
+    assert invalid.json() == {"error": "invalid_queue_wait_ms"}
+    valid = _post(protected_endpoint, headers={**_headers(KEY_A), "X-Pharos-Queue-Wait-Ms": "0"}, json=payload)
+    assert valid.status_code == 200
+    assert not valid.json()["result"].get("isError")
+
+
+def test_protected_busy_error_is_typed_and_safe_for_retry_before_dispatch(tmp_path):
+    import anyio
+
+    from pharos.server import _ProtectedMCP, _principal_store, _require_case_identity
+    from pharos.store import Store
+
+    async def attempt():
+        slots = anyio.Semaphore(1)
+        context = _principal_store.set(Store(str(tmp_path / "busy.sqlite3")))
+        try:
+            def must_not_start() -> dict[str, str]:
+                pytest.fail("A queued tool must not execute after admission expires.")
+
+            sdk_server = _ProtectedMCP("Contract test")
+            sdk_server.add_tool(_require_case_identity(must_not_start, slots, admission_seconds=0.01),
+                                name="reserved")
+            async with slots:
+                error = await sdk_server.call_tool("reserved", {})
+            assert error.isError
+            assert error.meta["pharos/error"] == {
+                "code": "MCP_BUSY", "action": "Wait before retrying this request.",
+                "safeToRetryWithoutRechecking": True,
+            }
+        finally:
+            _principal_store.reset(context)
+
+    asyncio.run(attempt())
+
+
+def test_contract_metadata_does_not_change_success_payload_schema(protected_endpoint):
+    from jsonschema import Draft202012Validator
+
+    listing = _post(protected_endpoint, headers=_headers(KEY_A), json=_rpc("tools/list")).json()["result"]
+    definitions = {item["name"]: item for item in listing["tools"]}
+    tool = definitions["check_elevator_load"]
+    assert tool["_meta"]["pharos/contractVersion"] == "1.0"
+    result = _post(protected_endpoint, headers=_headers(KEY_A), json=_rpc("tools/call", {
+        "name": tool["name"], "arguments": {
+            "section_kg": {"value": "100", "source": "Synthetic submittal p. 2"},
+            "limit_kg": {"value": "500", "source": "Synthetic lift p. 1"},
+        },
+    })).json()["result"]
+    assert not result["isError"] and "_meta" not in result
+    structured = result["structuredContent"]
+    Draft202012Validator(tool["outputSchema"]).validate(structured)
+    assert structured["status"] == "needs_data" and structured["gross_kg"] is None

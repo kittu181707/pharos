@@ -1,5 +1,7 @@
 """Replay every exported tool using the public MCP client and bundled inputs."""
+import argparse
 import asyncio
+import hashlib
 import json
 import os
 import sys
@@ -28,7 +30,7 @@ def has_source_reference(value):
     return False
 
 
-async def verify():
+async def verify(report_path: Path | None = None):
     case = {"package_dir": "samples/buyer/target-tradeoff", "recovery_target_weeks": 2}
     day = {"value": 2, "source": "Project schedule, row 1"}
     bids = sample("buyer/commercial-bids.json")
@@ -69,6 +71,7 @@ async def verify():
            if not key.startswith(("PHAROS_LLM_", "PHAROS_MODEL_"))}
     server = StdioServerParameters(command=sys.executable, args=["-m", "pharos.server"],
                                    cwd=str(ROOT), env={**env, "PHAROS_DB": ":memory:"})
+    audit_rows = []
     async with stdio_client(server) as (read, write):
         async with ClientSession(read, write) as client:
             await client.initialize()
@@ -91,6 +94,12 @@ async def verify():
                 meta = output["meta"]
                 assert meta["model_calls"] == 0 and meta["cost_usd"] == 0 and not meta["models_used"], (name, meta)
                 assert meta["latency_ms"] >= 0, (name, meta)
+                audit_rows.append({
+                    "tool": name, "passed": True, "nonempty_evidence_reference": True,
+                    "confidence": output["confidence"], "has_confidence_basis": bool(output["confidence_basis"]),
+                    "has_limitations": bool(output["limitations"]),
+                    "latency_ms": meta["latency_ms"], "model_calls": meta["model_calls"], "model_api_cost_usd": meta["cost_usd"],
+                })
                 print(f"{name}: {meta['latency_ms']} ms, {meta['model_calls']} model calls, USD {meta['cost_usd']}")
             lift = fixtures["check_elevator_load"]
             response = await client.call_tool("check_elevator_load", lift | {"additional_load_kg": None})
@@ -100,7 +109,24 @@ async def verify():
             response = await client.call_tool("check_elevator_load", lift | {"limit_kg": {}})
             assert response.isError, "The service accepted an unsourced weight limit."
     print(f"{len(fixtures)}/{len(fixtures)} MCP tools passed.")
+    if report_path is not None:
+        fixture_hash = hashlib.sha256(json.dumps(fixtures, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        report = {
+            "evaluation": "bundled MCP contract regression",
+            "fixture_arguments_sha256": fixture_hash,
+            "tools_checked": len(audit_rows),
+            "tools": audit_rows,
+            "extra_checks": ["elevator abstains on missing gross load", "unsourced elevator limit rejected"],
+            "limitations": [
+                "One success sample per registered tool; not an independent accuracy benchmark.",
+                "A nonempty evidence reference does not establish semantic support or source authenticity.",
+                "Timing is descriptive for this runner only.",
+            ],
+        }
+        report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
-    asyncio.run(verify())
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--json-report", type=Path, help="Write an auditable per-tool contract report.")
+    asyncio.run(verify(cli.parse_args().json_report))

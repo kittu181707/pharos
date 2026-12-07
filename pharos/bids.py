@@ -7,7 +7,7 @@ from decimal import Decimal, ROUND_DOWN, ROUND_HALF_EVEN
 from statistics import median
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from .scope import Currency, Text
 from .telemetry import ReviewedOutput, measured
@@ -31,6 +31,38 @@ class BidRequirement(BaseModel, extra="forbid"):
     evidence: BidEvidence
 
 
+class SourcedCost(BaseModel, extra="forbid"):
+    amount: Money
+    evidence: BidEvidence
+
+
+class VolumeThreshold(BaseModel, extra="forbid"):
+    minimum_quantity: Quantity
+    unit_price: Money | None = None
+    percentage_discount: Annotated[Decimal, Field(gt=0, le=100, max_digits=7, decimal_places=4)] | None = None
+    evidence: BidEvidence
+
+    @model_validator(mode="after")
+    def require_one_discount_method(self):
+        if (self.unit_price is None) == (self.percentage_discount is None):
+            raise ValueError("Specify exactly one tier price or percentage discount.")
+        return self
+
+
+class VolumeDiscount(BaseModel, extra="forbid"):
+    basis: Literal["all_units_in_this_line"]
+    unit: Text
+    evidence: BidEvidence
+    thresholds: list[VolumeThreshold] = Field(min_length=1, max_length=30)
+
+    @model_validator(mode="after")
+    def require_unique_ascending_thresholds(self):
+        quantities = [tier.minimum_quantity for tier in self.thresholds]
+        if quantities != sorted(set(quantities)):
+            raise ValueError("Volume thresholds must be strictly increasing and must not repeat.")
+        return self
+
+
 class BidLine(BaseModel, extra="forbid"):
     id: Text
     status: Status
@@ -39,6 +71,8 @@ class BidLine(BaseModel, extra="forbid"):
     extended_price: Money | None = None
     unit_price: Money | None = None
     evidence: BidEvidence
+    fixed_charge: SourcedCost | None = None
+    volume_discount: VolumeDiscount | None = None
 
 
 class ScopeBasis(BaseModel, extra="forbid"):
@@ -57,11 +91,6 @@ class WarrantyTerm(BaseModel, extra="forbid"):
     months: Annotated[int, Field(ge=0, le=600, strict=True)]
     coverage_start: Text
     stated_exclusions: list[Text] = Field(max_length=40)
-    evidence: BidEvidence
-
-
-class SourcedCost(BaseModel, extra="forbid"):
-    amount: Money
     evidence: BidEvidence
 
 
@@ -137,12 +166,24 @@ class BidLevelRequest(BaseModel, extra="forbid"):
     lifecycle_usage_basis: Text | None = None
 
 
+class LinePricingAudit(BaseModel):
+    status: Literal["reconciled", "needs_data", "mismatch"]
+    gross_variable_price: Decimal | None = None
+    volume_savings: Decimal | None = None
+    fixed_charge: Decimal | None = None
+    computed_extended_price: Decimal | None = None
+    selected_threshold: VolumeThreshold | None = None
+    evidence: list[BidEvidence] = Field(default_factory=list)
+    reason: str | None = None
+
+
 class MatrixCell(BaseModel):
     status: Literal["included", "excluded", "qualified", "alternate", "silent"]
     line: BidLine | None = None
     matches_quantity_and_unit: bool = False
     planning_plug: Decimal | None = None
     plug_sources: list[BidEvidence] = Field(default_factory=list)
+    pricing_audit: LinePricingAudit | None = None
 
 
 class BidReview(BaseModel):
@@ -177,6 +218,57 @@ def _unit(value: str | None) -> str:
 
 
 _CENT = Decimal("0.01")
+
+
+def _line_pricing(line: BidLine, requirement: BidRequirement | None) -> LinePricingAudit | None:
+    """Reconcile a sourced quote, never synthesize prices missing from the actual bid."""
+    if line.status != "included" or all(v is None for v in (line.unit_price, line.fixed_charge, line.volume_discount)):
+        return None
+    evidence = [line.evidence]
+    if line.fixed_charge is not None:
+        evidence.append(line.fixed_charge.evidence)
+    volume = line.volume_discount
+    if volume is not None:
+        evidence.append(volume.evidence)
+
+    def unresolved(reason: str) -> LinePricingAudit:
+        return LinePricingAudit(status="needs_data", evidence=evidence, reason=reason)
+
+    if line.extended_price is None:
+        return unresolved("Confirm the supplier's extended price; a calculated extension is not a binding quote.")
+    if (line.unit_price is not None or volume is not None) and (line.quantity is None or not _unit(line.unit)):
+        return unresolved("Confirm the quoted quantity and unit of measure for this price schedule.")
+    if volume is not None and line.unit_price is None:
+        return unresolved("Confirm the baseline unit price before applying an all-units volume discount.")
+    if volume is not None and (requirement is None or line.quantity != requirement.quantity or
+                               _unit(volume.unit) != _unit(line.unit) or _unit(line.unit) != _unit(requirement.unit)):
+        return unresolved("Volume tier not applied: buyer quantity, quoted quantity and tier unit must match exactly.")
+
+    selected = None
+    fixed = line.fixed_charge.amount if line.fixed_charge else Decimal(0)
+    variable = line.quantity * line.unit_price if line.unit_price is not None else Decimal(0)
+    discounted = variable
+    if volume is not None:
+        eligible = [tier for tier in volume.thresholds if tier.minimum_quantity <= line.quantity]
+        if eligible:
+            selected = eligible[-1]
+            evidence.append(selected.evidence)
+            if selected.unit_price is not None:
+                if selected.unit_price > line.unit_price:
+                    return unresolved("The displayed volume rate exceeds the baseline rate; confirm whether this is a surcharge.")
+                discounted = line.quantity * selected.unit_price
+            else:
+                discounted = variable * (1 - selected.percentage_discount / 100)
+
+    expected = (fixed + discounted).quantize(_CENT, rounding=ROUND_HALF_EVEN)
+    gross_display = variable.quantize(_CENT, rounding=ROUND_HALF_EVEN)
+    status = "reconciled" if expected == line.extended_price else "mismatch"
+    return LinePricingAudit(
+        status=status, gross_variable_price=gross_display,
+        volume_savings=gross_display + fixed - expected, fixed_charge=fixed,
+        computed_extended_price=expected, selected_threshold=selected, evidence=evidence,
+        reason=None if status == "reconciled" else "Reconcile fixed charge and variable unit price or discount with the quoted extension.",
+    )
 
 
 def _payment_schedule(bid: CommercialBid) -> tuple[list[DatedPayment], list[str]]:
@@ -235,7 +327,11 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
         raise ValueError("Use a unique vendor label for each bid revision being compared.")
 
     reviews = []
-    commercial_mode = request.required_basis is not None or any(b.terms for b in request.bids)
+    commercial_mode = request.required_basis is not None or any(
+        b.terms or any(line.status == "included" and (line.fixed_charge is not None or line.volume_discount is not None)
+                       for line in b.lines)
+        for b in request.bids
+    )
     peers: dict[str, list[tuple[Money, BidEvidence]]] = {item: [] for item in requirements}
     for bid in request.bids:
         lines = {line.id: line for line in bid.lines}
@@ -256,14 +352,10 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
         extra = sorted(lines.keys() - requirements.keys())
         if extra:
             holds.append("Confirm non-required quoted items: " + ", ".join(extra))
-        for line in bid.lines:
-            if line.status == "included" and line.unit_price is not None:
-                if line.quantity is None or line.extended_price is None:
-                    holds.append(f"{line.id}: verify quantity, unit price and extended price.")
-                else:
-                    expected = (line.quantity * line.unit_price).quantize(_CENT, rounding=ROUND_HALF_EVEN)
-                    if line.extended_price != expected:
-                        holds.append(f"{line.id}: reconcile quantity × unit price with the quoted extended price.")
+        audits = {line.id: _line_pricing(line, requirements.get(line.id)) for line in bid.lines}
+        for line_id, audit in audits.items():
+            if audit is not None and audit.status != "reconciled":
+                holds.append(f"{line_id}: {audit.reason}")
         if commercial_mode:
             if bid.terms is None:
                 holds.append("Request a sourced tax, freight and duties basis and price conditions.")
@@ -281,7 +373,8 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
         for key, item in requirements.items():
             offer = lines.get(key)
             matches = bool(offer and offer.quantity == item.quantity and _unit(offer.unit) == _unit(item.unit))
-            cell = MatrixCell(status=offer.status if offer else "silent", line=offer, matches_quantity_and_unit=matches)
+            cell = MatrixCell(status=offer.status if offer else "silent", line=offer,
+                              matches_quantity_and_unit=matches, pricing_audit=audits.get(key))
             rows[key] = cell
             if not offer or offer.status != "included":
                 holds.append(f"{item.item}: {cell.status}, confirm scope and price.")
@@ -311,7 +404,7 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
                                 or review.bid.terms.basis != request.required_basis or review.bid.terms.pricing != "firm"
                                 or review.bid.terms.exclusions):
             continue
-        if any("unit price" in hold for hold in review.holds):
+        if any(row.pricing_audit and row.pricing_audit.status != "reconciled" for row in review.rows.values()):
             continue
         missing = [key for key, row in review.rows.items() if row.status in {"excluded", "silent"}]
         if not missing or any(len(peers[key]) < 2 for key in missing):
@@ -340,6 +433,7 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
             "Dated payment shares apply to the quoted subtotal only. Sourced exchange conversions are planning estimates and cannot qualify a foreign-currency bid.",
             "Lifecycle scenarios require a common usage basis and all documented cost categories; they exclude discounting and escalation and do not rank awards.",
             "Planning plugs are medians of at least two clean peer prices and cannot qualify a bid for award.",
+            "Volume schedules apply only to an exact buyer/quote quantity on an all-units line basis. Fixed charges are not discounted; final extensions use half-even cent rounding.",
             "No technical compliance, delivery date or vendor pre-qualification is assessed here.",
         ],
     )

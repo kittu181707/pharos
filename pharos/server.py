@@ -17,25 +17,31 @@ from functools import partial, wraps
 import hashlib
 import hmac
 import json
+import logging
 import os
 import re
+import sqlite3
 from pathlib import Path
 from datetime import date
 from typing import Any, Optional
 
 import anyio
+from jsonschema import Draft202012Validator
 from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp.exceptions import ToolError
+from mcp.types import CallToolResult, TextContent
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import core
 from .bids import level_bids
 from .checks import check_elevator_load, estimate_arrival
+from .ingest import DocumentLimitError
 from .quote_intake import preview_expedite
 from .schedule import assess_delivery_risk
 from .scope import level_recovery_quote
 from .stages import assess_stage_path
-from .vendors import (PrequalificationRequest, PrequalificationRequirements, PublicAwardWindow,
+from .vendors import (PrequalificationRequest, PrequalificationRequirements, PublicAwardWindow, PublicUSAwardWindow,
                       VendorDiscoveryRequest, VendorDiscoveryResult, VendorOriginalDocument,
                       VendorPacket, VendorPrequalification, VendorRegistryEntry, discover_vendors,
                       prequalify_vendor)
@@ -55,7 +61,7 @@ INSTRUCTIONS = (
     "level_recovery_quote (compare a structured quote against sourced scope requirements), "
     "level_bids (compare itemized vendor bids, audit subtotals, and flag unresolved scope), "
     "preview_expedite (show the exact readiness, price, validity and conditions in a pasted quote for review), "
-    "discover_vendors (rank sourced registry entries and optionally retrieve bounded UK public award leads, not supplier commitments), "
+    "discover_vendors (rank sourced registry entries and optionally retrieve bounded UK and US public award leads, not supplier commitments), "
     "prequalify_vendor (screen a supplied vendor packet, with optional original-document and UK sanctions-list checks), "
     "recovery_brief runs the document path end to end and returns options, ranking, recommendation and drafted questions. "
     "Every finding is labelled conclusive, cleared (that one constraint only), needs_engineer, not_stated or could_not_read with page and quote evidence. "
@@ -65,6 +71,75 @@ INSTRUCTIONS = (
 _file_root: Path | None = None
 _principal_store: ContextVar[Store | None] = ContextVar("pharos_mcp_principal_store", default=None)
 _TOOL_CONTRACT_META = {"pharos/contractVersion": "1.0"}
+_QUEUE_BUDGET = ContextVar[float | None]("pharos_mcp_queue_budget", default=None)
+_LOG = logging.getLogger(__name__)
+
+
+class _McpBusy(RuntimeError):
+    pass
+
+
+class _FilePathDisabled(ValueError):
+    pass
+
+
+def _protected_error(code: str, message: str, action: str, *, retry_not_started: bool = False):
+    return CallToolResult(
+        isError=True, content=[TextContent(type="text", text=message)],
+        _meta={
+            **_TOOL_CONTRACT_META,
+            "pharos/error": {
+                "code": code, "action": action,
+                "safeToRetryWithoutRechecking": retry_not_started,
+            },
+        },
+    )
+
+
+class _ProtectedMCP(FastMCP):
+    """Stable application errors without accepting error payloads as successful tool data."""
+
+    async def call_tool(self, name, arguments):
+        # Validation is explicit on this protected handler, so validation output
+        # never echoes rejected argument values and uses the same error contract.
+        if not hasattr(self, "_pharos_input_validators"):
+            self._pharos_input_validators = {
+                tool.name: Draft202012Validator(tool.inputSchema) for tool in await self.list_tools()
+            }
+        validator = self._pharos_input_validators.get(name)
+        if validator is None:
+            return _protected_error("UNKNOWN_TOOL", "Pharos does not expose that tool.", "Call tools/list and use a listed name.")
+        if not validator.is_valid(arguments):
+            return _protected_error("INVALID_ARGUMENTS", "The tool arguments do not match its schema.",
+                                    "Read this tool's input schema and correct the provided fields.")
+        try:
+            return await super().call_tool(name, arguments)
+        except ToolError as exc:
+            cause = exc.__cause__
+            if isinstance(cause, _McpBusy):
+                return _protected_error("MCP_BUSY", "No worker slot was available; the tool did not start.",
+                                        "Wait before retrying this request.", retry_not_started=True)
+            if isinstance(cause, _FilePathDisabled):
+                return _protected_error("FILE_PATH_DISABLED",
+                                        "Authenticated MCP accepts document text or base64 only; server file paths are disabled.",
+                                        "Upload text or base64 instead of a server path.")
+            if isinstance(cause, core.CaseVersionConflict):
+                return _protected_error("CASE_VERSION_CONFLICT", "The case changed after the supplied version.",
+                                        "Read the current case and review its version before a new write.")
+            if isinstance(cause, DocumentLimitError):
+                return _protected_error("DOCUMENT_LIMIT", "A supplied document exceeded a processing limit.",
+                                        "Reduce the file size or page count, then submit again.")
+            if isinstance(cause, sqlite3.OperationalError):
+                return _protected_error("STORAGE_UNAVAILABLE", "Case storage could not complete this request.",
+                                        "Check service storage and current case state before retrying a write.")
+            if isinstance(cause, ValueError):
+                return _protected_error("INVALID_INPUT", "The supplied values could not be used for this tool.",
+                                        "Check the semantic requirements and ensure required case documents exist.")
+            # Never return raw exception or user-supplied values to the client.
+            _LOG.error("Protected MCP tool failed: %s (%s)", name, type(cause).__name__)
+            return _protected_error("TOOL_FAILED", "The tool could not complete this request.",
+                                    "Check service status and current case state before retrying a write.")
+
 _PRINCIPAL = re.compile(r"[a-z][a-z0-9-]{0,62}")
 _CREDENTIAL = re.compile(r"[A-Za-z0-9_-]{43,512}")
 
@@ -72,12 +147,15 @@ _CREDENTIAL = re.compile(r"[A-Za-z0-9_-]{43,512}")
 def authenticated_http_app(
     tokens: dict[str, str], state_dir: Path, *,
     allowed_hosts: list[str] | None = None, max_concurrent_cases: int = 4,
+    admission_seconds: float = 5,
 ):
     """Opt-in upload-only remote ASGI app with one database per bearer principal.
 
     Serve over HTTPS at a trusted reverse proxy. This provisions keys out of band;
     it is not an OAuth issuer or a negotiated client-registration service.
     """
+    if not 0.05 <= admission_seconds <= 30:
+        raise ValueError("Configure a worker-queue wait between 0.05 and 30 seconds.")
     if not 1 <= max_concurrent_cases <= 64:
         raise ValueError("Configure between 1 and 64 concurrent MCP case/vendor tool calls.")
     if not isinstance(tokens, dict) or not tokens or len(tokens) > 256:
@@ -131,7 +209,8 @@ def authenticated_http_app(
         )
     # Use a fresh server and fresh stateless session manager even in a process
     # that already instantiated the legacy HTTP app.
-    server = _make_mcp(protected=True, transport_security=security, max_concurrent_cases=max_concurrent_cases)
+    server = _make_mcp(protected=True, transport_security=security, max_concurrent_cases=max_concurrent_cases,
+                       admission_seconds=admission_seconds)
     return _BearerIsolation(server.streamable_http_app(), [(digest, stores[p]) for p, digest in keys])
 
 
@@ -169,10 +248,17 @@ class _BearerIsolation:
                 message = {**message, "headers": [*values, (b"cache-control", b"no-store")]}
             await send(message)
 
+        budgets = [value for name, value in scope.get("headers", []) if name.lower() == b"x-pharos-queue-wait-ms"]
+        if budgets and (len(budgets) != 1 or not re.fullmatch(rb"[0-9]{1,5}", budgets[0])):
+            response = JSONResponse({"error": "invalid_queue_wait_ms"}, status_code=400)
+            await response(scope, receive, secure_send)
+            return
         current = _principal_store.set(store)
+        budget = _QUEUE_BUDGET.set(int(budgets[0]) / 1_000 if budgets else None)
         try:
             await self.app(scope, receive, secure_send)
         finally:
+            _QUEUE_BUDGET.reset(budget)
             _principal_store.reset(current)
 
 
@@ -186,8 +272,9 @@ def discover_vendors_tool(
     as_of: date | None = None,
     max_registry_age_days: int | None = None,
     public_uk_awards: PublicAwardWindow | None = None,
+    public_us_awards: PublicUSAwardWindow | None = None,
 ) -> VendorDiscoveryResult:
-    """Rank sourced registry entries with optional age limits. A bounded UK public awards search returns historical supplier leads, not verified availability, capacity or contacts."""
+    """Rank sourced registry entries with optional age limits. Bounded UK/US award searches return historical leads, not verified availability, capacity or contacts."""
     return discover_vendors(VendorDiscoveryRequest(
         category=category,
         as_of=as_of,
@@ -198,6 +285,7 @@ def discover_vendors_tool(
         registry=registry or [],
         max_registry_age_days=max_registry_age_days,
         public_uk_awards=public_uk_awards,
+        public_us_awards=public_us_awards,
     ))
 
 
@@ -243,7 +331,7 @@ def _input(
         if package_dir is not None or library_dir is not None or any(
             doc.path is not None for doc in inp.documents + inp.revised_documents
         ):
-            raise ValueError("Authenticated MCP accepts document text or base64 only; server file paths are disabled.")
+            raise _FilePathDisabled("Authenticated MCP accepts document text or base64 only; server file paths are disabled.")
         return inp
     return core.restrict_file_access(inp, _file_root) if _file_root is not None else inp
 
@@ -345,9 +433,11 @@ def find_alternatives(
     return res.model_dump(mode="json")
 
 
-def _make_mcp(*, protected: bool = False, transport_security=None, max_concurrent_cases: int = 4) -> FastMCP:
+def _make_mcp(*, protected: bool = False, transport_security=None, max_concurrent_cases: int = 4,
+              admission_seconds: float = 5) -> FastMCP:
     slots = anyio.Semaphore(max_concurrent_cases) if protected else None
-    server = FastMCP(
+    server_type = _ProtectedMCP if protected else FastMCP
+    server = server_type(
         "Pharos", instructions=INSTRUCTIONS,
         stateless_http=protected, json_response=protected,
         transport_security=transport_security,
@@ -360,7 +450,7 @@ def _make_mcp(*, protected: bool = False, transport_security=None, max_concurren
         ("prequalify_vendor", prequalify_vendor_tool),
     ):
         if slots is not None and name in {"discover_vendors", "prequalify_vendor"}:
-            tool = _require_case_identity(tool, slots)
+            tool = _require_case_identity(tool, slots, admission_seconds=admission_seconds)
         server.add_tool(tool, name=name, structured_output=True, meta=dict(_TOOL_CONTRACT_META))
     for name, tool, description in (
         ("compare_substitution", compare_substitution, _COMPARE_SUBSTITUTION_DOC),
@@ -370,9 +460,13 @@ def _make_mcp(*, protected: bool = False, transport_security=None, max_concurren
         ("find_alternatives", find_alternatives, _FIND_ALTERNATIVES_DOC),
     ):
         if slots is not None:
-            tool = _require_case_identity(tool, slots)
+            tool = _require_case_identity(tool, slots, admission_seconds=admission_seconds)
         server.add_tool(tool, name=name, description=description + " " + _DOC_HELP,
                         meta=dict(_TOOL_CONTRACT_META))
+    if protected:
+        # Let the protected handler validate and sanitize arguments. The SDK
+        # still validates successful structured output against tool outputSchema.
+        server._mcp_server.call_tool(validate_input=False)(server.call_tool)
     return server
 
 
@@ -381,11 +475,19 @@ def _require_case_identity(tool, slots: anyio.Semaphore, *, admission_seconds: f
     async def wrapped(*args, **kwargs):
         if _principal_store.get() is None:
             raise RuntimeError("Authenticated MCP request has no case identity.")
+        budget = _QUEUE_BUDGET.get()
+        if budget is not None:
+            admission_seconds_for_call = min(budget, admission_seconds)
+        else:
+            admission_seconds_for_call = admission_seconds
         try:
-            with anyio.fail_after(admission_seconds):
-                await slots.acquire()
-        except TimeoutError:
-            raise RuntimeError("MCP_BUSY: no worker slot was available; the tool did not start.") from None
+            if admission_seconds_for_call == 0:
+                slots.acquire_nowait()
+            else:
+                with anyio.fail_after(admission_seconds_for_call):
+                    await slots.acquire()
+        except (TimeoutError, anyio.WouldBlock):
+            raise _McpBusy("MCP_BUSY: no worker slot was available; the tool did not start.") from None
         try:
             # Don't abandon a synchronous case write on cancellation: a retry could
             # otherwise begin while the original operation is still committing.
@@ -417,7 +519,9 @@ def main(argv: Optional[list[str]] = None) -> None:
             configured_hosts = os.environ.get("PHAROS_MCP_ALLOWED_HOSTS")
             hosts = [host.strip() for host in configured_hosts.split(",")] if configured_hosts is not None else None
             limit = int(os.environ.get("PHAROS_MCP_CONCURRENT_CASES", "4"))
-            app = authenticated_http_app(tokens, Path(state), allowed_hosts=hosts, max_concurrent_cases=limit)
+            admission = float(os.environ.get("PHAROS_MCP_ADMISSION_SECONDS", "5"))
+            app = authenticated_http_app(tokens, Path(state), allowed_hosts=hosts, max_concurrent_cases=limit,
+                                         admission_seconds=admission)
         except (ValueError, OSError) as exc:
             ap.error("Invalid authenticated MCP configuration: " + str(exc))
         import uvicorn

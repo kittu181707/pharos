@@ -8,7 +8,13 @@ For expedited offers, the existing preview accepts explicitly labeled terms in l
 
 ## Bid leveling
 
-The existing `level_bids` operation accepts up to 50 bids. Supply directly comparable item requirements and source passages, plus optional unit price when the quote actually gives one. The engine reconciles quantity × unit price and re-adds only included base rows. It does not convert inches, feet and metres into each other, or guess quantity, base values, discounts, optional scope or mixed pricing for a supplier.
+The existing `level_bids` operation accepts up to 50 bids. Supply directly comparable item requirements and source passages, plus optional unit price when the quote actually gives one. The engine reconciles quantity × unit price and re-adds only included base rows. It does not convert inches, feet and metres into each other or guess quantities, optional scope, or a supplier's pricing mechanism.
+
+### Mixed and volume-based prices
+
+A sourced `fixed_charge` is added separately to the variable line price, or may document an explicit fixed-only item. A `volume_discount` must use the explicit `all_units_in_this_line` basis and strictly increasing minimum quantities. Each threshold carries its own evidence and chooses exactly one replacement unit price or percentage off the stated base unit rate. The highest eligible tier applies to the **variable** price only; it never discounts the fixed charge. A tier is not applied to a different quote quantity or unit. The audit shows which tier and source were used and reconciles the cent-rounded extension; it does not fill in an extension the vendor did not quote.
+
+Do not use this model for cumulative vendor spend, multi-line package quantities, or marginal/block pricing. Even a reconciled line cannot enter award-price comparison absent a firm quote, matching commercial basis, complete scope, current validity, consistent currency, and reconciliation with the supplier's stated extension and overall subtotal.
 
 Commercial basis is opt-in for legacy requests. When any bid supplies commercial terms or the buyer specifies a `required_basis`, request all three sourced tax, freight and duties treatments (`included`, `excluded`, or `not_applicable`) and a genuine firm price. A mismatched or missing basis, conditional price or separately captured exclusion holds award-price comparison. These are scope/basis labels, not calculated tax obligations. Named warranty coverage start, period in months and exclusions stay visible separately; they do not clear engineering or qualification findings.
 

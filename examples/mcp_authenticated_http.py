@@ -12,8 +12,15 @@ Server setup:
      and rate-limits/sizes uploads. Set PHAROS_MCP_ALLOWED_HOSTS to exact allowed
      Host values (comma-separated, ports included only when sent).
      PHAROS_MCP_CONCURRENT_CASES controls concurrent case/vendor jobs (default 4).
-     Saturated jobs that did not start return MCP_BUSY; in-flight writes are not
-     automatically retried.
+     PHAROS_MCP_ADMISSION_SECONDS bounds the worker queue (default 5 seconds,
+     allowed 0.05–30). A client can shorten its queue wait using the optional
+     X-Pharos-Queue-Wait-Ms header; 0 means no queuing.
+     This is not a deadline for in-flight writes, which aren't abandoned or
+     automatically retried. Read case state before retrying an uncertain write.
+     Protected tool failures use standard isError and the additive
+     _meta["pharos/error"] object (code, action, safeToRetryWithoutRechecking).
+     Only MCP_BUSY explicitly means the tool did not start. Successful tool
+     payloads and unprotected stdio behavior are unchanged.
   4. In a separate client environment set PHAROS_MCP_CLIENT_KEY, then use:
      python examples/mcp_authenticated_http.py http://127.0.0.1:8808/mcp
 

@@ -210,7 +210,12 @@ def parse_bytes(name: str, data: bytes, role: str, revision: Optional[str] = Non
     if data[:5] == b"%PDF-" or suffix == ".pdf":
         kind = "pdf"
         try:
-            pages = _parse_pdf(data)
+            if os.environ.get("PHAROS_PDF_PROCESS_ISOLATION") == "1":
+                from .pdf_worker import parse_in_worker
+
+                pages = parse_in_worker(data)
+            else:
+                pages = _parse_pdf(data)
         except DocumentLimitError:
             raise
         except Exception as exc:

@@ -66,3 +66,26 @@ def test_private_rate_limiter_reports_a_retry_window(monkeypatch, tmp_path):
         assert client.get("/api/cases", headers=h).status_code == 200
     response = client.get("/api/cases", headers=h)
     assert response.status_code == 429 and response.headers["retry-after"] == "60"
+
+
+def test_private_case_deletion_needs_preview_and_removes_evidence(monkeypatch, tmp_path):
+    key = token("fixture-deletion")
+    monkeypatch.setenv("PHAROS_API_TOKEN_DIGESTS", json.dumps({"fixtureDelete": digest(key)}))
+    monkeypatch.setenv("PHAROS_API_TENANT_DIR", str(tmp_path))
+    client = TestClient(app)
+    headers = {"Authorization": f"Bearer {key}"}
+    cid = "fixture-delete"
+    path = f"/api/cases/{cid}"
+    made = client.post("/api/cases/from-sample", data={"case_id": cid, "sample_id": "buyer/scope-tradeoff"}, headers=headers)
+    assert made.status_code == 200
+    doc = client.get(path, headers=headers).json()["document_revisions"][0]
+    evidence = f"{path}/page?sha={doc['sha256']}&page=1"
+    old = client.get(path + "/deletion-preview", headers=headers).headers["etag"]
+    assert client.post(path + "/clarifications", json={"question": "Fixture?", "party": "Vendor", "sent": False},
+                       headers=headers).status_code == 200
+    assert client.delete(path, headers={**headers, "If-Match": old}).status_code == 412
+    assert client.delete(path, headers=headers).status_code == 428
+    current = client.get(path + "/deletion-preview", headers=headers).headers["etag"]
+    assert client.delete(path, headers={**headers, "If-Match": current}).status_code == 204
+    assert client.get(path, headers=headers).status_code == 404
+    assert client.get(evidence, headers=headers).status_code == 404

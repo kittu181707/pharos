@@ -62,6 +62,10 @@ def request_store(store: Store) -> Iterator[None]:
         _REQUEST_STORE.reset(token)
 
 
+def has_request_store() -> bool:
+    return _REQUEST_STORE.get() is not None
+
+
 def set_default_store(store: Optional[Store]) -> None:
     global _DEFAULT_STORE
     with _DEFAULT_STORE_LOCK:

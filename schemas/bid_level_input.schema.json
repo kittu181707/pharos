@@ -108,6 +108,28 @@
         },
         "evidence": {
           "$ref": "#/$defs/BidEvidence"
+        },
+        "fixed_charge": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourcedCost"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "volume_discount": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VolumeDiscount"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -472,6 +494,100 @@
         "evidence"
       ],
       "title": "SourcedCost",
+      "type": "object"
+    },
+    "VolumeDiscount": {
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "const": "all_units_in_this_line",
+          "title": "Basis",
+          "type": "string"
+        },
+        "unit": {
+          "minLength": 1,
+          "title": "Unit",
+          "type": "string"
+        },
+        "evidence": {
+          "$ref": "#/$defs/BidEvidence"
+        },
+        "thresholds": {
+          "items": {
+            "$ref": "#/$defs/VolumeThreshold"
+          },
+          "maxItems": 30,
+          "minItems": 1,
+          "title": "Thresholds",
+          "type": "array"
+        }
+      },
+      "required": [
+        "basis",
+        "unit",
+        "evidence",
+        "thresholds"
+      ],
+      "title": "VolumeDiscount",
+      "type": "object"
+    },
+    "VolumeThreshold": {
+      "additionalProperties": false,
+      "properties": {
+        "minimum_quantity": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Minimum Quantity"
+        },
+        "unit_price": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit Price"
+        },
+        "percentage_discount": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "maximum": 100.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Percentage Discount"
+        },
+        "evidence": {
+          "$ref": "#/$defs/BidEvidence"
+        }
+      },
+      "required": [
+        "minimum_quantity",
+        "evidence"
+      ],
+      "title": "VolumeThreshold",
       "type": "object"
     },
     "WarrantyTerm": {

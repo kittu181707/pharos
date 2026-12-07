@@ -18,14 +18,14 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 
 ## 2. Vendor discovery
 
-1. Independent vendor discovery: **Verified, scoped**, UK Find a Tender public contract-award leads. No verified global sourcing or current availability.
+1. Independent vendor discovery: **Verified, scoped**, UK Find a Tender and US USAspending public awards, both live-checked. No verified global sourcing or current availability.
 2. Supplier/manufacturer directories: **Partial**, historical public contracting records are leads, not comprehensive directories.
 3. Websites and claims: **Open** for independent current vendor website and claim corroboration.
 4. Freshness: **Partial** where date rules are enforced; refresh cadence and continuous revalidation open.
 5. Capabilities, capacity, geography, certificates and risk ranking: **Partial**; no annotation-free ranking guarantee.
 6. Identical scores: **Open** for validated ranking differentiation across equally qualified vendors.
 7. Availability versus capability: **Partial**; historical awards/capability do not establish current capacity or availability.
-8. Geographic discovery: **Open** beyond scoped public sources and supplied records.
+8. Geographic discovery: **Partial**, UK/US official awards and reported performance regions. These are not worldwide distribution, recipient facilities or office locations.
 9. Company identity: **Partial** for conservative same-source deduplication; authoritative entity/subsidiary reconciliation open.
 10. Contact discovery: **Open** unless a current authoritative contact record is independently retrieved.
 11. Diversity and concentration: **Open** for portfolio-level measurement and decision validation.
@@ -73,7 +73,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 
 1. Richer networks: **Partial**, implemented offline dependency-network slice; integration and external review remain.
 2. Primavera P6 and Microsoft Project: **Partial** Microsoft Project XML import with explicit reviewed calendar; P6 and MPP are not supported.
-3. Crew/equipment capacity: **Open** for resource-constrained leveling.
+3. Crew/equipment capacity: **Partial**, sourced overload intervals and joint-case overload status; no automatic leveling.
 4. Shared manufacturing/logistics dependencies: **Partial**, explicit shared events/dependencies only.
 5. Continuous supplier commitment monitoring: **Open**.
 6. Automatic schedule synchronization: **Open**.
@@ -112,8 +112,8 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 4. Tax assumptions: **Partial** if supplied and sourced; no independent jurisdiction calculation.
 5. Dated sourced FX: **Partial**, dated planning references and ECB XML adapter; live ECB fetch was not verified in this environment.
 6. Exclusions and attachments/footnotes: **Partial**; no guarantee hidden conditions are captured.
-7. Volume discounts and options: **Open** general conditional pricing.
-8. Unit/lump/mixed pricing: **Partial** with explicit models, not arbitrary commercial forms.
+7. Volume discounts and options: **Partial**, sourced fixed-plus-variable and explicit all-units tiers with unit, extension and firm-term reconciliation; arbitrary/marginal packages remain open.
+8. Unit/lump/mixed pricing: **Partial**, fixed plus variable is supported under explicit sourced assumptions, not arbitrary commercial forms.
 9. Estimates vs executable offers: **Partial**, labels and documents do not make a binding quote.
 10. Lifecycle costs: **Partial**, compare documented common-usage cost inputs as planning values; no automatic award or independent cost validation.
 11. Warranties and exclusions: **Partial**, distinguish supplier declarations from validated terms.
@@ -129,7 +129,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 4. Sourced cost ranges: **Open** general multi-objective uncertain optimization.
 5. Procurement manager evaluation: **External**.
 6. Cost/time/compliance/risk: **Partial**, tradeoff boundaries and unverified outcomes.
-7. Long-running workflows: **Partial**, local sourced PO commitment revision ledger and reassessment; scheduled/event ingestion and hosted reliability are open.
+7. Long-running workflows: **Partial**, local sourced PO commitment revision ledger and reassessment; durable local checkpoint primitive exists but hosted/event orchestration is open.
 8. Supplier replies: **Partial** structured/scoped intake; broader language verification open.
 9. Event-triggered reassessment: **Partial**, commits to the local ledger trigger immediate recalculation; no external event subscription.
 10. Explanation support: **Partial**, evidence-linked focused tests; broader validation open.
@@ -143,7 +143,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 4. Source authenticity grades: **Partial** for inspected manufacturer/public records; not issuer signatures.
 5. Caller vs independently sourced facts: **Partial**, preserve labels on every handoff.
 6. Expiry and revalidation: **Open** across all tools.
-7. All-tool citations audit: **Open** evidence coverage.
+7. All-tool citations audit: **Partial**, JSON contract report verifies a nonempty evidence reference across all 14 smoke samples; semantic support audit remains open.
 8. Conflicts: **Partial**, abstention paths need suite-wide tests.
 9. Hallucination audit: **Open** suite-wide independent verification.
 10. Forged/adversarial inputs: **Partial**, test local defensive handling; independent assessment open.
@@ -192,7 +192,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 5. Multi-instance consistency: **External/Open** shared production database and tests.
 6. Concurrent updates: **Partial** local transaction tests; multi-host coordination open.
 7. Disaster recovery: **Partial**, backup integrity/restore tests, actual off-host recovery drill open.
-8. Long-running checkpoints: **Open**.
+8. Long-running checkpoints: **Partial**, local transactional leases, checkpoint/retry, fenced reclaim and a runnable CLI for deterministic planning jobs; hosted worker wiring is open.
 9. Network interruptions and resume: **Open** systematic workload validation.
 10. Failure injection: **Partial**, scoped local termination/rollback; DB outage and storage matrix open.
 11. Availability SLO: **Open** measurement.
@@ -205,14 +205,14 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 3. Tenant isolation: **Partial** local separate stores and tests; cross-instance isolation certification open.
 4. Confidential bid protection: **Partial** isolation; managed key encryption not configured.
 5. Upload limits and quotas: **Partial** request caps and local private throttling; public/edge quota and multi-instance tuning open.
-6. Document processing isolation: **Open** for sandboxed parsing and independent assessment.
+6. Document processing isolation: **Partial**, opt-in process-level PDF CPU/memory/output/time caps and deterministic failure handling; network/filesystem sandbox and independent assessment remain open.
 7. Resource exhaustion: **Partial**, bounded request/model processing, no broad CPU/memory load claim.
 8. Embedded instructions: **Partial**, defensive local-model verification; suite-wide adversarial evaluation open.
 9. Secrets management/history: **Open** complete history and operational secret audit.
 10. Vulnerability scanning: **Verified, scoped** runtime Python and npm dependency checks. No known advisories in the local runtime scans; development, image and secret scanning are separate.
 11. Supply chain: **Partial** lockfiles, commit-pinned actions and runtime advisory checks. Attestations, software bills of materials and wider policy are open.
 12. Audit trail: **Partial** controlled access log, no durable central audit store.
-13. Retention/deletion: **Open**.
+13. Retention/deletion: **Partial**, private case delete requires a current preview and removes case documents/history atomically. Automatic retention and backup/exports erasure remain operational work.
 14. Transport/storage encryption: **External** target TLS/at-rest validation.
 15. Independent assessment: **External**, defensive code review is not that sign-off.
 16. Browser headers/CORS/CSRF: **Partial**, API defensive headers; browser auth and full review open.

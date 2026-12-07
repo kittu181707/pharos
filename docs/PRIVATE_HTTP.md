@@ -10,3 +10,13 @@ The open demo is not a private upload or document store. Do not upload confident
 - Successful and unsuccessful authorized requests have a minimal app log with principal identifier, method and status. Retain logs according to local policy; protect them as operational data. Do not enable proxy logging of bearer headers, case paths, query strings, or document bodies.
 
 This is not SSO, OAuth, resource-level sharing within one principal, hosted database provisioning, verified encryption at rest, or an independently assessed enterprise deployment. The [SQLite operations guide](SQLITE_OPERATIONS.md) covers scoped backup and restoration. Remote MCP is a distinct boundary; see [the local transport replay](../examples/mcp_authenticated_http.py).
+
+## Optional PDF process boundary
+
+On a supported POSIX host with the installed Pharos package, set `PHAROS_PDF_PROCESS_ISOLATION=1`. PDFs (and a configured OCR child) run with a separate process group, a private temporary directory, a minimal environment, and CPU, address-space, output-file and wall-time limits. Timeout and unreadable inputs produce an explicit unreadable result rather than retrying in the API process. A subprocess is **not** a filesystem or network sandbox: use a non-root account with an OS sandbox, egress policy and resource controls for untrusted production uploads. Windows and serverless support are not asserted.
+
+## Deleting a case
+
+In authenticated private mode, request `GET /api/cases/{case_id}/deletion-preview` first. After reviewing that case ID and the operation, send `DELETE /api/cases/{case_id}` with that response's exact strong `ETag` in the `If-Match` header. A later case/document/clarification change invalidates the preview, and the operation returns a precondition failure instead of deleting the newer state. The delete transaction removes the current case, its uploaded documents, decision history and clarification queue. Other tenants cannot preview or delete it.
+
+This is not secure disposal of older media, existing backups, exports or external systems. Apply your own retention, encrypted-volume and backup-erasure policies; automatic retention is not enabled.

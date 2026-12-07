@@ -172,6 +172,17 @@ class PublicAwardWindow(BaseModel, extra="forbid"):
         return self
 
 
+class PublicUSAwardWindow(PublicAwardWindow):
+    psc_code: Annotated[str, Field(pattern=r"^[A-Z0-9]{4}$")]
+    performance_state: Annotated[str, Field(pattern=r"^[A-Z]{2}$")] | None = None
+
+    @model_validator(mode="after")
+    def check_federal_reporting_dates(self):
+        if self.from_date < date(2007, 10, 1):
+            raise ValueError("USAspending award search supports dates from 2007-10-01.")
+        return self
+
+
 class VendorDiscoveryRequest(BaseModel, extra="forbid"):
     category: Text
     as_of: date | None = None
@@ -182,12 +193,15 @@ class VendorDiscoveryRequest(BaseModel, extra="forbid"):
     registry: list[VendorRegistryEntry] = Field(default_factory=list)
     max_registry_age_days: Annotated[int, Field(ge=1, le=3650)] | None = None
     public_uk_awards: PublicAwardWindow | None = None
+    public_us_awards: PublicUSAwardWindow | None = None
 
     @model_validator(mode="after")
     def check_temporal_inputs(self):
         if self.max_registry_age_days is not None and self.as_of is None:
             raise ValueError("Provide as_of when requiring registry freshness.")
-        if self.public_uk_awards and self.as_of and self.public_uk_awards.to_date > self.as_of:
+        if self.as_of and any(
+            window and window.to_date > self.as_of for window in (self.public_uk_awards, self.public_us_awards)
+        ):
             raise ValueError("The public-award window extends beyond as_of.")
         return self
 
@@ -273,9 +287,50 @@ class PublicAwardSearch(BaseModel):
     leads: list[PublicVendorAwardLead] = Field(default_factory=list)
 
 
+class FederalAwardCitation(BaseModel):
+    award_id: str
+    publisher_award_id: str
+    psc_code: str
+    psc_title: str | None = None
+    performance_start_date: date
+    awarding_agency: str | None = None
+    description_excerpt: str | None = None
+    source_url: Url
+
+
+class PublicFederalAwardLead(BaseModel):
+    recipient_name: str
+    publisher_recipient_uei: str | None = None
+    reported_performance_state: str | None = None
+    reported_performance_country: str | None = None
+    availability: Literal["unknown"] = "unknown"
+    current_capacity: Literal["unknown"] = "unknown"
+    source_status: Literal["publisher_reported_historical_prime_contract"]
+    evidence: FederalAwardCitation
+
+
+class PublicFederalAwardSearch(BaseModel):
+    publisher: Literal["USAspending.gov"]
+    source_status: Literal["queried", "unavailable"]
+    source_url: Url
+    source_sha256: str | None = None
+    retrieved_at: datetime | None = None
+    from_date: date
+    to_date: date
+    requested_psc_code: str
+    performance_state_filter: str | None = None
+    returned_count: int | None = None
+    more_pages: bool | None = None
+    withheld_count: int | None = None
+    reason: str | None = None
+    leads: list[PublicFederalAwardLead] = Field(default_factory=list)
+    limitations: list[str] = Field(default_factory=list)
+
+
 class VendorDiscoveryResult(ReviewedOutput):
     source_verification: Literal["buyer_registry_only", "buyer_registry_and_public_award_leads"] = "buyer_registry_only"
     public_award_search: PublicAwardSearch | None = None
+    public_us_award_search: PublicFederalAwardSearch | None = None
     decision_confidence: None = None
     status: Literal["candidates_found", "none_found", "needs_data"]
     request: VendorDiscoveryRequest
@@ -321,12 +376,30 @@ def discover_vendors(request: VendorDiscoveryRequest) -> VendorDiscoveryResult:
             }
         except (ValueError, OSError, HTTPException):
             public_search = {"publisher": "UK Find a Tender", "source_status": "unavailable", "leads": []}
+    public_us_search = None
+    if request.public_us_awards:
+        from .vendor_us import ENDPOINT, find_us_award_leads
+
+        us_window = request.public_us_awards
+        try:
+            public_us_search = find_us_award_leads(
+                us_window.psc_code, us_window.from_date, us_window.to_date,
+                us_window.max_releases, us_window.performance_state,
+            )
+        except (OSError, ValueError, HTTPException):
+            public_us_search = {
+                "publisher": "USAspending.gov", "source_status": "unavailable", "source_url": ENDPOINT,
+                "from_date": us_window.from_date, "to_date": us_window.to_date,
+                "requested_psc_code": us_window.psc_code, "performance_state_filter": us_window.performance_state,
+                "reason": "Official search could not be retrieved or did not return valid prime-award results.",
+            }
     public = ({
         "source_verification": "buyer_registry_and_public_award_leads",
         "public_award_search": public_search,
-    } if public_search is not None else {})
-    scope_notice = ("UK public award leads are historical and were not scored as qualified candidates."
-                    if public_search is not None
+        "public_us_award_search": public_us_search,
+    } if public_search is not None or public_us_search is not None else {})
+    scope_notice = ("Public award leads are historical and were not scored as qualified candidates."
+                    if public
                     else "Discovery is limited to the buyer-supplied registry; no open-market search is performed.")
     if not request.registry:
         return VendorDiscoveryResult(
