@@ -17,6 +17,19 @@
           "minLength": 1,
           "title": "Quote",
           "type": "string"
+        },
+        "line": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Line"
         }
       },
       "required": [
@@ -184,6 +197,39 @@
       "title": "BidRequirement",
       "type": "object"
     },
+    "BuyerAllowance": {
+      "additionalProperties": false,
+      "description": "Buyer-provided allowance used to plug a gap; always cited to a buyer document.",
+      "properties": {
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "amount": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Amount"
+        },
+        "evidence": {
+          "$ref": "#/$defs/BidEvidence"
+        }
+      },
+      "required": [
+        "item_id",
+        "amount",
+        "evidence"
+      ],
+      "title": "BuyerAllowance",
+      "type": "object"
+    },
     "CommercialBid": {
       "additionalProperties": false,
       "properties": {
@@ -238,6 +284,14 @@
             }
           ],
           "default": null
+        },
+        "clauses": {
+          "items": {
+            "$ref": "#/$defs/BidEvidence"
+          },
+          "maxItems": 200,
+          "title": "Clauses",
+          "type": "array"
         }
       },
       "required": [
@@ -400,11 +454,20 @@
     },
     "PaymentMilestone": {
       "additionalProperties": false,
+      "description": "A payment milestone in one of two complete shapes.\n\nDated, evidenced shape (used by ``CommercialTerms.payments`` and level_bids):\n``due_date``, ``percent``, ``evidence``. Cash-flow planning shape (used by\n``BidCashFlowInput``): ``label``, ``percentage``, ``month_offset``.",
       "properties": {
         "due_date": {
-          "format": "date",
-          "title": "Due Date",
-          "type": "string"
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Due Date"
         },
         "percent": {
           "anyOf": [
@@ -415,19 +478,66 @@
             },
             {
               "type": "string"
+            },
+            {
+              "type": "null"
             }
           ],
+          "default": null,
           "title": "Percent"
         },
         "evidence": {
-          "$ref": "#/$defs/BidEvidence"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BidEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "label": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "percentage": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 100,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Percentage"
+        },
+        "month_offset": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Month Offset"
         }
       },
-      "required": [
-        "due_date",
-        "percent",
-        "evidence"
-      ],
       "title": "PaymentMilestone",
       "type": "object"
     },
@@ -747,6 +857,28 @@
         }
       ],
       "default": null
+    },
+    "allowances": {
+      "items": {
+        "$ref": "#/$defs/BuyerAllowance"
+      },
+      "maxItems": 250,
+      "title": "Allowances",
+      "type": "array"
+    },
+    "award_uncertainty_pct": {
+      "anyOf": [
+        {
+          "maximum": 50.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "default": "3",
+      "title": "Award Uncertainty Pct"
     }
   },
   "required": [

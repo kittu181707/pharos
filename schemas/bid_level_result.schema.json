@@ -1,5 +1,421 @@
 {
   "$defs": {
+    "AwardFinding": {
+      "properties": {
+        "vendor": {
+          "title": "Vendor",
+          "type": "string"
+        },
+        "category": {
+          "title": "Category",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/BidEvidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "citations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Citations",
+          "type": "array"
+        },
+        "item_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Item Id"
+        },
+        "blocking": {
+          "default": false,
+          "title": "Blocking",
+          "type": "boolean"
+        },
+        "needs_estimate": {
+          "default": false,
+          "title": "Needs Estimate",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "vendor",
+        "category",
+        "severity",
+        "message"
+      ],
+      "title": "AwardFinding",
+      "type": "object"
+    },
+    "AwardRanking": {
+      "properties": {
+        "rank": {
+          "title": "Rank",
+          "type": "integer"
+        },
+        "vendor": {
+          "title": "Vendor",
+          "type": "string"
+        },
+        "currency": {
+          "pattern": "^[A-Za-z]{3}$",
+          "title": "Currency",
+          "type": "string"
+        },
+        "stated_subtotal": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Stated Subtotal"
+        },
+        "repriced_subtotal": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Repriced Subtotal"
+        },
+        "leveled_cost": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Leveled Cost"
+        },
+        "plug_total": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "default": "0",
+          "title": "Plug Total"
+        },
+        "needs_estimate": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Needs Estimate",
+          "type": "array"
+        },
+        "fx": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConvertedPlanningSubtotal"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "risk_score": {
+          "default": 0,
+          "title": "Risk Score",
+          "type": "integer"
+        },
+        "blockers": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Blockers",
+          "type": "array"
+        },
+        "awardable": {
+          "default": false,
+          "title": "Awardable",
+          "type": "boolean"
+        },
+        "tco_total": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tco Total"
+        },
+        "npv_total": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Npv Total"
+        },
+        "scope": {
+          "items": {
+            "$ref": "#/$defs/ScopeCell"
+          },
+          "title": "Scope",
+          "type": "array"
+        }
+      },
+      "required": [
+        "rank",
+        "vendor",
+        "currency",
+        "stated_subtotal",
+        "repriced_subtotal",
+        "leveled_cost"
+      ],
+      "title": "AwardRanking",
+      "type": "object"
+    },
+    "AwardReason": {
+      "properties": {
+        "number": {
+          "title": "Number",
+          "type": "integer"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/BidEvidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "citations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Citations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "number",
+        "text"
+      ],
+      "title": "AwardReason",
+      "type": "object"
+    },
+    "AwardRecommendation": {
+      "properties": {
+        "decision": {
+          "enum": [
+            "award",
+            "no_award_until_resolved"
+          ],
+          "title": "Decision",
+          "type": "string"
+        },
+        "headline": {
+          "title": "Headline",
+          "type": "string"
+        },
+        "recommended_vendor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Recommended Vendor"
+        },
+        "runner_up": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Runner Up"
+        },
+        "runner_up_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Runner Up Reason"
+        },
+        "no_award_conditions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "No Award Conditions",
+          "type": "array"
+        },
+        "reasons": {
+          "items": {
+            "$ref": "#/$defs/AwardReason"
+          },
+          "title": "Reasons",
+          "type": "array"
+        },
+        "ranking": {
+          "items": {
+            "$ref": "#/$defs/AwardRanking"
+          },
+          "title": "Ranking",
+          "type": "array"
+        },
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/AwardFinding"
+          },
+          "title": "Findings",
+          "type": "array"
+        },
+        "clarifications": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": "Clarifications",
+          "type": "object"
+        },
+        "currency": {
+          "pattern": "^[A-Za-z]{3}$",
+          "title": "Currency",
+          "type": "string"
+        },
+        "comparison_basis": {
+          "default": "leveled_cost",
+          "enum": [
+            "leveled_cost",
+            "tco"
+          ],
+          "title": "Comparison Basis",
+          "type": "string"
+        },
+        "cost_gap": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cost Gap"
+        },
+        "uncertainty_band": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Uncertainty Band"
+        },
+        "needs_human": {
+          "default": false,
+          "title": "Needs Human",
+          "type": "boolean"
+        },
+        "needs_human_reasons": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Needs Human Reasons",
+          "type": "array"
+        },
+        "confidence": {
+          "default": 0.0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "confidence_basis": {
+          "default": "",
+          "title": "Confidence Basis",
+          "type": "string"
+        }
+      },
+      "required": [
+        "decision",
+        "headline",
+        "currency"
+      ],
+      "title": "AwardRecommendation",
+      "type": "object"
+    },
     "BidEvidence": {
       "additionalProperties": false,
       "properties": {
@@ -17,6 +433,19 @@
           "minLength": 1,
           "title": "Quote",
           "type": "string"
+        },
+        "line": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Line"
         }
       },
       "required": [
@@ -384,6 +813,14 @@
             }
           ],
           "default": null
+        },
+        "clauses": {
+          "items": {
+            "$ref": "#/$defs/BidEvidence"
+          },
+          "maxItems": 200,
+          "title": "Clauses",
+          "type": "array"
         }
       },
       "required": [
@@ -927,11 +1364,20 @@
     },
     "PaymentMilestone": {
       "additionalProperties": false,
+      "description": "A payment milestone in one of two complete shapes.\n\nDated, evidenced shape (used by ``CommercialTerms.payments`` and level_bids):\n``due_date``, ``percent``, ``evidence``. Cash-flow planning shape (used by\n``BidCashFlowInput``): ``label``, ``percentage``, ``month_offset``.",
       "properties": {
         "due_date": {
-          "format": "date",
-          "title": "Due Date",
-          "type": "string"
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Due Date"
         },
         "percent": {
           "anyOf": [
@@ -942,19 +1388,66 @@
             },
             {
               "type": "string"
+            },
+            {
+              "type": "null"
             }
           ],
+          "default": null,
           "title": "Percent"
         },
         "evidence": {
-          "$ref": "#/$defs/BidEvidence"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BidEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "label": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "percentage": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 100,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Percentage"
+        },
+        "month_offset": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Month Offset"
         }
       },
-      "required": [
-        "due_date",
-        "percent",
-        "evidence"
-      ],
       "title": "PaymentMilestone",
       "type": "object"
     },
@@ -1076,6 +1569,89 @@
         "duties"
       ],
       "title": "ScopeBasis",
+      "type": "object"
+    },
+    "ScopeCell": {
+      "properties": {
+        "item_id": {
+          "title": "Item Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "included",
+            "excluded",
+            "not_stated",
+            "conditional"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "bid_amount": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bid Amount"
+        },
+        "plug_amount": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Plug Amount"
+        },
+        "plug_basis": {
+          "anyOf": [
+            {
+              "enum": [
+                "sourced_peer",
+                "buyer_allowance",
+                "needs_estimate"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Plug Basis"
+        },
+        "plug_sources": {
+          "items": {
+            "$ref": "#/$defs/BidEvidence"
+          },
+          "title": "Plug Sources",
+          "type": "array"
+        }
+      },
+      "required": [
+        "item_id",
+        "status",
+        "reason"
+      ],
+      "title": "ScopeCell",
       "type": "object"
     },
     "SourcedCost": {
@@ -1309,6 +1885,17 @@
       },
       "title": "Comparable Vendors By Price",
       "type": "array"
+    },
+    "award": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AwardRecommendation"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "notice": {
       "default": "Transcribed bid evidence. Planning plugs require confirmation and cannot qualify a bid for award.",

@@ -12,3 +12,4 @@ examples/** text eol=lf
 eval/** text eol=lf
 tests/fixtures/*.xer text eol=lf
 *.sh text eol=lf
+schemas/** text eol=lf

@@ -1,5 +1,54 @@
 {
   "$defs": {
+    "FieldConflict": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "left_value": {
+          "title": "Left Value",
+          "type": "string"
+        },
+        "right_value": {
+          "title": "Right Value",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "left_record": {
+          "title": "Left Record",
+          "type": "string"
+        },
+        "right_record": {
+          "title": "Right Record",
+          "type": "string"
+        },
+        "left_source": {
+          "title": "Left Source",
+          "type": "string"
+        },
+        "right_source": {
+          "title": "Right Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "left_value",
+        "right_value",
+        "reason",
+        "left_record",
+        "right_record",
+        "left_source",
+        "right_source"
+      ],
+      "title": "FieldConflict",
+      "type": "object"
+    },
     "LinkEvidence": {
       "additionalProperties": false,
       "properties": {
@@ -7,7 +56,11 @@
           "enum": [
             "equipment_tag",
             "serial_number",
-            "purchase_order_line"
+            "purchase_order_line",
+            "model_number",
+            "vendor",
+            "rating",
+            "description"
           ],
           "title": "Anchor",
           "type": "string"
@@ -59,6 +112,43 @@
           "default": "caller_supplied",
           "title": "Source Authentication",
           "type": "string"
+        },
+        "signals": {
+          "items": {
+            "$ref": "#/$defs/LinkSignal"
+          },
+          "title": "Signals",
+          "type": "array"
+        },
+        "conflicting_fields": {
+          "items": {
+            "$ref": "#/$defs/FieldConflict"
+          },
+          "title": "Conflicting Fields",
+          "type": "array"
+        },
+        "confidence": {
+          "default": 1.0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "confidence_basis": {
+          "default": "",
+          "title": "Confidence Basis",
+          "type": "string"
+        },
+        "match_status": {
+          "default": "probable",
+          "enum": [
+            "linked",
+            "probable",
+            "conflict",
+            "no_match"
+          ],
+          "title": "Match Status",
+          "type": "string"
         }
       },
       "required": [
@@ -72,6 +162,67 @@
         "right_source"
       ],
       "title": "LinkEvidence",
+      "type": "object"
+    },
+    "LinkSignal": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "left_value": {
+          "title": "Left Value",
+          "type": "string"
+        },
+        "right_value": {
+          "title": "Right Value",
+          "type": "string"
+        },
+        "normalized": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Normalized"
+        },
+        "weight": {
+          "title": "Weight",
+          "type": "number"
+        },
+        "detail": {
+          "title": "Detail",
+          "type": "string"
+        },
+        "left_source": {
+          "title": "Left Source",
+          "type": "string"
+        },
+        "right_source": {
+          "title": "Right Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "kind",
+        "left_value",
+        "right_value",
+        "weight",
+        "detail",
+        "left_source",
+        "right_source"
+      ],
+      "title": "LinkSignal",
       "type": "object"
     },
     "ProcurementRecord": {
@@ -152,6 +303,100 @@
           ],
           "default": null,
           "title": "Model Number"
+        },
+        "vendor": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vendor"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 600,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "po_number": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "PO number when the line is carried separately.",
+          "title": "Po Number"
+        },
+        "kva": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kva"
+        },
+        "primary_kv": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Primary Kv"
+        },
+        "impedance_pct": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Impedance Pct"
+        },
+        "weight_kg": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Weight Kg"
         }
       },
       "required": [
@@ -198,6 +443,42 @@
             "type": "string"
           },
           "title": "Conflicts",
+          "type": "array"
+        },
+        "match_status": {
+          "default": "no_match",
+          "enum": [
+            "linked",
+            "probable",
+            "conflict",
+            "no_match"
+          ],
+          "title": "Match Status",
+          "type": "string"
+        },
+        "confidence": {
+          "default": 0.0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "confidence_basis": {
+          "default": "",
+          "title": "Confidence Basis",
+          "type": "string"
+        },
+        "needs_human": {
+          "default": false,
+          "title": "Needs Human",
+          "type": "boolean"
+        },
+        "conflict_details": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Conflict Details",
           "type": "array"
         }
       },

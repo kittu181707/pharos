@@ -371,7 +371,7 @@
       ]
     },
     "confidence": {
-      "description": "Fraction of required readiness facts that are dated and have no open conditions.",
+      "description": "Readiness completeness adjusted for unsourced week inputs.",
       "maximum": 1,
       "minimum": 0,
       "title": "Confidence",
