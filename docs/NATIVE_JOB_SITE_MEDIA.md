@@ -247,3 +247,20 @@ are unchanged.
   finding flagged for re-measurement.
 - `ingest_site_media(request)` returns the structured records on their own, for
   an MCP tool wrapper.
+
+## Real recordings
+
+Four 30-second public-domain U.S. government clips from Wikimedia Commons (16 kHz mono WAV, extracted via FFmpeg and verified by SHA-256 in `eval/audio_sources.json` / `scripts/fetch_eval_audio.py`) were transcribed locally with `whisper.cpp` (`pywhispercpp` `ggml-base.en` via `scripts/fetch_whisper_model.py`, SHA-256 `a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002`) and passed through `pharos/multimodal.py` `ingest_jobsite_audio` on Intel Core i7-1355U (CPU-only). Full results are recorded in `eval/results/audio_real.json`.
+
+| Clip | Source & license | Segments | RTF (i7-1355U) | Facts / findings |
+| --- | --- | ---: | ---: | --- |
+| `miller_park_crane.wav` | Wikimedia Commons (Public domain, OSHA) | 2 | 0.1571 | 0 facts, 0 findings (2 `needs_human`) |
+| `hurricane_electrical_safety.wav` | Wikimedia Commons (Public domain, CDC) | 6 | 0.1143 | 1 fact (`equipment_tag`), 2 findings |
+| `smart_grid_doe.wav` | Wikimedia Commons (Public domain, DOE) | 5 | 0.1001 | 0 facts, 0 findings (5 `needs_human`) |
+| `usace_lock_dam.wav` | Wikimedia Commons (Public domain, USACE) | 12 | 0.1886 | 0 facts, 0 findings (12 `needs_human`) |
+
+Because these general public-information narrations do not read transformer nameplate kVA, impedance, or doorway dimensions aloud, Pharos cleanly surfaces unclassifiable speech segments in `needs_human` rather than fabricating equipment facts.
+
+**Sample cited finding (`hurricane_electrical_safety.wav`, `00:04–00:09`):**
+- Category: `site_constraint` (confidence `0.88`)
+- Verbatim quote: `"Power outages and flooding can cause electrical hazards. Never touch a down"`

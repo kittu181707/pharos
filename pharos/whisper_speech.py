@@ -6,12 +6,14 @@ import io
 import json
 import os
 import re
+import shutil
 import signal
 import stat
 import subprocess
 import sys
 import wave
 from dataclasses import asdict, dataclass
+from importlib.util import find_spec
 from math import isfinite
 from pathlib import Path
 from threading import BoundedSemaphore
@@ -77,12 +79,100 @@ def _prepare(raw: bytes, format: AudioFormat) -> tuple[bytes, str, float | None]
     return None
 
 
+def _verify_model_file(model_path: str, expected_sha: str) -> bool:
+    if not model_path or expected_sha not in _PINNED_MODELS:
+        return False
+    path = Path(model_path)
+    try:
+        if not path.is_absolute() or not path.is_file():
+            return False
+        size = path.stat().st_size
+        if not 0 < size <= _MAX_MODEL_BYTES:
+            return False
+        h = hashlib.sha256()
+        with path.open("rb") as fh:
+            for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+                h.update(chunk)
+        return h.hexdigest() == expected_sha
+    except OSError:
+        return False
+
+
+def _normalize_with_ffmpeg(raw: bytes, tag: str) -> bytes | None:
+    if tag == "pcm":
+        return raw
+    executable = shutil.which("ffmpeg")
+    if executable is None:
+        return None
+    if tag.startswith("pcm-"):
+        _, rate, channels = tag.split("-")
+        cmd = [
+            executable, "-nostdin", "-hide_banner", "-loglevel", "error",
+            "-f", "s16le", "-ar", rate, "-ac", channels, "-i", "pipe:0",
+            "-vn", "-sn", "-dn", "-t", str(MAX_SECONDS), "-ac", "1", "-ar", str(SAMPLE_RATE),
+            "-c:a", "pcm_s16le", "-f", "s16le", "pipe:1",
+        ]
+    else:
+        demuxer = {"mp3": "mp3", "webm": "matroska", "mp4": "mov"}.get(tag)
+        if demuxer is None:
+            return None
+        cmd = [
+            executable, "-nostdin", "-hide_banner", "-loglevel", "error",
+            "-f", demuxer, "-i", "pipe:0",
+            "-map", "0:a:0", "-vn", "-sn", "-dn", "-t", str(MAX_SECONDS), "-ac", "1", "-ar", str(SAMPLE_RATE),
+            "-c:a", "pcm_s16le", "-f", "s16le", "pipe:1",
+        ]
+    res = subprocess.run(cmd, input=raw, capture_output=True, timeout=_ENGINE_TIMEOUT, check=False)
+    if res.returncode != 0 or not res.stdout:
+        return None
+    return res.stdout
+
+
+def _transcribe_pywhispercpp(
+    payload: bytes, tag: str, sha: str, duration: float | None, model_path: str, model_sha: str,
+) -> WhisperSpeechResult:
+    if find_spec("pywhispercpp") is None or not _verify_model_file(model_path, model_sha):
+        return _result("unavailable", sha, duration)
+    if not _CONCURRENCY.acquire(blocking=False):
+        return _result("busy", sha, duration)
+    try:
+        pcm = _normalize_with_ffmpeg(payload, tag) if tag != "pcm" else payload
+        if pcm is None or not 0 < len(pcm) <= SAMPLE_RATE * 2 * MAX_SECONDS or len(pcm) % 2:
+            return _result("invalid_audio", sha, duration)
+        measured = len(pcm) / (SAMPLE_RATE * 2)
+        if not any(pcm):
+            return _result("no_speech", sha, float(measured))
+        trimmed, source_offset = _trim_digital_lead(pcm)
+        import numpy as np
+        from pywhispercpp.model import Model
+
+        samples = np.frombuffer(trimmed, dtype=np.int16).astype(np.float32) / 32768.0
+        whisper_model = Model(model_path, n_threads=2, print_progress=False, print_realtime=False)
+        raw_segments = whisper_model.transcribe(samples)
+        out: list[SpeechSegment] = []
+        end_previous = 0.0
+        for row in raw_segments:
+            start = max(end_previous, source_offset + float(row.t0) / 100.0)
+            end = min(measured, source_offset + float(row.t1) / 100.0)
+            text = str(row.text).strip()
+            if start >= end or not text or _NON_SPEECH.fullmatch(text) or len(text) > _MAX_OUTPUT_CHARS:
+                continue
+            out.append(SpeechSegment(start, end, text))
+            end_previous = end
+            if len(out) >= _MAX_OUTPUT_SEGMENTS:
+                break
+        return _result("review_only" if out else "no_speech", sha, float(measured), tuple(out), _PINNED_MODELS[model_sha])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
+        return _result("failed", sha, duration)
+    finally:
+        _CONCURRENCY.release()
+
+
 def transcribe_whisper_audio(raw: bytes, format: AudioFormat = "wav") -> WhisperSpeechResult:
     """Opt-in local English ASR; never fetches assets, falls back or approves facts.
 
-    Deployment provisions whisper-cli, the model and both expected SHA-256
-    values out of band. Unavailable results carry the shared speech extra hint.
-    The isolated worker still uses the provisioned executable and model.
+    Deployment provisions whisper-cli or pywhispercpp with a pinned model and
+    expected SHA-256 values out of band. Unavailable results carry the shared speech extra hint.
     """
     prepared = _prepare(raw, format)
     if prepared is None:
@@ -93,6 +183,8 @@ def transcribe_whisper_audio(raw: bytes, format: AudioFormat = "wav") -> Whisper
         return _result("no_speech", sha, duration)
     settings = [os.environ.get(name, "") for name in _ENV]
     cli, model, cli_sha, model_sha = settings
+    if not cli:
+        return _transcribe_pywhispercpp(payload, tag, sha, duration, model, model_sha)
     if (sys.platform != "linux" or not sys.executable or not Path(cli).is_absolute()
             or not Path(model).is_absolute() or not _HEX.fullmatch(cli_sha) or model_sha not in _PINNED_MODELS):
         return _result("unavailable", sha, duration)

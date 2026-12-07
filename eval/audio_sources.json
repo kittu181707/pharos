@@ -1,0 +1,62 @@
+[
+  {
+    "id": "miller_park_crane",
+    "title": "File:Big Blue crane collapse at Miller Park.webm",
+    "filename": "miller_park_crane.wav",
+    "page_url": "https://commons.wikimedia.org/wiki/File%3ABig_Blue_crane_collapse_at_Miller_Park.webm",
+    "direct_url": "https://upload.wikimedia.org/wikipedia/commons/0/0f/Big_Blue_crane_collapse_at_Miller_Park.webm",
+    "license_name": "Public domain",
+    "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "author": "Unnamed OSHA employee",
+    "download_date": "2026-12-08",
+    "duration_seconds": 30.0,
+    "sample_rate_hz": 16000,
+    "channels": 1,
+    "sha256": "5283c0d8765011b5dc55102b5b1091d9b52c7be39307646e75579900646b26f5"
+  },
+  {
+    "id": "hurricane_electrical_safety",
+    "title": "File:Electrical Safety During a Hurricane.webm",
+    "filename": "hurricane_electrical_safety.wav",
+    "page_url": "https://commons.wikimedia.org/wiki/File%3AElectrical_Safety_During_a_Hurricane.webm",
+    "direct_url": "https://upload.wikimedia.org/wikipedia/commons/c/c9/Electrical_Safety_During_a_Hurricane.webm",
+    "license_name": "Public domain",
+    "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "author": "Centers for Disease Control and Prevention",
+    "download_date": "2026-12-08",
+    "duration_seconds": 30.0,
+    "sample_rate_hz": 16000,
+    "channels": 1,
+    "sha256": "bf6f0f506ae53f379337409528806892650ffab498440317d386224db92e76eb"
+  },
+  {
+    "id": "smart_grid_doe",
+    "title": "File:What Is the Smart Grid-.webm",
+    "filename": "smart_grid_doe.wav",
+    "page_url": "https://commons.wikimedia.org/wiki/File%3AWhat_Is_the_Smart_Grid-.webm",
+    "direct_url": "https://upload.wikimedia.org/wikipedia/commons/6/6a/What_Is_the_Smart_Grid-.webm",
+    "license_name": "Public domain",
+    "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "author": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.youtube.com/user/USdepartmentofenergy\">U.S. Department of Energy</a>",
+    "download_date": "2026-12-08",
+    "duration_seconds": 30.0,
+    "sample_rate_hz": 16000,
+    "channels": 1,
+    "sha256": "bc69006fa7b521b9e9f79a4f495fdd2a6757b1fa52b8232050fce08347901c1b"
+  },
+  {
+    "id": "usace_lock_dam",
+    "title": "File:Corps of Engineers Wraps Up Dredging Contract Near Lock and Dam xlbvQ-hK TE.webm",
+    "filename": "usace_lock_dam.wav",
+    "page_url": "https://commons.wikimedia.org/wiki/File%3ACorps_of_Engineers_Wraps_Up_Dredging_Contract_Near_Lock_and_Dam_xlbvQ-hK_TE.webm",
+    "direct_url": "https://upload.wikimedia.org/wikipedia/commons/a/a9/Corps_of_Engineers_Wraps_Up_Dredging_Contract_Near_Lock_and_Dam_xlbvQ-hK_TE.webm",
+    "license_name": "Public domain",
+    "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "author": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.youtube.com/channel/UCs6bj7e__tT_m3s8xxhazhA\">The U.S. Army</a>",
+    "download_date": "2026-12-08",
+    "duration_seconds": 30.0,
+    "sample_rate_hz": 16000,
+    "channels": 1,
+    "sha256": "563778f4f7d55523d5174015f86d30e552c15252d550b5462132617fb8eac110"
+  }
+]

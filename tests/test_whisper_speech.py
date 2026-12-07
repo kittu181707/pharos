@@ -135,3 +135,38 @@ def test_provisioned_whisper_keeps_delayed_speech_on_original_timeline():
     assert result.status == "review_only" and result.segments and result.source_sha256 == hashlib.sha256(raw).hexdigest()
     assert result.duration_sec == len(generated.stdout) / 32000
     assert 0.81 <= result.segments[0].start_sec < result.segments[0].end_sec <= result.duration_sec
+
+
+def test_pywhispercpp_fallback_verifies_model_sha_and_returns_timestamps(monkeypatch, tmp_path):
+    pytest.importorskip("pywhispercpp")
+    model_file = tmp_path / "ggml-base.en.bin"
+    model_file.write_bytes(b"fake-model-bytes")
+    model_sha = hashlib.sha256(b"fake-model-bytes").hexdigest()
+    monkeypatch.delenv("PHAROS_WHISPER_CLI", raising=False)
+    monkeypatch.setenv("PHAROS_WHISPER_MODEL", str(model_file))
+    monkeypatch.setenv("PHAROS_WHISPER_MODEL_SHA256", model_sha)
+    monkeypatch.setitem(
+        __import__("pharos.whisper_speech", fromlist=["_PINNED_MODELS"])._PINNED_MODELS,
+        model_sha,
+        "ggml-base.en@test",
+    )
+
+    class _FakeModel:
+        def __init__(self, *_a, **_kw):
+            pass
+
+        def transcribe(self, _samples):
+            return [SimpleNamespace(t0=10, t1=180, text=" Transformer T1 is 2500 kVA. ")]
+
+    monkeypatch.setattr("pywhispercpp.model.Model", _FakeModel)
+    raw = _wav(b"\x01\x00" * 32_000)
+    res = transcribe_whisper_audio(raw)
+    assert res.status == "review_only"
+    assert res.model_version == "ggml-base.en@test"
+    assert len(res.segments) == 1
+    assert res.segments[0].start_sec == pytest.approx(0.10)
+    assert res.segments[0].end_sec == pytest.approx(1.80)
+    assert res.segments[0].text == "Transformer T1 is 2500 kVA."
+
+    monkeypatch.setenv("PHAROS_WHISPER_MODEL_SHA256", "0" * 64)
+    assert transcribe_whisper_audio(raw).status == "unavailable"

@@ -26,7 +26,14 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
 VALID_ROLES: frozenset[str] = frozenset(ROLE_PERMISSIONS.keys())
 
 SECURITY_HEADERS: dict[str, str] = {
-    "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; object-src 'none'",
+    "Content-Security-Policy": (
+        "default-src 'self'; "
+        "script-src 'self' 'sha256-PP9fqER+IHmRZ6Nr3BRpulXizierxhaYtmRDvPDvlxs='; "
+        "style-src 'self' 'unsafe-hashes' "
+        "'sha256-/UYy4ENWIznJkJX3z/m+8OijlsCseHScWJw83QurJkY=' "
+        "'sha256-PhBaaIHV4xG5dN2c83ccqiUtwfNx8p5VcfAwNHmxxwc='; "
+        "frame-ancestors 'none'; object-src 'none'"
+    ),
     "X-Frame-Options": "DENY",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
