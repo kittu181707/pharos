@@ -13,8 +13,7 @@ from decimal import Decimal
 import re
 from typing import Any, Optional
 
-from .compare import applicable_fields, requirement_checks, unassessed_requirements
-from .requirement_coverage import preserve_footnote_review
+from .compare import applicable_fields, preserve_footnote_review_unless_restated, requirement_checks, unassessed_requirements
 from .revision_coverage import revision_reviewer
 from .spec_reference_coverage import preserve_reference_review
 from .context import CaseContext
@@ -204,12 +203,13 @@ def find_alternatives(ctx: CaseContext, max_candidates: int = 10) -> Alternative
                 if row.field == "impedance_pct" and row.verdict == "deviates" and _impedance_rounding_overlaps(
                     spec_f.get(row.field), f.get(row.field),
                 ):
-                    # The quoted nominal is outside the contractual band.
-                    # Keep the demonstrated deviation and report measurement
-                    # precision separately; uncertain rounding is not compliance.
+                    # The quoted nominal is outside the band, but at its stated precision the
+                    # value could fall on either side of the limit. Neither a hard shortfall nor
+                    # compliance is supportable: hand the decision to a person.
+                    row.verdict = "needs_review"
                     row.notes = [*row.notes, "Reported rounding may overlap the limit; confirm exact guaranteed impedance."]
             reqs.extend(unassessed_requirements(ctx.docs["spec"], reqs))
-            reqs = preserve_footnote_review(ctx.docs["spec"], reqs)
+            reqs = preserve_footnote_review_unless_restated(ctx.docs["spec"], reqs)
             reqs = preserve_reference_review(ctx.docs["spec"], reqs)
             reqs = review_revisions(reqs)
             man = f.get("manufacturer")

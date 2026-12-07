@@ -54,8 +54,8 @@ def test_no_recognized_requirements_cannot_support_a_candidate():
     assert r.candidates and all(c.verdict == "needs_confirmation" and c.open_points for c in r.candidates)
 
 
-def test_known_impedance_deviation_takes_precedence_over_missing_loss():
-    # The original Larkspur label omitted the impedance deviation; preserve the source fixture.
+def test_impedance_within_stated_precision_and_missing_loss_both_go_to_a_person():
+    # 6.2 % is stated to 0.1, so it could sit on either side of the 6.18125 limit: hand it to a person.
     from pathlib import Path
 
     from pharos.blind_eval import _docs
@@ -63,11 +63,12 @@ def test_known_impedance_deviation_takes_precedence_over_missing_loss():
     d = Path(__file__).resolve().parents[1] / "eval/sealed/independent-round1/larkspur-02"
     result = core.find_alternatives(CaseInput(documents=_docs(d)), Store(":memory:"))
     c = next(c for c in result.candidates if c.model == "RV-1500-C")
-    assert c.verdict == "falls_short"
-    assert any("6.2" in v for v in c.shortfalls)
+    assert c.verdict == "needs_confirmation"
+    assert not c.shortfalls
+    assert any("Impedance" in v and "needs_review" in v for v in c.open_points)
     assert any("Heat loss" in v and "missing" in v for v in c.open_points)
     action = next(a for a in result.needs_human if "RV-1500-C" in a)
-    assert "6.2" in action and "Heat loss" in action
+    assert "Impedance" in action and "Heat loss" in action
 
 
 def test_nonfinite_csv_rating_does_not_become_documented():

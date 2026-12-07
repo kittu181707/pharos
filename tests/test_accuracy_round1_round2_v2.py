@@ -35,8 +35,7 @@ def _datasheet(model: str, impedance: str, losses: str = "Total losses: 12.0 kW\
 
 def test_find_alternatives_tolerance_boundary_respects_stated_precision():
     # 5.75 +/- 7.5% -> [5.31875, 6.18125].
-    # A quoted nominal outside the band stays a deviation (never cleared by rounding). When the stated
-    # precision (half-ulp) overlaps a limit, the row carries a review note so the buyer confirms the exact value:
+    # When the stated precision (half-ulp) straddles a limit the row is handed to a person (needs_review):
     # 6.2 % ([6.15, 6.25]) and 5.3 % ([5.25, 5.35]) overlap; 6.20 % ([6.195, 6.205]) and 6.8 % do not.
     docs = [
         DocumentInput(role="spec", name="spec.txt", text=SPEC_IMPEDANCE),
@@ -50,12 +49,18 @@ def test_find_alternatives_tolerance_boundary_respects_stated_precision():
     by_model = {c.model: c for c in res.candidates}
 
     assert by_model["M-OK"].verdict == "supported"
-    for model in ("M-1DEC-HI", "M-1DEC-LO", "M-2DEC-HI", "M-FAR-HI"):
+    # Within stated precision of a limit: hand to a person, never complies and never a hard shortfall.
+    for model in ("M-1DEC-HI", "M-1DEC-LO"):
+        assert by_model[model].verdict == "needs_confirmation"
+        row = next(r for r in by_model[model].requirements if r.field == "impedance_pct")
+        assert row.verdict == "needs_review"
+        assert any("rounding may overlap" in n for n in row.notes)
+    # Outside the limit even at the stated precision: a definite shortfall.
+    for model in ("M-2DEC-HI", "M-FAR-HI"):
         assert by_model[model].verdict == "falls_short"
         row = next(r for r in by_model[model].requirements if r.field == "impedance_pct")
         assert row.verdict == "deviates"
-        flagged = any("rounding may overlap" in n for n in row.notes)
-        assert flagged == (model in {"M-1DEC-HI", "M-1DEC-LO"})
+        assert not any("rounding may overlap" in n for n in row.notes)
 
 
 def test_decide_missing_lead_time_next_call_mentions_delivery():
@@ -95,3 +100,21 @@ def test_decide_missing_lead_time_next_call_mentions_delivery():
     assert res.next_call is not None
     why = res.next_call["why"].lower()
     assert "delivery" in why and "lead time" in why
+
+
+def _check_notes(note: str):
+    spec = "Rated power: 1,500 kVA\nTotal losses: maximum 18 kW (see Note 3)\n\nNote 3: " + note + "\n"
+    offer = "Manufacturer: AltCo\nModel: ALT-1\nRated power: 1,500 kVA\nTotal losses: 17.4 kW\n"
+    res = core.check_submittal(CaseInput(documents=[
+        DocumentInput(role="spec", name="spec.txt", text=spec),
+        DocumentInput(role="alternate", name="alt.txt", text=offer)]), Store(":memory:"))
+    return next(r for r in res.requirements if r.field == "heat_loss_kw")
+
+
+def test_note_that_only_restates_the_limit_does_not_block_a_verdict():
+    assert _check_notes("Total losses at rated load shall not exceed 18 kW.").verdict == "complies"
+
+
+def test_note_adding_a_condition_still_needs_review():
+    assert _check_notes("Total losses shall not exceed 18 kW at 40 C ambient.").verdict == "needs_review"
+    assert _check_notes("Applies to the indoor variant only; see supplier.").verdict == "needs_review"

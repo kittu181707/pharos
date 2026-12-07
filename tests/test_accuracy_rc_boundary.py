@@ -35,7 +35,7 @@ def _datasheet(model: str, impedance: str, losses: str = "Total losses: 12.0 kW\
 
 def test_find_alternatives_tolerance_boundary_respects_stated_precision():
     # 5.75 +/- 7.5% -> [5.31875, 6.18125].
-    # 6.2 % (1 decimal, +/-0.05 -> [6.15, 6.25]) and 5.3 % ([5.25, 5.35]) overlap the band -> review note, but the documented values remain deviations.
+    # 6.2 % (1 decimal, +/-0.05 -> [6.15, 6.25]) and 5.3 % ([5.25, 5.35]) overlap the band -> needs_confirmation.
     # 6.20 % (2 decimals, +/-0.005 -> [6.195, 6.205]) and 6.8 % ([6.75, 6.85]) are strictly outside -> falls_short.
     docs = [
         DocumentInput(role="spec", name="spec.txt", text=SPEC_IMPEDANCE),
@@ -49,15 +49,18 @@ def test_find_alternatives_tolerance_boundary_respects_stated_precision():
     by_model = {c.model: c for c in res.candidates}
 
     assert by_model["M-OK"].verdict == "supported"
-    for model in ("M-1DEC-HI", "M-1DEC-LO", "M-2DEC-HI", "M-FAR-HI"):
+    # Within stated precision of a limit: hand to a person, never complies and never a hard shortfall.
+    for model in ("M-1DEC-HI", "M-1DEC-LO"):
+        assert by_model[model].verdict == "needs_confirmation"
+        row = next(r for r in by_model[model].requirements if r.field == "impedance_pct")
+        assert row.verdict == "needs_review"
+        assert any("rounding may overlap" in n for n in row.notes)
+    # Outside the limit even at the stated precision: a definite shortfall.
+    for model in ("M-2DEC-HI", "M-FAR-HI"):
         assert by_model[model].verdict == "falls_short"
         row = next(r for r in by_model[model].requirements if r.field == "impedance_pct")
         assert row.verdict == "deviates"
-        note = any("rounding may overlap" in item for item in row.notes)
-        assert note == (model in {"M-1DEC-HI", "M-1DEC-LO"})
-
-    assert by_model["M-2DEC-HI"].verdict == "falls_short"
-    assert by_model["M-FAR-HI"].verdict == "falls_short"
+        assert not any("rounding may overlap" in n for n in row.notes)
 
 
 def test_decide_missing_lead_time_next_call_mentions_delivery():

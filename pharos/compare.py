@@ -20,6 +20,7 @@ from .extract import (
 from .ingest import ParsedDocument
 from .multilingual import extract_multilingual_terms
 from .schemas import SubmittalCheck, CompareResult, Difference, FieldComparison, FieldValue, RequirementCheck, SupplierGap
+from . import requirement_coverage as _RC
 from .requirement_coverage import preserve_footnote_review
 from .revision_coverage import revision_reviewer
 from .spec_reference_coverage import has_spec_reference, preserve_reference_review
@@ -475,6 +476,55 @@ def _document_review_holds(doc: ParsedDocument) -> list[RequirementCheck]:
     return holds
 
 
+_NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+_QUALIFYING_WORD = re.compile(r"(?<![a-z])(?:unless|except|only|provided|if|when|where|subject|ambient|elevation|altitude|temperature)(?![a-z])", re.I)
+
+
+def _numbers(text: str) -> set[float]:
+    out: set[float] = set()
+    for tok in _NUMBER.findall(text):
+        try:
+            out.add(float(tok.replace(",", "")))
+        except ValueError:
+            pass
+    return out
+
+
+def _note_only_restates(spec: ParsedDocument, item: RequirementCheck) -> bool:
+    """True when every note cited by the buyer evidence is uniquely defined and only repeats the requirement's own figures."""
+    quotes = [e.quote for e in item.requirement_evidence if e.verified and e.sha256 == spec.sha256]
+    markers: dict[str, None] = dict.fromkeys(m for q in quotes for m in _RC._references(q))
+    if not markers:
+        return False
+    own: set[float] = set()
+    for q in quotes:
+        for part in q.split(" | "):
+            definition = _RC._definition(part.strip())
+            body = part.strip()[definition.end():] if definition else part
+            for pat in (_RC._NAMED_REFERENCE, _RC._BRACKET_REFERENCE):
+                body = pat.sub(" ", body)
+            own |= _numbers(body)
+    defs: dict[str, list[str]] = {m: [] for m in markers}
+    for _page, line in _RC._lines(spec):
+        d = _RC._definition(line)
+        if d is not None and d["id"].upper() in defs:
+            defs[d["id"].upper()].append(line[d.end():])
+    for texts in defs.values():
+        if len(texts) != 1 or _QUALIFYING_WORD.search(texts[0]):
+            return False
+        nums = _numbers(texts[0])
+        if not nums or not nums <= own:
+            return False
+    return True
+
+
+def preserve_footnote_review_unless_restated(spec: ParsedDocument, reqs: list[RequirementCheck]) -> list[RequirementCheck]:
+    """Footnote hold, except where the cited note merely repeats the requirement's own limit (it adds no condition to resolve)."""
+    held = [r for r in reqs if not _note_only_restates(spec, r)]
+    reviewed = iter(preserve_footnote_review(spec, held))
+    return [r if _note_only_restates(spec, r) else next(reviewed) for r in reqs]
+
+
 def check_submittal(ctx: CaseContext) -> SubmittalCheck:
 
     if not ctx.has("alternate"):
@@ -483,7 +533,7 @@ def check_submittal(ctx: CaseContext) -> SubmittalCheck:
         raise ValueError("check_submittal needs a 'spec' (buyer specification) document")
     reqs = requirement_checks(applicable_fields(ctx), ctx.fields.get("spec", {}), ctx.fields.get("alternate", {}), ctx.docs["alternate"])
     reqs.extend(unassessed_requirements(ctx.docs["spec"], reqs))
-    reqs = preserve_footnote_review(ctx.docs["spec"], reqs)
+    reqs = preserve_footnote_review_unless_restated(ctx.docs["spec"], reqs)
     reqs = preserve_reference_review(ctx.docs["spec"], reqs)
     reqs = revision_reviewer(ctx.docs["spec"], ctx.docs["alternate"])(reqs)
     std_checks, std_warnings = check_standards_compliance(ctx.docs["spec"], ctx.docs["alternate"])
