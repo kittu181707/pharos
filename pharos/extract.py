@@ -95,6 +95,15 @@ FIELD_LABELS = {
     "thd_pct": "Total harmonic distortion (%)",
     "autonomy_min": "Battery autonomy / run time (min)",
     "winding_material": "Winding material",
+    "standby_kw": "Standby rating (kW)",
+    "prime_kw": "Prime rating (kW)",
+    "continuous_kw": "Continuous rating (kW)",
+    "rated_kw": "Rated power (kW)",
+    "system_voltage": "System voltage (V)",
+    "doe_efficiency_compliance": "DOE 2016 efficiency compliance",
+    "seismic_qualification": "Seismic qualification",
+    "seismic_sds": "Seismic design Sds (g)",
+    "seismic_ip": "Seismic importance factor Ip",
     "elevator_capacity_kg": "Freight elevator capacity (kg)",
     "slab_limit_kg_m2": "Floor loading limit (kg/m²)",
     "door_width_mm": "Door clear width (mm)",
@@ -131,6 +140,12 @@ FIELD_UNITS = {
     "efficiency_pct": "%",
     "thd_pct": "%",
     "autonomy_min": "min",
+    "standby_kw": "kW",
+    "prime_kw": "kW",
+    "continuous_kw": "kW",
+    "rated_kw": "kW",
+    "system_voltage": "V",
+    "seismic_sds": "g",
     "elevator_capacity_kg": "kg",
     "slab_limit_kg_m2": "kg/m²",
     "door_width_mm": "mm",
@@ -1104,10 +1119,12 @@ def scan_rated_voltage(doc: ParsedDocument) -> list[Cand]:
             continue
         if re.search(r"\b(primary|secondary|hv|lv|bil|impulse|withstand|test|up\s+to|not\s+exceeding)\b", s, re.I) or _LISTISH.search(s):
             continue
-        m = re.search(rf"({NUM})\s*(kV|V)\b", s)
+        # 480Y/277 V is a 480 V system: the line-to-line value is the rated voltage
+        m = (re.search(rf"({NUM})\s*(?:Y|WYE|Δ|D|DELTA)\s*/\s*{NUM}\s*(kV|V)\b", s, re.I)
+             or re.search(rf"({NUM})\s*(kV|V)\b", s))
         if m:
             n = U.parse_number(m.group(1))
-            v = U.volts_from(n, m.group(2)) if n is not None else None
+            v = U.volts_from(n, m.group(m.lastindex)) if n is not None else None
             if v:
                 out.append(Cand(v / 1000.0, page, line, "kV", qualifier=_qualifier(line)))
     return out
@@ -1318,9 +1335,13 @@ def scan_cooling(doc: ParsedDocument) -> list[Cand]:
 QUANTITY_FIELDS = [
     "overall_width_mm", "overall_length_mm", "overall_depth_mm", "overall_height_mm",
     "fuel_tank_l", "sound_level_dba", "efficiency_pct", "thd_pct", "autonomy_min", "winding_material",
+    "standby_kw", "prime_kw", "continuous_kw", "rated_kw", "system_voltage",
+    "doe_efficiency_compliance", "seismic_qualification", "seismic_sds", "seismic_ip",
 ]
+STRING_QUANTITY_FIELDS = {"winding_material", "system_voltage", "doe_efficiency_compliance", "seismic_qualification"}
 AXIS_QUANTITY_FIELDS = {"overall_width_mm", "overall_length_mm", "overall_depth_mm", "overall_height_mm"}
-MIN_DEFAULT_QUANTITY_FIELDS = {"fuel_tank_l", "efficiency_pct", "autonomy_min"}  # a capability: unqualified means "at least"
+MIN_DEFAULT_QUANTITY_FIELDS = {"fuel_tank_l", "efficiency_pct", "autonomy_min", "standby_kw", "prime_kw", "continuous_kw",
+                               "rated_kw", "seismic_sds", "seismic_ip"}  # a capability: unqualified means "at least"
 MAX_DEFAULT_QUANTITY_FIELDS = {"sound_level_dba", "thd_pct"}  # an emission: unqualified means "at most"
 
 _AXIS_LINE = re.compile(
@@ -1362,8 +1383,106 @@ def _distance_m(match: Optional[re.Match]) -> Optional[float]:
     return None if mm is None else round(mm / 1000.0, 4)
 
 
+# --------------------------------------------------------------------------- power, system voltage, DOE and seismic statements
+_KW_VALUE = re.compile(rf"({NUM})\s*(kWe?|MWe?)(?![\w/])", re.I)
+_KW_CLASSES = (
+    ("standby_kw", re.compile(r"\b(?:standby|stand-by|emergency)\b", re.I)),
+    ("prime_kw", re.compile(r"\bprime\b", re.I)),
+    ("continuous_kw", re.compile(r"\b(?:continuous|base[- ]?load)\b", re.I)),
+)
+_KW_LABEL = re.compile(r"\b(?:standby|stand-by|prime|continuous|emergency|rating|rated|output|capacity|power|ups)\b", re.I)
+_KW_EXCLUDE = re.compile(
+    r"\b(?:heat|loss(?:es)?|rejection|dissipat\w*|cooling|radiat\w*|consumption|fuel|load\s*bank|motor|starting|step\s+load|block\s+load|"
+    r"cooling|auxiliary|aux\.?|parasitic)\b", re.I,
+)
+_SYSV = re.compile(
+    rf"(?<![\w.])({NUM})\s*(?:(?:Y|WYE|Δ|D|DELTA)\s*)?(?:/\s*({NUM})\s*)?(kV|V|volts?)(?:\s*(?:ac|AC|dc|DC))?(?![\w])", re.I,
+)
+_SYSV_LABEL = re.compile(r"\b(?:volt(?:age)?|system|service|supply|output|distribution)\b", re.I)
+_SYSV_EXCLUDE = re.compile(
+    r"\b(?:primary|secondary|winding|HV|LV|bil|withstand|impulse|control|battery|starting|tap|taps|heater|insulation|test|"
+    r"short[- ]circuit|fault|drop|dip|dc|aux(?:iliary)?|ct|pt|coil|trip)\b", re.I,
+)
+_NEGATION = re.compile(r"\b(?:not|no|non|without|n/a|none|cannot|unavailable|excluded|nor)\b|n/a", re.I)
+_SEISMIC_WORD = re.compile(r"\bseismic(?:ally)?\b", re.I)
+_SEISMIC_CODE = re.compile(r"\b(?:IBC|ASCE\s*7(?:-\d+)?|OSHPD|IEEE\s*(?:Std\.?\s*)?693)\b", re.I)
+_SDS = re.compile(rf"\bS[dD][sS]\b\s*(?:=|:|≥|>=|of)?\s*({NUM})", re.I)
+_IP_FACTOR = re.compile(rf"(?:\bIp\b|\bimportance\s+factor(?:\s*\(?Ip\)?)?)\s*(?:=|:|≥|>=|of)?\s*({NUM})")
+_DOE_WORD = re.compile(r"\bDOE\b|10\s*CFR\s*(?:part\s*)?431|department\s+of\s+energy", re.I)
+_DOE_YEAR = re.compile(r"\b(20[012]\d)\b")
+
+
+def _voltage_class(match: re.Match) -> Optional[str]:
+    ll = U.parse_number(match[1])
+    if ll is None or ll <= 0:
+        return None
+    scale = 1000.0 if match[3].lower() == "kv" else 1.0
+    ln = U.parse_number(match[2]) if match[2] else None
+    if match[2] and ln is None:
+        return None
+    text = f"{ll * scale:g}"
+    return text if ln is None else f"{text}Y/{ln * scale:g}"
+
+
+def scan_ratings_and_statements(doc: ParsedDocument) -> dict[str, list[Cand]]:
+    out: dict[str, list[Cand]] = {n: [] for n in (
+        "standby_kw", "prime_kw", "continuous_kw", "rated_kw", "system_voltage",
+        "doe_efficiency_compliance", "seismic_qualification", "seismic_sds", "seismic_ip")}
+    for page, line in _lines(doc):
+        s = clean_line(line)
+        qual = _qualifier(line)
+        if _KW_LABEL.search(s) and not _KW_EXCLUDE.search(s):
+            previous_end = 0
+            for m in _KW_VALUE.finditer(s):
+                n = U.parse_number(m[1])
+                kw = U.power_to_kw(n, m[2].rstrip("eE")) if n is not None else None
+                before, after = s[previous_end:m.start()], s[m.end():m.end() + 14]
+                previous_end = m.end()
+                if kw is None or kw <= 0:
+                    continue
+                field_name = "rated_kw"
+                for name, pattern in _KW_CLASSES:
+                    if pattern.search(before) or pattern.search(after):
+                        field_name = name
+                        break
+                out[field_name].append(Cand(kw, page, line, "kW", qualifier=qual))
+        if _SYSV_LABEL.search(s) and not _SYSV_EXCLUDE.search(s):
+            classes = []
+            for m in _SYSV.finditer(s):
+                if re.search(r"dc$", m[0], re.I):
+                    continue
+                value = _voltage_class(m)
+                if value is not None and value not in classes:
+                    classes.append(value)
+            # Several classes on one line ("13,800 V - 480Y/277 V") are a voltage ratio, not one system voltage; the line stays
+            # with the primary/secondary checks, or is held for review when those cannot read it.
+            if len(classes) == 1:
+                out["system_voltage"].append(Cand(classes[0], page, line, "V"))
+        low_has_seismic = bool(_SEISMIC_WORD.search(s))
+        if low_has_seismic or (_SEISMIC_CODE.search(s) and re.search(r"\b(?:qualif\w*|certif\w*|complian\w*|comply|complies)\b", s, re.I)):
+            negated = bool(_NEGATION.search(_SEISMIC_WORD.sub(" ", s))) and not re.search(r"\b(?:no|not)\s+(?:less|lower|below)\b", s, re.I)
+            if not (negated and doc.role == "spec"):
+                out["seismic_qualification"].append(Cand("not qualified" if negated else "qualified", page, line))
+        if (low_has_seismic or _SEISMIC_CODE.search(s) or _SDS.search(s)) and (m := _SDS.search(s)):
+            n = U.parse_number(m[1])
+            if n is not None and 0 < n <= 5:
+                out["seismic_sds"].append(Cand(n, page, line, "g", qualifier=qual))
+        if (low_has_seismic or _SEISMIC_CODE.search(s) or _SDS.search(s)) and (m := _IP_FACTOR.search(s)):
+            n = U.parse_number(m[1])
+            if n is not None and 0 < n <= 2:
+                out["seismic_ip"].append(Cand(n, page, line, None, qualifier=qual))
+        if _DOE_WORD.search(s) and re.search(r"\b(?:efficien\w*|compl\w*|meets?|conforms?)\b", s, re.I):
+            negated = bool(_NEGATION.search(_DOE_WORD.sub(" ", s)))
+            if not (negated and doc.role == "spec"):
+                year = _DOE_YEAR.search(s)
+                value = "non-compliant" if negated else ("compliant" + (f" (DOE {year[1]})" if year else ""))
+                out["doe_efficiency_compliance"].append(Cand(value, page, line))
+    return out
+
+
 def scan_quantities(doc: ParsedDocument) -> dict[str, list[Cand]]:
     out: dict[str, list[Cand]] = {name: [] for name in QUANTITY_FIELDS}
+    out.update(scan_ratings_and_statements(doc))
     for page, line in _lines(doc):
         s = line.translate(_QUOTE_FIX)
         qual = _qualifier(s)
@@ -1411,7 +1530,6 @@ _SUPERSEDES = re.compile(
     r"\brev(?:ision)?\.?\s*([A-Z0-9]+)\s+is\s+superseded\s+by\s+rev(?:ision)?\.?\s*([A-Z0-9]+)\b",
     re.I,
 )
-_REV_TAG = re.compile(r"\brev(?:ision)?\.?\s*([A-Z0-9]+)\b", re.I)
 
 
 def _supersession_pairs(doc: ParsedDocument) -> dict[tuple[str, str], tuple[int, str]]:
@@ -1423,32 +1541,95 @@ def _supersession_pairs(doc: ParsedDocument) -> dict[tuple[str, str], tuple[int,
     return pairs
 
 
-def _resolve_quantity(field_name: str, doc: ParsedDocument, cands: list[Cand]) -> FieldValue:
-    """Resolve a limit quantity. Conflicting values stay conflicting, unless the document itself states
-    that one revision supersedes the other; then the superseding revision is used and its notice is cited."""
-    resolve = _resolve_string if field_name == "winding_material" else _resolve_numeric
-    fv = resolve(field_name, doc, cands)
+_REV_MARK = re.compile(r"\brev(?:ision)?(?:\.\s*|\s+|:\s*)([A-Z]\d?|\d{1,2})\b", re.I)
+_LATER_WORDS = re.compile(r"\b(?:revised|now|updated\s+to|changed\s+to|increased\s+to|decreased\s+to|reduced\s+to|supersedes|replaces|latest\s+revision)\b", re.I)
+_REVISION_WORD = r"(?:rev(?:ision)?(?:\.\s*|\s+)(?:[A-Z]\d?|\d{1,2})|revised|updated|latest(?:\s+revision)?)"
+_LEADING_REVISION = re.compile(
+    r"^\s*(?:(?:note|notes|addendum|change|update)\s*[\(\[:]?\s*)?"
+    rf"(?:[\(\[]?\s*{_REVISION_WORD}\b\s*[\)\]]?\s*)+"
+    r"(?:note|notes|update|change|changes)?\s*[:\-–—]\s*(?=\S)",
+    re.I,
+)
+
+
+def revision_marker_view(doc: ParsedDocument) -> ParsedDocument:
+    """A line that opens with a revision marker ("Rev B: overall width now 2250 mm") is read as the statement after it.
+    The marker stays in the cited native text, where revision resolution finds it."""
+    quote_map = dict(doc.quote_map)
+    pages = []
+    for page in doc.pages:
+        if page.status != "ok":
+            pages.append(page)
+            continue
+        lines, changed = [], False
+        for raw in page.text.splitlines():
+            m = _LEADING_REVISION.match(raw)
+            rest = raw[m.end():].strip() if m else ""
+            if m and re.search(r"\d", rest) and rest[:1].isalpha():
+                quote_map.setdefault(rest, quote_map.get(raw.strip(), raw.strip()))
+                lines.append(rest)
+                changed = True
+            else:
+                lines.append(raw)
+        pages.append(page.model_copy(update={"text": "\n".join(lines), "raw_text": page.raw_text or page.text}) if changed else page)
+    if all(a is b for a, b in zip(pages, doc.pages)):
+        return doc
+    return doc.model_copy(update={"pages": pages, "quote_map": quote_map})
+
+
+def _rev_earlier(x: tuple, y: tuple) -> bool:
+    """True when candidate x (tag, later_words) is clearly an earlier statement than candidate y."""
+    (tx, wx), (ty, wy) = x, y
+    if tx and ty:
+        if tx.isdigit() != ty.isdigit():
+            return False
+        # revision letters alone only label columns; the later statement must also read as a change or a revision note
+        return wy and ((int(tx) < int(ty)) if tx.isdigit() else (tx < ty))
+    return bool(wy and not wx)
+
+
+def _apply_revisions(fv: FieldValue, doc: ParsedDocument, cands: list[Cand], resolve: Callable[[list[Cand]], FieldValue]) -> FieldValue:
+    """One document that states a field twice with different values: the later revision wins when the document says so
+    (higher revision letter, or 'revised' / 'now' / 'updated to' / 'supersedes'), and both statements are cited.
+    Without a clear ordering the field stays conflicting."""
     if fv.status != "conflicting" or len(cands) < 2:
         return fv
-    pairs = _supersession_pairs(doc)
-    if not pairs:
-        return fv
-    tagged = []
+    info = []
     for c in cands:
-        t = _REV_TAG.search(c.quote)
-        if t is None:
-            return fv
-        tagged.append((t[1].upper(), c))
-    for tag, _cand in tagged:
-        others = {t for t, _ in tagged if t != tag}
-        if others and all((tag, o) in pairs for o in others):
-            page, line = pairs[(tag, next(iter(others)))]
-            keep = resolve(field_name, doc, [c for t, c in tagged if t == tag])
+        native = doc.quote_map.get(c.quote, c.quote)
+        m = _REV_MARK.search(native)
+        info.append(((m[1].upper() if m else None), bool(_LATER_WORDS.search(native) or _LEADING_REVISION.match(native)), c, native))
+    pairs = _supersession_pairs(doc)
+    for tag, _later, cand, _native in info:
+        others = [i for i in info if i[2].value != cand.value]
+        if tag and others and all(o[0] and (tag, o[0]) in pairs for o in others):
+            page, line = pairs[(tag, others[0][0])]
+            keep = resolve([i[2] for i in info if i[0] == tag])
             if keep.status == "documented":
                 keep.evidence = [*keep.evidence, _evidence(doc, page, line)]
                 keep.notes = [*keep.notes, f"Revision {tag} states that it supersedes the other revision; its value is used."]
                 return keep
+    winners = []
+    for tag, later, cand, native in info:
+        rivals = [i for i in info if i[2].value != cand.value]
+        if rivals and all(_rev_earlier((o[0], o[1]), (tag, later)) for o in rivals):
+            winners.append((tag, later, cand, native))
+    if winners and len({str(w[2].value) for w in winners}) == 1:
+        winner_cands = [w[2] for w in winners]
+        keep = resolve(winner_cands)
+        if keep.status == "documented":
+            older = [i for i in info if str(i[2].value) != str(winner_cands[0].value)]
+            keep.evidence = [*keep.evidence, *_evidence_for(doc, [i[2] for i in older])]
+            keep.notes = [*keep.notes, "The document restates this field; the later revision is used (" + "; ".join(
+                f"\"{i[3]}\" superseded by \"{winners[0][3]}\"" for i in older) + ")."]
+            return keep
+    fv.notes = [*fv.notes, "The document states different values and does not make clear which revision supersedes the other; a human must decide."]
     return fv
+
+
+def _resolve_quantity(field_name: str, doc: ParsedDocument, cands: list[Cand]) -> FieldValue:
+    """Resolve a limit quantity; conflicting values are settled only by the document's own revision statements."""
+    return (_resolve_string if field_name in STRING_QUANTITY_FIELDS else _resolve_numeric)(field_name, doc, cands)
 
 
 def _evidence(doc: ParsedDocument, page: int, quote: str) -> Evidence:
@@ -1597,7 +1778,7 @@ _HARD_LOGISTICS_LIMIT_FIELDS = frozenset({
 })
 
 
-def _resolve_numeric(field_name: str, doc: ParsedDocument, cands: list[Cand], key: Callable[[Cand], Any] = lambda c: c.value) -> FieldValue:
+def _resolve_numeric_plain(field_name: str, doc: ParsedDocument, cands: list[Cand], key: Callable[[Cand], Any] = lambda c: c.value) -> FieldValue:
     if not cands:
         return _absent(field_name, doc)
     values = [key(c) for c in cands]
@@ -1666,7 +1847,17 @@ def _resolve_numeric(field_name: str, doc: ParsedDocument, cands: list[Cand], ke
     )
 
 
+def _resolve_numeric(field_name: str, doc: ParsedDocument, cands: list[Cand], key: Callable[[Cand], Any] = lambda c: c.value) -> FieldValue:
+    fv = _resolve_numeric_plain(field_name, doc, cands, key)
+    return _apply_revisions(fv, doc, cands, lambda kept: _resolve_numeric_plain(field_name, doc, kept, key))
+
+
 def _resolve_string(field_name: str, doc: ParsedDocument, cands: list[Cand]) -> FieldValue:
+    fv = _resolve_string_plain(field_name, doc, cands)
+    return _apply_revisions(fv, doc, cands, lambda kept: _resolve_string_plain(field_name, doc, kept))
+
+
+def _resolve_string_plain(field_name: str, doc: ParsedDocument, cands: list[Cand]) -> FieldValue:
     if not cands:
         return _absent(field_name, doc)
     vals = {str(c.value).lower() for c in cands}
@@ -2108,7 +2299,7 @@ def extract_document(doc: ParsedDocument, offered_model: Optional[str] = None) -
 
         if doc.role == "spec":
             doc = spec_clause_view(doc)
-        doc = apply_unit_columns(doc)
+        doc = revision_marker_view(apply_unit_columns(doc))
         view = apply_model_view(doc, offered_model or _own_model(doc))
         fields = extract_equipment(view, offered_model=offered_model)
         if view.role == "alternate" and not view.ambiguous_rows:
