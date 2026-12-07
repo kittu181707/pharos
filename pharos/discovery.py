@@ -107,6 +107,45 @@ def _original_models(ctx: CaseContext) -> set[str]:
     return out
 
 
+def _stated_half_ulp(al: FieldValue) -> Optional[float]:
+    """Half-ulp of the candidate's stated numeric precision from its evidence quote, if found."""
+    if not isinstance(al.value, (int, float)) or not al.evidence:
+        return None
+    target = float(al.value)
+    for ev in al.evidence:
+        for tok in re.findall(r"\d+(?:,\d{3})*(?:\.\d+)?", ev.quote or ""):
+            try:
+                num = float(tok.replace(",", ""))
+            except ValueError:
+                continue
+            if abs(num - target) <= 1e-9 * max(1.0, abs(target)):
+                decimals = len(tok.split(".", 1)[1]) if "." in tok else 0
+                return 0.5 * (10.0 ** -decimals)
+    return None
+
+
+def _tolerance_boundary_ambiguous(sp: Optional[FieldValue], al: Optional[FieldValue]) -> bool:
+    """True when a tolerance-band deviation lies within the candidate value's stated rounding precision."""
+    if sp is None or al is None or sp.status != "documented" or al.status != "documented":
+        return False
+    if not isinstance(sp.value, (int, float)) or not isinstance(al.value, (int, float)):
+        return False
+    detail = sp.detail if isinstance(sp.detail, dict) else {}
+    rng = detail.get("range")
+    if isinstance(rng, (list, tuple)) and len(rng) == 2:
+        lo, hi = min(rng), max(rng)
+    elif sp.field == "impedance_pct" and detail.get("tolerance_pct") is not None:
+        tol = float(detail["tolerance_pct"])
+        lo, hi = float(sp.value) * (1.0 - tol / 100.0), float(sp.value) * (1.0 + tol / 100.0)
+    else:
+        return False
+    half_ulp = _stated_half_ulp(al)
+    if half_ulp is None:
+        return False
+    val = float(al.value)
+    return (val - half_ulp) <= hi + 1e-9 and (val + half_ulp) >= lo - 1e-9
+
+
 def find_alternatives(ctx: CaseContext, max_candidates: int = 10) -> AlternativesResult:
     if not ctx.has("spec"):
         raise ValueError("find_alternatives needs a 'spec' (buyer requirements) document")
@@ -122,6 +161,10 @@ def find_alternatives(ctx: CaseContext, max_candidates: int = 10) -> Alternative
             if model and _norm_model(model) in originals:
                 continue
             reqs = requirement_checks(fields, spec_f, f, doc)
+            for r in reqs:
+                if r.verdict == "deviates" and _tolerance_boundary_ambiguous(spec_f.get(r.field), f.get(r.field)):
+                    r.verdict = "needs_review"
+                    r.notes = list(r.notes) + ["Stated value is within rounding precision of the tolerance limit; confirm exact value."]
             reqs.extend(unassessed_requirements(ctx.docs["spec"], reqs))
             man = f.get("manufacturer")
             lt = f.get("lead_time_weeks")
