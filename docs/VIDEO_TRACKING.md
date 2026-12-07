@@ -35,3 +35,28 @@ Measured on **Intel Core i7-1355U, 16 GB RAM, CPU-only (no GPU)** on a 10-second
 - **Review leads only:** Model boxes and clip-local tracks never replace physical serial verification or superintendent safety sign-off.
 - **Clip-local identity:** Track IDs are anonymous and local to one clip; cross-clip re-identification and facial recognition are omitted by design.
 - **Human handoff:** Safety proximity (`person inside swing zone`) and absence of a delivery vehicle (`no delivery vehicle seen in clip`) always set `needs_human=True`.
+
+## Real job-site footage
+
+Three Creative Commons clips from Wikimedia Commons were downloaded to `D:\early-access\site_videos\`, verified by SHA-256 (`eval/video_sources.json`, reproducible via `scripts/fetch_eval_videos.py`), and processed end-to-end at `2.0 fps` with `efficientdet-lite0-int8-v1` + `pose-landmarker-lite-float16-v1` on **Intel Core i7-1355U, 16 GB RAM, CPU-only** (`eval/results/video_tracking_real.json`):
+
+| Clip | Source & License | Tracks Output | Findings | FPS (i7-1355U) |
+| --- | --- | --- | --- | ---: |
+| `Amazon_warehouse_BHX4_loading_docks_1.webm` (`20.4s`, 41 frames) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Amazon_warehouse_BHX4_loading_docks_1.webm) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) (Domdomegg) | `0` tracks | `cannot_confirm`: `no delivery vehicle seen in clip` (`00:00`, `conf=0.5`, `needs_human=True`) | **1.58** |
+| `Saint_Petersburg_Post_Office_192290_loading_bay_with_postal_truck.ogv` (`13.56s`, 29 frames) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Saint_Petersburg_Post_Office_192290_-_loading_bay_with_postal_truck.ogv) · [CC SA 1.0](http://creativecommons.org/licenses/sa/1.0/) (Gone_Postal) | `10` tracks: `truck` (`track-0003`, `0.0s–13.44s`, 29 frames; `track-0006`, `3.84s`, 1 frame) + 8 `car` tracks (`0.0s–13.44s`) | Delivery vehicle tracked continuously (`0` `cannot_confirm` flags) | **1.77** |
+| `Coin-de-Terre_4_construction-08.webm` (`13.88s`, 29 frames) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Coin-de-Terre_4,_construction-08.webm) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) (MHM55) | `0` tracks | `cannot_confirm`: `no delivery vehicle seen in clip` (`00:00`, `conf=0.5`, `needs_human=True`) | **1.99** |
+
+**Sample finding (`warehouse_loading_docks`, timestamp `00:00`):**
+```json
+{
+  "kind": "cannot_confirm",
+  "summary": "no delivery vehicle seen in clip",
+  "timestamps": ["00:00"],
+  "track_ids": [],
+  "confidence": 0.5,
+  "needs_human": true
+}
+```
+
+**Honest detector behavior:** On the street-level loading bay clip (`loading_bay_truck`), `efficientdet-lite0-int8-v1` detected and `vision_tracking.py` continuously tracked the `truck` across all `29/29` frames (`0.0s -> 13.44s`) alongside `car` tracks. On the distant aerial warehouse dock clip and the tower-crane clip, COCO-80 `efficientdet-lite0-int8-v1` (which does not include `crane` or `forklift` classes and withholds low-confidence/small boxes) emitted `0` tracks, so Pharos abstained with `cannot_confirm` and `needs_human=True` rather than fabricating labels.
+
