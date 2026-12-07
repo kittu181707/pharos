@@ -41,6 +41,16 @@ EQUIPMENT_FIELDS = [
     "bil_kv",
     "nema_type",
     "frequency_hz",
+    "overall_width_mm",
+    "overall_length_mm",
+    "overall_depth_mm",
+    "overall_height_mm",
+    "fuel_tank_l",
+    "sound_level_dba",
+    "efficiency_pct",
+    "thd_pct",
+    "autonomy_min",
+    "winding_material",
 ]
 CONSTRAINT_FIELDS = [
     "elevator_capacity_kg",
@@ -75,6 +85,16 @@ FIELD_LABELS = {
     "bil_kv": "Basic impulse level, BIL (kV)",
     "nema_type": "Enclosure type (NEMA)",
     "frequency_hz": "Frequency (Hz)",
+    "overall_width_mm": "Overall width (mm)",
+    "overall_length_mm": "Overall length (mm)",
+    "overall_depth_mm": "Overall depth (mm)",
+    "overall_height_mm": "Overall height (mm)",
+    "fuel_tank_l": "Fuel tank capacity (L)",
+    "sound_level_dba": "Sound level (dBA)",
+    "efficiency_pct": "Efficiency (%)",
+    "thd_pct": "Total harmonic distortion (%)",
+    "autonomy_min": "Battery autonomy / run time (min)",
+    "winding_material": "Winding material",
     "elevator_capacity_kg": "Freight elevator capacity (kg)",
     "slab_limit_kg_m2": "Floor loading limit (kg/m²)",
     "door_width_mm": "Door clear width (mm)",
@@ -102,6 +122,15 @@ FIELD_UNITS = {
     "short_circuit_ka": "kA",
     "bil_kv": "kV",
     "frequency_hz": "Hz",
+    "overall_width_mm": "mm",
+    "overall_length_mm": "mm",
+    "overall_depth_mm": "mm",
+    "overall_height_mm": "mm",
+    "fuel_tank_l": "L",
+    "sound_level_dba": "dBA",
+    "efficiency_pct": "%",
+    "thd_pct": "%",
+    "autonomy_min": "min",
     "elevator_capacity_kg": "kg",
     "slab_limit_kg_m2": "kg/m²",
     "door_width_mm": "mm",
@@ -1282,6 +1311,146 @@ def scan_cooling(doc: ParsedDocument) -> list[Cand]:
 
 
 # --------------------------------------------------------------------------- resolution
+# --------------------------------------------------------------------------- unit-aware limit quantities
+# Single-valued labelled limits (an overall width, a tank volume, a sound level, an efficiency, a run-time).
+# Each value is converted to one canonical unit before any comparison, so "225 cm" is never compared with
+# "2200 mm" as bare numbers.
+QUANTITY_FIELDS = [
+    "overall_width_mm", "overall_length_mm", "overall_depth_mm", "overall_height_mm",
+    "fuel_tank_l", "sound_level_dba", "efficiency_pct", "thd_pct", "autonomy_min", "winding_material",
+]
+AXIS_QUANTITY_FIELDS = {"overall_width_mm", "overall_length_mm", "overall_depth_mm", "overall_height_mm"}
+MIN_DEFAULT_QUANTITY_FIELDS = {"fuel_tank_l", "efficiency_pct", "autonomy_min"}  # a capability: unqualified means "at least"
+MAX_DEFAULT_QUANTITY_FIELDS = {"sound_level_dba", "thd_pct"}  # an emission: unqualified means "at most"
+
+_AXIS_LINE = re.compile(
+    rf"^\s*(?:(?:maximum|minimum|max\.?|min\.?)\s+)?(?:(?:overall|unit|package|assembly|enclosure|installed)\s+)*"
+    rf"(width|length|depth|height)\b[^\d\n]{{0,30}}?({NUM})\s*(mm|cm|m|inches|inch|in|feet|ft|\"|')(?![\w²³/])",
+    re.I,
+)
+_AXIS_EXCLUDE = re.compile(r"\b(door|doorway|opening|corridor|elevator|room|clearance|tank|cable|bushing|radiator)\b", re.I)
+_VOLUME = re.compile(
+    rf"({NUM})\s*(US\s+gal(?:lons?)?|imp(?:erial)?\.?\s+gal(?:lons?)?|gal(?:lons?)?|litres?|liters?|L|m3|m³|"
+    rf"cubic\s+(?:metres?|meters?))(?![\w²³/])",
+    re.I,
+)
+_FUEL_TANK_LABEL = re.compile(r"\bfuel\b[^\n:]{0,30}\b(?:tank|capacity|storage)\b|\b(?:tank|storage)\b[^\n:]{0,20}\bfuel\b", re.I)
+_SOUND_LABEL = re.compile(r"\b(?:sound|noise|acoustic)", re.I)
+_DBA = re.compile(rf"({NUM})\s*(?:dB\s*\(\s*A\s*\)|dBA)(?![\w])", re.I)
+_SOUND_DISTANCE = re.compile(rf"\b(?:at|@)\s*({NUM})\s*(m|metres?|meters?|ft|feet)\b", re.I)
+_PCT = re.compile(rf"({NUM})\s*%")
+_EFF_LABEL = re.compile(r"\befficien", re.I)
+_THD_LABEL = re.compile(r"\bTHD[iv]?\b|harmonic\s+distortion", re.I)
+_RUNTIME_LABEL = re.compile(r"\b(?:autonomy|run[- ]?time|backup\s+time|battery\s+(?:life|time)|ride[- ]?through)\b", re.I)
+_DURATION = re.compile(rf"({NUM})\s*(minutes?|mins?|hours?|hrs?|h|seconds?|secs?)(?![\w])", re.I)
+_MATERIAL = re.compile(r"\b(copper|alumin(?:i)?um)\b", re.I)
+_NEGATED_PAREN = re.compile(r"\([^)]*\b(?:not|no|n't|without|unavailable|cannot)\b[^)]*\)", re.I)
+
+
+def _after_label(s: str) -> str:
+    """The value part of 'label: value', without percentages quoted for a load condition."""
+    body = s.split(":", 1)[1] if ":" in s else s
+    return _LOADPCT_RE.sub(" ", body)
+
+
+def _distance_m(match: Optional[re.Match]) -> Optional[float]:
+    if match is None:
+        return None
+    n = U.parse_number(match[1])
+    unit = "ft" if match[2].lower() in {"ft", "feet"} else "m"
+    mm = U.length_to_mm(n, unit) if n is not None else None
+    return None if mm is None else round(mm / 1000.0, 4)
+
+
+def scan_quantities(doc: ParsedDocument) -> dict[str, list[Cand]]:
+    out: dict[str, list[Cand]] = {name: [] for name in QUANTITY_FIELDS}
+    for page, line in _lines(doc):
+        s = line.translate(_QUOTE_FIX)
+        qual = _qualifier(s)
+        m = _AXIS_LINE.match(s)
+        if m and not _AXIS_EXCLUDE.search(s) and not _DIM_COMPOUND_LENGTH.search(s) and not _DIM_GROUPED_NUMBER.search(s):
+            n = U.parse_number(m[2])
+            mm = U.length_to_mm(n, m[3]) if n is not None else None
+            if mm is not None and math.isfinite(mm) and mm > 0:
+                out[f"overall_{m[1].lower()}_mm"].append(Cand(mm, page, line, "mm", qualifier=qual))
+        if _FUEL_TANK_LABEL.search(s):
+            for vm in _VOLUME.finditer(s):
+                n = U.parse_number(vm[1])
+                litres = U.volume_to_l(n, vm[2].replace(".", "")) if n is not None else None
+                if litres is not None and litres > 0:
+                    out["fuel_tank_l"].append(Cand(litres, page, line, "L", qualifier=qual))
+        if _SOUND_LABEL.search(s) and (dm := _DBA.search(s)):
+            n = U.parse_number(dm[1])
+            if n is not None:
+                basis = "power" if re.search(r"\bpower\b", s, re.I) else ("pressure" if re.search(r"\bpressure\b", s, re.I) else None)
+                detail = {"basis": basis, "distance_m": _distance_m(_SOUND_DISTANCE.search(s))}
+                out["sound_level_dba"].append(Cand(n, page, line, "dBA", qualifier=qual, detail=detail))
+        body = _after_label(s)
+        if _EFF_LABEL.search(s) and (pm := _PCT.search(body)):
+            n = U.parse_number(pm[1])
+            if n is not None and 0 < n <= 100:
+                out["efficiency_pct"].append(Cand(n, page, line, "%", qualifier=qual))
+        if _THD_LABEL.search(s) and (pm := _PCT.search(body)):
+            n = U.parse_number(pm[1])
+            if n is not None and 0 <= n <= 100:
+                out["thd_pct"].append(Cand(n, page, line, "%", qualifier=qual))
+        if _RUNTIME_LABEL.search(s) and (tm := _DURATION.search(body)):
+            n = U.parse_number(tm[1])
+            minutes = U.time_to_minutes(n, tm[2]) if n is not None else None
+            if minutes is not None and minutes > 0:
+                out["autonomy_min"].append(Cand(minutes, page, line, "min", qualifier=qual))
+        if re.search(r"\bwindings?\b|\bconductor\s+material\b", s, re.I) and not _WIND_LABEL.search(re.sub(r"\bwindings?\b", "", s, flags=re.I)):
+            kept = _NEGATED_PAREN.sub(" ", s)
+            for material in dict.fromkeys(("aluminum" if x.lower().startswith("alumin") else "copper") for x in _MATERIAL.findall(kept)):
+                out["winding_material"].append(Cand(material, page, line))
+    return out
+
+
+_SUPERSEDES = re.compile(
+    r"\brev(?:ision)?\.?\s*([A-Z0-9]+)\s+(?:supersedes|replaces)\s+(?:all\s+)?(?:data\s+in\s+)?rev(?:ision)?\.?\s*([A-Z0-9]+)\b|"
+    r"\brev(?:ision)?\.?\s*([A-Z0-9]+)\s+is\s+superseded\s+by\s+rev(?:ision)?\.?\s*([A-Z0-9]+)\b",
+    re.I,
+)
+_REV_TAG = re.compile(r"\brev(?:ision)?\.?\s*([A-Z0-9]+)\b", re.I)
+
+
+def _supersession_pairs(doc: ParsedDocument) -> dict[tuple[str, str], tuple[int, str]]:
+    pairs: dict[tuple[str, str], tuple[int, str]] = {}
+    for page, line in _lines(doc):
+        for m in _SUPERSEDES.finditer(line):
+            newer, older = (m[1], m[2]) if m[1] else (m[4], m[3])
+            pairs[(newer.upper(), older.upper())] = (page, line)
+    return pairs
+
+
+def _resolve_quantity(field_name: str, doc: ParsedDocument, cands: list[Cand]) -> FieldValue:
+    """Resolve a limit quantity. Conflicting values stay conflicting, unless the document itself states
+    that one revision supersedes the other; then the superseding revision is used and its notice is cited."""
+    resolve = _resolve_string if field_name == "winding_material" else _resolve_numeric
+    fv = resolve(field_name, doc, cands)
+    if fv.status != "conflicting" or len(cands) < 2:
+        return fv
+    pairs = _supersession_pairs(doc)
+    if not pairs:
+        return fv
+    tagged = []
+    for c in cands:
+        t = _REV_TAG.search(c.quote)
+        if t is None:
+            return fv
+        tagged.append((t[1].upper(), c))
+    for tag, _cand in tagged:
+        others = {t for t, _ in tagged if t != tag}
+        if others and all((tag, o) in pairs for o in others):
+            page, line = pairs[(tag, next(iter(others)))]
+            keep = resolve(field_name, doc, [c for t, c in tagged if t == tag])
+            if keep.status == "documented":
+                keep.evidence = [*keep.evidence, _evidence(doc, page, line)]
+                keep.notes = [*keep.notes, f"Revision {tag} states that it supersedes the other revision; its value is used."]
+                return keep
+    return fv
+
+
 def _evidence(doc: ParsedDocument, page: int, quote: str) -> Evidence:
     raw = next((p.raw_text or p.text for p in doc.pages if p.number == page), "")
     original = doc.quote_map.get(f"page:{page}:{quote}", doc.quote_map.get(quote, quote))
@@ -1341,6 +1510,15 @@ _MENTION = {
     "door_height_mm": re.compile(r"\bdoor", re.I),
     "ceiling_clearance_mm": re.compile(r"(ceiling|overhead|headroom|clear\s+height)", re.I),
     "cooling_capacity_kw": re.compile(r"(cooling|heat\s+(?:removal|gain)|hvac|crah)", re.I),
+    "overall_width_mm": re.compile(r"^\s*(?:overall\s+)?width\b", re.I),
+    "overall_length_mm": re.compile(r"^\s*(?:overall\s+)?length\b", re.I),
+    "overall_depth_mm": re.compile(r"^\s*(?:overall\s+)?depth\b", re.I),
+    "overall_height_mm": re.compile(r"^\s*(?:overall\s+)?height\b", re.I),
+    "fuel_tank_l": re.compile(r"\bfuel\b", re.I),
+    "sound_level_dba": re.compile(r"\b(?:sound|noise|acoustic)", re.I),
+    "efficiency_pct": re.compile(r"\befficien", re.I),
+    "thd_pct": re.compile(r"\bTHD|harmonic\s+distortion", re.I),
+    "autonomy_min": re.compile(r"\b(?:autonomy|run[- ]?time|backup\s+time|ride[- ]?through)\b", re.I),
 }
 
 
@@ -1465,8 +1643,11 @@ def _resolve_numeric(field_name: str, doc: ParsedDocument, cands: list[Cand], ke
     tol = next((c.detail.get("tolerance_pct") for c in cands if isinstance(c.detail, dict) and c.detail.get("tolerance_pct") is not None), None)
     rng = next((c.detail.get("range") for c in cands if isinstance(c.detail, dict) and c.detail.get("range")), None)
     detail: Any = None
+    cand_detail = next((c.detail for c in cands if isinstance(c.detail, dict) and field_name == "sound_level_dba"), None)
+    if cand_detail:
+        detail = dict(cand_detail)  # measurement basis and distance travel with the value
     if tol is not None or rng is not None:
-        detail = {}
+        detail = detail or {}
         if tol is not None:
             detail["tolerance_pct"] = tol
         if rng is not None:
@@ -1663,6 +1844,13 @@ def extract_equipment(doc: ParsedDocument, *, offered_model: Optional[str] = Non
     out["bil_kv"] = _resolve_numeric("bil_kv", doc, scan_bil(doc))
     out["nema_type"] = _resolve_string("nema_type", doc, scan_nema(doc))
     out["frequency_hz"] = _resolve_numeric("frequency_hz", doc, scan_frequency(doc))
+    quantities = scan_quantities(doc)
+    dims = out["dimensions_mm"]
+    full_dims = dims.status == "documented" and isinstance(dims.value, dict) and {"length", "width", "height"} <= set(dims.value)
+    for name in QUANTITY_FIELDS:
+        if name in AXIS_QUANTITY_FIELDS and full_dims:
+            continue  # the complete L x W x H check already covers these axes
+        out[name] = _resolve_quantity(name, doc, quantities[name])
     return out
 
 

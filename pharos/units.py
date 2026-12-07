@@ -54,6 +54,34 @@ _LENGTH_MM = {
     "'": 304.8,
 }
 
+_VOLUME_L = {
+    "l": 1.0,
+    "litre": 1.0,
+    "litres": 1.0,
+    "liter": 1.0,
+    "liters": 1.0,
+    "gal": 3.785411784,  # a bare 'gal' is the US gallon; imperial must be named
+    "gallon": 3.785411784,
+    "gallons": 3.785411784,
+    "us gal": 3.785411784,
+    "us gallon": 3.785411784,
+    "us gallons": 3.785411784,
+    "imp gal": 4.54609,
+    "imperial gallon": 4.54609,
+    "imperial gallons": 4.54609,
+    "m3": 1000.0,
+    "m³": 1000.0,
+    "cubic metre": 1000.0,
+    "cubic metres": 1000.0,
+    "cubic meter": 1000.0,
+    "cubic meters": 1000.0,
+}
+_TIME_MIN = {
+    "s": 1 / 60.0, "sec": 1 / 60.0, "secs": 1 / 60.0, "second": 1 / 60.0, "seconds": 1 / 60.0,
+    "min": 1.0, "mins": 1.0, "minute": 1.0, "minutes": 1.0,
+    "h": 60.0, "hr": 60.0, "hrs": 60.0, "hour": 60.0, "hours": 60.0,
+}
+
 _POWER_KW = {"kw": 1.0, "w": 0.001, "mw": 1000.0, "btu/h": 0.000293071, "btu/hr": 0.000293071, "btuh": 0.000293071}
 _KVA = {"kva": 1.0, "mva": 1000.0}
 _VOLT = {"v": 1.0, "kv": 1000.0}
@@ -91,6 +119,16 @@ def weight_to_kg(value: float, unit: str) -> Optional[float]:
 
 def length_to_mm(value: float, unit: str) -> Optional[float]:
     f = _LENGTH_MM.get(_norm(unit))
+    return None if f is None else value * f
+
+
+def volume_to_l(value: float, unit: str) -> Optional[float]:
+    f = _VOLUME_L.get(_norm(unit))
+    return None if f is None else value * f
+
+
+def time_to_minutes(value: float, unit: str) -> Optional[float]:
+    f = _TIME_MIN.get(_norm(unit))
     return None if f is None else value * f
 
 
