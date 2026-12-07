@@ -41,7 +41,7 @@ def test_conditional_price_cannot_supply_or_receive_a_peer_planning_plug():
     first, clean = raw["bids"]
     first["terms"]["pricing_evidence"] = ev("Pricing subject to final approval")
     missing = deepcopy(clean)
-    missing.update(vendor="Missing", quoted_subtotal="0", lines=[])
+    missing.update(vendor="Missing", quoted_subtotal="0", lines=[], subtotal_evidence=ev("Subtotal 0"))  # excerpt matches the figure
     raw["bids"].append(missing)
     assert evaluate(raw).reviews[2].planning_total is None  # only one eligible priced peer
 
@@ -49,3 +49,22 @@ def test_conditional_price_cannot_supply_or_receive_a_peer_planning_plug():
     assert evaluate(raw).reviews[2].planning_total is not None
     missing["validity_evidence"] = ev("Valid to Dec 31, subject to prior sale")
     assert evaluate(raw).reviews[2].planning_total is None
+
+
+@pytest.mark.parametrize("clause", [
+    "Package-award price applies.",
+    "Pricing assumes award of the main equipment package.",
+    "Subject to award of all lots.",
+    "Valid only if the customer orders spares.",
+    "Pricing assumes buyer-furnished materials.",
+    "Delivery and price subject to factory slot.",
+])
+def test_separate_bid_clause_withholds_price_and_cites_condition(clause):
+    raw = example()
+    raw["bids"][0]["clauses"] = [{**ev(clause), "page": 8, "line": 14}]
+    result = evaluate(raw)
+    assert result.comparable_vendors_by_price == ["Lump"]
+    assert result.reviews[0].comparable_subtotal is None
+    assert any(clause in hold for hold in result.reviews[0].holds)
+    finding = next(f for f in result.award.findings if f.blocking and f.evidence[0].quote == clause)
+    assert "p. 8, l. 14" in finding.citations[0]

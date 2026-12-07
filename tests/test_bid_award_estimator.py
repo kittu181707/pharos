@@ -149,7 +149,9 @@ def test_cheaper_blocked_bid_means_no_award_until_clarified():
     echo = raw["bids"][4]
     for item, price in zip(echo["lines"], (380000, 9000, 18000, 4000)):
         item["extended_price"] = str(price)
+        item["evidence"]["quote"] = f"{item['id']}: {price}"
     echo["quoted_subtotal"] = "411000"
+    echo["subtotal_evidence"]["quote"] = "Total quoted price 411000 USD"
     a = run(raw)
     assert a.decision == "no_award_until_resolved" and a.recommended_vendor is None
     assert a.runner_up == "Apex" and any(c.startswith("Echo:") for c in a.no_award_conditions)
@@ -162,8 +164,10 @@ def test_gap_within_uncertainty_needs_human():
     cobalt = raw["bids"][2]
     cobalt["clauses"] = []
     cobalt["quoted_subtotal"] = "413000"  # 413,000 EUR x 1.08 = 446,040 USD vs Apex 445,000
+    cobalt["subtotal_evidence"]["quote"] = "Total quoted price 413000 EUR"
     for item, price in zip(cobalt["lines"], (395000, 9000, 5000, 4000)):
         item["extended_price"] = str(price)
+        item["evidence"]["quote"] = f"{item['id']}: {price}"
     a = run(raw)
     assert a.needs_human and any("uncertainty band" in r for r in a.needs_human_reasons)
     assert a.cost_gap is not None and abs(a.cost_gap) <= a.uncertainty_band

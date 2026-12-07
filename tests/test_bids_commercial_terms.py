@@ -39,6 +39,9 @@ def test_fx_is_dated_planning_only_and_conflicts_abstain():
     raw = sample()
     bid = raw["bids"][1]
     bid["currency"] = "EUR"
+    bid["subtotal_evidence"]["quote"] = bid["subtotal_evidence"]["quote"].replace("USD", "EUR")
+    for row in bid["lines"]:
+        row["evidence"]["quote"] = row["evidence"]["quote"].replace("USD", "EUR")
     when = raw["decision_as_of"]
     fx = {"from_currency": "EUR", "to_currency": "USD", "observed_on": when,
           "units_per_source_unit": "1.1", "source": "Published daily rate, row 3"}
