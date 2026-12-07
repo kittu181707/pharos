@@ -166,3 +166,17 @@ def test_live_category_adapters_filter_product_names(category, title):
     r = discover(category, start_model=model, fetch=lambda _: (target, page(model, title)))
     assert r["products"][0]["model"] == model
     assert _model(target.replace("%2B", "%2F")) is None
+
+
+def test_only_labeled_manufacturer_replacement_section_provides_successor_lead():
+    source = page("OLD-1", "Transformer", offers=offer("OLD-1", "Discontinued"), links=(_url("RELATED"),))
+    source += b"""
+    <section class="substitutions"><h2>Recommended <span>replacement(s)</span></h2>
+    <section><a href="/us/en/product/NEW-1/replacement/">NEW-1</a></section>
+    </section>
+    <section class="substitutions"><h2>Accessories</h2><a href="/us/en/product/ACC-1/">ACC-1</a></section>
+    """
+    r = discover("transformer", start_model="OLD-1", max_pages=1, fetch=lambda url: (url, source))
+    assert r["products"][0]["manufacturer_recommended_replacements"] == [
+        {"model": "NEW-1", "source_url": "https://www.se.com/us/en/product/NEW-1/replacement/"}
+    ]

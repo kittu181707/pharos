@@ -97,19 +97,47 @@ class _ProductPage(HTMLParser):
         self.links: list[str] = []
         self.records: list[dict] = []
         self._json: list[str] | None = None
+        self.replacements: list[str] = []
+        self._section_depth = 0
+        self._replacement_header: list[str] | None = None
+        self._labeled_section = False
+        self._section_links: list[str] = []
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
-        if tag == "a" and attrs.get("href"):
+        if tag == "section":
+            if self._section_depth:
+                self._section_depth += 1
+            elif "substitutions" in (attrs.get("class") or "").split():
+                self._section_depth = 1
+                self._labeled_section = False
+                self._section_links = []
+        elif tag == "h2" and self._section_depth == 1:
+            self._replacement_header = []
+        elif tag == "a" and attrs.get("href"):
             self.links.append(attrs["href"])
+            if self._section_depth:
+                self._section_links.append(attrs["href"])
         elif tag == "script" and attrs.get("type") == "application/ld+json":
             self._json = []
 
     def handle_data(self, data):
         if self._json is not None:
             self._json.append(data)
+        if self._replacement_header is not None:
+            self._replacement_header.append(data)
 
     def handle_endtag(self, tag):
+        if tag == "h2" and self._replacement_header is not None:
+            header = " ".join("".join(self._replacement_header).lower().split())
+            self._labeled_section |= header in {"recommended replacement", "recommended replacements", "recommended replacement(s)"}
+            self._replacement_header = None
+        if tag == "section" and self._section_depth:
+            self._section_depth -= 1
+            if not self._section_depth:
+                if self._labeled_section:
+                    self.replacements.extend(self._section_links)
+                self._replacement_header = None
         if tag == "script" and self._json is not None:
             raw = "".join(self._json)
             self._json = None
@@ -200,6 +228,15 @@ def _parse(url: str, body: bytes, category: str, retrieved_at: str) -> tuple[dic
             "https", HOST, f"/us/en/product/download-pdf/{p['sku']}", "",
         ):
             datasheets.append(resolved)
+    replacements = {}
+    for link in parser.replacements:
+        try:
+            linked = urljoin(url, link)
+            replacement = _model(linked)
+        except ValueError:
+            continue
+        if replacement and replacement != model:
+            replacements[replacement] = {"model": replacement, "source_url": linked}
     return {
         "model": p["sku"], "brand": brand_name, "title": p["name"], "market": REGION,
         "source_url": url, "source_sha256": hashlib.sha256(body).hexdigest(),
@@ -207,6 +244,7 @@ def _parse(url: str, body: bytes, category: str, retrieved_at: str) -> tuple[dic
         "evidence": {"sku": p["sku"], "name": p["name"], "availability": availability,
                      "price": offer.get("price") if price else None, "priceCurrency": currency if price else None},
         "availability": status, "price": price, "datasheet_links": sorted(set(datasheets)),
+        "manufacturer_recommended_replacements": list(replacements.values()),
         "engineering_status": "not_evaluated",
     }, list(dict.fromkeys(edges))
 
@@ -278,17 +316,19 @@ def _rockwell_discover(start_model, fetch):
                 or len(bulletin) != 1 or not re.search(r"\b(?:AC|variable (?:frequency|speed)) drive\b", next(iter(bulletin)), re.I)):
             skipped.append({"source_url": url, "reason": "No unambiguous exact drive cut sheet."})
         else:
+            tracked = ("Voltage Class", "Output Current", "Enclosure Type", "Frame Size", "EMC Filtering Options")
             fields = {
-                label: next(iter(page.rows[label]))
-                for label in ("Voltage Class", "Output Current", "Enclosure Type", "Frame Size", "EMC Filtering Options")
+                label: next(iter(page.rows[label])) for label in tracked
                 if len(page.rows.get(label, set())) == 1 and next(iter(page.rows[label]))
             }
+            conflicts = {label: sorted(page.rows[label]) for label in tracked if len(page.rows.get(label, set())) > 1}
             records.append({
                 "model": model, "brand": "Allen-Bradley", "title": next(iter(bulletin)), "market": REGION,
                 "source_url": final, "source_sha256": hashlib.sha256(body).hexdigest(),
                 "retrieved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 "document_revision": None, "evidence": {"sku": model, "document_title": page.title, "fields": fields},
                 "availability": "unknown", "price": None, "datasheet_links": [],
+                "manufacturer_recommended_replacements": [], "configuration_conflicts": conflicts,
                 "engineering_status": "not_evaluated",
             })
     except (OSError, ValueError) as exc:
@@ -379,7 +419,7 @@ def discover(category: str, *, publisher: str = "schneider", start_model: str | 
             "Bounded manufacturer catalogue discovery, not exhaustive market coverage.",
             "Listed availability and price are source claims, not confirmed stock or binding offers.",
             "Linked datasheets are not fetched, version-verified or assessed by this lookup.",
-            "Related product links are not proof of equivalence or an official successor.",
+            "Only labeled manufacturer replacements are reported as such; they are not proof of equivalence.",
         ],
     }
 
