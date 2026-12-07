@@ -55,6 +55,7 @@ class StandardReference(BaseModel):
     raw: str
     page: int
     quote: str
+    statement: Literal["affirmative", "negated", "qualified", "reference"] = "reference"
 
 
 class SpecSectionReference(BaseModel):
@@ -65,7 +66,8 @@ class SpecSectionReference(BaseModel):
 
 
 class StandardFinding(BaseModel):
-    kind: Literal["version_mismatch", "version_conflict", "version_unstated", "cross_reference_family", "missing_standard"]
+    kind: Literal["version_mismatch", "version_conflict", "version_unstated", "cross_reference_family",
+                  "missing_standard", "deviation", "supplier_statement_unconfirmed"]
     canonical_id: str
     spec_standard: Optional[StandardReference] = None
     submittal_standard: Optional[StandardReference] = None
@@ -87,6 +89,22 @@ def _normalize_code(body: str, code: str) -> tuple[str, Optional[str]]:
     return f"{clean_body} {clean_code}", year
 
 
+_NEGATED = re.compile(
+    r"\b(?:not\s+compl(?:y|ies|iant)\b|non[- ]complian\w*|not\s+in\s+accordance\s+with|"
+    r"not\s+conform\w*|exceptions?\s+(?:is\s+)?taken|deviations?\s+from)\b", re.I
+)
+_QUALIFIED = re.compile(r"\b(?:except\b|subject\s+to|with\s+(?:the\s+)?exceptions?)\b", re.I)
+_AFFIRMATIVE = re.compile(r"\b(?:compl(?:y|ies|iant|iance)|conform\w*|in\s+accordance\s+with|meet(?:s)?|per)\b", re.I)
+
+
+def _statement(clause: str) -> Literal["affirmative", "negated", "qualified", "reference"]:
+    if _NEGATED.search(clause):
+        return "negated"
+    if _QUALIFIED.search(clause):
+        return "qualified"
+    return "affirmative" if _AFFIRMATIVE.search(clause) else "reference"
+
+
 def extract_standards(doc: ParsedDocument) -> list[StandardReference]:
     """Extract referenced engineering standards and exact version/year from readable pages."""
     refs: list[StandardReference] = []
@@ -94,7 +112,7 @@ def extract_standards(doc: ParsedDocument) -> list[StandardReference]:
     for page in doc.pages:
         if page.status != "ok":
             continue
-        for raw_line in (page.raw_text or page.text).splitlines():
+        for raw_line in re.split(r"[\r\n]+|(?<=[.!?;])\s+", page.raw_text or page.text):
             line = raw_line.strip()
             if not line:
                 continue
@@ -121,6 +139,7 @@ def extract_standards(doc: ParsedDocument) -> list[StandardReference]:
                         raw=m.group(0).strip(),
                         page=page.number,
                         quote=line,
+                        statement=_statement(line),
                     )
                 )
     return refs
@@ -183,6 +202,15 @@ def compare_standards(
         # Do not pick an edition by order or treat a reference as certification.
         sp = next((r for r in refs if r.year or r.edition), refs[0])
         exact = alt_by_id.get(canonical_id, [])
+        deviations = [ref for ref in exact if ref.statement in {"negated", "qualified"}]
+        if deviations:
+            for ref in deviations:
+                findings.append(StandardFinding(
+                    kind="deviation", canonical_id=canonical_id, spec_standard=sp,
+                    submittal_standard=ref, severity="conflict" if ref.statement == "negated" else "warning",
+                    message=f"Supplier {ref.statement} statement for {canonical_id}: “{ref.quote}”",
+                ))
+            continue
         spec_years = {r.year for r in refs if r.year}
         cited_years = {r.year for r in exact if r.year}
         spec_editions = {r.edition.split()[-1] for r in refs if r.edition}
@@ -221,6 +249,12 @@ def compare_standards(
                         f"The required year, edition, or clause of {canonical_id} is not confirmed by the submittal."
                     ),
                 ))
+            elif not any(ref.statement == "affirmative" for ref in exact):
+                findings.append(StandardFinding(
+                    kind="supplier_statement_unconfirmed", canonical_id=canonical_id, spec_standard=sp,
+                    submittal_standard=alt,
+                    message=f"No supplier statement confirms compliance with {canonical_id}.",
+                ))
         else:
             hit = next(((counterpart, rationale) for counterpart, rationale in _equivalent_for(canonical_id)
                         if counterpart in alt_by_id), None)
@@ -236,7 +270,7 @@ def compare_standards(
             else:
                 findings.append(StandardFinding(
                     kind="missing_standard", canonical_id=canonical_id, spec_standard=sp,
-                    message=f"The buyer references {canonical_id}; no matching native text was found in the submittal.",
+                    message=f"No supplier statement addresses the buyer's {canonical_id} requirement.",
                 ))
     return findings
 

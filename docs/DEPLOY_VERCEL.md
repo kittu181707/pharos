@@ -58,9 +58,9 @@ curl -fsS https://pharos-five-delta.vercel.app/api/health
 curl -fsS https://pharos-five-delta.vercel.app/api/samples
 ```
 
-The health response lists the 14 tools. The sample response lists the bundled cases. A first sample request returns a complete decision with `model_calls: 0` and `cost_usd: 0.0`.
+The health response lists the tools of the HTTP profile (25, see `docs/TOOL_REGISTRY.json`). The sample response lists the bundled cases. A first sample request returns a complete decision with `model_calls: 0` and `cost_usd: 0.0`.
 
-The hosted build from `05d44b3` was replayed on December 5, 2026: all 11 bundled samples opened, a target update survived a fresh function instance, and citation pages and bid leveling returned from the hosted API. CI on that commit passed **340 tests** and the network-disabled MCP replay.
+The hosted build from `05d44b3` was replayed on December 5, 2026: all 11 bundled samples opened, a target update survived a fresh function instance, and citation pages and bid leveling returned from the hosted API. CI on that commit passed 340 tests (historical count, 2026-12-05; the current checkout collects 1,661) and the network-disabled MCP replay.
 
 ## Hosting notes
 

@@ -158,3 +158,53 @@ def test_live_wikidata_lookup():
     result = discover_public_vendors(PublicVendorRequest(category="switchgear", use_manufacturer_catalogue=False))
     assert result.status == "candidates_found"
     assert all(c.sources[0].url.startswith("https://www.wikidata.org/wiki/Q") for c in result.candidates)
+
+
+# ---- buyer-supplied dated offline snapshots, through the in-process MCP client ----
+def _mcp_discover(request):
+    import asyncio
+    from pharos.server import mcp
+
+    _, out = asyncio.run(mcp.call_tool("discover_public_vendors", {"request": request}))
+    return out
+
+
+def test_mcp_offline_snapshot_path_returns_sourced_candidates(monkeypatch):
+    monkeypatch.setenv("PHAROS_MCP_FILE_ROOT", str(FIXTURES))
+    out = _mcp_discover({"category": "transformer", "offline": True, "snapshot_path": "wikidata_transformer.json"})
+    assert out["status"] == "candidates_found" and out["candidates"]
+    assert out["snapshot_retrieved_at"] == "2026-12-07T19:42:56+00:00"
+    assert out["snapshot_expires_at"].startswith("2027-01-06") and out["snapshot_expired"] is False
+    assert len(out["snapshot_sha256"]) == 64
+    assert any("Expires 2027-01-06" in text for text in out["limitations"])
+
+
+def test_mcp_inline_snapshot_requires_matching_sha256(monkeypatch):
+    import hashlib
+    rec = _load("wikidata_transformer.json")
+    body = json.dumps(rec["response"], sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    snap = {"source_url": rec["source_url"], "retrieved_at": rec["retrieved_at"], "response": rec["response"],
+            "sha256": hashlib.sha256(body).hexdigest()}
+    ok = _mcp_discover({"category": "transformer", "snapshot": snap})
+    assert ok["status"] == "candidates_found" and ok["snapshot_retrieved_at"] == rec["retrieved_at"]
+    bad = _mcp_discover({"category": "transformer", "snapshot": {**snap, "sha256": "0" * 64}})
+    assert bad["status"] == "invalid_snapshot" and not bad["candidates"]
+
+
+@pytest.mark.parametrize("path", ["../wikidata_transformer.json", r"..\x.json", "/etc/x.json",
+                                  r"C:\x.json", "sub/../../x.json", "wikidata_transformer.txt"])
+def test_mcp_snapshot_path_traversal_is_refused(monkeypatch, path):
+    monkeypatch.setenv("PHAROS_MCP_FILE_ROOT", str(FIXTURES))
+    out = _mcp_discover({"category": "transformer", "snapshot_path": path})
+    assert out["status"] == "invalid_snapshot" and not out["candidates"]
+
+
+def test_snapshot_expired_is_stated(monkeypatch):
+    rec = _load("wikidata_transformer.json")
+    rec["retrieved_at"] = "2026-01-01T00:00:00+00:00"
+    import hashlib
+    body = json.dumps(rec["response"], sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    rec["sha256"] = hashlib.sha256(body).hexdigest()
+    result = discover_public_vendors(PublicVendorRequest(category="transformer", snapshot=rec))
+    assert result.snapshot_expired is True
+    assert any("expired" in n.lower() for n in result.needs_human)

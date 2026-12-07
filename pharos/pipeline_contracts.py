@@ -5,10 +5,10 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
-from .bids import BidLevelRequest, BidRequirement, CommercialBid, LeveledBids
+from .bids import BidEvidence, BidLevelRequest, BidRequirement, CommercialBid, LeveledBids, ScopeBasis
 from .checks import WeekFact
 from .schedule import DeliveryRiskResult, PurchaseOrderLine, ReadyDate
-from .schemas import DocumentInput, SubmittalCheck
+from .schemas import DocumentInput, Evidence, SubmittalCheck
 from .telemetry import ReviewedOutput, measured
 from .vendors import (
     PrequalificationRequest,
@@ -46,6 +46,27 @@ class ComparableLead(BaseModel):
     comparable_subtotal: Decimal
 
 
+class RunnerUp(BaseModel):
+    vendor: str
+    comparable_subtotal: Decimal
+    currency: str
+    reason: str
+    evidence: list[BidEvidence | Evidence]
+
+
+class SubmittalHold(ValueError):
+    def __init__(self, reason: str, runner_up: RunnerUp | None = None):
+        super().__init__(reason)
+        self.runner_up = runner_up
+
+
+class HandoffHoldBrief(ReviewedOutput):
+    status: Literal["commercial_hold", "technical_hold"]
+    reason: str
+    runner_up: RunnerUp | None
+    sources: list[dict]
+
+
 class DecisionBrief(ReviewedOutput):
     status: Literal["review_required", "schedule_hold"]
     vendor: str
@@ -58,6 +79,7 @@ class DecisionBrief(ReviewedOutput):
     potential_recovery_weeks: int | None
     recovery_target_status: str | None
     sources: Annotated[list[dict], Field(min_length=1)]
+    runner_up: RunnerUp | None = None
 
 
 def qualification_inputs(
@@ -79,7 +101,8 @@ def qualification_inputs(
 
 
 def bid_input(
-    outputs: list[dict], offers: list[OfferRecord], requirements: list[BidRequirement], currency: str
+    outputs: list[dict], offers: list[OfferRecord], requirements: list[BidRequirement], currency: str,
+    required_basis: ScopeBasis | None = None,
 ) -> BidLevelRequest:
     reviews = [VendorPrequalification.model_validate(output) for output in outputs]
     by_vendor = {offer.bid.vendor: offer.bid for offer in offers}
@@ -88,19 +111,72 @@ def bid_input(
         "bids": [by_vendor.get(review.vendor) for review in passed],
         "requirements": requirements,
         "currency": currency,
+        "required_basis": required_basis,
         "decision_as_of": max((review.as_of for review in passed), default=None),
     })
 
 
 def submittal_input(
-    output: dict, offers: list[OfferRecord], spec: DocumentInput
+    output: dict, offers: list[OfferRecord], spec: DocumentInput, *,
+    required_basis: ScopeBasis | None = None,
+    technically_blocked: frozenset[str] = frozenset(),
 ) -> tuple[ComparableLead, SubmittalInput]:
     leveled = LeveledBids.model_validate(output)
-    leading_vendor = next(iter(leveled.comparable_vendors_by_price), None)
-    review = next((review for review in leveled.reviews if review.bid.vendor == leading_vendor), None)
-    lead = ComparableLead.model_validate(review.model_dump() if review else {})
+    award = leveled.award
+    if award is None:
+        raise SubmittalHold("The award review is required before technical review.")
+    by_vendor = {review.bid.vendor: review for review in leveled.reviews}
+    awardable = {rank.vendor for rank in award.ranking if rank.awardable}
+    comparable = [by_vendor[vendor] for vendor in leveled.comparable_vendors_by_price if vendor in by_vendor]
+    first_terms = comparable[0].bid.terms if comparable else None
+    if (first_terms is None or (required_basis is not None and first_terms.basis != required_basis)
+            or len(comparable) != len(leveled.comparable_vendors_by_price) or any(
+        review.comparable_subtotal is None or review.holds or review.bid.currency != award.currency
+        or review.bid.terms is None or review.bid.terms.pricing != "firm"
+        or review.bid.terms.basis != first_terms.basis
+        for review in comparable
+    )):
+        raise SubmittalHold("A sourced common tax, freight, duties and currency basis is required before technical review.")
+
+    eligible = [r for r in comparable if r.bid.vendor in awardable and r.bid.vendor not in technically_blocked]
+    cheapest = min((r for r in leveled.reviews if r.bid.currency == award.currency),
+                   key=lambda r: r.bid.quoted_subtotal)
+    blockers = [f for f in award.findings if f.vendor == cheapest.bid.vendor and f.blocking]
+    cheaper_excluded = cheapest not in comparable or cheapest.bid.vendor not in awardable
+    if award.decision != "award" or award.no_award_conditions or cheaper_excluded:
+        details = [*cheapest.holds, *(f.message for f in blockers)] if cheaper_excluded else []
+        reason = "Resolve award conditions before technical review. " + " ".join(dict.fromkeys(
+            [*(f"{cheapest.bid.vendor}: {detail}" for detail in details), *award.no_award_conditions]
+        ))
+        fallback = next((r for r in eligible if r.bid.vendor == award.runner_up), None)
+        if fallback is None:
+            fallback = next(iter(eligible), None)
+        runner_up = None
+        if fallback:
+            runner_up = RunnerUp(
+                vendor=fallback.bid.vendor, comparable_subtotal=fallback.comparable_subtotal,
+                currency=fallback.bid.currency, reason=reason.rstrip(),
+                evidence=[fallback.bid.subtotal_evidence, fallback.bid.terms.basis_evidence,
+                          *(e for f in blockers for e in f.evidence)],
+            )
+        raise SubmittalHold(reason.rstrip(), runner_up)
+    if not eligible:
+        raise SubmittalHold("No commercially eligible bid remains for technical review.")
+    lead = ComparableLead.model_validate(eligible[0].model_dump())
     offer = OfferRecord.model_validate(next((offer for offer in offers if offer.bid == lead.bid), None))
     return lead, SubmittalInput(documents=[spec, offer.submittal], offered_model=offer.offered_model)
+
+
+@measured
+def handoff_hold_brief(
+    status: Literal["commercial_hold", "technical_hold"], reason: str, runner_up: RunnerUp | None,
+    confidences: list[float], sources: list[dict],
+) -> HandoffHoldBrief:
+    return HandoffHoldBrief(
+        status=status, reason=reason, runner_up=runner_up, sources=sources,
+        confidence=min(confidences), confidence_basis="Minimum evidence confidence across the specialist results.",
+        needs_human=[reason],
+    )
 
 
 def schedule_input(
@@ -130,7 +206,7 @@ def schedule_input(
 @measured
 def decision_brief(
     output: dict, lead: ComparableLead, checked: SubmittalCheck,
-    confidences: list[float], review_items: list[str], sources: list[dict],
+    confidences: list[float], review_items: list[str], sources: list[dict], runner_up: RunnerUp | None = None,
 ) -> DecisionBrief:
     risk = DeliveryRiskResult.model_validate(output)
     on_schedule = (
@@ -150,6 +226,7 @@ def decision_brief(
         "potential_recovery_weeks": risk.potential_recovery_weeks,
         "recovery_target_status": risk.recovery_target_status,
         "sources": sources,
+        "runner_up": runner_up,
         "confidence": min([risk.confidence, *confidences]),
         "confidence_basis": "Minimum evidence confidence across the specialist results.",
         "needs_human": list(dict.fromkeys([*review_items, *risk.needs_human,

@@ -55,6 +55,7 @@
       "quote": "One 5 MVA dry-type transformer, delivery to site included."
     }
   }],
+  "required_basis": {"tax": "excluded", "freight": "included", "duties": "not_applicable"},
   "spec": {
     "role": "spec",
     "name": "Sample data hall transformer specification",
@@ -69,6 +70,12 @@
         "subtotal_evidence": {"document": "Sample Northline quote", "page": 1, "quote": "Quoted subtotal: 285,000 USD"},
         "valid_through": "2026-12-18",
         "validity_evidence": {"document": "Sample Northline quote", "page": 1, "quote": "Valid through 2026-12-18"},
+        "terms": {
+          "basis": {"tax": "excluded", "freight": "included", "duties": "not_applicable"},
+          "basis_evidence": {"document": "Sample Northline quote", "page": 1, "quote": "Tax excluded; freight included; duties not applicable."},
+          "pricing": "firm",
+          "pricing_evidence": {"document": "Sample Northline quote", "page": 1, "quote": "Firm price for the transformer and delivery to site."}
+        },
         "lines": [{
           "id": "transformer", "status": "included", "quantity": "1", "unit": "each", "extended_price": "285000",
           "evidence": {"document": "Sample Northline quote", "page": 2, "quote": "One 5 MVA dry-type transformer delivered to site: 285,000 USD"}
@@ -90,6 +97,12 @@
         "subtotal_evidence": {"document": "Sample Gulf Coast quote", "page": 1, "quote": "Quoted subtotal: 301,000 USD"},
         "valid_through": "2026-12-18",
         "validity_evidence": {"document": "Sample Gulf Coast quote", "page": 1, "quote": "Valid through 2026-12-18"},
+        "terms": {
+          "basis": {"tax": "excluded", "freight": "included", "duties": "not_applicable"},
+          "basis_evidence": {"document": "Sample Gulf Coast quote", "page": 1, "quote": "Tax excluded; freight included; duties not applicable."},
+          "pricing": "firm",
+          "pricing_evidence": {"document": "Sample Gulf Coast quote", "page": 1, "quote": "Firm price for the transformer and delivery to site."}
+        },
         "lines": [{
           "id": "transformer", "status": "included", "quantity": "1", "unit": "each", "extended_price": "301000",
           "evidence": {"document": "Sample Gulf Coast quote", "page": 2, "quote": "One 5 MVA dry-type transformer delivered to site: 301,000 USD"}

@@ -70,28 +70,11 @@ from .schemas import (
 )
 from .store import RecoveryReceiptLimit, Store
 
-INSTRUCTIONS = (
-    "Pharos is a recovery-plan pre-screen for equipment substitutions (transformers and switchgear first), with 18 tools in the default procurement and planning suite. Callable specialists: "
-    "check_submittal (does a supplier submittal meet the buyer spec, requirement by requirement), "
-    "compare_substitution (which documented fields changed and what the supplier never supplied), "
-    "find_alternatives (which models in a library the caller supplies could meet the spec), "
-    "screen_consequences (what each documented change does to a project constraint), "
-    "check_elevator_load (does one lift clear its documented payload limit), "
-    "assess_delivery_risk (how many project weeks a changed date really recovers, across every PO line needed together), "
-    "estimate_arrival (a sourced on-site range and an empirical upper bound when comparable history is sufficient), "
-    "assess_stage_path (the sourced completion critical path after the equipment handoff), "
-    "level_recovery_quote (compare a structured quote against sourced scope requirements), "
-    "level_bids (compare itemized vendor bids, audit subtotals, and flag unresolved scope), "
-    "preview_expedite (show the exact readiness, price, validity and conditions in a pasted quote for review), "
-    "discover_vendors (rank sourced registry entries and optionally retrieve bounded UK and US public award leads, not supplier commitments), "
-    "prequalify_vendor (screen a supplied vendor packet, with optional original-document and UK sanctions-list checks), "
-    "recovery_brief runs the document path end to end and returns options, ranking, recommendation and drafted questions. "
-    "forecast_lead_time (estimate from genuinely prior, source-located outcomes; abstain on sparse or duplicate history), "
-    "import_project_schedule (import a bounded whole-working-day XER or Project XML subset with a reviewed calendar), "
-    "simulate_schedule_risk (run conditional schedule scenarios against stated assumptions and resource inputs), "
-    "link_procurement_records (join exact anchors across records for review, never detect people or merge source systems), "
-    "Every finding is labelled conclusive, cleared (that one constraint only), needs_engineer, not_stated or could_not_read with page and quote evidence. "
-    "Pharos never approves engineering and never invents a vendor, a price or a date; open items become questions."
+_REVIEW_INSTRUCTIONS = (
+    "Pharos is a recovery-plan pre-screen for equipment substitutions (transformers and switchgear first). "
+    "Every finding is labelled conclusive, cleared (that one constraint only), needs_engineer, not_stated "
+    "or could_not_read with page and quote evidence. Pharos never approves engineering and never invents "
+    "a vendor, a price or a date; open items become questions."
 )
 
 _file_root: Path | None = None
@@ -632,11 +615,7 @@ def _make_mcp(*, protected: bool = False, local_stdio: bool = False, transport_s
     slots = anyio.Semaphore(max_concurrent_cases) if protected else None
     server_type = _ProtectedMCP if protected else _DefaultMCP
     server = server_type(
-        "Pharos", instructions=INSTRUCTIONS if protected else INSTRUCTIONS + (
-            " Additional tools: discover_public_vendors (source public vendor and product leads), "
-            "track_site_video (track objects in a local clip for review), and "
-            "ingest_site_media (extract reviewable facts from submitted OCR text and transcripts)."
-        ),
+        "Pharos",
         stateless_http=protected, json_response=protected,
         transport_security=transport_security,
     )
@@ -689,7 +668,16 @@ def _make_mcp(*, protected: bool = False, local_stdio: bool = False, transport_s
         # Let the protected handler validate and sanitize arguments. The SDK
         # still validates successful structured output against tool outputSchema.
         server._mcp_server.call_tool(validate_input=False)(server.call_tool)
+    names = tool_names(server)
+    server._mcp_server.instructions = (
+        f"{_REVIEW_INSTRUCTIONS} Callable specialists ({len(names)} tools): {', '.join(names)}."
+    )
     return server
+
+
+def tool_names(server: FastMCP) -> list[str]:
+    """Read the names exposed by the FastMCP tool manager."""
+    return sorted(tool.name for tool in server._tool_manager.list_tools())
 
 
 def _require_case_identity(tool, slots: anyio.Semaphore, *, admission_seconds: float = 5):
@@ -726,7 +714,7 @@ mcp = _make_mcp()
 def get_server_metadata() -> dict[str, Any]:
     """Explicit MCP server and schema version metadata for the default server."""
     return {"name": "Pharos", "version": MCP_SERVER_VERSION, "schema_version": MCP_SCHEMA_VERSION,
-            "tools_count": len(mcp._tool_manager.list_tools())}
+            "tools_count": len(tool_names(mcp))}
 
 
 def get_server_version() -> str:

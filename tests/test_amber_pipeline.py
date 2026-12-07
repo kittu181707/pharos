@@ -5,8 +5,9 @@ from copy import deepcopy
 import pytest
 from pydantic import ValidationError
 
+from examples import amber_procurement_pipeline as amber
 from examples.amber_procurement_pipeline import DATA, SamplePackage, run_pipeline
-from pharos.pipeline_contracts import bid_input, schedule_input, submittal_input
+from pharos.pipeline_contracts import SubmittalHold, bid_input, schedule_input, submittal_input
 
 
 def assert_trace_round_trip(path, trace):
@@ -114,3 +115,51 @@ def test_thin_qualification_evidence_holds_pipeline(tmp_path):
     assert thin["inputs"]["packet"]["certifications"] == []
     assert thin["needs_human"] and thin["output"]["confidence"] < 1
     assert any("ISO 9001" in item for item in thin["output"]["needs_human"])
+
+
+@pytest.mark.parametrize("blocker", ["conditional", "contradicted", "technical", "basis"])
+def test_amber_withholds_blocked_leader_and_cites_fallback(blocker, tmp_path, monkeypatch):
+    raw = json.loads(DATA.read_text(encoding="utf-8"))
+    cheapest, fallback = raw["offers"]
+    bid = cheapest["bid"]
+    if blocker == "conditional":
+        quote = "Pricing assumes award of all lots."
+        bid["clauses"] = [{**bid["subtotal_evidence"], "quote": quote}]
+    elif blocker == "contradicted":
+        quote = "Quoted subtotal: USD 375,000.00"
+        bid["subtotal_evidence"]["quote"] = quote
+    elif blocker == "technical":
+        quote = "Total losses: 27.0 kW"
+        cheapest["submittal"]["text"] = cheapest["submittal"]["text"].replace("Total losses: 24.0 kW", quote)
+    else:
+        raw["required_basis"]["freight"] = "excluded"
+    package = tmp_path / "package.json"
+    package.write_text(json.dumps(raw), encoding="utf-8")
+    monkeypatch.setattr(amber, "DATA", package)
+    path = tmp_path / "trace.json"
+    trace = asyncio.run(run_pipeline(path))
+    assert_trace_round_trip(path, trace)
+    brief = trace["decision"]
+    if blocker == "basis":
+        assert brief["status"] == "commercial_hold" and brief["runner_up"] is None
+        assert "common tax, freight, duties and currency basis" in trace["hold"]
+        assert not any(step["tool"] == "check_submittal" for step in trace["steps"])
+        return
+    runner = brief["runner_up"]
+    assert runner["vendor"] == fallback["bid"]["vendor"]
+    assert runner["comparable_subtotal"] == fallback["bid"]["quoted_subtotal"]
+    assert bid["vendor"] in runner["reason"]
+    assert fallback["bid"]["subtotal_evidence"] in runner["evidence"]
+    assert any(quote in source["quote"] for source in runner["evidence"])
+    if blocker == "technical":
+        checked = [step for step in trace["steps"] if step["tool"] == "check_submittal"]
+        assert [s["inputs"]["offered_model"] for s in checked] == [cheapest["offered_model"], fallback["offered_model"]]
+        assert brief["vendor"] == fallback["bid"]["vendor"]
+        assert "heat_loss_kw" in runner["reason"]
+    else:
+        assert brief["status"] == "commercial_hold" and quote in trace["hold"]
+        assert not any(step["tool"] in {"check_submittal", "assess_delivery_risk"} for step in trace["steps"])
+        leveled = next(step["output"] for step in trace["steps"] if step["tool"] == "level_bids")
+        data = SamplePackage.model_validate(raw)
+        with pytest.raises(SubmittalHold, match="Resolve award conditions"):
+            submittal_input(leveled, data.offers, data.spec, required_basis=data.required_basis)

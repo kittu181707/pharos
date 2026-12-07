@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, ROUND_DOWN, ROUND_HALF_EVEN, localcontext
 from fractions import Fraction
 from statistics import median
@@ -10,7 +10,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_serializer, model_validator
 
-from .scope import Currency, ExtractedCommercialTerms, Text
+from .scope import Currency, ExtractedCommercialTerms, Text, _parse_date_flexible
 from .telemetry import ReviewedOutput, measured
 
 Money = Annotated[Decimal, Field(ge=0, max_digits=16, decimal_places=2)]
@@ -194,6 +194,8 @@ _PRICE_QUALIFIER = re.compile(
     r"\bsubject to (?:change|prior sale|(?:final )?(?:factory |supplier |management |credit )?approval)\b"
     r"|\b(?:price|pricing|rate|discount|commissioning charge) (?:is )?(?:conditional on|contingent on)\b"
     r"|\b(?:discount|price|pricing|rate) (?:applies |valid )?only if\b"
+    r"|\b(?:package[- ]award|pricing assumes|valid only if)\b"
+    r"|\bsubject to (?:the )?award of\b"
     r"|\bif (?:all |both )?(?:equipment )?(?:packages|lots|lines) (?:are )?(?:awarded|ordered|purchased) together\b"
     r"|\bbudgetary (?:price|pricing|estimate|quote) only\b"
     r"|\b(?:for )?budgetary (?:purposes|use) only\b",
@@ -203,22 +205,19 @@ _PRICE_QUALIFIER = re.compile(
 
 def _pricing_qualifications(bid: CommercialBid) -> list[BidEvidence]:
     """Flag literal pricing qualifiers in supplied excerpts, not unprovided document text."""
-    evidence = [bid.subtotal_evidence, bid.validity_evidence]
-    if bid.terms:
-        evidence.extend((bid.terms.pricing_evidence, bid.terms.basis_evidence))
+    evidence = _evidence_pool(bid)
     for line in bid.lines:
         if line.status != "included":
             continue
-        evidence.append(line.evidence)
-        if line.fixed_charge:
-            evidence.append(line.fixed_charge.evidence)
         if line.volume_discount:
             evidence.append(line.volume_discount.evidence)
             evidence.extend(tier.evidence for tier in line.volume_discount.thresholds)
     observed = {}
     for source in evidence:
-        if _PRICE_QUALIFIER.search(" ".join(source.quote.split())):
-            observed.setdefault((source.document, source.page, source.quote), source)
+        if (any(_PRICE_QUALIFIER.search(clause.quote) or _FACTORY_SLOT.search(clause.quote)
+                for clause in _clause_evidence(source))
+                or _PRICE_QUALIFIER.search(" ".join(source.quote.split()))):
+            observed.setdefault((source.document, source.page, source.line, source.quote), source)
     return list(observed.values())
 
 
@@ -385,6 +384,151 @@ def _unit(value: str | None) -> str:
 
 
 _CENT = Decimal("0.01")
+
+_NUMBER = r"[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"
+_VALUE = re.compile(rf"(?<![\w.,/-])(?P<number>{_NUMBER})(?P<scale>[kKmM])?(?![\w/-]|[.,]\d)")
+_CURRENCY = r"USD|EUR|GBP|JPY|CNY|INR|CAD|AUD|NZD|CHF|SGD|HKD|AED|SAR|QAR|KRW|MXN|BRL|ZAR|SEK|NOK|DKK|PLN|TRY|IDR|THB|MYR|PHP|VND|TWD|ILS"
+_CURRENCY_CODE = re.compile(rf"\b(?:{_CURRENCY})\b|\b(?:currency|denominated in)\s*:?\s*([A-Z]{{3}})\b|[€£₹]")
+_DATE_TOKEN = re.compile(
+    r"\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4}|\d{1,2}-[A-Za-z]{3}-\d{4}"
+    r"|[A-Za-z]{3,9} \d{1,2}(?:,)? \d{4}|\d{1,2} [A-Za-z]{3,9} \d{4})\b"
+)
+_PRICE_LABELS = {
+    "subtotal": r"(?:sub[ -]?total|total(?: quoted)?(?: price)?|base price)",
+    "extended price": r"(?:extend(?:ed|s)(?: (?:price|total|amount))?|extension|line (?:price|total)|lump sum|total)",
+    "unit price": r"(?:unit (?:price|rate|cost)|base|rate|@)",
+    "quantity": r"(?:qty|quantity)",
+    "minimum quantity": r"(?:minimum(?: quantity)?|qty|quantity)",
+}
+
+
+def _source_values(quote: str, field: str, unit: str | None = None) -> set[Decimal]:
+    # Identify field labels before falling back to an isolated amount. Equipment ratings,
+    # percentages and incidental numbers in prose do not establish a quoted price.
+    quote = _DATE_TOKEN.sub(" ", quote)
+    if field in {"quantity", "extended price", "unit price"} and quote.count("|") >= 4:
+        cells = quote.strip().strip("|").split("|")
+        index = {"quantity": 2, "extended price": -1, "unit price": -2}[field]
+        if field != "unit price" or len(cells) >= 6:
+            quote = cells[index].strip()
+            cell = True
+    labeled, amounts, money, threshold = set(), set(), set(), set()
+    cell = False
+    for token in _VALUE.finditer(quote):
+        before, after = quote[:token.start()], quote[token.end():]
+        value = Decimal(token["number"].replace(",", "")) * {
+            "k": 1000, "m": 1000000, "": 1,
+        }[(token["scale"] or "").lower()]
+        percent = bool(re.match(r"\s*%", after))
+        if field == "percentage":
+            if percent:
+                labeled.add(value)
+            continue
+        if percent:
+            continue
+        label = _PRICE_LABELS.get(field)
+        if label and re.search(rf"(?:\b|(?=@)){label}\s*(?:[:=@]\s*|of\s+)?(?:{_CURRENCY}\s*|[$€£₹]\s*)?$", before, re.I):
+            labeled.add(value)
+        units = re.match(r"\s+([\w]+(?: [\w]+)?)", after)
+        if field in {"quantity", "minimum quantity"}:
+            if field == "quantity" and re.search(rf"(?:\b(?:base|rate|price|at|for)\s*|@\s*|(?:{_CURRENCY})\s*|[$€£₹]\s*)$", before, re.I):
+                continue  # a price per unit, not a quantity
+            if field == "minimum quantity" and re.match(r"\s*(?:\+|or more\b|and (?:above|up|over)\b)", after, re.I):
+                threshold.add(value)
+                continue
+            if field == "minimum quantity" and re.search(r":\s*$", before):
+                continue  # an amount quoted after the threshold, not the threshold itself
+            if ((field == "minimum quantity" and re.match(r"\s*\+", after))
+                    or (unit and units and any(_unit(u) == _unit(unit)
+                                               for u in (units[1], units[1].split()[0])))):
+                labeled.add(value)
+            if field == "quantity" and not before.strip() and not after.strip():
+                labeled.add(value)
+            continue
+        if field == "unit price" and re.match(r"\s*(?:(?:" + _CURRENCY + r")\s*)?(?:each\b|per\b|/)", after, re.I):
+            labeled.add(value)
+        if re.search(rf"(?:\b(?:{_CURRENCY})\s*|[$€£₹]\s*)$", before, re.I) or re.match(
+            rf"\s*(?:{_CURRENCY})\b", after, re.I
+        ):
+            money.add(value)
+        if (token["scale"] or "," in token["number"] or not after.strip()
+                or re.match(r"\s*[.;?!:]?(?:\s*$|\s*[;(])", after)):
+            amounts.add(value)
+    if threshold:
+        return threshold
+    if labeled or field in {"quantity", "minimum quantity", "percentage"}:
+        return labeled
+    if field == "unit price" and not cell:
+        return set()  # an extension or lump sum in the excerpt is not a unit price
+    return money or amounts
+
+
+def _expiry_values(quote: str) -> set[date]:
+    values = set()
+    for token in _DATE_TOKEN.finditer(quote):
+        raw = token.group().replace(",", "")
+        parsed = _parse_date_flexible(token.group())
+        # An ambiguous numeric date can use either common ordering.
+        if parsed:
+            values.add(parsed)
+        for fmt in ("%d/%m/%Y", "%b %d %Y", "%B %d %Y", "%d %b %Y", "%d %B %Y"):
+            try:
+                values.add(datetime.strptime(raw, fmt).date())
+            except ValueError:
+                continue
+    return values
+
+
+def _transcription_findings(bid: CommercialBid, requirements: dict[str, BidRequirement]) -> list[AwardFinding]:
+    findings = []
+
+    def check(field, structured, observed, evidence, item_id=None):
+        if structured is not None and observed and structured not in observed:
+            stated = ", ".join(str(value) for value in sorted(observed))
+            findings.append(_finding(
+                bid.vendor, "evidence_conflict", "high",
+                f"Structured {field} {structured} contradicts cited {stated} in \"{evidence.quote}\"",
+                [evidence], item_id=item_id, blocking=True,
+            ))
+
+    def currency(evidence, item_id=None):
+        codes = {"€": "EUR", "£": "GBP", "₹": "INR"}
+        values = {m[1] or codes.get(m[0], m[0]) for m in _CURRENCY_CODE.finditer(evidence.quote)}
+        # A bare dollar sign can denote USD, CAD, AUD and other dollar currencies.
+        check("currency", bid.currency, values, evidence, item_id)
+
+    def number(field, structured, evidence, item_id=None, unit=None):
+        if structured is not None:
+            check(field, structured, _source_values(evidence.quote, field, unit), evidence, item_id)
+
+    number("subtotal", bid.quoted_subtotal, bid.subtotal_evidence)
+    check("expiry", bid.valid_through, _expiry_values(bid.validity_evidence.quote), bid.validity_evidence)
+    for evidence in _evidence_pool(bid):
+        currency(evidence)
+    for requirement in requirements.values():
+        check("buyer quantity", requirement.quantity, _source_values(requirement.evidence.quote, "quantity", requirement.unit),
+              requirement.evidence, requirement.id)
+    for line in bid.lines:
+        for field in ("quantity", "extended_price", "unit_price"):
+            number(field.replace("_", " "), getattr(line, field), line.evidence, line.id, line.unit)
+        if line.fixed_charge:
+            number("fixed charge", line.fixed_charge.amount, line.fixed_charge.evidence, line.id)
+        if line.volume_discount:
+            for tier in line.volume_discount.thresholds:
+                number("minimum quantity", tier.minimum_quantity, tier.evidence, line.id, line.volume_discount.unit)
+                number("unit price", tier.unit_price, tier.evidence, line.id)
+                number("percentage", tier.percentage_discount, tier.evidence, line.id)
+                currency(tier.evidence, line.id)
+    if bid.terms:
+        for payment in bid.terms.payments:
+            number("percentage", payment.percent, payment.evidence)
+            check("payment date", payment.due_date, _expiry_values(payment.evidence.quote), payment.evidence)
+        if bid.terms.lifecycle:
+            for field in ("annual_energy", "annual_maintenance", "annual_other_operation", "end_of_life"):
+                cost = getattr(bid.terms.lifecycle, field)
+                number(field.replace("_", " "), cost.amount, cost.evidence)
+                currency(cost.evidence)
+    return findings
 
 
 def _line_pricing(line: BidLine, requirement: BidRequirement | None) -> LinePricingAudit | None:
@@ -600,11 +744,11 @@ _FREIGHT_RULE = re.compile(
     r"\b(?:freight|delivery|shipping|transport(?:ation)?|unloading|offloading)\b[^.;]{0,40}\b(?:by|to be (?:arranged|provided|handled) by|is by|are by)\s+(?:others|buyer|owner|purchaser|customer)\b"
     r"|\bex[- ]?works\b|\bexw\b|\bfob (?:factory|works)\b"
     r"|\bbuyer (?:arranges|to arrange) (?:for )?(?:collection|freight|shipping|transport)", re.I)
+_FACTORY_SLOT = re.compile(r"\bsubject to\s+(?:factory\s+|production\s+)?(?:slot|availability|capacity)\b", re.I)
 _TEXT_RULES: list[tuple[str, str, re.Pattern, str, bool, bool]] = [
     # category, severity, pattern, message, blocking, needs_estimate
     ("freight_by_others", "high", _FREIGHT_RULE, "Freight/delivery is left to the buyer", False, True),
-    ("factory_slot", "high", re.compile(
-        r"\bsubject to\s+(?:factory\s+|production\s+)?(?:slot|availability|capacity)\b", re.I),
+    ("factory_slot", "high", _FACTORY_SLOT,
      "Price or delivery is subject to a factory slot", True, False),
     ("escalation", "medium", re.compile(
         r"\bescalat\w*|\bprice (?:adjustment|variation|revision)\b|\b(?:index(?:ed)?|index[- ]linked)\b"
@@ -736,13 +880,16 @@ def _dedupe(evidence) -> list[BidEvidence]:
     return list({(x.document, x.page, x.line, x.quote): x for x in evidence}.values())
 
 
-def _award(request: BidLevelRequest, reviews: list[BidReview]) -> AwardRecommendation:
+def _award(request: BidLevelRequest, reviews: list[BidReview],
+           conflicts: dict[str, list[AwardFinding]], qualifications: dict[str, list[BidEvidence]]) -> AwardRecommendation:
     requirements = {r.id: r for r in request.requirements}
     cur = request.currency
     by_vendor = {r.bid.vendor: r for r in reviews}
     # Peer prices (request currency) for plugs: any bid's included, matched, non-mismatched line.
     peers: dict[str, list[tuple[Decimal, BidEvidence, str]]] = {k: [] for k in requirements}
     for rv in reviews:
+        if conflicts[rv.bid.vendor] or qualifications[rv.bid.vendor]:
+            continue
         for key, row in rv.rows.items():
             ln = row.line
             if (ln and ln.status == "included" and ln.extended_price is not None and row.matches_quantity_and_unit
@@ -759,7 +906,7 @@ def _award(request: BidLevelRequest, reviews: list[BidReview]) -> AwardRecommend
     for rv in reviews:
         bid = rv.bid
         vendor = bid.vendor
-        findings: list[AwardFinding] = []
+        findings = list(conflicts[vendor])
         statuses = {k: row.status for k, row in rv.rows.items()}
         text_findings, conditions, facts = _scan_bid_text(bid, requirements, statuses)
         facts_by_vendor[vendor] = facts
@@ -812,9 +959,9 @@ def _award(request: BidLevelRequest, reviews: list[BidReview]) -> AwardRecommend
                         findings.append(_finding(vendor, "basis_mismatch", "high",
                             f"{dim.capitalize()} is {got} but the buyer basis is {want}: delivered cost is unpriced",
                             [bid.terms.basis_evidence], needs_estimate=True))
-        for q in _pricing_qualifications(bid):
+        for q in qualifications[vendor]:
             if not any(q.quote == e.quote for f in findings if f.category in {"factory_slot", "price_condition"} for e in f.evidence):
-                findings.append(_finding(vendor, "price_condition", "high", "Conditional price wording in bid text", [q], blocking=True))
+                findings.append(_finding(vendor, "price_condition", "high", f'Conditional price wording: "{q.quote}"', [q], blocking=True))
         # normalize scope and plug gaps
         cells: list[ScopeCell] = []
         plug_total = Decimal(0)
@@ -842,6 +989,9 @@ def _award(request: BidLevelRequest, reviews: list[BidReview]) -> AwardRecommend
             reason = {"excluded": "Bid text excludes this item", "not_stated": "Bid is silent on this item",
                       "conditional": f"Line is {row.status}; not part of the base price"}[status]
             cell = ScopeCell(item_id=key, status=status, reason=reason)
+            if conflicts[vendor] or qualifications[vendor]:
+                cells.append(cell)
+                continue
             if key in allowance:
                 a = allowance[key]
                 cell.plug_amount, cell.plug_basis, cell.plug_sources = a.amount, "buyer_allowance", [a.evidence]
@@ -871,7 +1021,7 @@ def _award(request: BidLevelRequest, reviews: list[BidReview]) -> AwardRecommend
         base = rv.repriced_subtotal
         base_conv = _to_request_currency(rv, request, base) if base is not None else None
         stated_conv = _to_request_currency(rv, request, bid.quoted_subtotal)
-        cost = base_conv + plug_total if base_conv is not None and not gaps else None
+        cost = base_conv + plug_total if base_conv is not None and not gaps and not conflicts[vendor] else None
         optimistic[vendor] = (min(base_conv, stated_conv) + plug_total
                               if base_conv is not None and stated_conv is not None and not gaps else None)
         needs_est = [f"{g}: no sourced peer price or buyer allowance" for g in gaps] + \
@@ -930,7 +1080,7 @@ def _award(request: BidLevelRequest, reviews: list[BidReview]) -> AwardRecommend
         npv_inputs = []
         for r in rankings:
             rv = by_vendor[r.vendor]
-            if rv.payment_cash_flow and rv.bid.currency == cur and rv.bid.quoted_subtotal and \
+            if not conflicts[r.vendor] and rv.payment_cash_flow and rv.bid.currency == cur and rv.bid.quoted_subtotal and \
                     all(p.due_date >= request.decision_as_of for p in rv.payment_cash_flow):
                 npv_inputs.append(BidCashFlowInput(
                     vendor=r.vendor, total_price=rv.bid.quoted_subtotal, currency=cur,
@@ -947,7 +1097,8 @@ def _award(request: BidLevelRequest, reviews: list[BidReview]) -> AwardRecommend
     def cmp(r: AwardRanking) -> Decimal | None:
         return r.tco_total if basis == "tco" and r.tco_total is not None else r.leveled_cost
 
-    rankings.sort(key=lambda r: (cmp(r) is None, cmp(r) or Decimal(0), r.risk_score, r.vendor.casefold()))
+    rankings.sort(key=lambda r: (bool(qualifications[r.vendor]), cmp(r) is None, cmp(r) or Decimal(0),
+                                 r.risk_score, r.vendor.casefold()))
     for i, r in enumerate(rankings, 1):
         r.rank = i
     cands = [r for r in rankings if r.awardable]
@@ -988,6 +1139,10 @@ def _award(request: BidLevelRequest, reviews: list[BidReview]) -> AwardRecommend
     if blocked_cheaper:
         conds = [f"{r.vendor}: {x}" for r in blocked_cheaper for x in r.blockers]
         for r in blocked_cheaper:
+            if conflicts[r.vendor]:
+                add(f"{r.vendor} reported a lower price than {leader.vendor}; reconcile its transcribed values before award.",
+                    blocking_ev(r))
+                continue
             add(f"{r.vendor} could be cheaper than the best awardable bid ({leader.vendor}, {lead_cost} {cur}): "
                 f"at best {optimistic[r.vendor]} {cur}, more than the {b} {cur} uncertainty band below it, "
                 f"but it is not comparable: {'; '.join(r.blockers)}.", blocking_ev(r))
@@ -1118,7 +1273,8 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
         for b in request.bids
     )
     peers: dict[str, list[tuple[Money, BidEvidence]]] = {item: [] for item in requirements}
-    qualified_sources: set[str] = set()
+    qualifications_by_vendor = {}
+    conflicts_by_vendor = {}
     for bid in request.bids:
         lines = {line.id: line for line in bid.lines}
         if len(lines) != len(bid.lines):
@@ -1126,7 +1282,8 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
         included = [line.extended_price for line in bid.lines if line.status == "included"]
         calculated = sum(included, Decimal(0)) if all(price is not None for price in included) else None
         difference = calculated - bid.quoted_subtotal if calculated is not None else None
-        holds: list[str] = []
+        conflicts = conflicts_by_vendor[bid.vendor] = _transcription_findings(bid, requirements)
+        holds = [finding.message for finding in conflicts]
         if difference is None:
             holds.append("Resolve missing extended prices before checking the subtotal.")
         elif difference:
@@ -1153,9 +1310,8 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
                 holds.append("Confirm an unconditional quote price for the requested scope.")
             if bid.terms is not None and bid.terms.exclusions:
                 holds.append("Review the sourced commercial exclusions before comparing award prices.")
-        qualifications = _pricing_qualifications(bid)
+        qualifications = qualifications_by_vendor[bid.vendor] = _pricing_qualifications(bid)
         if qualifications:
-            qualified_sources.add(bid.vendor)
             holds.extend(
                 f"Resolve apparent price condition before comparison ({source.document}, p. {source.page}): {source.quote}"
                 for source in qualifications
@@ -1178,7 +1334,7 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
                 offer = row.line
                 if offer is not None and offer.extended_price is not None:
                     peers[key].append((offer.extended_price, offer.evidence))
-        converted, fx_notes = _planning_fx(bid, request)
+        converted, fx_notes = _planning_fx(bid, request) if not conflicts else (None, [])
         flow, cash_notes = _payment_schedule(bid, request.decision_as_of)
         lifecycle, lifecycle_notes = _lifecycle(bid, request, not holds)
         cash_pv, life_pv, discount_notes = _discounted_planning(bid, request, flow, lifecycle, not holds)
@@ -1190,7 +1346,8 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
                                  discounted_lifecycle=life_pv))
 
     for review in reviews:
-        if (review.bid.vendor in qualified_sources or review.subtotal_difference != 0
+        if (qualifications_by_vendor[review.bid.vendor] or conflicts_by_vendor[review.bid.vendor]
+                or review.subtotal_difference != 0
                 or review.bid.currency != request.currency
                 or review.bid.valid_through < request.decision_as_of):
             continue
@@ -1218,7 +1375,7 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
                         key=lambda r: (r.comparable_subtotal, r.bid.vendor.casefold()))
     clean = sum(not review.holds for review in reviews)
     needs_human = [f"{review.bid.vendor}: {hold}" for review in reviews for hold in review.holds]
-    award = _award(request, reviews)
+    award = _award(request, reviews, conflicts_by_vendor, qualifications_by_vendor)
     return LeveledBids(
         requirements=request.requirements, reviews=reviews,
         comparable_vendors_by_price=[r.bid.vendor for r in comparable],

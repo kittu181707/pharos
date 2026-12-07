@@ -7,6 +7,7 @@ import asyncio
 from collections import Counter
 from contextlib import redirect_stdout
 from datetime import datetime, timezone
+from functools import cache
 import hashlib
 from io import StringIO
 import json
@@ -16,7 +17,8 @@ from pathlib import Path
 import platform
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
+import tempfile
+from tempfile import TemporaryDirectory, gettempdir, mkdtemp
 from time import perf_counter
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -243,18 +245,54 @@ def run_mcp():
                  tools_unexercised=report["listed_unexercised_tools"])
 
 
-def forecast_score(supplied):
-    from eval.forecast_backtest import SOURCE_SHA256, backtest
+SCMS_REQUIRED = "The pinned USAID SCMS delivery CSV is absent. Supply it with --forecast-csv."
 
+
+def find_scms_csv(supplied):
+    from eval.forecast_backtest import SOURCE_SHA256
+
+    if supplied is not None:
+        return supplied if supplied.is_file() else None
+    return next((path for folder in (ROOT / "data", EVAL, ROOT / ".cache")
+                 for path in sorted(folder.rglob("*.csv")) if digest(path) == SOURCE_SHA256), None)
+
+
+def require_scms_csv(supplied):
     if supplied is None:
-        supplied = next((path for folder in (ROOT / "data", EVAL, ROOT / ".cache")
-                         for path in sorted(folder.rglob("*.csv")) if digest(path) == SOURCE_SHA256), None)
-        if supplied is None:
-            raise Unavailable("The pinned USAID SCMS delivery CSV is absent. Supply it with --forecast-csv.")
-    result = backtest(supplied)
+        raise Unavailable(SCMS_REQUIRED)
+    return supplied
+
+
+def forecast_score(supplied):
+    from eval.forecast_backtest import backtest
+
+    result = backtest(require_scms_csv(supplied))
     return score(result["forecast_orders"], None, unit="held-out orders with comparable history",
                  **{key: result[key] for key in ("holdout_orders", "estimate_mae_days",
                                                 "scheduled_date_mae_days", "upper_90_coverage", "on_time_brier")})
+
+
+def lead_time_score(supplied):
+    from eval.lead_time_backtest import reference_group_leave_out, scms_walk_forward
+    from pharos.forecasting import REFERENCE_PATH
+
+    if not REFERENCE_PATH.is_file():
+        raise Unavailable("The bundled lead-time reference table data/lead_time_reference.json is absent.")
+    reference = reference_group_leave_out()
+    scms = (scms_walk_forward(supplied, max_holdout=300) if supplied is not None
+            else {"status": "skipped", "reason": SCMS_REQUIRED})
+    return score(reference["scored"], None, unit="held-out quoted lead-time observations",
+                 held_out_rows=reference["held_out_rows"], skipped_thin_pool=reference["skipped_thin_pool"],
+                 reference=reference["overall"], scms=scms)
+
+
+def scms_score(supplied):
+    from eval.scms_walkforward import run_scms_backtest
+
+    result = run_scms_backtest(require_scms_csv(supplied))
+    return score(result["evaluated_shipments"], None, unit="held-out shipments",
+                 **{key: result[key] for key in ("eligible_shipments", "holdout_start", "csv_sha256",
+                                                "nominal_coverage", "overall")})
 
 
 def vendor_score():
@@ -335,6 +373,7 @@ def round1_disposition(reports, scratch):
 UNAVAILABLE_MODULES = {
     "catalogue_coverage.py": "A separately compiled publisher reference roster and matching catalogue report are required.",
     "decision_calibration.py": "Scoring requires paired probabilities and adjudications. The checkout includes a sample test fixture only.",
+    "local_model_benchmark.py": "The comparison needs a local model server or a hosted endpoint; its rules-only mode is a baseline, not a scored evaluation.",
     "mcp_readiness.py": "The HTTP readiness benchmark binds to a network socket.",
     "mcp_workload.py": "The HTTP workload benchmark binds to a network socket.",
     "mutation_smoke.py": "The mutation runner writes disposable source copies and invokes pytest with its own cache settings.",
@@ -383,9 +422,13 @@ def run_inventory(scratch, forecast_csv):
     reports = {}
     for dataset in discover_datasets(EVAL):
         name = dataset.name
-        yield name, dataset.relative_to(ROOT).as_posix(), lambda: blind_score(dataset, name, reports)
+        yield name, dataset.relative_to(ROOT).as_posix(), lambda dataset=dataset, name=name: blind_score(dataset, name, reports)
 
     audit = {}
+
+    @cache
+    def scms_csv():
+        return find_scms_csv(forecast_csv)
 
     def citations():
         audit["report"], telemetry = procurement_audit(EVAL / "sealed/independent-round1")
@@ -405,7 +448,9 @@ def run_inventory(scratch, forecast_csv):
         "benchmark_extended.py": ("extended-benchmark", benchmark_score),
         "tool_latency_benchmark.py": ("tool-latency", tool_latency_score),
         "decision_branch_footprint.py": ("decision-branch-footprint", branch_score),
-        "forecast_backtest.py": ("forecast-backtest", lambda: forecast_score(forecast_csv)),
+        "forecast_backtest.py": ("forecast-backtest", lambda: forecast_score(scms_csv())),
+        "lead_time_backtest.py": ("lead-time-backtest", lambda: lead_time_score(scms_csv())),
+        "scms_walkforward.py": ("scms-walkforward", lambda: scms_score(scms_csv())),
         "public_template_probe.py": ("guide-specification", template_score),
         "vendor_pdf_probe.py": ("publisher-pdfs", vendor_score),
         "round1_failure_disposition.py": ("round1-failure-disposition", lambda: round1_disposition(reports, scratch)),
@@ -516,27 +561,92 @@ def write_reports(board, destination):
     (destination / "SCOREBOARD.md").write_text(markdown(board), encoding="utf-8")
 
 
+def new_workspace(create):
+    """Allocate a private run directory, falling back when system temp is unusable."""
+    try:
+        directory = Path(gettempdir())
+        if directory.resolve() != Path.cwd().resolve():
+            return create(dir=directory, prefix="pharos-scoreboard-")
+    except OSError:
+        pass
+    fallback = ROOT / ".pharos-eval-out"
+    fallback.mkdir(exist_ok=True)
+    return create(dir=fallback, prefix="pharos-scoreboard-")
+
+
+SUBSET_DEPENDENCIES = {
+    "blind-outcome-audit": {"independent-round1"},
+    "submittal-accuracy-split": {"independent-round1"},
+    "issue-taxonomy": {"independent-round1"},
+    "tool-coverage": {"independent-round1"},
+    "round1-failure-disposition": {"independent-round1"},
+    "false-approval-checks": {"citation-audit"},
+}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--forecast-csv", type=Path, help="Local pinned USAID SCMS delivery history")
+    parser.add_argument("--out-dir", type=Path, help="Write reports to this directory instead of system temp")
+    parser.add_argument("--stdout", action="store_true", help="Print the Markdown report; omit default file output")
+    parser.add_argument("--write-tracked", action="store_true", help="Refresh the tracked reports in eval/results")
+    parser.add_argument("--subset", action="append", metavar="EVALUATION", help="Run only the named evaluation (repeatable)")
     args = parser.parse_args(argv)
+    if args.subset and args.write_tracked:
+        parser.error("--write-tracked requires the full inventory")
+
+    tracked = EVAL / "results"
+    if args.out_dir is not None and not args.write_tracked:
+        names = ("SCOREBOARD.json", "SCOREBOARD.md")
+        tracked_files = {(tracked / name).resolve() for name in names}
+        if any((args.out_dir / name).resolve() in tracked_files for name in names):
+            parser.error("Writing to the tracked scoreboard requires --write-tracked")
+
+    destination = args.out_dir
+    if destination is None and not (args.stdout or args.write_tracked):
+        destination = Path(new_workspace(mkdtemp))
+    if destination is not None:
+        destination.mkdir(parents=True, exist_ok=True)
+        scratch = TemporaryDirectory(dir=destination, prefix=".scratch-")
+    else:
+        scratch = new_workspace(TemporaryDirectory)
+
     sys.dont_write_bytecode = True
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
     env = {"PYTHONPATH": str(ROOT), "PYTHONDONTWRITEBYTECODE": "1", "PYTHONUTF8": "1",
            "PYTEST_ADDOPTS": "-p no:cacheprovider", "PHAROS_LLM_PROVIDER": "none",
-           "PHAROS_LOCAL_PROVIDER": "none", "PHAROS_NATIVE_MEDIA": "disabled", "PHAROS_DB": ":memory:"}
-    with patch.dict(os.environ, env), TemporaryDirectory(prefix="pharos-scoreboard-") as tmp:
-        with patch.dict(os.environ, HYPOTHESIS_STORAGE_DIRECTORY=tmp):
-            rows = collect(run_inventory(Path(tmp), args.forecast_csv))
-    board = build_scoreboard(rows, read_json(EVAL / "thresholds.json"))
-    write_reports(board, EVAL / "results")
-    counts = Counter(row["status"] for row in rows)
-    result = "PASS" if board["thresholds_passed"] else "FAIL"
-    print(f"Scoreboard {result}: {counts['completed']} completed, {counts['skipped']} skipped, {counts['error']} errors.")
-    for failure in board["failures"]:
-        print(f"  {failure}")
-    print("Reports: eval/results/SCOREBOARD.json and eval/results/SCOREBOARD.md")
+           "PHAROS_LOCAL_PROVIDER": "none", "PHAROS_NATIVE_MEDIA": "disabled", "PHAROS_DB": ":memory:",
+           "PHAROS_MCP_EXTENDED": "0"}
+    thresholds = read_json(EVAL / "thresholds.json")
+    with scratch as tmp, patch.object(tempfile, "tempdir", tmp), patch.dict(
+        os.environ, env | {"HYPOTHESIS_STORAGE_DIRECTORY": tmp, "TMP": tmp, "TEMP": tmp, "TMPDIR": tmp}
+    ):
+        inventory = run_inventory(Path(tmp), args.forecast_csv)
+        if args.subset:
+            selected = set(args.subset)
+            needed = selected.union(*(SUBSET_DEPENDENCIES.get(name, set()) for name in selected))
+            inventory = [entry for entry in inventory if entry[0] in needed]
+            unknown = needed - {name for name, _, _ in inventory}
+            if unknown:
+                parser.error(f"Unknown evaluations: {', '.join(sorted(unknown))}")
+            thresholds = {name: limits for name, limits in thresholds.items() if name in needed}
+        rows = collect(inventory)
+    board = build_scoreboard(rows, thresholds)
+    if args.write_tracked:
+        write_reports(board, tracked)
+    if destination is not None and (not args.write_tracked or destination.resolve() != tracked.resolve()):
+        write_reports(board, destination)
+    for directory in dict.fromkeys(path for path in (destination, tracked if args.write_tracked else None) if path):
+        print(f"Reports written to {directory}", file=sys.stderr)
+    if args.stdout:
+        print(markdown(board), end="")
+    else:
+        counts = Counter(row["status"] for row in rows)
+        result = "PASS" if board["thresholds_passed"] else "FAIL"
+        print(f"Scoreboard {result}: {counts['completed']} completed, {counts['skipped']} skipped, {counts['error']} errors.")
+        for failure in board["failures"]:
+            print(f"  {failure}")
     return int(not board["thresholds_passed"])
 
 

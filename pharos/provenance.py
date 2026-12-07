@@ -488,10 +488,19 @@ def build_decision_provenance(
 # ---------------------------------------------------------------------------
 
 class FabricationFlag(BaseModel):
-    category: Literal["vendor", "product", "model_number", "quantity", "quote", "document"]
+    category: Literal["vendor", "product", "model_number", "quantity", "quote", "document",
+                      "milestone", "cost", "action"]
     claim: str
     location: str
     reason: str
+
+
+class DecisionClaimResult(BaseModel):
+    category: str
+    claim: str
+    location: str
+    supported: bool
+    citations: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class FabricationAuditReport(BaseModel):
@@ -499,6 +508,7 @@ class FabricationAuditReport(BaseModel):
     checked_claims: int
     unanchored_count: int
     flags: list[FabricationFlag] = Field(default_factory=list)
+    claim_results: list[DecisionClaimResult] = Field(default_factory=list)
     summary: str
 
 
@@ -584,6 +594,8 @@ def _walk_field_values(obj: Any, keys: set[str], path: str = "root") -> list[tup
     if isinstance(obj, BaseModel):
         obj = obj.model_dump(mode="python")
     if isinstance(obj, dict):
+        if "quote" in obj and ("document" in obj or "page" in obj):
+            return found
         for k, v in obj.items():
             if k in keys and v is not None and v != "":
                 found.append((f"{path}.{k}", k, v))
@@ -594,6 +606,51 @@ def _walk_field_values(obj: Any, keys: set[str], path: str = "root") -> list[tup
     return found
 
 
+_DECISION_FIELDS = {
+    "vendor": {"vendor", "supplier", "manufacturer", "legal_name", "selected_vendor", "recommended_vendor"},
+    "milestone": {"week", "milestone", "milestone_week", "delivery_week", "arrival_week", "handoff_week",
+                  "handoff_week_best", "handoff_week_conservative", "lead_time_weeks"},
+    "cost": {"cost", "incremental_cost", "price", "total_cost", "premium", "capex_price"},
+    "action": {"recommendation", "headline", "buyer_action", "action", "decision", "answer"},
+}
+_WEEK = re.compile(r"\b(?:week\s*#?\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s+weeks?)\b", re.I)
+_MONEY = re.compile(r"(?:[$€£]|\b(?:USD|EUR|GBP|CAD|AUD|INR)\s*)\d[\d,]*(?:\.\d+)?", re.I)
+_ACTION_VENDOR = re.compile(
+    r"\b(?:switch\s+to|award\s+to|select|retain|replace\s+with)\s+(.+?)"
+    r"(?=\s+(?:for|by|in|at|on|with|starting|from|effective|week)\b|[,;.!?\n]|$)", re.I
+)
+
+
+def _decision_claims(data: dict[str, Any]) -> list[tuple[str, str, str]]:
+    claims = []
+    for category, fields in _DECISION_FIELDS.items():
+        for location, key, value in _walk_field_values(data, fields):
+            if isinstance(value, bool) or not isinstance(value, (str, int, float, Decimal)):
+                continue
+            claim = str(value).strip()
+            if not claim:
+                continue
+            if category == "milestone" and re.fullmatch(r"\d+(?:\.\d+)?", claim):
+                claim = f"{claim} weeks" if key == "lead_time_weeks" else f"week {claim}"
+            claims.append((category, location, claim))
+            if category == "action":
+                claims.extend(("milestone", location, m[0]) for m in _WEEK.finditer(claim))
+                claims.extend(("cost", location, m[0]) for m in _MONEY.finditer(claim))
+                claims.extend(("vendor", location, m[1].strip()) for m in _ACTION_VENDOR.finditer(claim))
+    return list(dict.fromkeys(claims))
+
+
+def _claim_in_quote(category: str, claim: str, quote: str) -> bool:
+    if category == "cost":
+        quote = re.sub(r"(?<=\d),(?=\d{3}\b)", "", quote)
+        claim = re.sub(r"(?<=\d),(?=\d{3}\b)", "", claim)
+        if re.fullmatch(r"\d+(?:\.\d+)?", claim):
+            return any(re.search(rf"(?<![\d.]){re.escape(claim)}(?![\d.]\d|\d)", m[0])
+                       for m in _MONEY.finditer(quote))
+    needle = _norm(claim).rstrip(".!?")
+    return bool(re.search(rf"(?<!\w){re.escape(needle)}(?!\w|[.,]\d)", _norm(quote)))
+
+
 def run_fabrication_audit(
     output: BaseModel | dict[str, Any],
     source_documents: list[Any] | None = None,
@@ -601,15 +658,20 @@ def run_fabrication_audit(
     source_texts: dict[str, str] | None = None,
     allowed_vendors: list[str] | None = None,
     allowed_models: list[str] | None = None,
+    decision_claims: bool | None = None,
+    citations: list[dict[str, Any]] | None = None,
 ) -> FabricationAuditReport:
     """Audit tool output against input documents/records for unanchored claims."""
     data = _as_dict(output)
     doc_texts, doc_hashes, full_corpus = _build_corpus(source_documents, source_texts)
     flags: list[FabricationFlag] = []
     checked = 0
+    if decision_claims is None:
+        decision_claims = bool(_DECISION_FIELDS["action"] & data.keys())
+    valid_citations = []
 
     # 1. Audit quotes & document references
-    for loc, ev in _walk_evidence(data):
+    for loc, ev in _walk_evidence(data) + _walk_evidence(citations or [], "sources"):
         checked += 1
         quote = str(ev.get("quote") or "").strip()
         doc_name = str(ev.get("document") or "")
@@ -626,6 +688,17 @@ def run_fabrication_audit(
                 location=loc,
                 reason=f"SHA-256 mismatch against source document {doc_name}.",
             ))
+            continue
+        if decision_claims:
+            target_text = doc_texts.get(doc_name, "")
+            if not _claim_in_quote("quote", quote, target_text):
+                flags.append(FabricationFlag(
+                    category="quote", claim=quote, location=loc,
+                    reason=f"Quote not found in the named source '{doc_name}'.",
+                ))
+                continue
+            valid_citations.append({"document": doc_name, "page": ev.get("page"), "quote": quote})
+            continue
         if doc_texts:
             target_text = doc_texts.get(doc_name, full_corpus)
             if not _text_contains(target_text, quote):
@@ -637,7 +710,7 @@ def run_fabrication_audit(
                 ))
 
     # 2. Audit vendor names
-    vendor_entries = _walk_field_values(data, {"vendor", "manufacturer", "supplier", "legal_name"})
+    vendor_entries = [] if decision_claims else _walk_field_values(data, {"vendor", "manufacturer", "supplier", "legal_name"})
     allowed_v_norm = {_norm(v) for v in (allowed_vendors or [])}
     for loc, _k, val in vendor_entries:
         if not isinstance(val, str):
@@ -689,17 +762,30 @@ def run_fabrication_audit(
                         reason=f"Quantity '{num_str}' is not anchored in source documents.",
                     ))
 
-    passed = len(flags) == 0
+    claim_results = []
+    for category, location, claim in _decision_claims(data) if decision_claims else []:
+        supporting = [ev for ev in valid_citations if _claim_in_quote(category, claim, ev["quote"])]
+        claim_results.append(DecisionClaimResult(
+            category=category, location=location, claim=claim, supported=bool(supporting), citations=supporting,
+        ))
+        if not supporting:
+            flags.append(FabricationFlag(
+                category=category, claim=claim, location=location,
+                reason="No verified citation contains this decision claim.",
+            ))
+    checked = len(claim_results) if decision_claims else checked
+    passed = checked > 0 and not flags
     summary = (
         f"Fabrication audit passed ({checked} claims verified)."
         if passed
-        else f"Fabrication audit flagged {len(flags)} unanchored claim(s) out of {checked} checked."
+        else f"Fabrication audit found {len(flags)} issue(s) and checked {checked} claim(s)."
     )
     return FabricationAuditReport(
         passed=passed,
         checked_claims=checked,
         unanchored_count=len(flags),
         flags=flags,
+        claim_results=claim_results,
         summary=summary,
     )
 

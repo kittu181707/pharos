@@ -15,6 +15,9 @@ _SAMPLE = Path("samples/buyer/commercial-bids.json")
 def request(subtotal, rate):
     raw = json.loads(_SAMPLE.read_text(encoding="utf-8"))
     raw["bids"][1].update(currency="EUR", quoted_subtotal=subtotal)
+    raw["bids"][1]["subtotal_evidence"]["quote"] = f"Quoted subtotal: {Decimal(subtotal):f} EUR"
+    for row in raw["bids"][1]["lines"]:
+        row["evidence"]["quote"] = row["evidence"]["quote"].replace("USD", "EUR")
     raw["fx_observations"] = [
         {"from_currency": "EUR", "to_currency": "USD", "units_per_source_unit": rate,
          "observed_on": raw["decision_as_of"], "source": "Synthetic cents regression fixture"},

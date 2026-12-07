@@ -172,7 +172,7 @@ def check_standards_and_multilingual(payload: dict[str, Any], sources: Optional[
         findings: list[dict[str, Any]] = []
         spec_docs = [d for d in docs if d.role == "spec"]
         alt_docs = [d for d in docs if d.role != "spec"]
-        if spec_docs and alt_docs:
+        if spec_docs:
             spec_refs = [r for d in spec_docs for r in extract_standards(d)]
             alt_refs = [r for d in alt_docs for r in extract_standards(d)]
             findings = [f.model_dump(mode="json") for f in compare_standards(spec_refs, alt_refs)]
@@ -182,13 +182,20 @@ def check_standards_and_multilingual(payload: dict[str, Any], sources: Optional[
             return {"specialist": name, "status": "needs_data", "confidence": 0.0, "needs_human": True,
                     "human_handoff_reason": "No standards references were found in the supplied documents.",
                     "sources": out_sources, "data": data}
-        needs_human = review_needed or bool(flagged)
+        missing_statement = any(f["kind"] in {"missing_standard", "supplier_statement_unconfirmed"} for f in findings)
+        needs_human = review_needed or bool(flagged) or missing_statement
         reasons = []
         if review_needed:
             reasons.append("Translated multilingual terms are review-only and cannot clear requirements.")
         if flagged:
             reasons.append(f"{len(flagged)} standards finding(s) need reviewer confirmation.")
-        return {"specialist": name, "status": "ok", "confidence": 0.6 if needs_human else 0.9,
+        if missing_statement:
+            reasons.append("No supplier statement confirms one or more buyer standards.")
+        has_deviation = any(f["kind"] == "deviation" for f in findings)
+        only_missing = bool(findings) and all(
+            f["kind"] in {"missing_standard", "supplier_statement_unconfirmed"} for f in findings)
+        status = "needs_human" if has_deviation else "needs_data" if only_missing else "ok"
+        return {"specialist": name, "status": status, "confidence": 0.6 if needs_human else 0.9,
                 "needs_human": needs_human, "human_handoff_reason": " ".join(reasons) if needs_human else None,
                 "sources": out_sources, "data": data}
 
@@ -222,8 +229,9 @@ def trace_decision_provenance(payload: dict[str, Any], sources: Optional[list[di
             compare_result=p.get("compare_result"), documents=documents,
         )
         audit = run_fabrication_audit(
-            decision, source_texts=source_texts or None,
+            decision, source_documents=documents, source_texts=source_texts,
             allowed_vendors=p.get("allowed_vendors"), allowed_models=p.get("allowed_models"),
+            decision_claims=True, citations=srcs,
         )
         out_sources = list(srcs)
         for node in graph.nodes:
@@ -244,10 +252,10 @@ def trace_decision_provenance(payload: dict[str, Any], sources: Optional[list[di
                     "human_handoff_reason": "No source documents or evidence were found to anchor the decision.",
                     "sources": [], "data": data}
         clean = audit.passed and acyclic
-        return {"specialist": name, "status": "ok", "confidence": 0.9 if clean else 0.4,
+        return {"specialist": name, "status": "ok" if clean else "needs_human", "confidence": 0.9 if clean else 0.3,
                 "needs_human": not clean,
                 "human_handoff_reason": None if clean else
-                f"Audit found {audit.unanchored_count} unanchored claim(s) or a non-acyclic graph; reviewer must inspect.",
+                f"{audit.summary} Reviewer must inspect the decision and its evidence.",
                 "sources": deduped, "data": data}
 
     return _guarded(name, srcs, run)
