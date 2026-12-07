@@ -1,0 +1,25 @@
+ERMHDR	23.12	2026-12-07	Project	fixture	fixture	dbxDatabaseNoName	Project Management	USD
+%T	CURRTYPE
+%F	curr_id	curr_short_name
+%R	1	USD
+%T	PROJECT
+%F	proj_id	proj_short_name	clndr_id	plan_start_date	last_recalc_date	plan_end_date	scd_end_date
+%R	200	PHAROS-SYNTH	12	2026-12-07 08:00	2026-12-07 08:00		2026-12-15 17:00
+%T	CALENDAR
+%F	clndr_id	default_flag	clndr_name	proj_id	base_clndr_id	clndr_type	day_hr_cnt	week_hr_cnt	clndr_data
+%R	12	Y	Synthetic 5x8	200		CA_Project	8.0	40.0	(0||CalendarData()((0||DaysOfWeek()())(0||Exceptions()())))
+%T	PROJWBS
+%F	wbs_id	proj_id	wbs_short_name	wbs_name
+%R	31	200	WORK	Procurement package
+%T	TASK
+%F	task_id	proj_id	wbs_id	clndr_id	task_code	task_name	task_type	status_code	target_drtn_hr_cnt	target_start_date	target_end_date	cstr_type	cstr_date	act_start_date	rsrc_id	phys_complete_pct
+%R	101	200	31	12	PO-A	Primary equipment release	TT_Task	TK_NotStart	16	2026-12-07 08:00	2026-12-08 17:00					0
+%R	102	200	31	12	SHIP	Staged shipment	TT_Task	TK_NotStart	8	2026-12-10 08:00	2026-12-10 17:00					0
+%R	103	200	31	12	QA-GATE	Handoff check	TT_FinMile	TK_NotStart	0	2026-12-11 08:00	2026-12-11 08:00					0
+%T	TASKPRED
+%F	task_pred_id	proj_id	pred_proj_id	task_id	pred_task_id	pred_type	lag_hr_cnt
+%R	501	200	200	102	101	PR_FS	0.0
+%R	502	200	200	103	102	PR_FS	0
+%T	TASKRSRC
+%F	taskrsrc_id	proj_id	task_id	rsrc_id
+%E

@@ -4,6 +4,8 @@ import type { PlanAssessment, PlanFit } from "./types";
 import type { BidEvidence, BidResult, PastedQuote, QuotePreview, VendorCandidate, VendorDiscoveryResult, VendorPrequalification } from "./api";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
+import { rememberCaseSample, savedCaseSample } from "./sampleResume";
+import { baselineHandoffMetric } from "./decisionMetrics";
 import type { BuyerSnapshot, SubmittalCheck, CompareResult, Decision, Evidence, FieldValue, Finding, Label, PageText, Sample, SavedCase } from "./types";
 
 const LABELS: Record<Label, { text: string; icon: string; hint: string }> = {
@@ -111,7 +113,13 @@ function PageViewer({ caseId, ev, onClose }: { caseId: string; ev: Evidence; onC
   const [page, setPage] = useState<PageText | null>(null);
   const [err, setErr] = useState("");
   useEffect(() => {
-    api.page(caseId, ev.sha256, ev.page).then(setPage).catch((e) => setErr(String(e.message)));
+    let active = true;
+    api.page(caseId, ev).then((source) => {
+      if (active) setPage(source);
+    }).catch((e) => {
+      if (active) setErr(String(e.message));
+    });
+    return () => { active = false; };
   }, [caseId, ev]);
   const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
   const q = norm(ev.quote);
@@ -119,7 +127,7 @@ function PageViewer({ caseId, ev, onClose }: { caseId: string; ev: Evidence; onC
     <div className="modal" role="dialog" aria-modal="true" aria-label="Source page">
       <div className="modal-card">
         <div className="modal-head">
-          <strong>{ev.document}</strong> · page {ev.page}
+          <strong>{ev.document}</strong> · {ev.role}{ev.revision ? ` · rev ${ev.revision}` : ""} · page {ev.page}
           <button onClick={onClose} aria-label="Close">
             Close
           </button>
@@ -475,6 +483,7 @@ function PlanDetails({ plan, lines = false }: { plan: PlanAssessment; lines?: bo
 
 function Overview({ d, onTarget }: { d: Decision; onTarget: (n: number) => Promise<void> }) {
   const m = d.milestone;
+  const baselineHandoff = baselineHandoffMetric(m?.baseline_week);
   const [t, setT] = useState(d.target_weeks != null ? String(d.target_weeks) : "");
   const [calculating, setCalculating] = useState(false);
   const [showAllOptions, setShowAllOptions] = useState(false);
@@ -626,7 +635,7 @@ function Overview({ d, onTarget }: { d: Decision; onTarget: (n: number) => Promi
         <details className="card detail-card">
           <summary>Substitution milestone metrics</summary>
           <div className="grid4">
-          <div className="stat"><span className="stat-n">{m.baseline_week ?? "—"}</span><span>baseline week for {m.name.toLowerCase()}</span></div>
+          <div className="stat"><span className="stat-n">{baselineHandoff.value}</span><span>{baselineHandoff.label}</span></div>
           <div className="stat"><span className="stat-n">{m.weeks_earlier_alternate_ships ?? "—"}</span><span>weeks earlier the alternate ships</span></div>
           <div className="stat"><span className="stat-n">{m.max_recoverable_weeks ?? "—"}</span><span>most weeks the project can recover</span></div>
           <div className="stat"><span className="stat-n">{m.controlling_item_alternate ?? "—"}</span><span>controls the milestone with the alternate</span></div>
@@ -831,13 +840,9 @@ function BuyerChanges({ before, after }: { before: BuyerSnapshot; after: BuyerSn
   </div>;
 }
 
-function History({ d, sampleId, onDecision, onError }: { d: Decision; sampleId: string | null; onDecision: (d: Decision) => void; onError: (m: string) => void }) {
+function History({ d, sample, onDecision, onError }: { d: Decision; sample: Sample | null; onDecision: (d: Decision) => void; onError: (m: string) => void }) {
   const [role, setRole] = useState("alternate");
   const [rev, setRev] = useState("");
-  const [sample, setSample] = useState<Sample | null>(null);
-  useEffect(() => {
-    if (sampleId) api.samples().then((all) => setSample(all.find((s) => s.id === sampleId) ?? null));
-  }, [sampleId]);
   const diff = d.diff;
   const title = (k: string) => d.findings.find((f) => f.key === k)?.title ?? KEY_NAMES[k] ?? k;
   const run = (p: Promise<Decision>) => p.then(onDecision).catch((e) => onError(e.message));
@@ -961,7 +966,7 @@ function Start({ onDecision, onError, samples, recent, activeSample, upload }: {
       {recent.length > 0 && <details className="case-section">
         <summary>Open a saved case</summary>
         {recent.map(({ id, title, version }) => <button key={id} className="sample saved-sample" disabled={busy}
-          onClick={() => go(api.openCase(id).then(record => record.decision), null)}>
+          onClick={() => go(api.openCase(id).then(record => record.decision), savedCaseSample(() => window.localStorage, id, samples))}>
           <strong>{title || id}</strong><span>Version {version}</span>
         </button>)}
       </details>}
@@ -1113,6 +1118,7 @@ export default function App() {
   const onDecision = useCallback((x: Decision, sid?: string | null) => {
     setD(x);
     if (sid !== undefined) {
+      rememberCaseSample(() => window.localStorage, x.case_id, sid);
       setSampleId(sid);
       setViewer(null);
     }
@@ -1141,7 +1147,7 @@ export default function App() {
     finally { setOpeningDemo(false); }
   };
   const loadSaved = async (id: string) => {
-    try { startDecision((await api.openCase(id)).decision, null); }
+    try { startDecision((await api.openCase(id)).decision, savedCaseSample(() => window.localStorage, id, samples)); }
     catch (error) { setErr(error instanceof Error ? error.message : String(error)); }
   };
   const showUpload = () => {
@@ -1266,8 +1272,8 @@ export default function App() {
                   <summary>Review scanned pages</summary>
                   <p className="muted">OCR can help locate terms. These pages still require confirmation from the original PDF.</p>
                   {d.documents.flatMap(doc => (doc.ocr_review_pages ?? []).map(page => (
-                    <p key={`${doc.sha256}-${page}`}><button type="button" className="link" onClick={() =>
-                      setViewer({ document: doc.name, role: doc.role, sha256: doc.sha256, page, quote: "", verified: false })
+                    <p key={JSON.stringify([doc.sha256, doc.name, doc.role, doc.revision ?? null, page])}><button type="button" className="link" onClick={() =>
+                      setViewer({ document: doc.name, role: doc.role, revision: doc.revision, sha256: doc.sha256, page, quote: "", verified: false })
                     }>{doc.name} · page {page}</button></p>
                   )))}
                 </details>}
@@ -1283,7 +1289,7 @@ export default function App() {
               {tab === "submittal" && <SubmittalTab caseId={d.case_id} key={`${d.case_id}-${d.version}`} />}
               {tab === "compare" && <CompareTable caseId={d.case_id} key={`${d.case_id}-${d.version}`} />}
               {tab === "queue" && <Queue d={d} />}
-              {tab === "history" && <History d={d} sampleId={sampleId} onDecision={(x) => onDecision(x)} onError={setErr} />}
+              {tab === "history" && <History d={d} sample={selectedSample ?? null} onDecision={(x) => onDecision(x)} onError={setErr} />}
               </section>
               {d.meta && <footer className="muted small">Recovery brief: {d.meta.latency_ms.toLocaleString()} ms · {d.meta.model_calls} model calls
                 {d.meta.models_used.length > 0 && ` (${d.meta.models_used.join(", ")})`} · {d.meta.tokens ?? "unknown"} tokens · model API fees: {d.meta.cost_usd == null ? "not reported" : `$${d.meta.cost_usd} USD`}
@@ -1308,7 +1314,7 @@ export default function App() {
           }}><strong>{command.label}</strong><span>{command.description}</span></button>)}
         </div>
       </dialog>
-      {viewer && d && mode === "recovery" && <PageViewer caseId={d.case_id} ev={viewer} onClose={() => setViewer(null)} />}
+      {viewer && d && mode === "recovery" && <PageViewer key={JSON.stringify([d.case_id, viewer.sha256, viewer.page, viewer.document, viewer.role, viewer.revision ?? null])} caseId={d.case_id} ev={viewer} onClose={() => setViewer(null)} />}
     </div>
   );
 }

@@ -8,10 +8,14 @@ from __future__ import annotations
 
 import csv
 import io
+import math
 import re
 from typing import Any, Optional
 
 from .compare import applicable_fields, requirement_checks, unassessed_requirements
+from .requirement_coverage import preserve_footnote_review
+from .revision_coverage import revision_reviewer
+from .spec_reference_coverage import preserve_reference_review
 from .context import CaseContext
 from .extract import _IEC_GROUP, _WORD_FAMILIES, FIELD_UNITS, _iec_family, extract_document, scan_identity
 from .ingest import ParsedDocument
@@ -28,17 +32,19 @@ CSV_TEXT = {"manufacturer", "model", "winding_config", "nema_type"}
 
 def _csv_candidates(doc: ParsedDocument) -> list[tuple[str, dict[str, FieldValue], str]]:
     text = doc.pages[0].text if doc.pages else ""
-    rows = list(csv.reader(io.StringIO(text)))
-    if len(rows) < 2:
+    rows = csv.reader(io.StringIO(text, newline=""))
+    header = [h.strip() for h in next(rows, [])]
+    if not header or len(set(header)) != len(header):
         return []
-    header = [h.strip() for h in rows[0]]
-    raw_lines = text.splitlines()
+    raw_lines = text.splitlines(keepends=True)
     out = []
-    for i, row in enumerate(rows[1:], start=1):
-        if not any(c.strip() for c in row):
+    end = rows.line_num
+    for i, row in enumerate(rows, start=1):
+        line = "".join(raw_lines[end:rows.line_num])
+        end = rows.line_num
+        if not any(c.strip() for c in row) or len(row) != len(header):
             continue
         rec = dict(zip(header, row))
-        line = raw_lines[i] if i < len(raw_lines) else ",".join(row)
         ev = Evidence(document=doc.name, role="library", revision=doc.effective_revision, sha256=doc.sha256, page=i, quote=line.strip(), verified=True)
         fields: dict[str, FieldValue] = {}
         for name in CSV_NUMERIC | CSV_TEXT:
@@ -47,7 +53,10 @@ def _csv_candidates(doc: ParsedDocument) -> list[tuple[str, dict[str, FieldValue
                 fields[name] = FieldValue(field=name, status="not_stated", unit=FIELD_UNITS.get(name), confidence=0.85, notes=["the catalogue row leaves this blank"])
             elif name in CSV_NUMERIC:
                 try:
-                    fields[name] = FieldValue(field=name, status="documented", value=float(raw.replace(",", "")), unit=FIELD_UNITS.get(name), evidence=[ev], confidence=0.9)
+                    value = float(raw.replace(",", ""))
+                    if not math.isfinite(value):
+                        raise ValueError("catalogue number must be finite")
+                    fields[name] = FieldValue(field=name, status="documented", value=value, unit=FIELD_UNITS.get(name), evidence=[ev], confidence=0.9)
                 except ValueError:
                     fields[name] = FieldValue(field=name, status="could_not_read", unit=FIELD_UNITS.get(name), evidence=[ev], notes=[f"'{raw}' is not a number"])
             else:
@@ -70,21 +79,37 @@ def _doc_candidates(doc: ParsedDocument) -> list[tuple[str, dict[str, FieldValue
             models.extend((t.page, t.models) for t in model_tables(p) if t.models)
     out: list[tuple[str, dict[str, FieldValue], Optional[str]]] = []
     if models:
-        page, names = models[0]
-        for m in names:
-            out.append((f"p.{page}, column '{m}'", extract_document(doc, m), m))
-        return out
+        first_seen: dict[str, tuple[int, str]] = {}
+        for page, names in models:
+            for model in names:
+                # A numerical rating column, by itself, is not an orderable model number.
+                if model.isdecimal():
+                    continue
+                first_seen.setdefault(model.casefold(), (page, model))
+        for page, model in first_seen.values():
+            out.append((f"p.{page}, model '{model}'", extract_document(doc, model), model))
+        if out:
+            return out
+        return [("model unspecified", extract_document(doc, None), None)]
     _mans, mods = scan_identity(doc)
     values = {str(c.value) for c in mods}
     model = values.pop() if len(values) == 1 else None
-    if not model:  # a datasheet title often carries the designation: 'DATASHEET - Maker IV-1000'
-        head = " ".join(ln for p in doc.pages[:1] if p.status == "ok" for ln in p.text.splitlines()[:3])
-        tok = _MODEL_TOKEN.findall(head)
-        model = tok[0] if len(set(tok)) == 1 else None
+    if not model:
+        first_page = [line.strip() for p in doc.pages[:1] if p.status == "ok"
+                      for line in p.text.splitlines() if line.strip()]
+        if any(re.search(r"\b(?:product data sheet|product datasheet|technical data sheet)\b", line, re.I)
+               for line in first_page[:4]):
+            standalone = {line for line in first_page[:12]
+                          if _STANDALONE_ORDER_CODE.fullmatch(line)}
+            model = next(iter(standalone)) if len(standalone) == 1 else None
+        if not model:  # a datasheet title often carries the designation: 'DATASHEET - Maker IV-1000'
+            tok = _MODEL_TOKEN.findall(" ".join(first_page[:3]))
+            model = tok[0] if len(set(tok)) == 1 else None
     return [("whole document", extract_document(doc, None), model)]
 
 
 _ORIG_LINE = re.compile(r"(?:original\s+model|basis\s+of\s+design|baseline\s+model|specified\s+model)[^:\n]*:\s*(?P<v>[^\n]+)", re.I)
+_STANDALONE_ORDER_CODE = re.compile(r"(?=[A-Z0-9/-]*\d)[A-Z]{2}[A-Z0-9/-]{4,39}")
 _MODEL_TOKEN = re.compile(r"\b[A-Z]{1,6}-?\d{2,5}[A-Z]{0,3}(?:[-/][A-Z0-9]+)*\b")
 
 
@@ -118,11 +143,15 @@ def find_alternatives(ctx: CaseContext, max_candidates: int = 10) -> Alternative
     cands: list[Candidate] = []
     for doc in lib:
         entries = _csv_candidates(doc) if doc.kind == "csv" else _doc_candidates(doc)
+        review_revisions = revision_reviewer(ctx.docs["spec"], doc)
         for ref, f, model in entries:
             if model and _norm_model(model) in originals:
                 continue
             reqs = requirement_checks(fields, spec_f, f, doc)
             reqs.extend(unassessed_requirements(ctx.docs["spec"], reqs))
+            reqs = preserve_footnote_review(ctx.docs["spec"], reqs)
+            reqs = preserve_reference_review(ctx.docs["spec"], reqs)
+            reqs = review_revisions(reqs)
             man = f.get("manufacturer")
             lt = f.get("lead_time_weeks")
             shortfalls = [f"{r.label}: {r.submittal_value} against {r.basis}" for r in reqs if r.verdict == "deviates"]
@@ -154,7 +183,7 @@ def find_alternatives(ctx: CaseContext, max_candidates: int = 10) -> Alternative
         needs_human=[
             f"{c.manufacturer or 'Candidate'} {c.model or ''}: "
             + ("request a submittal for the exact configuration." if c.verdict == "supported"
-               else "; ".join(c.open_points or c.shortfalls) or "confirm the unstated requirement.")
+               else "; ".join(c.shortfalls + c.open_points) or "confirm the unstated requirement.")
             for c in shown
         ][:20],
         limitations=[

@@ -24,7 +24,20 @@ class Evidence(BaseModel):
     sha256: str
     page: int
     quote: str
-    verified: bool = True
+    verified: bool = Field(default=True, description="Exact local document quote verification, not source or issuer authentication.")
+    provenance_kind: Literal["caller_assertion", "local_document_quote", "unverified_document_quote"] = Field(
+        default="local_document_quote",
+        description="Derived evidence provenance; hashing a caller assertion does not independently validate it.",
+    )
+
+    @model_validator(mode="after")
+    def classify_provenance(self):
+        if self.role == "facts":
+            self.verified = False
+            self.provenance_kind = "caller_assertion"
+        else:
+            self.provenance_kind = "local_document_quote" if self.verified else "unverified_document_quote"
+        return self
 
 
 class FieldValue(BaseModel):

@@ -1,22 +1,28 @@
 """Source-backed vendor discovery and document pre-qualification.
 
-Discovery reads a registry the buyer supplies. It never searches the open market
-and never generates a company. Pre-qualification scores a supplied evidence
+Discovery reads a buyer registry and can query supported official award sources.
+It never generates a company. Pre-qualification scores a supplied evidence
 packet against buyer criteria; missing evidence becomes a question, not a pass.
 """
 from __future__ import annotations
 
+import base64
+import binascii
+from collections import Counter
 import hashlib
+from http.client import HTTPException
 import json
 import re
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
+from .ingest import MAX_DOCUMENT_BYTES, ParsedDocument, parse_bytes
 from .scope import Currency, Text
 from .telemetry import ReviewedOutput, measured
+from .vendor_identity import AwardIdentityReport, summarize_award_identity
 
 Url = Annotated[str, Field(pattern=r"^https?://[^\s]+$", max_length=500)]
 VendorStatus = Literal["pass", "flag", "fail", "needs_data"]
@@ -102,7 +108,6 @@ def _credential_assertion(required: str, quote: str, entity: str, *, holder_requ
         if not _CREDENTIAL_PREDICATE.search(clause) and not (
                 holder_required and re.search(r"\bcertificate\s+(?:no[.:]?\s*)?[A-Z]*\d", quote, re.I)):
             continue
-            continue
         if required.casefold() == "ul listed" and re.search(r"\b(?:may|can|optional|upon request|as specified)\b", clause, re.I):
             continue
         return True
@@ -132,7 +137,20 @@ def _find_claim(required: str, claims: list[VendorClaim], entry: VendorRegistryE
                 return None, "unsupported"
         if _matches(required, claim.value) and _clause_supports(required, quote):
             candidates.append(claim)
-    return (candidates[0], "supported") if candidates else (None, "unsupported")
+    if not candidates:
+        return None, "unsupported"
+    # Prefer a claim which has both its own source and retrieval date. Within the
+    # same evidence tier use the freshest date, then stable citation text.
+    best = min(candidates, key=lambda claim: (
+        not _has_direct_citation(claim),
+        -(claim.retrieved_at or entry.retrieved_at).toordinal(),
+        claim.source_url or entry.source_url or "", claim.quote, claim.value,
+    ))
+    return best, "supported"
+
+
+def _has_direct_citation(claim: VendorClaim) -> bool:
+    return claim.source_url is not None and claim.retrieved_at is not None
 
 
 class VendorClaim(BaseModel, extra="forbid"):
@@ -157,6 +175,29 @@ class VendorRegistryEntry(BaseModel, extra="forbid"):
     retrieved_at: date | None = None
 
 
+class PublicAwardWindow(BaseModel, extra="forbid"):
+    from_date: date
+    to_date: date
+    max_releases: Annotated[int, Field(ge=1, le=100)] = 30
+
+    @model_validator(mode="after")
+    def check_period(self):
+        if not 0 <= (self.to_date - self.from_date).days <= 90:
+            raise ValueError("Use a chronological award window of at most 90 days.")
+        return self
+
+
+class PublicUSAwardWindow(PublicAwardWindow):
+    psc_code: Annotated[str, Field(pattern=r"^[A-Z0-9]{4}$")]
+    performance_state: Annotated[str, Field(pattern=r"^[A-Z]{2}$")] | None = None
+
+    @model_validator(mode="after")
+    def check_federal_reporting_dates(self):
+        if self.from_date < date(2007, 10, 1):
+            raise ValueError("USAspending award search supports dates from 2007-10-01.")
+        return self
+
+
 class VendorDiscoveryRequest(BaseModel, extra="forbid"):
     category: Text
     as_of: date | None = None
@@ -165,6 +206,20 @@ class VendorDiscoveryRequest(BaseModel, extra="forbid"):
     location: Text | None = None
     max_candidates: Annotated[int, Field(ge=1, le=50)] = 10
     registry: list[VendorRegistryEntry] = Field(default_factory=list)
+    max_registry_age_days: Annotated[int, Field(ge=1, le=3650)] | None = None
+    public_uk_awards: PublicAwardWindow | None = None
+    public_us_awards: PublicUSAwardWindow | None = None
+
+    @model_validator(mode="after")
+    def check_temporal_inputs(self):
+        if self.max_registry_age_days is not None and self.as_of is None:
+            raise ValueError("Provide as_of when requiring registry freshness.")
+        if self.as_of and any(
+            window and window.to_date > self.as_of for window in (self.public_uk_awards, self.public_us_awards)
+        ):
+            raise ValueError("The public-award window extends beyond as_of.")
+        return self
+
 
 
 class MatchedClaim(BaseModel):
@@ -172,6 +227,20 @@ class MatchedClaim(BaseModel):
     quote: str
     source_url: str | None = None
     retrieved_at: date | None = None
+    citation_basis: Literal["claim_source_and_date", "registry_fallback"] = "registry_fallback"
+
+
+class VendorRankingEvidence(BaseModel):
+    method: Literal["registry_citation_quality_v1"] = "registry_citation_quality_v1"
+    oldest_evidence_date: date
+    age_days_at_reference: int = Field(ge=0)
+    reference_date: date
+    directly_cited_capabilities: int = Field(ge=0)
+    directly_cited_certifications: int = Field(ge=0)
+    matched_claim_count: int = Field(ge=0)
+    direct_citation_fraction: float | None = Field(default=None, ge=0, le=1)
+    freshness_component: float = Field(ge=0, le=1)
+    location_evidence: Literal["not_requested", "buyer_registry_label_only"]
 
 
 class VendorCandidate(BaseModel):
@@ -182,6 +251,13 @@ class VendorCandidate(BaseModel):
     location: str
     source_url: str | None = None
     retrieved_at: date | None = None
+    current_availability: Literal["unknown"] = "unknown"
+    supplier_risk: Literal["not_assessed"] = "not_assessed"
+    ranking_basis: str = (
+        "Buyer-supplied citation quality and freshness only; not supplier performance, verified risk or award suitability."
+    )
+    ranking_evidence: VendorRankingEvidence | None = None
+    tied_candidate_count: int = Field(default=1, ge=1)
     matched_capabilities: list[MatchedClaim]
     missing_capabilities: list[str]
     matched_certifications: list[MatchedClaim]
@@ -199,8 +275,103 @@ class ExcludedVendor(BaseModel):
     reason: str
 
 
+class PublicAwardCitation(BaseModel):
+    award_id: str | None = None
+    notice_id: str
+    matched_award_titles: list[str]
+    related_lots: list[str]
+    published_date: date
+    source_url: Url
+
+
+class PublicVendorAwardLead(BaseModel):
+    supplier_id: str
+    display_name: str
+    publisher_legal_name: str | None = None
+    publisher_company_id: str | None = None
+    publisher_company_id_scheme: str | None = None
+    publisher_website: str | None = None
+    website_verified: Literal[False] = False
+    country: str | None = None
+    locality: str | None = None
+    source_status: Literal["publisher_reported_historical_award"]
+    current_availability: Literal["unknown"] = "unknown"
+    capacity: Literal["unknown"] = "unknown"
+    evidence: PublicAwardCitation
+
+
+class PublicAwardConcentration(BaseModel):
+    distinct_publisher_ids: int
+    lead_count: int
+    highest_lead_count_for_one_id: int
+    basis: str
+
+
+class PublicAwardSearch(BaseModel):
+    publisher: Literal["UK Find a Tender"]
+    source_status: Literal["queried", "unavailable"] = "queried"
+    source_url: Url | None = None
+    source_sha256: str | None = None
+    retrieved_at: date | None = None
+    release_count: int | None = None
+    more_pages: bool | None = None
+    location_excluded_count: int | None = None
+    withheld_scope_award_count: int | None = Field(default=None, ge=0)
+    supplier_concentration: PublicAwardConcentration | None = None
+    award_identity: AwardIdentityReport | None = None
+    leads: list[PublicVendorAwardLead] = Field(default_factory=list)
+
+
+class FederalAwardCitation(BaseModel):
+    award_id: str
+    publisher_award_id: str
+    psc_code: str
+    psc_title: str | None = None
+    performance_start_date: date
+    publisher_performance_country_code: str | None = None
+    publisher_performance_subdivision_code: str | None = None
+    awarding_agency: str | None = None
+    description_excerpt: str | None = None
+    source_url: Url
+
+
+class PublicFederalAwardLead(BaseModel):
+    recipient_name: str
+    publisher_recipient_uei: str | None = None
+    reported_performance_state: str | None = None
+    reported_performance_country: str | None = None
+    performance_location_status: Literal["publisher_country_and_subdivision_agree", "us_subdivision_unestablished"] = "us_subdivision_unestablished"
+    supplier_location_verified: Literal[False] = False
+    availability: Literal["unknown"] = "unknown"
+    current_capacity: Literal["unknown"] = "unknown"
+    source_status: Literal["publisher_reported_historical_prime_contract"]
+    evidence: FederalAwardCitation
+
+
+class PublicFederalAwardSearch(BaseModel):
+    publisher: Literal["USAspending.gov"]
+    source_status: Literal["queried", "unavailable"]
+    source_url: Url
+    source_sha256: str | None = None
+    retrieved_at: datetime | None = None
+    from_date: date
+    to_date: date
+    requested_psc_code: str
+    performance_state_filter: str | None = None
+    returned_count: int | None = None
+    more_pages: bool | None = None
+    withheld_count: int | None = None
+    withheld_performance_location_count: int | None = Field(default=None, ge=0)
+    reason: str | None = None
+    award_identity: AwardIdentityReport | None = None
+    leads: list[PublicFederalAwardLead] = Field(default_factory=list)
+    limitations: list[str] = Field(default_factory=list)
+
+
 class VendorDiscoveryResult(ReviewedOutput):
-    source_verification: Literal["buyer_registry_only"] = "buyer_registry_only"
+    source_verification: Literal["buyer_registry_only", "buyer_registry_and_public_award_leads"] = "buyer_registry_only"
+    public_award_search: PublicAwardSearch | None = None
+    public_us_award_search: PublicFederalAwardSearch | None = None
     decision_confidence: None = None
     status: Literal["candidates_found", "none_found", "needs_data"]
     request: VendorDiscoveryRequest
@@ -217,22 +388,85 @@ class VendorDiscoveryResult(ReviewedOutput):
 @measured
 def discover_vendors(request: VendorDiscoveryRequest) -> VendorDiscoveryResult:
     """Rank sourced registry entries against a buyer's category, capabilities and certifications."""
+    public_search = None
+    if request.public_uk_awards:
+        from .vendor_public import find_uk_award_leads
+
+        window = request.public_uk_awards
+        try:
+            public_search = find_uk_award_leads(
+                request.category, window.from_date, window.to_date, window.max_releases,
+            )
+            if request.location:
+                prior_count = len(public_search["leads"])
+                region = request.location.strip().casefold()
+                if region in {"uk", "gb"}:
+                    region = "united kingdom"
+                public_search["leads"] = [
+                    lead for lead in public_search["leads"]
+                    if _matches(region, " ".join(str(lead[key] or "") for key in ("locality", "country")))
+                ]
+                public_search["location_excluded_count"] = prior_count - len(public_search["leads"])
+            public_search["award_identity"] = summarize_award_identity(public_search["leads"], "GB-COH")
+            counts: dict[str, int] = {}
+            for lead in public_search["leads"]:
+                counts[lead["supplier_id"]] = 1 + counts.get(lead["supplier_id"], 0)
+            public_search["supplier_concentration"] = {
+                "distinct_publisher_ids": len(counts), "lead_count": len(public_search["leads"]),
+                "highest_lead_count_for_one_id": max(counts.values(), default=0),
+                "basis": "Publisher party IDs only; they are not legal entity IDs, market diversity or spending.",
+            }
+        except (ValueError, OSError, HTTPException):
+            public_search = {"publisher": "UK Find a Tender", "source_status": "unavailable", "leads": []}
+    public_us_search = None
+    if request.public_us_awards:
+        from .vendor_us import ENDPOINT, find_us_award_leads
+
+        us_window = request.public_us_awards
+        try:
+            public_us_search = find_us_award_leads(
+                us_window.psc_code, us_window.from_date, us_window.to_date,
+                us_window.max_releases, us_window.performance_state,
+            )
+            public_us_search["award_identity"] = summarize_award_identity(public_us_search["leads"], "US-UEI")
+        except (OSError, ValueError, HTTPException):
+            public_us_search = {
+                "publisher": "USAspending.gov", "source_status": "unavailable", "source_url": ENDPOINT,
+                "from_date": us_window.from_date, "to_date": us_window.to_date,
+                "requested_psc_code": us_window.psc_code, "performance_state_filter": us_window.performance_state,
+                "reason": "Official search could not be retrieved or did not return valid prime-award results.",
+            }
+    public = ({
+        "source_verification": "buyer_registry_and_public_award_leads",
+        "public_award_search": public_search,
+        "public_us_award_search": public_us_search,
+    } if public_search is not None or public_us_search is not None else {})
+    scope_notice = ("Public award leads are historical and were not scored as qualified candidates."
+                    if public
+                    else "Discovery is limited to the buyer-supplied registry; no open-market search is performed.")
     if not request.registry:
         return VendorDiscoveryResult(
+            **public,
             status="needs_data", request=request, candidates=[], excluded=[], none_found=False,
-            summary="No vendor registry was supplied. Pharos does not search the open market or invent vendors.",
+            summary=("No current vendor registry was supplied. Any public award leads are separate and require review."
+                     if public else "No vendor registry was supplied. Pharos does not search the open market or invent vendors."),
             confidence=0.0,
             confidence_basis="No registry entries were available to evaluate.",
             needs_human=["Supply a vendor registry with a source URL and retrieval date for every entry."],
             limitations=[
-                "Discovery is limited to the buyer-supplied registry; no open-market search is performed.",
+                scope_notice,
                 "A registry match does not confirm availability, capacity, price, lead time or certification status.",
             ],
         )
 
     candidates: list[VendorCandidate] = []
     excluded: list[ExcludedVendor] = []
-    for entry in request.registry:
+    # Do not combine unsupported facts across affiliate or similarly named records.
+    # Deduplicate only identical normalized names and locations on identical cited source pages.
+    seen_entries: set[tuple] = set()
+    score_date = request.as_of or max((row.retrieved_at for row in request.registry if row.retrieved_at), default=None)
+    ordered_entries = sorted(request.registry, key=lambda row: -(row.retrieved_at.toordinal() if row.retrieved_at else 0))
+    for entry in ordered_entries:
         if not entry.source_url or not entry.retrieved_at:
             excluded.append(ExcludedVendor(
                 legal_name=entry.legal_name, source_url=entry.source_url,
@@ -243,6 +477,17 @@ def discover_vendors(request: VendorDiscoveryRequest) -> VendorDiscoveryResult:
             excluded.append(ExcludedVendor(legal_name=entry.legal_name, source_url=entry.source_url,
                                           reason="The registry row was retrieved after the requested as-of date."))
             continue
+        if (request.max_registry_age_days is not None and request.as_of is not None
+                and (request.as_of - entry.retrieved_at).days > request.max_registry_age_days):
+            excluded.append(ExcludedVendor(legal_name=entry.legal_name, source_url=entry.source_url,
+                                          reason="Registry row is older than the requested evidence window."))
+            continue
+        identity = (_entity(entry.legal_name), tuple(sorted(_tokens(entry.location))), entry.source_url)
+        if identity in seen_entries:
+            excluded.append(ExcludedVendor(legal_name=entry.legal_name, source_url=entry.source_url,
+                                          reason="Duplicate name, location and source; only the newest record was evaluated."))
+            continue
+        seen_entries.add(identity)
         if not any(_matches(request.category, category) for category in entry.categories):
             excluded.append(ExcludedVendor(
                 legal_name=entry.legal_name, source_url=entry.source_url,
@@ -252,7 +497,10 @@ def discover_vendors(request: VendorDiscoveryRequest) -> VendorDiscoveryResult:
 
         matched_capabilities, missing_capabilities, unsupported_capabilities = [], [], []
         for required in request.capabilities:
-            claim, claim_status = _find_claim(required, entry.capabilities, entry, request.as_of)
+            viable = [claim for claim in entry.capabilities
+                      if (request.max_registry_age_days is None or request.as_of is None
+                          or (request.as_of - (claim.retrieved_at or entry.retrieved_at)).days <= request.max_registry_age_days)]
+            claim, claim_status = _find_claim(required, viable, entry, request.as_of)
             if claim is None:
                 if claim_status == "unsupported":
                     unsupported_capabilities.append(required)
@@ -263,10 +511,14 @@ def discover_vendors(request: VendorDiscoveryRequest) -> VendorDiscoveryResult:
                     value=claim.value, quote=claim.quote,
                     source_url=claim.source_url or entry.source_url,
                     retrieved_at=claim.retrieved_at or entry.retrieved_at,
+                    citation_basis="claim_source_and_date" if _has_direct_citation(claim) else "registry_fallback",
                 ))
         matched_certifications, missing_certifications, unsupported_certifications = [], [], []
         for required in request.certifications:
-            claim, claim_status = _find_claim(required, entry.certifications, entry, request.as_of, certification=True)
+            viable = [claim for claim in entry.certifications
+                      if (request.max_registry_age_days is None or request.as_of is None
+                          or (request.as_of - (claim.retrieved_at or entry.retrieved_at)).days <= request.max_registry_age_days)]
+            claim, claim_status = _find_claim(required, viable, entry, request.as_of, certification=True)
             if claim is None:
                 if claim_status == "unsupported":
                     unsupported_certifications.append(required)
@@ -277,6 +529,7 @@ def discover_vendors(request: VendorDiscoveryRequest) -> VendorDiscoveryResult:
                     value=claim.value, quote=claim.quote,
                     source_url=claim.source_url or entry.source_url,
                     retrieved_at=claim.retrieved_at or entry.retrieved_at,
+                    citation_basis="claim_source_and_date" if _has_direct_citation(claim) else "registry_fallback",
                 ))
 
         location_match = request.location is None or _matches(request.location, entry.location)
@@ -298,8 +551,27 @@ def discover_vendors(request: VendorDiscoveryRequest) -> VendorDiscoveryResult:
             ))
             continue
 
-        # Only matched candidates reach this point. The score measures requested-criteria coverage.
+        # Coverage remains distinct from ranking. Use the oldest relied-upon
+        # assertion date; a freshly collected registry cannot refresh a stale claim.
         coverage = 1.0
+        oldest = min([entry.retrieved_at, *(
+            claim.retrieved_at for claim in matched_capabilities + matched_certifications if claim.retrieved_at
+        )])
+        reference_date = score_date or entry.retrieved_at
+        age_days = max(0, (reference_date - oldest).days)
+        freshness = 365 / (365 + age_days)
+        direct_caps = sum(claim.citation_basis == "claim_source_and_date" for claim in matched_capabilities)
+        direct_certs = sum(claim.citation_basis == "claim_source_and_date" for claim in matched_certifications)
+        claim_count = len(matched_capabilities) + len(matched_certifications)
+        direct_share = (direct_caps + direct_certs) / claim_count if claim_count else None
+        ranking_score = round(0.75 + 0.15 * freshness + 0.10 * (direct_share or 0), 6)
+        ranking_evidence = VendorRankingEvidence(
+            oldest_evidence_date=oldest, age_days_at_reference=age_days, reference_date=reference_date,
+            directly_cited_capabilities=direct_caps, directly_cited_certifications=direct_certs,
+            matched_claim_count=claim_count, direct_citation_fraction=direct_share,
+            freshness_component=freshness,
+            location_evidence="buyer_registry_label_only" if request.location is not None else "not_requested",
+        )
         needs_human = [
             f"Contact {entry.legal_name} to confirm current availability, capacity, price and lead time.",
             "Re-check the cited registry page and credential owner before relying on the packet.",
@@ -310,7 +582,7 @@ def discover_vendors(request: VendorDiscoveryRequest) -> VendorDiscoveryResult:
             matched_capabilities=matched_capabilities, missing_capabilities=[],
             matched_certifications=matched_certifications, missing_certifications=[],
             location_match=location_match,
-            score=coverage, confidence=coverage, evidence_coverage=coverage,
+            score=ranking_score, ranking_evidence=ranking_evidence, confidence=coverage, evidence_coverage=coverage,
             confidence_basis=(
                 "Every required capability and certification is matched to a quoted registry claim with a source URL "
                 "and retrieval date; the registry itself is buyer-supplied."
@@ -318,34 +590,39 @@ def discover_vendors(request: VendorDiscoveryRequest) -> VendorDiscoveryResult:
             needs_human=needs_human,
         ))
 
-    candidates.sort(key=lambda c: (-(c.retrieved_at.toordinal() if c.retrieved_at else 0), c.legal_name.casefold()))
+    candidates.sort(key=lambda c: (-c.score, -(c.retrieved_at.toordinal() if c.retrieved_at else 0), c.legal_name.casefold()))
+    score_counts = Counter(candidate.score for candidate in candidates)
+    for candidate in candidates:
+        candidate.tied_candidate_count = score_counts[candidate.score]
     total_matches = len(candidates)
     candidates = candidates[: request.max_candidates]
     omitted = total_matches - len(candidates)
     if not candidates:
         return VendorDiscoveryResult(
+            **public,
             status="none_found", request=request, candidates=[], excluded=excluded, none_found=True,
             summary=(
                 f"No supplied registry entry matched every required criterion for {request.category!r}. "
-                "Pharos did not search the open market or generate a vendor."
+                + ("Historical public award leads, where found, are listed separately."
+                   if public else "Pharos did not search the open market or generate a vendor.")
             ),
             confidence=0.0,
             confidence_basis="No registry entry matched all required criteria with cited evidence.",
             needs_human=["Supply additional sourced vendors, or confirm which requirement can be relaxed."],
             limitations=[
-                "Discovery is limited to the buyer-supplied registry; no open-market search is performed.",
+                scope_notice,
                 "No vendor is proposed when the registry cannot evidence every requirement.",
             ],
         )
     limitations = [
-        "Discovery is limited to the buyer-supplied registry; no open-market search is performed.",
+        scope_notice,
         "A registry match does not confirm availability, capacity, price, lead time or certification status.",
         "Vendor financial, safety and legal standing are not assessed here; run vendor pre-qualification next.",
     ]
     needs_human = sorted({item for candidate in candidates for item in candidate.needs_human})
     if omitted:
         limitations.insert(0, f"{omitted} additional matching entr{'y was' if omitted == 1 else 'ies were'} omitted by "
-                               f"max_candidates={request.max_candidates}; no judgement was made that they rank lower.")
+                               f"max_candidates={request.max_candidates}; this cutoff is not a supplier suitability judgement.")
         needs_human.append(f"Review the {omitted} omitted match{'es' if omitted != 1 else ''} by raising max_candidates.")
     summary = (
         f"{len(candidates)} of {total_matches} matching supplied registry entr"
@@ -355,6 +632,7 @@ def discover_vendors(request: VendorDiscoveryRequest) -> VendorDiscoveryResult:
         f"criterion for {request.category!r}."
     )
     return VendorDiscoveryResult(
+        **public,
         status="candidates_found", request=request, candidates=candidates, excluded=excluded, none_found=False,
         summary=summary,
         confidence=round(sum(c.confidence for c in candidates) / len(candidates), 3),
@@ -472,9 +750,26 @@ class PrequalificationRequirements(BaseModel, extra="forbid"):
     require_litigation_disclosure: bool = True
 
 
+class VendorDetachedSignature(BaseModel, extra="forbid"):
+    key_id: Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")]
+    signature_base64: Annotated[str, Field(min_length=88, max_length=88)]
+
+
+class VendorOriginalDocument(BaseModel, extra="forbid"):
+    document: Text
+    content_base64: Annotated[str, Field(min_length=4, max_length=4 * ((MAX_DOCUMENT_BYTES + 2) // 3))]
+
+
+    detached_signature: VendorDetachedSignature | None = None
+
+
 class PrequalificationRequest(BaseModel, extra="forbid"):
     packet: VendorPacket
     requirements: PrequalificationRequirements
+    require_original_documents: bool = False
+    original_documents: list[VendorOriginalDocument] = Field(default_factory=list, max_length=12)
+    check_uk_sanctions: bool = False
+    require_trusted_document_signatures: bool = False
 
 
 class CriterionResult(BaseModel):
@@ -484,6 +779,30 @@ class CriterionResult(BaseModel):
     finding: str
     evidence: list[PacketEvidence] = Field(default_factory=list)
     confidence: float = Field(default=0.0, ge=0, le=1)
+    provenance: Literal["buyer_excerpt_only", "original_bytes_checked", "original_missing_or_mismatched",
+                        "publisher_sanctions_list"] = "buyer_excerpt_only"
+
+
+class UKSanctionsScreen(BaseModel):
+    source_url: Url
+    requested_as_of: date
+    method: str
+    status: Literal["unavailable", "no_name_match", "potential_name_match"]
+    reason: str | None = None
+    report_date: date | None = None
+    sha256: str | None = None
+    designation_ids: list[str] = Field(default_factory=list)
+    limitations: list[str]
+
+
+class VendorDocumentSignatureCheck(BaseModel):
+    document: str
+    signature_status: Literal["not_supplied", "invalid", "untrusted_signer", "verified_trusted_key",
+                              "verification_unavailable", "document_unavailable"]
+    document_sha256: str | None = None
+    key_id: str | None = None
+    trusted_key_fingerprint_sha256: str | None = None
+    issuer_status: Literal["not_independently_vetted"] = "not_independently_vetted"
 
 
 class VendorPrequalification(ReviewedOutput):
@@ -493,13 +812,16 @@ class VendorPrequalification(ReviewedOutput):
     as_of: date
     status: Literal["pass", "pass_with_flags", "fail", "needs_data"]
     criteria: list[CriterionResult]
-    source_verification: Literal["buyer_excerpts_only"] = "buyer_excerpts_only"
+    source_verification: Literal["buyer_excerpts_only", "buyer_document_bytes_checked"] = "buyer_excerpts_only"
+    original_document_checks: Literal["not_requested", "complete", "incomplete"] = "not_requested"
+    sanctions_screen: UKSanctionsScreen | None = None
+    document_signatures: list[VendorDocumentSignatureCheck] = Field(default_factory=list)
     decision_confidence: None = None
     counts: dict[str, int]
     summary: str
     notice: str = (
         "Pre-qualification only. Pharos compares supplied packet text with buyer criteria; it does not verify "
-        "signatures, issuer databases or insurance binding, and it never awards a contract."
+        "issuer identity, credential registries or insurance binding, and it never awards a contract."
     )
 
 
@@ -536,24 +858,193 @@ def _credential_conflict(records, identity) -> bool:
     return any(len(values) > 1 for values in dates.values())
 
 
+_CREDENTIAL_IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_./-]{1,127}")
+_CREDENTIAL_TYPE = {"license": r"licen[cs]e", "certificate": "certificate", "policy": r"(?:insurance\s+)?policy"}
+_POLICY_ANCHOR = re.compile(
+    r"(?:^|[;·]\s*)(?:insurance\s+)?policy\s+"
+    r"(?:(?:number|no\.?|id)\s*[:#]?\s*|#\s*)?([A-Za-z0-9][A-Za-z0-9_./-]{1,127})(?![\w./-])", re.I,
+)
+
+
+def _exact_policy_id(quote: str) -> str | None:
+    identifiers = {value.casefold() for value in _POLICY_ANCHOR.findall(quote) if re.search(r"\d", value)}
+    return next(iter(identifiers)) if len(identifiers) == 1 else None
+
+_INACTIVE_STATUS = r"(?:revoked|suspended|expired|inactive|withdrawn|cancelled|canceled)"
+
+
+def _credential_text_conflict(kind: str, identifier: str, expiry: date, text: str) -> bool:
+    """Detect explicit contradictory status/date statements bound to the exact same number."""
+    if not _CREDENTIAL_IDENTIFIER.fullmatch(identifier):
+        return False
+    marker = _CREDENTIAL_TYPE[kind]
+    trigger = re.compile(
+        rf"(?:^|[;·]\s*){marker}\s+(?:(?:number|no\.?|id)\s*[:#]?\s*|#\s*)?"
+        rf"{re.escape(identifier)}(?![\w./-])(?P<assertion>.*)", re.I,
+    )
+    for line in text.splitlines():
+        match = trigger.search(line.strip())
+        if not match:
+            continue
+        # Do not carry a status or date across to a second numbered credential.
+        assertion = re.split(r"[;·]\s*(?:licen[cs]e|certificate|(?:insurance\s+)?policy)\s+", match["assertion"], maxsplit=1, flags=re.I)[0]
+        inactive = re.match(rf"\s+(?:(?:is|was|has been)\s+)?{_INACTIVE_STATUS}\b", assertion, re.I)
+        inactive_field = re.search(rf"(?:^|[;·,:])\s*status\s*[:=]\s*{_INACTIVE_STATUS}\b", assertion, re.I)
+        stated_expiries = _expiry(assertion)
+        if inactive or inactive_field or (stated_expiries and stated_expiries != {expiry}):
+            return True
+    return False
+
+
+def _original_credential_conflicts(doc: ParsedDocument, anchor: PacketEvidence,
+                                   reference: tuple[str, str, date]) -> list[PacketEvidence]:
+    citations = []
+    for page in doc.pages:
+        if page.status != "ok":
+            continue
+        for row, line in enumerate(page.text.splitlines(), 1):
+            # Bound repeated/large machine-generated line excerpts; this is not
+            # a general revocation-notice language or document layout engine.
+            if len(line) > 2048 or not _credential_text_conflict(*reference, line):
+                continue
+            citations.append(PacketEvidence(document=anchor.document, sha256=doc.sha256, page=page.number,
+                                            row=row, quote=line.strip()))
+            if len(citations) == 4:
+                return citations
+    return citations
+
+
+def _check_originals(criteria: list[CriterionResult], originals: list[VendorOriginalDocument],
+                     require_signatures: bool, credential_refs: dict[str, tuple[str, str, date]]) -> list[VendorDocumentSignatureCheck]:
+    """Verify submitted excerpts against exact supplied bytes, never against an inferred filename."""
+    from .vendor_signatures import verify_detached
+
+    files: dict[str, list] = {}
+    checks: list[VendorDocumentSignatureCheck] = []
+    signature_statuses: dict[str, str] = {}
+    remaining = 24 * 1024 * 1024
+    for item in originals:
+        digest = fingerprint = None
+        signature_status = "document_unavailable"
+        try:
+            if len(item.content_base64) > 4 * ((remaining + 2) // 3):
+                raise ValueError("Evidence volume limit reached.")
+            data = base64.b64decode(item.content_base64, validate=True)
+            remaining -= len(data)
+            if remaining < 0:
+                raise ValueError("Evidence volume limit reached.")
+            digest = hashlib.sha256(data).hexdigest()
+            if item.detached_signature:
+                signature_status, fingerprint = verify_detached(
+                    data, item.detached_signature.key_id, item.detached_signature.signature_base64
+                )
+            else:
+                signature_status = "not_supplied"
+            document = parse_bytes(item.document, data, "vendor_evidence")
+        except (ValueError, binascii.Error):
+            document = None
+        files.setdefault(item.document, []).append(document)
+        checks.append(VendorDocumentSignatureCheck(
+            document=item.document, signature_status=signature_status, document_sha256=digest,
+            key_id=item.detached_signature.key_id if item.detached_signature else None,
+            trusted_key_fingerprint_sha256=fingerprint,
+        ))
+        signature_statuses[item.document] = signature_status
+
+    for criterion in criteria:
+        if not criterion.evidence:
+            continue
+        problems = []
+        cited_documents: dict[str, tuple[ParsedDocument, PacketEvidence]] = {}
+        for ev in criterion.evidence:
+            related = files.get(ev.document, [])
+            doc = related[0] if len(related) == 1 else None
+            if doc is None or not ev.sha256 or ev.sha256 != doc.sha256:
+                problems.append(f"{ev.document}: missing, duplicate, or incorrect original/hash")
+                continue
+            if ev.page is None:
+                problems.append(f"{ev.document}: an exact page is required")
+                continue
+            page = next((page for page in doc.pages if page.number == ev.page and page.status == "ok"), None)
+            if page is None:
+                problems.append(f"{ev.document}: the cited page was not readable")
+                continue
+            text = page.text
+            if ev.row is not None:
+                lines = text.splitlines()
+                text = lines[ev.row - 1] if ev.row <= len(lines) else ""
+            quote = " ".join(ev.quote.casefold().split())
+            normalized = " ".join(text.casefold().split())
+            if not quote or not re.search(r"(?<!\w)" + re.escape(quote) + r"(?![\w]|[.,]\d)", normalized):
+                problems.append(f"{ev.document}: no matching quotation on the cited page/row")
+            else:
+                cited_documents[ev.document] = (doc, ev)
+        if problems:
+            criterion.status = "needs_data"
+            criterion.confidence = 0.0
+            criterion.provenance = "original_missing_or_mismatched"
+            criterion.finding = "Original-document check needs review: " + "; ".join(problems) + "."
+        else:
+            criterion.provenance = "original_bytes_checked"
+            if require_signatures:
+                unsigned = [
+                    ev.document for ev in criterion.evidence
+                    if signature_statuses.get(ev.document) != "verified_trusted_key"
+                ]
+                if unsigned:
+                    criterion.status = "needs_data"
+                    criterion.confidence = 0.0
+                    criterion.finding = "Trusted detached signature required for: " + ", ".join(dict.fromkeys(unsigned)) + "."
+            reference = credential_refs.get(criterion.key)
+            if criterion.status == "pass" and reference:
+                counterevidence = [other for doc, anchor in cited_documents.values()
+                                   for other in _original_credential_conflicts(doc, anchor, reference)]
+                if counterevidence:
+                    criterion.status = "needs_data"
+                    criterion.confidence = 0.0
+                    criterion.evidence.extend(counterevidence)
+                    criterion.finding = (
+                        "The cited original also states an inactive status or different expiry for this exact credential. "
+                        "Resolve the conflict with the issuer before relying on it."
+                    )
+    return checks
+
+
+def _legal_excerpt_binds_record(legal: LegalRecord) -> bool:
+    """Screen one concise, self-contained legal record without borrowing fields."""
+    parts = [" ".join(part.split()).casefold() for part in re.split(r"[·;\n]", legal.evidence.quote)]
+    if len(parts) != 4 or parts[0] != " ".join(legal.legal_name.split()).casefold():
+        return False
+
+    jurisdiction = re.escape(" ".join(legal.jurisdiction.split()).casefold())
+    identifier = re.escape(" ".join(legal.registration_id.split()).casefold())
+    patterns = {
+        "jurisdiction": rf"(?:jurisdiction\s*[:=]\s*)?{jurisdiction}",
+        "identifier": rf"registration(?:\s+(?:number|no\.?|id))?(?:\s*[:=#]\s*|\s+){identifier}",
+        "status": rf"status\s*[:=]\s*{legal.status}",
+    }
+    covered = set()
+    for part in parts[1:]:
+        roles = [name for name, pattern in patterns.items() if re.fullmatch(pattern, part)]
+        if len(roles) != 1 or roles[0] in covered:
+            return False
+        covered.add(roles[0])
+    return covered == patterns.keys()
+
+
 @measured
 def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalification:
     """Score a supplied vendor packet against licensing, insurance, safety, financial, legal and capacity criteria."""
     packet, req = request.packet, request.requirements
     criteria: list[CriterionResult] = []
+    credential_refs: dict[str, tuple[str, str, date]] = {}
 
     legal = packet.legal
     name_match = _same_entity(legal.legal_name, packet.legal_name)
-    legal_parts = re.split(r"[·;\n]", legal.evidence.quote)
-    legal_status = re.findall(r"\bstatus\s*[:=]\s*(active|inactive|unknown)\b", legal.evidence.quote, re.I)
-    quote_supports_legal = (
-        _same_entity(legal_parts[0], legal.legal_name) and _matches(legal.jurisdiction, legal.evidence.quote)
-        and legal.registration_id.casefold() in legal.evidence.quote.casefold()
-        and {status.casefold() for status in legal_status} == {legal.status}
-    )
-    if not name_match or not quote_supports_legal:
+    if not name_match or not _legal_excerpt_binds_record(legal):
         criteria.append(_criterion("legal", "Legal registration", "needs_data",
-                                   "Confirm the exact legal entity, jurisdiction and current status on the registration.", [legal.evidence]))
+                                   "Confirm one registration record citing the exact legal name, identifier, jurisdiction "
+                                   "and explicit status together.", [legal.evidence]))
     elif legal.status == "inactive":
         criteria.append(_criterion("legal", "Legal registration", "fail",
                                    f"The registration evidence marks {legal.legal_name} inactive.", [legal.evidence]))
@@ -580,8 +1071,20 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
         valid = [license for license in proven if license.expires_on >= packet.as_of]
         if valid:
             held = max(valid, key=lambda license: license.expires_on)
-            criteria.append(_criterion(f"license:{jurisdiction}", f"License · {jurisdiction}", "pass",
-                                       f"License {held.number} is valid through {held.expires_on.isoformat()}.", [held.evidence]))
+            conflicts = [other.evidence for other in held_records if other.number.casefold() == held.number.casefold()
+                         and _credential_text_conflict("license", held.number, held.expires_on, other.evidence.quote)]
+            key = f"license:{jurisdiction}"
+            if conflicts:
+                criteria.append(_criterion(
+                    key, f"License · {jurisdiction}", "needs_data",
+                    "The packet gives an inactive status or different expiry for this exact license. Resolve with the issuer.",
+                    [held.evidence, *conflicts],
+                ))
+            else:
+                credential_refs[key] = ("license", held.number, held.expires_on)
+                criteria.append(_criterion(key, f"License · {jurisdiction}", "pass",
+                                           f"The packet states license {held.number} expires {held.expires_on.isoformat()}.",
+                                           [held.evidence]))
         else:
             held = max(proven, key=lambda license: license.expires_on)
             criteria.append(_criterion(f"license:{jurisdiction}", f"License · {jurisdiction}", "fail",
@@ -610,9 +1113,22 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
         ]
         if passing:
             held = max(passing, key=lambda record: (record.limit, record.expires_on))
-            criteria.append(_criterion(f"insurance:{wanted.coverage}", label, "pass",
-                                       f"Limit {held.limit:,.0f} {held.currency} is valid through {held.expires_on.isoformat()}.",
-                                       [held.evidence]))
+            key = f"insurance:{wanted.coverage}"
+            policy_id = _exact_policy_id(held.evidence.quote)
+            conflicts = [record.evidence for record in held_records
+                         if policy_id and _credential_text_conflict("policy", policy_id, held.expires_on, record.evidence.quote)]
+            if conflicts:
+                criteria.append(_criterion(
+                    key, label, "needs_data",
+                    "The packet gives an inactive status or different expiry for this exact insurance policy. Resolve with the issuer.",
+                    [held.evidence, *conflicts],
+                ))
+            else:
+                if policy_id:
+                    credential_refs[key] = ("policy", policy_id, held.expires_on)
+                criteria.append(_criterion(key, label, "pass",
+                                           f"Limit {held.limit:,.0f} {held.currency} is valid through {held.expires_on.isoformat()}.",
+                                           [held.evidence]))
             continue
         unexpired = [record for record in proven if record.expires_on >= packet.as_of]
         if not unexpired:
@@ -722,6 +1238,8 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
         if valid:
             held = max(valid, key=lambda record: record.expires_on or date.max)
             expires = f" through {held.expires_on.isoformat()}" if held.expires_on else ""
+            if held.certificate_id and held.expires_on is not None:
+                credential_refs[f"certification:{required}"] = ("certificate", held.certificate_id, held.expires_on)
             criteria.append(_criterion(f"certification:{required}", f"Certification · {required}", "pass",
                                        f"Certificate supplied{expires}.", [held.evidence]))
         else:
@@ -759,6 +1277,38 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
                                                f"Largest documented unit {held.largest_unit:g} {held.unit} is below the required "
                                                f"{req.min_largest_unit:g}.", [held.evidence]))
 
+    check_originals = (request.require_original_documents or bool(request.original_documents)
+                       or request.require_trusted_document_signatures)
+    signature_checks = (
+        _check_originals(criteria, request.original_documents, request.require_trusted_document_signatures, credential_refs)
+        if check_originals else []
+    )
+    original_document_checks = "not_requested"
+    if check_originals:
+        cited = [criterion for criterion in criteria if criterion.evidence]
+        original_document_checks = ("complete" if cited and all(c.provenance == "original_bytes_checked" for c in cited)
+                                    else "incomplete")
+    sanctions_screen = None
+    if request.check_uk_sanctions:
+        from .vendor_sanctions import check_uk_sanctions
+
+        sanctions_screen = check_uk_sanctions(packet.legal_name, packet.as_of)
+        list_status = sanctions_screen["status"]
+        statuses = {"potential_name_match": "flag", "no_name_match": "flag", "unavailable": "needs_data"}
+        finding = {
+            "potential_name_match": "Potential name/alias match on the UK list. Resolve legal identifiers and ownership before approval.",
+            "no_name_match": "No exact legal-name or alias match in the retrieved UK list. This is not sanctions clearance.",
+            "unavailable": "The official UK list could not support the requested screening date or could not be retrieved.",
+        }[list_status]
+        evidence = []
+        if sanctions_screen.get("sha256"):
+            publisher_date = date.fromisoformat(sanctions_screen["report_date"]).strftime("%d-%b-%Y")
+            evidence.append(PacketEvidence(document=sanctions_screen["source_url"],
+                                           quote=f"Report Date: {publisher_date}",
+                                           sha256=sanctions_screen["sha256"]))
+        criterion = _criterion("sanctions:uk", "Legal · UK sanctions name screening", statuses[list_status], finding, evidence)
+        criterion.provenance = "publisher_sanctions_list"
+        criteria.append(criterion)
     counts = {status: sum(criterion.status == status for criterion in criteria)
               for status in ("pass", "flag", "fail", "needs_data")}
     if not criteria:
@@ -780,6 +1330,9 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
         vendor=packet.legal_name, packet_source=packet.packet_source,
         packet_sha256=hashlib.sha256(json.dumps(packet.model_dump(mode="json"), sort_keys=True).encode()).hexdigest(),
         as_of=packet.as_of, status=status, criteria=criteria, counts=counts, summary=summary,
+        source_verification="buyer_document_bytes_checked" if check_originals else "buyer_excerpts_only",
+        original_document_checks=original_document_checks,
+        sanctions_screen=sanctions_screen, document_signatures=signature_checks,
         confidence=round(assessed / len(criteria), 3) if criteria else 0.0,
         confidence_basis=(
             f"{assessed}/{len(criteria)} criteria have supplied evidence; this is evidence completeness, "
@@ -787,7 +1340,9 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
         ),
         needs_human=human or ["A named buyer still approves or rejects the vendor; this scorecard is a pre-screen."],
         limitations=[
-            "Packet text is buyer-supplied; signatures, issuer databases and policy binding are not verified.",
+            "Packet and original files are buyer-supplied; a byte hash or quote match does not authenticate a signer.",
+            "Detached signature matching authenticates bytes against an operator-selected key only; issuer identity, "
+            "embedded PDF signatures, certificate status, signing dates and policy binding are not independently vetted.",
             "Insurance limits are compared as stated; aggregate versus per-occurrence basis is not evaluated unless labelled.",
             "Safety, financial and capacity figures are not independently audited.",
             "A pass is not an award, a contract or a guarantee of availability.",

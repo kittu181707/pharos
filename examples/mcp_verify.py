@@ -1,12 +1,17 @@
 """Replay every exported tool using the public MCP client and bundled inputs."""
+import argparse
 import asyncio
+import hashlib
 import json
 import os
 import sys
 from pathlib import Path
 
+from jsonschema import Draft202012Validator
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+
+from pharos.mcp_source_claim_audit import audit_source_claims
 
 ROOT = Path.cwd()
 
@@ -28,7 +33,7 @@ def has_source_reference(value):
     return False
 
 
-async def verify():
+async def verify(report_path: Path | None = None):
     case = {"package_dir": "samples/buyer/target-tradeoff", "recovery_target_weeks": 2}
     day = {"value": 2, "source": "Project schedule, row 1"}
     bids = sample("buyer/commercial-bids.json")
@@ -69,19 +74,26 @@ async def verify():
            if not key.startswith(("PHAROS_LLM_", "PHAROS_MODEL_"))}
     server = StdioServerParameters(command=sys.executable, args=["-m", "pharos.server"],
                                    cwd=str(ROOT), env={**env, "PHAROS_DB": ":memory:"})
+    audit_rows = []
+    source_rows = {}
     async with stdio_client(server) as (read, write):
         async with ClientSession(read, write) as client:
             await client.initialize()
-            names = {tool.name for tool in (await client.list_tools()).tools}
-            assert names == set(fixtures), names ^ set(fixtures)
+            registry = {tool.name: tool for tool in (await client.list_tools()).tools}
+            assert set(registry) == set(fixtures), registry.keys() ^ fixtures.keys()
+            schemas = {name: spec.outputSchema for name, spec in registry.items()}
             for name, args in fixtures.items():
                 response = await client.call_tool(name, args)
                 assert not response.isError, (name, response.content)
-                output = response.structuredContent or json.loads(response.content[0].text)
+                assert schemas[name] and schemas[name].get("properties"), (name, "No typed output fields")
+                output = response.structuredContent
+                assert isinstance(output, dict), (name, "No native structured result")
+                Draft202012Validator(schemas[name]).validate(output)
                 if "result" in output and "meta" not in output:
                     output = output["result"]
                 assert has_source_reference(output), (name, "No evidence reference in the sample response")
                 assert 0 <= output["confidence"] <= 1 and output["confidence_basis"], name
+                assert output["confidence_semantics"] == "evidence_heuristic" and output["decision_confidence"] is None, name
                 if name == "level_recovery_quote":
                     assert isinstance(output["needs_human"], bool), name
                     assert not output["needs_human"] or output["issues"], name
@@ -91,6 +103,15 @@ async def verify():
                 meta = output["meta"]
                 assert meta["model_calls"] == 0 and meta["cost_usd"] == 0 and not meta["models_used"], (name, meta)
                 assert meta["latency_ms"] >= 0, (name, meta)
+                source_rows[name] = audit_source_claims(name, args, output, ROOT)
+                audit_rows.append({
+                    "tool": name, "passed": True, "nonempty_evidence_reference": True,
+                    "published_output_fields": len(schemas[name]["properties"]),
+                    "native_structured_output_validated": True,
+                    "confidence": output["confidence"], "has_confidence_basis": bool(output["confidence_basis"]),
+                    "has_limitations": bool(output["limitations"]),
+                    "latency_ms": meta["latency_ms"], "model_calls": meta["model_calls"], "model_api_cost_usd": meta["cost_usd"],
+                })
                 print(f"{name}: {meta['latency_ms']} ms, {meta['model_calls']} model calls, USD {meta['cost_usd']}")
             lift = fixtures["check_elevator_load"]
             response = await client.call_tool("check_elevator_load", lift | {"additional_load_kg": None})
@@ -99,8 +120,45 @@ async def verify():
             assert hold["status"] == "needs_data" and hold["gross_kg"] is None and hold["needs_human"], hold
             response = await client.call_tool("check_elevator_load", lift | {"limit_kg": {}})
             assert response.isError, "The service accepted an unsourced weight limit."
-    print(f"{len(fixtures)}/{len(fixtures)} MCP tools passed.")
+    print(f"{len(fixtures)}/{len(fixtures)} MCP tool contracts passed.")
+    all_claims = [claim for row in source_rows.values() for claim in row["claims"]]
+    source_summary = {
+        "tools_with_mapped_claims": sum(bool(row["claims"]) for row in source_rows.values()),
+        "tools_unavailable": sum(row["status"] == "unavailable" for row in source_rows.values()),
+        "claims_supported": sum(claim["status"] == "supported" for claim in all_claims),
+        "claims_supported_by_bundled_buyer_excerpts": sum(
+            claim["status"] == "supported" and claim["source"].get("support_kind") == "bundled_buyer_excerpt"
+            for claim in all_claims
+        ),
+        "claims_mismatched": sum(claim["status"] == "mismatch" for claim in all_claims),
+    }
+    print("Selected source-claim audit:", json.dumps(source_summary))
+    if report_path is not None:
+        fixture_hash = hashlib.sha256(json.dumps(fixtures, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        report = {
+            "evaluation": "bundled MCP contract regression",
+            "fixture_arguments_sha256": fixture_hash,
+            "tools_checked": len(audit_rows),
+            "tools": audit_rows,
+            "source_claim_audit": source_rows,
+            "source_claim_summary": source_summary,
+            "extra_checks": ["elevator abstains on missing gross load", "unsourced elevator limit rejected"],
+            "limitations": [
+                "One success sample per registered tool; not an independent accuracy benchmark.",
+                "A nonempty evidence reference does not establish semantic support or source authenticity.",
+                "Source-claim audit checks only named fixture claims against specific bundled source lines or JSON excerpts.",
+                "A bundled buyer excerpt is not the original supplier document; its hash covers the fixture JSON only.",
+                "Unavailable tools lack reviewed mappings or original source documents; they do not count as supported.",
+                "Timing is descriptive for this runner only.",
+            ],
+        }
+        report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    mismatches = {tool: row for tool, row in source_rows.items() if row["status"] in {"mismatch", "fixture_invalid"}}
+    if mismatches:
+        raise AssertionError(f"Fixture source claims mismatched: {json.dumps(mismatches)}")
 
 
 if __name__ == "__main__":
-    asyncio.run(verify())
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--json-report", type=Path, help="Write an auditable per-tool contract report.")
+    asyncio.run(verify(cli.parse_args().json_report))

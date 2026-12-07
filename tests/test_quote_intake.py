@@ -123,3 +123,25 @@ We were targeting early June. The production manager still needs to approve the 
             **quote, expected_version=brief.version, decision_as_of="2026-12-06", reviewed_full_quote=True,
         ), store)
     assert store.latest_decision(brief.case_id)["version"] == brief.version
+
+
+def test_unlabelled_exclusion_blocks_import_even_when_condition_field_says_none():
+    source = QUOTE + "\nFreight is excluded and invoiced separately."
+    draft = preview_expedite(ExpediteIntake(source="Vendor E1", line_id="T1", text=source))
+    assert draft.option is None and "line 6" in draft.issues["conditions"]
+
+
+def test_forwarded_old_terms_are_not_promoted_to_current_offer():
+    source = "FYI, the factory is checking dates.\n--- Forwarded message ---\n" + QUOTE
+    draft = preview_expedite(ExpediteIntake(source="Vendor E1", line_id="T1", text=source))
+    assert draft.option is None and draft.citations == {} and "forwarded" in draft.issues["readiness"]
+
+
+def test_labeled_pipe_table_supports_committed_delivery_wording_with_exact_citation():
+    source = """| Committed on-site delivery | Week 77 |
+| Incremental expedite price | USD 5000 |
+| Offer expires on | 2026-12-06 |
+| Conditions | None |"""
+    draft = preview_expedite(ExpediteIntake(source="Vendor T1", line_id="T1", text=source))
+    assert draft.status == "ready_for_review"
+    assert draft.citations["readiness"].quote == "| Committed on-site delivery | Week 77 |"

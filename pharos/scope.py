@@ -49,6 +49,7 @@ class LeveledScope(ToolOutput):
     currency: str | None = None
     price_sources: list[str] = Field(default_factory=list)
     findings: list[ScopeFinding]
+    unmatched_offers: list[OfferedScope] = Field(default_factory=list, description="Supplier scope rows whose IDs do not match the buyer list; they require review and are not priced.")
     coverage: float = Field(ge=0, le=1, description="Fraction of required scope included or closed by a sourced, on-time add-on.")
     confidence: float = Field(ge=0, le=1, description="Scope coverage when the base premium is documented, otherwise zero.")
     confidence_basis: str = "Scope coverage when the base premium is documented; not a probability of supplier performance."
@@ -63,6 +64,15 @@ class ScopeRequest(BaseModel):
     base_price: ScopePrice | None = None
 
 
+def unmatched_scope_issue(offer: OfferedScope) -> str:
+    question = {
+        "included": "confirm whether this extra scope is included in the base price and belongs in the buyer comparison.",
+        "qualified": "resolve the supplier qualification and any effect on required scope or price.",
+        "excluded": "confirm whether the exclusion affects required scope or creates additional charges.",
+    }[offer.status]
+    return f"Unmatched supplier scope {offer.id!r} ({offer.status}): {question}"
+
+
 @measured
 def level_recovery_quote(
     requirements: Annotated[list[RequiredScope], Field(min_length=1)],
@@ -73,7 +83,7 @@ def level_recovery_quote(
 
     Close an explicit exclusion only with a separately cited, nonnegative
     same-currency adder whose readiness is confirmed in the supplied terms.
-    A qualified or silent line requires confirmation, even if a price exists.
+    A qualified, silent or unmatched line requires confirmation, even if priced.
     """
     by_id = {item.id: item for item in offers}
     if not requirements or len({item.id for item in requirements}) != len(requirements):
@@ -99,6 +109,10 @@ def level_recovery_quote(
                     finding.issue = "Request a sourced add-on in the quote currency and confirm readiness by the quoted date."
         findings.append(finding)
     issues = [f"{row.requirement.item}: {row.issue}" for row in findings if row.issue]
+    required_ids = {item.id for item in requirements}
+    unmatched = [offer for offer in offers if offer.id not in required_ids]
+    for offer in unmatched:
+        issues.append(unmatched_scope_issue(offer))
     if not base_price:
         issues.append("Request the documented base premium.")
     total = None
@@ -109,7 +123,7 @@ def level_recovery_quote(
     coverage = sum(row.issue is None for row in findings) / len(findings)
     return LeveledScope(
         base_price=base_price, incremental_cost=total, currency=base_price.currency if base_price else None,
-        price_sources=list(dict.fromkeys(price.source for price in prices)), findings=findings,
+        price_sources=list(dict.fromkeys(price.source for price in prices)), findings=findings, unmatched_offers=unmatched,
         coverage=coverage, confidence=coverage if base_price else 0, needs_human=bool(issues), issues=issues,
         limitations=[
             "Compares one quote's stated scope; it does not verify the quote, the supplier or technical compliance.",

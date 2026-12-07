@@ -1,0 +1,7 @@
+# V35: Aliased ranges are not scalar review leads
+
+A deterministic mocked provider supplied an exact line from a new inert fixture: “Standard dispatch interval: 7–11 months.” Before the fix, the local verifier checked citation and counted only the endpoint carrying a written unit, accepting a review-only 47.67-week scalar. “7 to 11 months” also reproduced. The field remained authoritative not_stated, but verified meant a genuine quotation, not a valid scalar interpretation.
+
+The fix conservatively rejects explicit numeric range connectors in the existing alias fallback; it neither widens allowed evidence nor changes deterministic or authoritative values. Regression coverage includes Unicode/ASCII dash variations, to, through, tilde, and a scalar control that still produces a source-verified, review-only lead. The review cache rule version advances; old entries are not used across the change.
+
+On the existing five-case 3B smoke, model-only found a correct thermal value that the hybrid did not emit. That report does not reveal the hybrid response or justify changing rules to fit the fixture; this independent lead-time defect cannot explain it. No live inference was run for V35. Next evaluation: capture guardrail outcome codes for a frozen, new independently adjudicated holdout and distinguish model abstention, citation/semantic rejection, and transport/schema errors before evaluating model or routing changes.
