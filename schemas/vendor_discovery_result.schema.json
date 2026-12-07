@@ -1,5 +1,181 @@
 {
   "$defs": {
+    "AwardIdentityCitation": {
+      "properties": {
+        "award_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Award Id"
+        },
+        "notice_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Notice Id"
+        },
+        "source_url": {
+          "title": "Source Url",
+          "type": "string"
+        },
+        "reported_name": {
+          "title": "Reported Name",
+          "type": "string"
+        },
+        "reported_legal_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reported Legal Name"
+        }
+      },
+      "required": [
+        "source_url",
+        "reported_name"
+      ],
+      "title": "AwardIdentityCitation",
+      "type": "object"
+    },
+    "AwardIdentityGroup": {
+      "properties": {
+        "publisher_identifier": {
+          "title": "Publisher Identifier",
+          "type": "string"
+        },
+        "reported_names": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Reported Names",
+          "type": "array"
+        },
+        "reported_legal_names": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Reported Legal Names",
+          "type": "array"
+        },
+        "distinct_award_count": {
+          "title": "Distinct Award Count",
+          "type": "integer"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/AwardIdentityCitation"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "publisher_identifier",
+        "reported_names",
+        "reported_legal_names",
+        "distinct_award_count",
+        "evidence"
+      ],
+      "title": "AwardIdentityGroup",
+      "type": "object"
+    },
+    "AwardIdentityReport": {
+      "properties": {
+        "identifier_scheme": {
+          "enum": [
+            "GB-COH",
+            "US-UEI"
+          ],
+          "title": "Identifier Scheme",
+          "type": "string"
+        },
+        "entity_verification": {
+          "const": "publisher_reported_not_registry_verified",
+          "default": "publisher_reported_not_registry_verified",
+          "title": "Entity Verification",
+          "type": "string"
+        },
+        "returned_lead_count": {
+          "title": "Returned Lead Count",
+          "type": "integer"
+        },
+        "leads_without_supported_identifier": {
+          "title": "Leads Without Supported Identifier",
+          "type": "integer"
+        },
+        "leads_without_award_key": {
+          "title": "Leads Without Award Key",
+          "type": "integer"
+        },
+        "distinct_publisher_identifiers": {
+          "title": "Distinct Publisher Identifiers",
+          "type": "integer"
+        },
+        "identified_award_entity_pairs": {
+          "title": "Identified Award Entity Pairs",
+          "type": "integer"
+        },
+        "highest_award_count_for_one_identifier": {
+          "title": "Highest Award Count For One Identifier",
+          "type": "integer"
+        },
+        "highest_share_of_identified_pairs": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Highest Share Of Identified Pairs"
+        },
+        "basis": {
+          "default": "Counts unique (publisher award key, reported entity identifier) pairs in the returned window only. The share excludes unidentified leads and is not spend, ownership, or market concentration.",
+          "title": "Basis",
+          "type": "string"
+        },
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/AwardIdentityGroup"
+          },
+          "title": "Groups",
+          "type": "array"
+        }
+      },
+      "required": [
+        "identifier_scheme",
+        "returned_lead_count",
+        "leads_without_supported_identifier",
+        "leads_without_award_key",
+        "distinct_publisher_identifiers",
+        "identified_award_entity_pairs",
+        "highest_award_count_for_one_identifier",
+        "groups"
+      ],
+      "title": "AwardIdentityReport",
+      "type": "object"
+    },
     "ExcludedVendor": {
       "properties": {
         "legal_name": {
@@ -336,6 +512,17 @@
           ],
           "default": null
         },
+        "award_identity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AwardIdentityReport"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "leads": {
           "items": {
             "$ref": "#/$defs/PublicVendorAwardLead"
@@ -568,6 +755,17 @@
           ],
           "default": null,
           "title": "Reason"
+        },
+        "award_identity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AwardIdentityReport"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "leads": {
           "items": {

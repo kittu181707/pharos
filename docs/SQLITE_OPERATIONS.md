@@ -63,3 +63,22 @@ Use the ID reported by `submit` in place of `1`. Rerunning the same submission (
 Do not expose local job IDs or returned source excerpts on a hosted route without separate authenticated tenant and case authorization, retention rules and quotas.
 
 For a resource-aware planning case, submit the fixed `resource-leveling` operation. A bounded candidate plan is checkpointed; no external side effects or optimization proof are implied. See [Resource leveling](RESOURCE_LEVELING.md).
+
+## Local restore drill
+
+The integration test below submits a new synthetic case through the authenticated
+MCP endpoint, makes a live SQLite backup, commits a later revision, and then
+terminates the server process. A second server boots from a checksum-verified
+copy of the backup in a different state directory. The test verifies that it
+serves the uploaded documents and decision history, returns the original
+response for a keyed retry and accepts a new revision. It also checks that the
+revision committed **after** the snapshot is not present in the restored history.
+
+```sh
+uv run --locked pytest -q tests/test_mcp_disaster_recovery.py
+```
+
+This is local recovery at a point in time, not a guarantee against loss since
+the last snapshot, an off-host storage drill, or a production recovery time test.
+Back up and restore every required tenant database and manage the credentials
+separately under your deployment's approved policy.

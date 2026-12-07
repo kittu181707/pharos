@@ -26,9 +26,9 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 6. Identical scores: **Open** for validated ranking differentiation across equally qualified vendors.
 7. Availability versus capability: **Partial**; historical awards/capability do not establish current capacity or availability.
 8. Geographic discovery: **Partial**, UK/US official awards and reported performance regions. These are not worldwide distribution, recipient facilities or office locations.
-9. Company identity: **Partial** for conservative same-source deduplication; authoritative entity/subsidiary reconciliation open.
+9. Company identity: **Partial**, recognized publisher identifiers group [in-window aliases](VENDOR_AWARD_IDENTITY.md); independent entity, subsidiary, and cross-publisher reconciliation remain open.
 10. Contact discovery: **Open** unless a current authoritative contact record is independently retrieved.
-11. Diversity and concentration: **Open** for portfolio-level measurement and decision validation.
+11. Diversity and concentration: **Partial**, [award-by-identifier counts](VENDOR_AWARD_IDENTITY.md) within each returned window are not spend, ownership, portfolio, or market diversity.
 
 ## 3. Vendor prequalification
 
@@ -58,7 +58,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 8. Drawings and diagrams: **Open**.
 9. Handwritten notes: **Open**, no affirmative support claim.
 10. Nested and multipage tables: **Partial** for deterministic supported layouts; broad test corpus open.
-11. Footnotes: **Partial**; unsupported references need review.
+11. Footnotes: **Partial**, [explicitly marked buyer notes](SPEC_FOOTNOTE_COVERAGE.md) trigger a cited review hold across submittal, alternatives and recovery; deep semantic/cross-document resolution remains open.
 12. Cross-document standards: **Open** for complete retrieval and interpretation.
 13. Exact standards editions: **Open** across integrations.
 14. Extraction coverage: **Partial**; unsupported/unevaluated evidence must be reported.
@@ -82,7 +82,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 9. Split shipments and staged installs: **Partial**, offline scenarios.
 10. Transportation disruptions: **Partial**, require sourced inputs; external live feeds open.
 11. Interacting substitutions/expedites: **Partial**, modeled cases not a broad validation.
-12. Thousands of PO lines: **Partial**, a synthetic 5,001-node schedule test is not a production workload or PO ingestion benchmark.
+12. Thousands of PO lines: **Verified, scoped**: [4,000 synthetic PO lines](SCHEDULE_SCALE.md), 16,202 activities and 24,100 dependencies evaluated against an independent constructed oracle. Production and real-project workload validation remain open.
 13. Planner validation: **External**.
 14. Contract delay structures: **Partial**, scoped tiered/capped and named-milestone terms; expert validation open.
 15. Probabilistic critical path: **Partial**, weighted joint-case p50/p90 and path criticality; no calibrated Monte Carlo claim.
@@ -94,13 +94,13 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 3. Relevant target-industry data rather than USAID proxy: **External**.
 4. Supplier quote/historical median comparison: **Partial**, comparison harness; no demonstrated superiority on target data.
 5. Comparable orders: **Partial**, explicit family/location/supplier filters.
-6. Market drift/correlated errors: **Open** calibration and validation.
+6. Market drift/correlated errors: **Partial**, chronological observed error cohorts; structural change and correlated-error calibration are not validated.
 7. Interval coverage: **Partial**, measured by provided walk-forward data; not a production claim.
 8. Sparse data: **Partial**, explicit abstention/fallback.
 9. Supplier delivery history: **Partial** when documented history supplied.
 10. Seasonality: **Open**.
 11. Verified plant capacity: **External**.
-12. Drift monitoring: **Open** for production alerting.
+12. Drift monitoring: **Partial**, [descriptive backtest error and coverage changes](FORECAST_DRIFT.md) with same-row baselines; production alerting remains open.
 13. Production/approval/transit/install decomposition: **Partial**, no complete empirical calibration.
 14. Independently validated error and baselines: **External**.
 
@@ -111,7 +111,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 3. Cash flows and staged payments: **Partial**, dated share/amount arithmetic; not independently validated on arbitrary offers.
 4. Tax assumptions: **Partial** if supplied and sourced; no independent jurisdiction calculation.
 5. Dated sourced FX: **Partial**, dated planning references and ECB XML adapter; live ECB fetch was not verified in this environment.
-6. Exclusions and attachments/footnotes: **Partial**; no guarantee hidden conditions are captured.
+6. Exclusions and attachments/footnotes: **Partial**, [explicit PDF/text packet review](BID_PACKET_REVIEW.md) surfaces sourced qualifiers/exclusions and attachment references; arbitrary and automatically resolved annexes remain open.
 7. Volume discounts and options: **Partial**, sourced fixed-plus-variable and explicit all-units tiers with unit, extension and firm-term reconciliation; arbitrary/marginal packages remain open.
 8. Unit/lump/mixed pricing: **Partial**, fixed plus variable is supported under explicit sourced assumptions, not arbitrary commercial forms.
 9. Estimates vs executable offers: **Partial**, labels and documents do not make a binding quote.
@@ -161,8 +161,8 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 4. Multi-specialist workflows: **Partial** existing/replayed paths not exhaustive.
 5. Malformed and missing handoffs: **Partial**, separate agent tests hold on mismatched evidence/model or malformed options; full specialist matrix is open.
 6. Handoff contracts: **Open** for meaningful full matrix.
-7. Simultaneous sessions: **Partial** scoped isolation checks, not production load.
-8. Timeout/recovery: **Open** end-to-end.
+7. Simultaneous sessions: **Partial**, [measured local authenticated workload](LOCAL_MCP_WORKLOAD.md) ran 936 mixed tool calls across up to eight clients with no observed mismatch; production load and independent tenant isolation remain open.
+8. Timeout/recovery: **Partial**, keyed recovery replay and [local snapshot recovery after process loss](SQLITE_OPERATIONS.md#local-restore-drill); broad interruption coverage and production failover remain open.
 9. Protocol/tool versioning: **Partial** baseline schemas, compatibility policy open.
 10. Tool selection and routing: **Partial**, evidence-driven local policy demo. Unfamiliar-task and real agent routing validation remain external.
 11. Idempotency: **Partial**. Keyed MCP recovery briefs replay the originally committed result after a lost response, with one write across concurrent retries, tenant/case scoping, and rollback if the receipt cannot be persisted. Other stateful actions are not covered. See [private deployment](PRIVATE_DEPLOYMENT.md#retrying-a-recovery-brief).
@@ -187,11 +187,11 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 
 1. Hosted durable database: **External/Open**, provisioned target and migration.
 2. Authorized uploaded history: **Partial** durable file deployment; ephemeral hosts not made durable by code.
-3. Real uploads over restart: **Open** hosted verification, no sample fallback treated as persistence.
+3. Real uploads over restart: **Partial**, actual local MCP document uploads and authenticated restore of an isolated synthetic case; hosted verification open, no sample rehydration as persistence.
 4. Durable revisions: **Partial** local database/backup, not verified on serverless host.
 5. Multi-instance consistency: **External/Open** shared production database and tests.
 6. Concurrent updates: **Partial** local transaction tests; multi-host coordination open.
-7. Disaster recovery: **Partial**, backup integrity/restore tests, actual off-host recovery drill open.
+7. Disaster recovery: **Partial**, a [local MCP recovery drill](SQLITE_OPERATIONS.md#local-restore-drill) verifies a live backup, process loss, restored evidence and an idempotent retry; off-host recovery open.
 8. Long-running checkpoints: **Partial**, local transactional leases, checkpoint/retry, fenced reclaim and a runnable CLI for deterministic planning jobs; hosted worker wiring is open.
 9. Network interruptions and resume: **Open** systematic workload validation.
 10. Failure injection: **Partial**, scoped local termination/rollback; DB outage and storage matrix open.
@@ -270,7 +270,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 4. Long documents and page-aware chunks: **Partial** bounded retrieval.
 5. Cross-page evidence: **Open** validated reasoning.
 6. Complex tables: **Partial**, existing deterministic layout plus scoped review.
-7. Footnotes and exclusions: **Open** broad tests.
+7. Footnotes and exclusions: **Partial**, [explicit buyer footnotes](SPEC_FOOTNOTE_COVERAGE.md) and [quote-packet exclusions](BID_PACKET_REVIEW.md) receive bounded review flags; broader semantic extraction remains open.
 8. Local OCR: **Partial** OCR and verified transcriptions; operational tests open.
 9. Local drawings/diagrams: **External** model evaluation and licenses.
 10. Handwriting: **Open** safe recognition/abstention evaluation.

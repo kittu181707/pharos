@@ -105,6 +105,74 @@ def forecast(request: Request) -> dict:
                             "Supplier quotes and market conditions are not validated by this estimate."]}
 
 
+def _mean_abs(values):
+    return sum(map(abs, values)) / len(values) if values else None
+
+
+def _cohort(orders, results):
+    errors = [r["estimate_error"] for r in results]
+    baseline = [r["median_error"] for r in results]
+    paired = [r for r in results if r["quote_error"] is not None]
+    intervals = [r["interval_hit"] for r in results if r["interval_hit"] is not None]
+    return {
+        "first_order_date": orders[0].ordered.isoformat() if orders else None,
+        "last_order_date": orders[-1].ordered.isoformat() if orders else None,
+        "eligible_rows": len(orders),
+        "scored_rows": len(results),
+        "abstained_rows": len(orders) - len(results),
+        "forecast_mae_days": _mean_abs(errors),
+        "forecast_median_absolute_error_days": median(map(abs, errors)) if errors else None,
+        "forecast_median_signed_error_days": median(errors) if errors else None,
+        "family_region_median_mae_days": _mean_abs(baseline),
+        "paired_quote_rows": len(paired),
+        "quote_mae_days": _mean_abs([r["quote_error"] for r in paired]),
+        "forecast_paired_quote_mae_days": _mean_abs([r["estimate_error"] for r in paired]),
+        "interval_scored_rows": len(intervals),
+        "observed_interval_coverage": sum(intervals) / len(intervals) if intervals else None,
+    }
+
+
+def _drift(eligible, results):
+    # Choose the cut before looking at errors or forecast abstentions; orders
+    # sharing a date are kept together rather than ordered by arbitrary PO ID.
+    floor = 10
+    candidates = [i for i in range(1, len(eligible)) if eligible[i - 1].ordered < eligible[i].ordered]
+    note = ("Descriptive change only, not a drift significance test or proof of cause. "
+            "Cohorts contain completed supplied orders and can differ in supplier mix.")
+    if not candidates:
+        return {"status": "insufficient_distinct_order_dates", "minimum_scored_rows_per_cohort": floor,
+                "split_order_date": None, "earlier": None, "recent": None, "change": None,
+                "qualification": note}
+    cut = min(candidates, key=lambda i: (abs(2 * i - len(eligible)), i))
+    split = eligible[cut].ordered.isoformat()
+    earlier = _cohort(eligible[:cut], [r for r in results if r["order_date"] < split])
+    recent = _cohort(eligible[cut:], [r for r in results if r["order_date"] >= split])
+    available = min(earlier["scored_rows"], recent["scored_rows"]) >= floor
+    change = None
+    if available:
+        def delta(key):
+            return recent[key] - earlier[key]
+
+        def relative_change(model, baseline):
+            return ((recent[model] - recent[baseline]) - (earlier[model] - earlier[baseline]))
+
+        change = {
+            "forecast_mae_days": delta("forecast_mae_days"),
+            "family_region_median_mae_days": delta("family_region_median_mae_days"),
+            "forecast_minus_family_region_mae_days": relative_change(
+                "forecast_mae_days", "family_region_median_mae_days",
+            ),
+            "forecast_median_signed_error_days": delta("forecast_median_signed_error_days"),
+            "forecast_minus_quote_mae_days": relative_change("forecast_paired_quote_mae_days", "quote_mae_days")
+            if min(earlier["paired_quote_rows"], recent["paired_quote_rows"]) >= floor else None,
+            "observed_interval_coverage": delta("observed_interval_coverage")
+            if min(earlier["interval_scored_rows"], recent["interval_scored_rows"]) >= floor else None,
+        }
+    return {"status": "descriptive" if available else "insufficient_scored_rows",
+            "minimum_scored_rows_per_cohort": floor, "split_order_date": split,
+            "earlier": earlier, "recent": recent, "change": change, "qualification": note}
+
+
 def backtest(request: Request, test_from: date) -> dict:
     """Walk-forward backtest on a disclosed cutoff. Report quote accuracy only on paired rows."""
     if test_from > request.as_of:
@@ -122,31 +190,26 @@ def backtest(request: Request, test_from: date) -> dict:
         if prediction["estimate_days"] is None:
             continue
         interval = prediction["interval_days"]
-        results.append({"id": row.id, "order_date": row.ordered.isoformat(), "estimate_error": prediction["estimate_days"] - row.days,
+        results.append({"id": row.id, "order_date": row.ordered.isoformat(),
+                        "outcome_observed_at": row.observed_at.isoformat(), "outcome_source": row.source,
+                        "actual_days": row.days, "estimate_days": prediction["estimate_days"],
+                        "category_median_days": prediction["category_median_days"], "quoted_days": row.quoted_days,
+                        "fit": prediction["fit"], "interval_days": interval,
+                        "estimate_error": prediction["estimate_days"] - row.days,
                         "median_error": prediction["category_median_days"] - row.days,
                         "quote_error": row.quoted_days - row.days if row.quoted_days is not None else None,
                         "interval_hit": interval[0] <= row.days <= interval[1] if interval else None})
-    def mean_abs(values):
-        return sum(map(abs, values)) / len(values) if values else None
-
-    errors = [r["estimate_error"] for r in results]
-    paired = [r for r in results if r["quote_error"] is not None]
-    intervals = [r["interval_hit"] for r in results if r["interval_hit"] is not None]
-    split = len(results) // 2
-    drift = None
-    if split >= 10:
-        drift = {
-            "split_order_date": results[split]["order_date"],
-            "earlier_rows": split, "recent_rows": len(results) - split,
-            "earlier_mae_days": mean_abs(errors[:split]), "recent_mae_days": mean_abs(errors[split:]),
-            "qualification": "Descriptive halves of the scored rows, not a drift significance test.",
-        }
-    return {"test_from": test_from.isoformat(), "eligible_rows": len(eligible),
-            "scored_rows": len(results), "abstained_rows": len(eligible) - len(results),
-            "forecast_mae_days": mean_abs(errors), "forecast_median_signed_error_days": median(errors) if errors else None,
-            "family_region_median_mae_days": mean_abs([r["median_error"] for r in results]),
-            "paired_quote_rows": len(paired), "quote_mae_days": mean_abs([r["quote_error"] for r in paired]),
-            "forecast_paired_quote_mae_days": mean_abs([r["estimate_error"] for r in paired]),
-            "interval_scored_rows": len(intervals), "observed_interval_coverage": sum(intervals) / len(intervals) if intervals else None,
-            "error_drift": drift, "rows": results,
+    aggregate = _cohort(eligible, results)
+    aggregate.pop("first_order_date", None)
+    aggregate.pop("last_order_date", None)
+    drift = _drift(eligible, results)
+    legacy_drift = None
+    if drift["status"] == "descriptive":
+        earlier, recent = drift["earlier"], drift["recent"]
+        legacy_drift = {"split_order_date": drift["split_order_date"],
+                        "earlier_rows": earlier["scored_rows"], "recent_rows": recent["scored_rows"],
+                        "earlier_mae_days": earlier["forecast_mae_days"], "recent_mae_days": recent["forecast_mae_days"],
+                        "qualification": drift["qualification"]}
+    return {"test_from": test_from.isoformat(), **aggregate, "error_drift": legacy_drift,
+            "drift_monitor": drift, "rows": results,
             "limitations": ["Chronological replay on supplied outcomes; not an independently audited market benchmark."]}

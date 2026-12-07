@@ -8,6 +8,7 @@ from typing import Any, Optional
 from . import units as U
 from .context import CaseContext
 from .extract import FIELD_LABELS, SPEC_DIRECTIVE, SPEC_OBLIGATION, spec_clause_view
+from .requirement_coverage import preserve_footnote_review
 from .schemas import SubmittalCheck, CompareResult, Difference, FieldComparison, FieldValue, SupplierGap
 
 COMMON_FIELDS = [
@@ -388,6 +389,7 @@ def check_submittal(ctx: CaseContext) -> SubmittalCheck:
         raise ValueError("check_submittal needs a 'spec' (buyer specification) document")
     reqs = requirement_checks(applicable_fields(ctx), ctx.fields.get("spec", {}), ctx.fields.get("alternate", {}), ctx.docs["alternate"])
     reqs.extend(unassessed_requirements(ctx.docs["spec"], reqs))
+    reqs = preserve_footnote_review(ctx.docs["spec"], reqs)
     counts = {v: sum(1 for r in reqs if r.verdict == v) for v in ("complies", "deviates", "missing", "unreadable", "conflicting", "needs_review")}
     warnings = sorted({n for role in ("spec", "original", "alternate") for fv in ctx.fields.get(role, {}).values() for n in fv.notes if "table lists" in n})
     assessed = counts["complies"] + counts["deviates"]

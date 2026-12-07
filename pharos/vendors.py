@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field, model_validator
 from .ingest import MAX_DOCUMENT_BYTES, parse_bytes
 from .scope import Currency, Text
 from .telemetry import ReviewedOutput, measured
+from .vendor_identity import AwardIdentityReport, summarize_award_identity
 
 Url = Annotated[str, Field(pattern=r"^https?://[^\s]+$", max_length=500)]
 VendorStatus = Literal["pass", "flag", "fail", "needs_data"]
@@ -284,6 +285,7 @@ class PublicAwardSearch(BaseModel):
     more_pages: bool | None = None
     location_excluded_count: int | None = None
     supplier_concentration: PublicAwardConcentration | None = None
+    award_identity: AwardIdentityReport | None = None
     leads: list[PublicVendorAwardLead] = Field(default_factory=list)
 
 
@@ -323,6 +325,7 @@ class PublicFederalAwardSearch(BaseModel):
     more_pages: bool | None = None
     withheld_count: int | None = None
     reason: str | None = None
+    award_identity: AwardIdentityReport | None = None
     leads: list[PublicFederalAwardLead] = Field(default_factory=list)
     limitations: list[str] = Field(default_factory=list)
 
@@ -366,13 +369,14 @@ def discover_vendors(request: VendorDiscoveryRequest) -> VendorDiscoveryResult:
                     if _matches(region, " ".join(str(lead[key] or "") for key in ("locality", "country")))
                 ]
                 public_search["location_excluded_count"] = prior_count - len(public_search["leads"])
+            public_search["award_identity"] = summarize_award_identity(public_search["leads"], "GB-COH")
             counts: dict[str, int] = {}
             for lead in public_search["leads"]:
                 counts[lead["supplier_id"]] = 1 + counts.get(lead["supplier_id"], 0)
             public_search["supplier_concentration"] = {
                 "distinct_publisher_ids": len(counts), "lead_count": len(public_search["leads"]),
                 "highest_lead_count_for_one_id": max(counts.values(), default=0),
-                "basis": "This publication window only; not market diversity or buyer expenditure concentration.",
+                "basis": "Publisher party IDs only; they are not legal entity IDs, market diversity or spending.",
             }
         except (ValueError, OSError, HTTPException):
             public_search = {"publisher": "UK Find a Tender", "source_status": "unavailable", "leads": []}
@@ -386,6 +390,7 @@ def discover_vendors(request: VendorDiscoveryRequest) -> VendorDiscoveryResult:
                 us_window.psc_code, us_window.from_date, us_window.to_date,
                 us_window.max_releases, us_window.performance_state,
             )
+            public_us_search["award_identity"] = summarize_award_identity(public_us_search["leads"], "US-UEI")
         except (OSError, ValueError, HTTPException):
             public_us_search = {
                 "publisher": "USAspending.gov", "source_status": "unavailable", "source_url": ENDPOINT,
