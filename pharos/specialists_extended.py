@@ -279,12 +279,22 @@ def verify_track03_contracts(result: SpecialistResponse | dict[str, Any]) -> dic
     return raw
 
 
+def _accepts_payload_sources(fn: Callable[..., Any]) -> bool:
+    """Only delegates callable as fn(payload[, sources]); never guess at case-bound or store-writing APIs."""
+    try:
+        params = list(inspect.signature(fn).parameters.values())
+    except (TypeError, ValueError):
+        return False
+    required = [p for p in params if p.default is p.empty and p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)]
+    return len(required) <= 2 and (not required or required[0].name in {"payload", "request", "data", "args"})
+
+
 def _try_resolve_delegate(spec: ExtendedSpecialistSpec) -> Callable[..., Any] | None:
     for module_name, attr_name in spec.candidates:
         try:
             mod = importlib.import_module(module_name)
             fn = getattr(mod, attr_name)
-            if callable(fn):
+            if callable(fn) and _accepts_payload_sources(fn):
                 return fn
         except (ImportError, AttributeError):
             continue
@@ -445,12 +455,20 @@ EXTENDED_TOOLS: dict[str, Callable[..., SpecialistResponse]] = {
 }
 
 
-def register_extended_mcp_tools(mcp: FastMCP) -> list[str]:
-    """Register all 9 extended Track 03 specialist tools on a FastMCP server instance."""
+def register_extended_mcp_tools(
+    mcp: FastMCP, *, skip_existing: bool = False, exclude: Optional[set[str]] = None,
+) -> list[str]:
+    """Register the extended Track 03 specialist tools on a FastMCP server instance.
+
+    skip_existing leaves any tool the server already exposes untouched (the release implementations win);
+    exclude names tools to leave out. Returns the names registered by this call.
+    """
     registered: list[str] = []
+    present = {t.name for t in mcp._tool_manager.list_tools()} if skip_existing else set()
     for spec in EXTENDED_SPECIALIST_SPECS:
-        fn = EXTENDED_TOOLS[spec.name]
-        mcp.add_tool(fn, name=spec.name, description=spec.description, structured_output=True)
+        if spec.name in present or spec.name in (exclude or ()):
+            continue
+        mcp.add_tool(EXTENDED_TOOLS[spec.name], name=spec.name, description=spec.description, structured_output=True)
         registered.append(spec.name)
     return registered
 

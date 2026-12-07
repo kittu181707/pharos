@@ -66,6 +66,7 @@ _CACHE_LOCK = Lock()
 _CACHE_TTL_SECONDS = 300
 _CACHE_MAX_ENTRIES = 64
 _CACHE_RULE_VERSION = "strict-citations-v3"
+PROMPT_VERSION = "v2"
 
 
 def _cache_read(key: str | None) -> str | None:
@@ -206,7 +207,17 @@ class HTTPClient:
         return result
 
 
+_ADAPTER_PROVIDERS = {"ollama", "openai_compat", "openai-compat", "llamacpp", "llama.cpp", "offline", "mock", "offline/mock"}
+
+
 def client_from_env() -> Optional[LLMClient]:
+    # Explicit opt-in to the interchangeable local adapters (pharos.hybrid); the release
+    # PHAROS_LLM_PROVIDER paths below are unchanged and nothing is called unless one is set.
+    adapter_provider = os.environ.get("PHAROS_LOCAL_PROVIDER", "").strip().lower()
+    if adapter_provider in _ADAPTER_PROVIDERS:
+        from .hybrid import create_adapter
+
+        return create_adapter(adapter_provider, model=os.environ.get("PHAROS_LOCAL_MODEL", ""))
     provider = os.environ.get("PHAROS_LLM_PROVIDER", "").lower()
     model = os.environ.get("PHAROS_LLM_MODEL", "")
     if provider not in {"anthropic", "openai", "local"} or not model or len(model) > 200:
@@ -538,3 +549,17 @@ def augment(doc: ParsedDocument, fields: dict[str, FieldValue], client: Optional
     if cache_key is not None and not from_cache and accepted and not notes and not invalid:
         _cache_write(cache_key, accepted)
     return notes
+
+
+def sanitize_for_prompt(text: str) -> str:
+    """Wrap and sanitize untrusted document text before passing it to an LLM."""
+    from .hybrid import sanitize_document_text
+
+    return sanitize_document_text(text).sanitized_text
+
+
+def augment_hybrid(doc: ParsedDocument, fields: dict[str, FieldValue], client: Optional[LLMClient], **kwargs: Any) -> dict[str, Any]:
+    """Delegate to the routed, cached, disagreement-aware hybrid orchestrator."""
+    from .hybrid import hybrid_augment
+
+    return hybrid_augment(doc, fields, client, **kwargs)  # type: ignore[arg-type]

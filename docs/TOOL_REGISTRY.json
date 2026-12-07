@@ -191,5 +191,9 @@
       "human_handoff": "Open items, missing facts and non-compliant requirements are named; buyer_action is a recommendation, not an authorization.",
       "does_not": ["recommend a non-compliant option", "price an uncited cost", "present a rerun as a blind result"]
     }
+  },
+  "extended_specialists": {
+    "note": "Additional Track 03 tools registered on the default HTTP MCP server, and on stdio only with PHAROS_MCP_EXTENDED=1 (never on the authenticated per-principal server). Contract: confidence, needs_human, human_handoff_reason, sources, data, telemetry; model_calls is always 0.",
+    "tools": ["evaluate_bid_tco_npv", "check_standards_and_multilingual", "trace_decision_provenance", "create_adjudication_packet"]
   }
 }

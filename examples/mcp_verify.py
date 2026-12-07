@@ -107,14 +107,25 @@ async def verify(report_path: Path | None = None):
     env = {key: value for key, value in os.environ.items()
            if not key.startswith(("PHAROS_LLM_", "PHAROS_MODEL_", "PHAROS_NATIVE_MEDIA"))}
     server = StdioServerParameters(command=sys.executable, args=["-m", "pharos.server"],
-                                   cwd=str(ROOT), env={**env, "PHAROS_DB": ":memory:"})
+                                   cwd=str(ROOT), env={**env, "PHAROS_DB": ":memory:", "PHAROS_MCP_EXTENDED": "1"})
     audit_rows = []
     source_rows = {}
     async with stdio_client(server) as (read, write):
         async with ClientSession(read, write) as client:
             await client.initialize()
             registry = {tool.name: tool for tool in (await client.list_tools()).tools}
-            assert set(registry) == set(fixtures), registry.keys() ^ fixtures.keys()
+            extended = {"evaluate_bid_tco_npv", "check_standards_and_multilingual",
+                        "trace_decision_provenance", "create_adjudication_packet"}
+            assert set(registry) - extended == set(fixtures), registry.keys() ^ fixtures.keys()
+            assert extended <= set(registry), extended - set(registry)
+            print("Extended Track 03 tools listed:", ", ".join(sorted(extended)))
+            for name in sorted(extended):
+                response = await client.call_tool(name, {"payload": {}, "sources": [
+                    {"document": "mcp_verify", "quote": "bundled call"}]})
+                assert not response.isError, (name, response.content)
+                body = response.structuredContent
+                assert isinstance(body["confidence"], (int, float)) and isinstance(body["needs_human"], bool), name
+                assert body["telemetry"]["model_calls"] == 0, name
             schemas = {name: spec.outputSchema for name, spec in registry.items()}
             for name, args in fixtures.items():
                 response = await client.call_tool(name, args)

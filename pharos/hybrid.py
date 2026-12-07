@@ -845,7 +845,7 @@ def hybrid_augment(
         ask = "Fields:\n" + "\n".join(f"- {f}: {formats[f]}" for f in target_fields) + f"\n\nDocument:\n{sanitized.sanitized_text}"
         try:
             reply = adapter.complete(L.SYSTEM, ask)
-            proposed = L._parse(reply)
+            proposed = L._parse(reply, set(L.SUPPORTED) | set(L.STRUCTURED))
             cache.set(doc.sha256, page_key, model_id, proposed, PROMPT_VERSION)
         except Exception as exc:
             record_guardrail("model_provider_error")
@@ -868,6 +868,8 @@ def hybrid_augment(
                 raise ValueError
             if name in L.SUPPORTED and (type(value) not in (float, int) or not math.isfinite(value) or value < 0 or not unit.strip()):
                 raise ValueError
+            if len(quote) > 4_000 or "\n" in quote or "\r" in quote or L._INSTRUCTIONS.search(quote):
+                raise ValueError
             unit = unit.strip()
         except (KeyError, TypeError, ValueError, OverflowError):
             record_guardrail("model_invalid_proposal")
@@ -885,11 +887,12 @@ def hybrid_augment(
 
         if name in L.STRUCTURED:
             converted = L._structured_value(doc, name, quote, value, unit)
-        elif L._number_and_unit_in_quote(value, unit, quote):
-            number = L.SUPPORTED[name][1](value, unit)
-            converted = float(number) if number is not None and math.isfinite(number) else None
         else:
-            converted = None
+            # One validation path: the release's strict numeric/alias/unit conversion.
+            try:
+                converted = L._numeric_value(doc, name, quote, value, unit)
+            except (ValueError, TypeError, ArithmeticError, RecursionError):
+                converted = None
 
         if converted is None:
             record_guardrail("model_evidence_rejected")

@@ -174,7 +174,11 @@ def test_mcp_server_version_and_structured_errors():
     meta = S.get_server_metadata()
     assert meta["version"] == "0.3.0"
     assert S.mcp._mcp_server.version == "0.3.0"
-    assert meta["tools_count"] == 14
+    # Adjusted: the draft hard-coded 14 tools; the release serves 18 vetted tools plus the extended specialists.
+    registered = {t.name for t in S.mcp._tool_manager.list_tools()}
+    assert meta["tools_count"] == len(registered) >= 18
+    assert {"evaluate_bid_tco_npv", "check_standards_and_multilingual", "trace_decision_provenance",
+            "create_adjudication_packet"} <= registered
 
     err = S.format_error("INVALID_INPUT", "bad spec", "fix spec", retryable=False, details={"field": "spec"})
     assert err["error"]["code"] == "INVALID_INPUT"

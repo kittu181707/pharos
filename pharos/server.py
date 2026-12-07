@@ -12,6 +12,8 @@ No network is needed at run time; it can be deployed privately.
 from __future__ import annotations
 
 import argparse
+import threading
+import time
 from contextvars import ContextVar
 from functools import partial, wraps
 import hashlib
@@ -30,7 +32,7 @@ from jsonschema import Draft202012Validator
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 from mcp.types import CallToolResult, TextContent
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import core
@@ -92,6 +94,40 @@ _MAX_MCP_REQUEST_BYTES = 32 * 1024 * 1024
 _MAX_MCP_BODY_SECONDS = 30
 _MAX_MCP_PENDING_BODIES = 8
 _LOG = logging.getLogger(__name__)
+
+MCP_SERVER_VERSION = "0.3.0"
+MCP_SCHEMA_VERSION = "2025-03-26"
+
+
+def format_error(code: str, message: str, action: str, *, retryable: bool = False,
+                 details: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+    """Standard actionable error payload shared by tool errors and HTTP middleware."""
+    return {"error": {"code": code, "message": message, "action": action, "retryable": retryable,
+                      "details": details or {}, "server_version": MCP_SERVER_VERSION}}
+
+
+class StructuredToolError(ValueError):
+    """A plain invalid-input ValueError whose text is a format_error JSON payload.
+
+    Still a ValueError, so the protected handler maps it exactly as before.
+    """
+
+
+def _structured_errors(tool):
+    """Wrap only bare ValueError; every typed release error (conflicts, limits, paths) passes through."""
+    @wraps(tool)
+    def wrapped(*args, **kwargs):
+        try:
+            return tool(*args, **kwargs)
+        except ValueError as exc:
+            if type(exc) is not ValueError:
+                raise
+            raise StructuredToolError(json.dumps(format_error(
+                "INVALID_INPUT", str(exc),
+                "Verify the supplied document roles, paths, and required parameters, then retry.",
+            ))) from exc
+
+    return wrapped
 
 
 class _McpBusy(RuntimeError):
@@ -245,6 +281,16 @@ def authenticated_http_app(
     return _BearerIsolation(server.streamable_http_app(), [(digest, stores[p]) for p, digest in keys])
 
 
+def _bearer_credential(scope: Scope) -> bytes:
+    """The single well-formed bearer credential on a request, or b"". Shared by every auth layer."""
+    auth = [value for name, value in scope.get("headers", []) if name.lower() == b"authorization"]
+    if len(auth) == 1 and len(auth[0]) <= 519:
+        scheme, _, candidate = auth[0].partition(b" ")
+        if scheme.lower() == b"bearer" and candidate:
+            return candidate
+    return b""
+
+
 class _BearerIsolation:
     def __init__(self, app: ASGIApp, keys: list[tuple[bytes, Store]]):
         self.app, self.keys = app, keys
@@ -254,12 +300,7 @@ class _BearerIsolation:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        auth = [value for name, value in scope.get("headers", []) if name.lower() == b"authorization"]
-        credential = b""
-        if len(auth) == 1 and len(auth[0]) <= 519:
-            scheme, _, candidate = auth[0].partition(b" ")
-            if scheme.lower() == b"bearer" and candidate:
-                credential = candidate
+        credential = _bearer_credential(scope)
         store = None
         if credential:
             incoming = hashlib.sha256(credential).digest()
@@ -536,6 +577,14 @@ def find_alternatives(
     return res
 
 
+# Public document tools raise structured INVALID_INPUT for bare ValueErrors (typed release errors unchanged).
+compare_substitution = _structured_errors(compare_substitution)
+screen_consequences = _structured_errors(screen_consequences)
+recovery_brief = _structured_errors(recovery_brief)
+check_submittal = _structured_errors(check_submittal)
+find_alternatives = _structured_errors(find_alternatives)
+
+
 def _make_mcp(*, protected: bool = False, local_stdio: bool = False, transport_security=None, max_concurrent_cases: int = 4,
               admission_seconds: float = 5) -> FastMCP:
     slots = anyio.Semaphore(max_concurrent_cases) if protected else None
@@ -579,6 +628,14 @@ def _make_mcp(*, protected: bool = False, local_stdio: bool = False, transport_s
         if slots is not None:
             tool = _require_case_identity(tool, slots, admission_seconds=admission_seconds)
         server.add_tool(tool, name="ingest_jobsite_media", structured_output=True, meta=dict(_TOOL_CONTRACT_META))
+    server._mcp_server.version = MCP_SERVER_VERSION
+    if not protected and (not local_stdio or os.environ.get("PHAROS_MCP_EXTENDED") == "1"):
+        # Extended Track 03 specialists on the default/HTTP server (set PHAROS_MCP_EXTENDED=1 to add them to
+        # stdio). The release stdio surface and the authenticated multi-tenant server keep the vetted 18 tools
+        # unless opted in. Release tools keep their names and schemas; ingest_jobsite_media stays gated by media mode.
+        from .specialists_extended import register_extended_mcp_tools
+
+        register_extended_mcp_tools(server, skip_existing=True, exclude={"ingest_jobsite_media"})
     if protected:
         # Let the protected handler validate and sanitize arguments. The SDK
         # still validates successful structured output against tool outputSchema.
@@ -617,6 +674,186 @@ def _require_case_identity(tool, slots: anyio.Semaphore, *, admission_seconds: f
 mcp = _make_mcp()
 
 
+def get_server_metadata() -> dict[str, Any]:
+    """Explicit MCP server and schema version metadata for the default server."""
+    return {"name": "Pharos", "version": MCP_SERVER_VERSION, "schema_version": MCP_SCHEMA_VERSION,
+            "tools_count": len(mcp._tool_manager.list_tools())}
+
+
+def get_server_version() -> str:
+    return MCP_SERVER_VERSION
+
+
+class BearerAuthMiddleware:
+    """Single static bearer token (arg or PHAROS_MCP_AUTH_TOKEN); open when none is configured.
+
+    Uses the same credential parser and digest comparison as the per-principal authenticated app.
+    """
+
+    def __init__(self, app: ASGIApp, auth_token: Optional[str] = None) -> None:
+        self.app, self._explicit_token = app, auth_token
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        expected = self._explicit_token if self._explicit_token is not None else os.environ.get("PHAROS_MCP_AUTH_TOKEN", "")
+        if scope["type"] == "http" and expected:
+            credential = _bearer_credential(scope)
+            if not credential or not hmac.compare_digest(hashlib.sha256(credential).digest(),
+                                                         hashlib.sha256(expected.encode()).digest()):
+                response = JSONResponse(
+                    format_error("UNAUTHORIZED", "Missing or invalid bearer token for Pharos MCP HTTP endpoint.",
+                                 "Provide header 'Authorization: Bearer <PHAROS_MCP_AUTH_TOKEN>' and retry."),
+                    status_code=401, headers={"WWW-Authenticate": 'Bearer realm="pharos-mcp"', "Cache-Control": "no-store"},
+                )
+                await response(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
+
+
+class IdempotencyStore:
+    """Thread-safe TTL store of replayable responses for the generic HTTP Idempotency-Key layer."""
+
+    def __init__(self, ttl_s: float = 300.0, max_entries: int = 1024) -> None:
+        self.ttl_s, self.max_entries = ttl_s, max_entries
+        self._lock = threading.Lock()
+        self._entries: dict[str, tuple[float, str, int, list, bytes]] = {}
+
+    def lookup(self, key: str, fingerprint: str):
+        now = time.monotonic()
+        with self._lock:
+            for k in [k for k, v in self._entries.items() if now - v[0] > self.ttl_s]:
+                del self._entries[k]
+            entry = self._entries.get(key)
+            if entry is None:
+                return "miss", None
+            if entry[1] != fingerprint:
+                return "conflict", None
+            return "hit", entry[2:]
+
+    def save(self, key: str, fingerprint: str, status: int, headers: list, body: bytes) -> None:
+        with self._lock:
+            if len(self._entries) >= self.max_entries:
+                self._entries.pop(min(self._entries, key=lambda k: self._entries[k][0]))
+            self._entries[key] = (time.monotonic(), fingerprint, status, headers, body)
+
+
+_IDEMPOTENCY_KEY = re.compile(r"[A-Za-z0-9_-]{16,128}")
+
+
+def _bridge_idempotency(body: bytes, header_key: str) -> bytes:
+    """Map an Idempotency-Key header onto recovery_brief's own keyed-retry argument.
+
+    The durable, case-versioned receipt in core.decide_and_ask is the one retry-safety
+    implementation; this only carries the header into it for eligible inline requests.
+    """
+    try:
+        message = json.loads(body)
+    except ValueError:
+        return body
+    key = header_key if _IDEMPOTENCY_KEY.fullmatch(header_key) else hashlib.sha256(header_key.encode()).hexdigest()
+    changed = False
+    for item in message if isinstance(message, list) else [message]:
+        params = item.get("params") if isinstance(item, dict) else None
+        if not (isinstance(params, dict) and item.get("method") == "tools/call" and params.get("name") == "recovery_brief"):
+            continue
+        args = params.get("arguments")
+        if not isinstance(args, dict) or "idempotency_key" in args:
+            continue
+        docs = [*(args.get("documents") or []), *(args.get("revised_documents") or [])]
+        if (args.get("case_id") and args.get("expected_version") is not None and not args.get("package_dir")
+                and not any(isinstance(d, dict) and d.get("path") for d in docs)):
+            args["idempotency_key"] = key
+            changed = True
+    return json.dumps(message).encode() if changed else body
+
+
+def _replay_once(body: bytes, receive: Receive) -> Receive:
+    sent = False
+
+    async def replay():
+        nonlocal sent
+        if not sent:
+            sent = True
+            return {"type": "http.request", "body": body, "more_body": False}
+        return await receive()
+
+    return replay
+
+
+class IdempotencyMiddleware:
+    """Idempotency-Key support for POST requests.
+
+    With a store: a generic replay layer (same key and payload replays the response, a different
+    payload is a 409 IDEMPOTENCY_CONFLICT). Without a store (as mounted by build_http_app): the key
+    is bridged into recovery_brief's built-in keyed retry safety, so there is only one implementation.
+    """
+
+    def __init__(self, app: ASGIApp, store: Optional[IdempotencyStore] = None) -> None:
+        self.app, self.store = app, store
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        raw_key = None
+        if scope["type"] == "http" and scope["method"] == "POST":
+            raw_key = next((v for k, v in scope.get("headers", []) if k.lower() == b"idempotency-key"), None)
+        if not raw_key:
+            await self.app(scope, receive, send)
+            return
+        key = raw_key.decode("latin-1")[:256]
+        buffer = bytearray()
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            buffer.extend(message.get("body", b""))
+            if len(buffer) > _MAX_MCP_REQUEST_BYTES:
+                await JSONResponse({"error": "request_limit"}, status_code=413)(scope, receive, send)
+                return
+            if not message.get("more_body", False):
+                break
+        body = bytes(buffer)
+
+        if self.store is None:
+            body = _bridge_idempotency(body, key)
+            headers = [(k, v) for k, v in scope["headers"] if k.lower() != b"content-length"]
+            scope = {**scope, "headers": [*headers, (b"content-length", str(len(body)).encode())]}
+            await self.app(scope, _replay_once(body, receive), send)
+            return
+
+        fingerprint = hashlib.sha256(scope["path"].encode() + b"\0" + body).hexdigest()
+        outcome, cached = self.store.lookup(key, fingerprint)
+        if outcome == "conflict":
+            await JSONResponse(format_error(
+                "IDEMPOTENCY_CONFLICT", "Idempotency-Key was already used with a different request payload.",
+                "Generate a fresh Idempotency-Key for a new request payload."), status_code=409)(scope, receive, send)
+            return
+        if outcome == "hit":
+            status, resp_headers, resp_body = cached
+            replayed = {k.decode("latin-1"): v.decode("latin-1") for k, v in resp_headers if k.lower() != b"content-length"}
+            await Response(content=resp_body, status_code=status,
+                           headers={**replayed, "X-Idempotency-Replayed": "true"})(scope, receive, send)
+            return
+        captured: list[dict[str, Any]] = []
+
+        async def capture(message):
+            captured.append(message)
+
+        await self.app(scope, _replay_once(body, receive), capture)
+        start = next(m for m in captured if m["type"] == "http.response.start")
+        resp_body = b"".join(m.get("body", b"") for m in captured if m["type"] == "http.response.body")
+        if start["status"] < 500:
+            self.store.save(key, fingerprint, start["status"], list(start.get("headers", [])), resp_body)
+        for message in captured:
+            await send(message)
+
+
+def build_http_app(auth_token: Optional[str] = None, idempotency_ttl_s: float = 300.0) -> ASGIApp:
+    """Streamable HTTP app for the default server: optional static bearer auth, Idempotency-Key bridging."""
+    del idempotency_ttl_s  # kept for the draft signature; receipts are durable in the case store
+    app = mcp.streamable_http_app()
+    app.add_middleware(IdempotencyMiddleware)
+    app.add_middleware(BearerAuthMiddleware, auth_token=auth_token)
+    return app
+
+
 def main(argv: Optional[list[str]] = None) -> None:
     ap = argparse.ArgumentParser(prog="pharos-mcp", description="Pharos MCP server")
     ap.add_argument("--http", action="store_true", help="serve streamable HTTP instead of stdio")
@@ -647,7 +884,8 @@ def main(argv: Optional[list[str]] = None) -> None:
         _file_root = Path(os.environ.get("PHAROS_MCP_FILE_ROOT") or Path(__file__).resolve().parent.parent / "samples")
         mcp.settings.host = args.host
         mcp.settings.port = args.port
-        mcp.run(transport="streamable-http")
+        import uvicorn
+        uvicorn.run(build_http_app(), host=args.host, port=args.port)
     else:
         _make_mcp(local_stdio=True).run()
 
