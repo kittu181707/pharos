@@ -2,17 +2,19 @@
 
 Covers:
 - 3-architecture ablation runner: deterministic-only vs local-model-only vs hybrid (H8.2-H8.15).
-- Per-tool independent evaluation across all 14 MCP tools (T14.1, T14.14).
+- Per-tool independent evaluation across all registered MCP tools (T14.1, T14.14).
 - Mutation/defect-injection harness (T14.10).
 - Invariant/property-based tests (T14.11).
 - Local document/JSON fuzzing harness (T14.12).
 """
 from __future__ import annotations
 
+import asyncio
+import base64
 import json
 import random
 import string
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from time import perf_counter
 from typing import Any, Literal, Optional
@@ -23,7 +25,6 @@ from . import extract as X
 from . import llm_extract as L
 from . import server as S
 from . import units as U
-from .bids import BidEvidence, BidLevelRequest, BidLine, BidRequirement, CommercialBid
 from .checks import MassFact, ProductionRange, WeekFact, check_elevator_load, estimate_arrival
 from .core import compare_substitution
 from .hybrid import (
@@ -36,11 +37,7 @@ from .hybrid import (
     sanitize_document_text,
 )
 from .ingest import parse_bytes
-from .quote_intake import ExpediteIntake, preview_expedite
-from .schedule import PurchaseOrderLine, ReadyDate, assess_delivery_risk
 from .schemas import CaseInput, DocumentInput
-from .scope import OfferedScope, RequiredScope, level_recovery_quote
-from .stages import Stage, assess_stage_path
 from .store import Store
 from .vendors import (
     PrequalificationRequirements,
@@ -260,26 +257,8 @@ def run_ablation(cases: Optional[list[dict[str, Any]]] = None) -> AblationReport
 
 
 # ---------------------------------------------------------------------------
-# 2. Per-Tool Independent Evaluation Across All 14 MCP Tools (T14.1, T14.14)
+# 2. Per-Tool Independent Evaluation Across Registered MCP Tools (T14.1, T14.14)
 # ---------------------------------------------------------------------------
-
-ALL_14_TOOLS = (
-    "check_submittal",
-    "compare_substitution",
-    "find_alternatives",
-    "screen_consequences",
-    "check_elevator_load",
-    "assess_delivery_risk",
-    "estimate_arrival",
-    "assess_stage_path",
-    "level_recovery_quote",
-    "level_bids",
-    "preview_expedite",
-    "discover_vendors",
-    "prequalify_vendor",
-    "recovery_brief",
-)
-
 
 class ToolEvalItem(BaseModel):
     tool: str
@@ -295,7 +274,16 @@ class ToolEvalReport(BaseModel):
 
 
 def evaluate_all_tools() -> ToolEvalReport:
-    """Independently evaluate all 14 MCP tools with isolated inputs."""
+    """Run one smoke evaluation per tool on the default MCP server."""
+    items = asyncio.run(_evaluate_registered_tools(_tool_samples()))
+    return ToolEvalReport(
+        total_tools=len(items),
+        passed_tools=sum(1 for i in items if i.passed),
+        results=items,
+    )
+
+
+def _tool_samples() -> dict[str, dict[str, Any]]:
     spec_doc = {"role": "spec", "name": "spec.txt", "text": "Rated capacity: 2,500 kVA\nPrimary voltage: 13.8 kV\nTotal losses: maximum 14.0 kW\n"}
     orig_doc = {"role": "original", "name": "orig.txt", "text": "Rated capacity: 2,500 kVA\nPrimary voltage: 13.8 kV\nHeaviest shipping section: 2,200 kg\n"}
     alt_doc = {"role": "alternate", "name": "alt.txt", "text": "Rated capacity: 2,500 kVA\nPrimary voltage: 13.8 kV\nTotal losses: 15.5 kW\nHeaviest shipping section: 2,400 kg\n"}
@@ -310,108 +298,101 @@ def evaluate_all_tools() -> ToolEvalReport:
         }),
     }
 
-    checks: list[tuple[str, Any]] = [
-        ("check_submittal", lambda: S.check_submittal(documents=[spec_doc, alt_doc])),
-        ("compare_substitution", lambda: S.compare_substitution(documents=[spec_doc, orig_doc, alt_doc])),
-        ("find_alternatives", lambda: S.find_alternatives(documents=[spec_doc, lib_doc])),
-        ("screen_consequences", lambda: S.screen_consequences(documents=[spec_doc, orig_doc, alt_doc], project_facts={"elevator_capacity_kg": 3000})),
-        ("check_elevator_load", lambda: check_elevator_load(
-            section_kg=MassFact(value=2300, source="submittal p1"),
-            limit_kg=MassFact(value=3000, source="logistics p1"),
-            additional_load_kg=MassFact(value=200, source="rigging p1"),
-        )),
-        ("assess_delivery_risk", lambda: assess_delivery_risk(
-            po_lines=[PurchaseOrderLine(
-                line_id="TX-1",
-                baseline=ReadyDate(week=18, source="base"),
-                proposed=ReadyDate(week=14, source="alt"),
-            )],
-            post_handoff_weeks=WeekFact(value=4, source="sched"),
-            required_handoff_week=WeekFact(value=16, source="deadline"),
-        )),
-        ("estimate_arrival", lambda: estimate_arrival(
-            quoted_production_weeks=ProductionRange(minimum=6, maximum=8, source="quote"),
-            transit_weeks=WeekFact(value=2, source="freight"),
-            approval_week=WeekFact(value=2, source="sched"),
-        )),
-        ("assess_stage_path", lambda: assess_stage_path([
-            Stage(id="rigging", duration=WeekFact(value=2, source="plan")),
-            Stage(id="energize", duration=WeekFact(value=1, source="plan"), depends_on=["rigging"]),
-        ])),
-        ("level_recovery_quote", lambda: level_recovery_quote(
-            requirements=[RequiredScope(id="rigging", item="Rigging & placement", source="spec")],
-            offers=[OfferedScope(id="rigging", status="included", source="quote")],
-        )),
-        ("level_bids", lambda: S.level_bids(BidLevelRequest(
-            decision_as_of=date(2026, 6, 1),
-            currency="USD",
-            requirements=[BidRequirement(
-                id="rigging",
-                item="Rigging",
-                quantity=1,
-                unit="lot",
-                evidence=BidEvidence(document="spec.txt", page=1, quote="Rigging required"),
-            )],
-            bids=[
-                CommercialBid(
-                    vendor="Alpha",
-                    currency="USD",
-                    quoted_subtotal=5000,
-                    subtotal_evidence=BidEvidence(document="bid_a.txt", page=1, quote="Total: $5,000"),
-                    valid_through=date(2026, 12, 31),
-                    validity_evidence=BidEvidence(document="bid_a.txt", page=1, quote="Valid through 2026-12-31"),
-                    lines=[BidLine(
-                        id="rigging",
-                        status="included",
-                        extended_price=5000,
-                        evidence=BidEvidence(document="bid_a.txt", page=1, quote="Rigging: $5,000"),
-                    )],
-                ),
-                CommercialBid(
-                    vendor="Beta",
-                    currency="USD",
-                    quoted_subtotal=6000,
-                    subtotal_evidence=BidEvidence(document="bid_b.txt", page=1, quote="Total: $6,000"),
-                    valid_through=date(2026, 12, 31),
-                    validity_evidence=BidEvidence(document="bid_b.txt", page=1, quote="Valid through 2026-12-31"),
-                    lines=[BidLine(
-                        id="rigging",
-                        status="included",
-                        extended_price=6000,
-                        evidence=BidEvidence(document="bid_b.txt", page=1, quote="Rigging: $6,000"),
-                    )],
-                ),
-            ],
-        ))),
-        ("preview_expedite", lambda: preview_expedite(ExpediteIntake(
-            text="Expedite delivery to 12 weeks for $15,000 valid until 2026-12-31.",
-            source="email p1",
-            line_id="TX-1",
-        ))),
-        ("discover_vendors_tool", lambda: S.discover_vendors_tool(
-            **json.loads((Path(__file__).resolve().parent.parent / "samples/vendor/discovery-request.json").read_text(encoding="utf-8"))
-        )),
-        ("prequalify_vendor_tool", lambda: S.prequalify_vendor_tool(
-            **json.loads((Path(__file__).resolve().parent.parent / "samples/vendor/prequalification-request.json").read_text(encoding="utf-8"))
-        )),
-        ("recovery_brief", lambda: S.recovery_brief(documents=[spec_doc, orig_doc, alt_doc, sched_doc], recovery_target_weeks=2.0)),
-    ]
+    samples = Path(__file__).resolve().parent.parent / "samples"
 
+    def load(name: str) -> dict[str, Any]:
+        return json.loads((samples / name).read_text(encoding="utf-8"))
+
+    first = date(2025, 1, 1)
+    history = [{
+        "id": f"order-{i}", "family": "UPS", "region": "south", "supplier": "demo",
+        "ordered": (first + timedelta(days=30 * i)).isoformat(),
+        "delivered": (first + timedelta(days=30 * i + 18)).isoformat(),
+        "observed_at": (first + timedelta(days=30 * i + 19)).isoformat(),
+        "source": f"Synthetic order row {i + 1}",
+    } for i in range(18)]
+    xml = ("<Project xmlns='http://schemas.microsoft.com/project'><MinutesPerDay>480</MinutesPerDay>"
+           "<StartDate>2026-12-07T08:00:00</StartDate><Tasks><Task><UID>1</UID>"
+           "<Duration>PT16H</Duration></Task></Tasks></Project>")
+    case = {"documents": [spec_doc, orig_doc, alt_doc]}
+    return {
+        "check_submittal": {"documents": [spec_doc, alt_doc]},
+        "compare_substitution": case,
+        "find_alternatives": {"documents": [spec_doc, lib_doc]},
+        "screen_consequences": {**case, "project_facts": {"elevator_capacity_kg": 3000}},
+        "check_elevator_load": {
+            "section_kg": {"value": 2300, "source": "submittal p1"},
+            "limit_kg": {"value": 3000, "source": "logistics p1"},
+            "additional_load_kg": {"value": 200, "source": "rigging p1"},
+        },
+        "assess_delivery_risk": {
+            "po_lines": [{"line_id": "TX-1", "baseline": {"week": 18, "source": "base"},
+                          "proposed": {"week": 14, "source": "alt"}}],
+            "post_handoff_weeks": {"value": 4, "source": "sched"},
+            "required_handoff_week": {"value": 16, "source": "deadline"},
+        },
+        "estimate_arrival": {
+            "quoted_production_weeks": {"minimum": 6, "maximum": 8, "source": "quote"},
+            "transit_weeks": {"value": 2, "source": "freight"},
+            "approval_week": {"value": 2, "source": "sched"},
+        },
+        "assess_stage_path": {"stages": [
+            {"id": "rigging", "duration": {"value": 2, "source": "plan"}},
+            {"id": "energize", "duration": {"value": 1, "source": "plan"}, "depends_on": ["rigging"]},
+        ]},
+        "level_recovery_quote": {
+            "requirements": [{"id": "rigging", "item": "Rigging & placement", "source": "spec"}],
+            "offers": [{"id": "rigging", "status": "included", "source": "quote"}],
+        },
+        "level_bids": {"request": load("buyer/commercial-bids.json")},
+        "preview_expedite": {"request": {
+            "text": "On-site readiness: Week 12\nExpedite premium: USD 15,000\nValid through: 2026-12-31",
+            "source": "email p1", "line_id": "TX-1",
+        }},
+        "discover_vendors": load("vendor/discovery-request.json"),
+        "prequalify_vendor": load("vendor/prequalification-request.json"),
+        "recovery_brief": {"documents": [spec_doc, orig_doc, alt_doc, sched_doc], "recovery_target_weeks": 2},
+        "forecast_lead_time": {"request": {
+            "family": "UPS", "region": "south", "supplier": "demo", "as_of": "2026-10-01",
+            "history": history,
+        }},
+        "import_project_schedule": {"request": {
+            "filename": "pilot.xml", "content_base64": base64.b64encode(xml.encode()).decode(),
+            "reviewed_calendar": {"weekdays": [0, 1, 2, 3, 4]}, "calendar_source": "Shift policy p1",
+        }},
+        "simulate_schedule_risk": {"request": {
+            "tasks": [{"task_id": "ship", "duration_weeks": 3, "source": "PO row 2"},
+                      {"task_id": "finish", "is_milestone": True, "predecessors": ["ship"], "source": "Schedule row 8"}],
+            "n_simulations": 8, "deadline_week": 2, "deadline_source": "Buyer milestone row 1",
+        }},
+        "link_procurement_records": {"request": {"scope": "Demo building", "records": [
+            {"record_id": "9", "system": "ERP", "source": "PO row 2", "equipment_tag": "UPS-24"},
+            {"record_id": "1", "system": "P6", "source": "Schedule row 8", "equipment_tag": "UPS-24"},
+        ]}},
+        "evaluate_bid_tco_npv": {"payload": load("buyer/commercial-bids.json")},
+        "check_standards_and_multilingual": {"payload": {"text": "Potencia nominal: 2500 kVA", "language": "es"},
+                                            "sources": [{"document": "spec.txt", "quote": "Potencia nominal: 2500 kVA"}]},
+        "trace_decision_provenance": {"payload": {"case_id": "demo", "decision": "technical_review"}},
+        "create_adjudication_packet": {"payload": {"case_id": "demo", "open_items": ["Confirm delivery date"]}},
+    }
+
+
+async def _evaluate_registered_tools(samples: dict[str, dict[str, Any]]) -> list[ToolEvalItem]:
     items: list[ToolEvalItem] = []
-    for name, fn in checks:
+    for tool in await S.mcp.list_tools():
         t0 = perf_counter()
+        error = None
         try:
-            res = fn()
-            ok = res is not None
-            items.append(ToolEvalItem(tool=name, passed=ok, latency_ms=round((perf_counter() - t0) * 1000, 3)))
+            if tool.name not in samples:
+                raise ValueError("No sample payload for registered tool")
+            _, output = await S.mcp.call_tool(tool.name, samples[tool.name])
+            if not isinstance(output, dict) or output.get("status") == "error":
+                raise ValueError(f"Tool returned an unsuccessful structured result: {output}")
         except Exception as exc:
-            items.append(ToolEvalItem(tool=name, passed=False, latency_ms=round((perf_counter() - t0) * 1000, 3), error=f"{type(exc).__name__}: {exc}"))
-
-    return ToolEvalReport(
-        total_tools=len(items),
-        passed_tools=sum(1 for i in items if i.passed),
-        results=items,
-    )
+            error = f"{type(exc).__name__}: {exc}"
+        items.append(ToolEvalItem(tool=tool.name, passed=error is None, error=error,
+                                  latency_ms=round((perf_counter() - t0) * 1000, 3)))
+    return items
 
 
 # ---------------------------------------------------------------------------

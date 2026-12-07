@@ -81,7 +81,8 @@ def transcribe_whisper_audio(raw: bytes, format: AudioFormat = "wav") -> Whisper
     """Opt-in local English ASR; never fetches assets, falls back or approves facts.
 
     Deployment provisions whisper-cli, the model and both expected SHA-256
-    values out of band. This function never accepts any such path from callers.
+    values out of band. Unavailable results carry the shared speech extra hint.
+    The isolated worker still uses the provisioned executable and model.
     """
     prepared = _prepare(raw, format)
     if prepared is None:
