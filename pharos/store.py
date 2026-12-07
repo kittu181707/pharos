@@ -5,15 +5,18 @@ import hashlib
 import hmac
 import json
 import os
+import secrets
 import sqlite3
 import threading
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterator, Optional
 
 from .ingest import ParsedDocument, european_numbers
+from .security import SymmetricEncryptor
+from .storage_backend import Migration, SchemaMigrator, SQLiteBackend, parse_database_url, upsert_sql
 
 class AmbiguousEvidenceSource(ValueError):
     """An evidence digest identifies more than one document identity."""
@@ -133,9 +136,93 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+# Operations schema (org tenancy, checkpoints, audit log, retention). It is layered on top of the
+# core schema above and tracked in ``schema_migrations``; the core ``PRAGMA user_version`` is unchanged.
+OPS_SCHEMA_CHECKPOINTS = """
+CREATE TABLE IF NOT EXISTS workflow_checkpoints (
+  checkpoint_id TEXT PRIMARY KEY,
+  case_id TEXT NOT NULL,
+  workflow_name TEXT NOT NULL,
+  step TEXT NOT NULL,
+  status TEXT NOT NULL,
+  state_json TEXT NOT NULL,
+  org_id TEXT NOT NULL DEFAULT 'default',
+  created TEXT NOT NULL,
+  updated TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_checkpoints_case ON workflow_checkpoints(case_id, workflow_name, updated);
+"""
+OPS_SCHEMA_AUDIT = """
+CREATE TABLE IF NOT EXISTS audit_events (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_id TEXT NOT NULL,
+  timestamp TEXT NOT NULL,
+  org_id TEXT NOT NULL DEFAULT 'default',
+  actor TEXT NOT NULL,
+  role TEXT NOT NULL,
+  action TEXT NOT NULL,
+  resource_type TEXT NOT NULL,
+  resource_id TEXT NOT NULL,
+  case_id TEXT,
+  outcome TEXT NOT NULL,
+  details_json TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_audit_case ON audit_events(case_id, seq);
+CREATE INDEX IF NOT EXISTS idx_audit_org ON audit_events(org_id, seq);
+"""
+OPS_SCHEMA_RETENTION = """
+CREATE TABLE IF NOT EXISTS retention_policies (
+  org_id TEXT PRIMARY KEY,
+  retain_days INTEGER NOT NULL,
+  delete_raw_bytes INTEGER NOT NULL DEFAULT 0,
+  updated TEXT NOT NULL
+);
+"""
+
+
+def _migrate_case_org_id(backend: Any, conn: Any) -> None:
+    if not backend.column_exists(conn, "cases", "org_id"):
+        backend.execute(conn, "ALTER TABLE cases ADD COLUMN org_id TEXT NOT NULL DEFAULT 'default'")
+    backend.execute(conn, "CREATE INDEX IF NOT EXISTS idx_cases_org ON cases(org_id)")
+
+
+OPS_MIGRATIONS: list[Migration] = [
+    Migration(version=1, name="core_schema_via_user_version", fn=lambda backend, conn: None),
+    Migration(version=2, name="add_case_org_id", fn=_migrate_case_org_id),
+    Migration(version=3, name="workflow_checkpoints", sql=OPS_SCHEMA_CHECKPOINTS),
+    Migration(version=4, name="audit_events", sql=OPS_SCHEMA_AUDIT),
+    Migration(version=5, name="retention_policies", sql=OPS_SCHEMA_RETENTION),
+]
+OPS_SCHEMA_VERSION = OPS_MIGRATIONS[-1].version
+OPS_TABLES = ("cases", "documents", "clarifications", "decisions", "workflow_checkpoints", "audit_events")
+
+
+class _StoreBackend(SQLiteBackend):
+    """SQL helpers and migrations that share the Store's own connections and transactions."""
+
+    def __init__(self, store: "Store") -> None:
+        super().__init__(parse_database_url(str(store.path)))
+        self._store = store
+
+    @contextmanager
+    def connection(self) -> Iterator[sqlite3.Connection]:
+        with self._store._conn() as conn:
+            yield conn
+
+    @contextmanager
+    def transaction(self, *, write: bool = True) -> Iterator[sqlite3.Connection]:
+        with self._store.transaction(write=write), self._store._conn() as conn:
+            yield conn
+
+    def close(self) -> None:  # the Store owns its connections
+        return None
+
+
 class Store:
-    def __init__(self, path: Optional[str] = None) -> None:
+    def __init__(self, path: Optional[str] = None, *, encryption_key: Optional[bytes | str] = None) -> None:
         self.path = path or os.environ.get("PHAROS_DB") or str(Path("data") / "pharos.db")
+        key = encryption_key if encryption_key is not None else os.environ.get("PHAROS_ENCRYPTION_KEY")
+        self._encryptor: Optional[SymmetricEncryptor] = SymmetricEncryptor(key) if key else None
         if self.path != ":memory:":
             Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
@@ -163,6 +250,30 @@ class Store:
                 verify_structure(c)
                 if version < SCHEMA_VERSION:
                     c.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+        self.backend = _StoreBackend(self)
+        self.migrator = SchemaMigrator(self.backend, OPS_MIGRATIONS)
+        self.migrator.migrate()
+
+    def _enc(self, value: Optional[str]) -> Optional[str]:
+        if value is None or self._encryptor is None:
+            return value
+        return self._encryptor.encrypt(value)
+
+    def _dec(self, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        if self._encryptor is None:
+            if SymmetricEncryptor.is_encrypted(value):
+                raise ValueError("Encrypted record encountered but no encryption key is configured.")
+            return value
+        return self._encryptor.decrypt(value)
+
+    def close(self) -> None:
+        """Release an in-memory database; file databases hold no connection between calls."""
+        with self._lock:
+            if self._mem is not None:
+                self._mem.close()
+                self._mem = None
 
     @contextmanager
     def _conn(self) -> Iterator[sqlite3.Connection]:
@@ -213,10 +324,19 @@ class Store:
                 yield conn
 
     # ------------------------------------------------------------------ cases
-    def ensure_case(self, case_id: str, title: Optional[str] = None) -> None:
+    def ensure_case(self, case_id: str, title: Optional[str] = None, *, org_id: str = "default") -> None:
         with self._conn() as c:
-            c.execute("INSERT INTO cases(id, created, title) VALUES (?,?,?) ON CONFLICT(id) DO NOTHING",
-                      (case_id, _now(), title))
+            c.execute("INSERT INTO cases(id, created, title, org_id) VALUES (?,?,?,?) ON CONFLICT(id) DO NOTHING",
+                      (case_id, _now(), title, org_id))
+
+    def get_case_org(self, case_id: str) -> Optional[str]:
+        with self._conn() as c:
+            row = c.execute("SELECT org_id FROM cases WHERE id=?", (case_id,)).fetchone()
+        return str(row["org_id"]) if row else None
+
+    def set_case_org(self, case_id: str, org_id: str) -> None:
+        with self._conn() as c:
+            c.execute("UPDATE cases SET org_id=? WHERE id=?", (org_id, case_id))
 
     def case_exists(self, case_id: str) -> bool:
         with self._conn() as c:
@@ -248,24 +368,31 @@ class Store:
                 return "not_found"
             if not hmac.compare_digest(current, expected_fingerprint):
                 return "stale"
-            c.execute("PRAGMA secure_delete=ON")
-            c.execute("DELETE FROM recovery_receipts WHERE case_id=?", (case_id,))
-            c.execute("DELETE FROM clarifications WHERE case_id=?", (case_id,))
-            c.execute("DELETE FROM decisions WHERE case_id=?", (case_id,))
-            c.execute("DELETE FROM documents WHERE case_id=?", (case_id,))
-            c.execute("DELETE FROM cases WHERE id=?", (case_id,))
+            org_id = self.get_case_org(case_id) or "default"
+            self._erase_case(c, case_id)
+            self.record_audit_event("case.delete", "case", case_id, org_id=org_id, case_id=case_id)
             return "deleted"
+
+    @staticmethod
+    def _erase_case(c: sqlite3.Connection, case_id: str) -> None:
+        c.execute("PRAGMA secure_delete=ON")
+        c.execute("DELETE FROM recovery_receipts WHERE case_id=?", (case_id,))
+        c.execute("DELETE FROM clarifications WHERE case_id=?", (case_id,))
+        c.execute("DELETE FROM decisions WHERE case_id=?", (case_id,))
+        c.execute("DELETE FROM documents WHERE case_id=?", (case_id,))
+        c.execute("DELETE FROM workflow_checkpoints WHERE case_id=?", (case_id,))
+        c.execute("DELETE FROM cases WHERE id=?", (case_id,))
 
     def set_case_inputs(self, case_id: str, facts: Optional[dict[str, Any]], target: Optional[float]) -> None:
         with self._write_conn() as c:
             row = c.execute("SELECT facts_json, target FROM cases WHERE id=?", (case_id,)).fetchone()
-            cur_facts = json.loads(row["facts_json"]) if row and row["facts_json"] else {}
+            cur_facts = json.loads(self._dec(row["facts_json"])) if row and row["facts_json"] else {}
             if facts:
                 cur_facts.update(facts)
             cur_target = target if target is not None else (row["target"] if row else None)
             c.execute(
                 "UPDATE cases SET facts_json=?, target=? WHERE id=?",
-                (json.dumps(cur_facts, sort_keys=True), cur_target, case_id),
+                (self._enc(json.dumps(cur_facts, sort_keys=True)), cur_target, case_id),
             )
 
     def case_inputs(self, case_id: str) -> tuple[dict[str, Any], Optional[float]]:
@@ -273,16 +400,18 @@ class Store:
             row = c.execute("SELECT facts_json, target FROM cases WHERE id=?", (case_id,)).fetchone()
         if not row:
             return {}, None
-        return (json.loads(row["facts_json"]) if row["facts_json"] else {}), row["target"]
+        return (json.loads(self._dec(row["facts_json"])) if row["facts_json"] else {}), row["target"]
 
-    def list_cases(self) -> list[dict[str, Any]]:
+    def list_cases(self, *, org_id: Optional[str] = None) -> list[dict[str, Any]]:
+        where, params = ("WHERE c.org_id=? ", (org_id,)) if org_id is not None else ("", ())
         with self._conn() as c:
             rows = c.execute(
                 "SELECT c.id, c.created, c.title, c.target, "
                 "(SELECT MAX(version) FROM decisions d WHERE d.case_id=c.id) AS version, "
                 "(SELECT answer FROM decisions d WHERE d.case_id=c.id ORDER BY version DESC LIMIT 1) AS answer "
-                "FROM cases c ORDER BY (SELECT MAX(rowid) FROM decisions d WHERE d.case_id=c.id) DESC,"
-                " c.created DESC, c.rowid DESC"
+                "FROM cases c " + where + "ORDER BY (SELECT MAX(rowid) FROM decisions d WHERE d.case_id=c.id) DESC,"
+                " c.created DESC, c.rowid DESC",
+                params,
             ).fetchall()
         return [dict(r) for r in rows]
 
@@ -297,7 +426,7 @@ class Store:
             ).fetchall()
         documents = {}
         for row in rows:
-            doc = ParsedDocument.model_validate_json(row["doc_json"])
+            doc = ParsedDocument.model_validate_json(self._dec(row["doc_json"]))
             if any(page.raw_text is not None for page in doc.pages):
                 # Earlier records store normalized text but excluded the quote map.
                 # Rebuild it from the native transcription of the same immutable bytes.
@@ -325,7 +454,8 @@ class Store:
             c.execute(
                 "INSERT INTO documents(case_id, role, name, revision, sha256, created, doc_json, raw_b64) "
                 "VALUES (?,?,?,?,?,?,?,?)",
-                (case_id, self.storage_role(doc), doc.name, doc.effective_revision, doc.sha256, _now(), doc.model_dump_json(), doc.raw_b64),
+                (case_id, self.storage_role(doc), doc.name, doc.effective_revision, doc.sha256, _now(),
+                 self._enc(doc.model_dump_json()), self._enc(doc.raw_b64)),
             )
             return True
 
@@ -354,7 +484,7 @@ class Store:
             return None
         if len(rows) > 1:
             raise AmbiguousEvidenceSource("Multiple documents match this digest. Supply the full citation identity.")
-        doc = ParsedDocument.model_validate_json(rows[0]["doc_json"])
+        doc = ParsedDocument.model_validate_json(self._dec(rows[0]["doc_json"]))
         for p in doc.pages:
             if p.number == page:
                 from .extract import ocr_review_candidates
@@ -410,20 +540,20 @@ class Store:
             row = c.execute(
                 "SELECT output_json FROM decisions WHERE case_id=? ORDER BY version DESC LIMIT 1", (case_id,)
             ).fetchone()
-        return json.loads(row["output_json"]) if row else None
+        return json.loads(self._dec(row["output_json"])) if row else None
 
     def get_decision(self, case_id: str, version: int) -> Optional[dict[str, Any]]:
         with self._conn() as c:
             row = c.execute(
                 "SELECT output_json FROM decisions WHERE case_id=? AND version=?", (case_id, version)
             ).fetchone()
-        return json.loads(row["output_json"]) if row else None
+        return json.loads(self._dec(row["output_json"])) if row else None
 
     def save_decision(self, case_id: str, version: int, inputs_hash: str, answer: str, max_rec: Optional[float], output: dict[str, Any]) -> None:
         with self._conn() as c:
             c.execute(
                 "INSERT INTO decisions(case_id, version, created, inputs_hash, answer, max_recoverable, output_json) VALUES (?,?,?,?,?,?,?)",
-                (case_id, version, _now(), inputs_hash, answer, max_rec, json.dumps(output)),
+                (case_id, version, _now(), inputs_hash, answer, max_rec, self._enc(json.dumps(output))),
             )
 
     def history(self, case_id: str) -> list[dict[str, Any]]:
@@ -433,3 +563,170 @@ class Store:
                 (case_id,),
             ).fetchall()
         return [dict(r) for r in rows]
+
+
+    # --------------------------------------------------- workflow checkpoints
+    def save_checkpoint(self, checkpoint_id: str, case_id: str, workflow_name: str, step: str, status: str,
+                        state: dict[str, Any], *, org_id: str = "default") -> dict[str, Any]:
+        now = _now()
+        sql = upsert_sql(
+            "workflow_checkpoints",
+            ["checkpoint_id", "case_id", "workflow_name", "step", "status", "state_json", "org_id", "created", "updated"],
+            ["checkpoint_id"], ["step", "status", "state_json", "updated"], "sqlite",
+        )
+        with self._conn() as c:
+            c.execute(sql, (checkpoint_id, case_id, workflow_name, step, status,
+                            self._enc(json.dumps(state, sort_keys=True)), org_id, now, now))
+        return {"checkpoint_id": checkpoint_id, "case_id": case_id, "workflow_name": workflow_name, "step": step,
+                "status": status, "state": state, "org_id": org_id, "updated": now}
+
+    def _checkpoint_rows(self, sql: str, params: list[Any]) -> list[dict[str, Any]]:
+        with self._conn() as c:
+            rows = [dict(r) for r in c.execute(sql, params).fetchall()]
+        for row in rows:
+            row["state"] = json.loads(self._dec(row.pop("state_json")) or "{}")
+        return rows
+
+    def get_checkpoint(self, checkpoint_id: str, *, org_id: Optional[str] = None) -> Optional[dict[str, Any]]:
+        sql, params = "SELECT * FROM workflow_checkpoints WHERE checkpoint_id=?", [checkpoint_id]
+        if org_id is not None:
+            sql, params = sql + " AND org_id=?", [*params, org_id]
+        rows = self._checkpoint_rows(sql, params)
+        return rows[0] if rows else None
+
+    def list_checkpoints(self, case_id: str, *, workflow_name: Optional[str] = None,
+                         org_id: Optional[str] = None) -> list[dict[str, Any]]:
+        sql, params = "SELECT * FROM workflow_checkpoints WHERE case_id=?", [case_id]
+        if workflow_name is not None:
+            sql, params = sql + " AND workflow_name=?", [*params, workflow_name]
+        if org_id is not None:
+            sql, params = sql + " AND org_id=?", [*params, org_id]
+        return self._checkpoint_rows(sql + " ORDER BY updated DESC", params)
+
+    def delete_checkpoint(self, checkpoint_id: str) -> bool:
+        with self._conn() as c:
+            return c.execute("DELETE FROM workflow_checkpoints WHERE checkpoint_id=?", (checkpoint_id,)).rowcount > 0
+
+    # ------------------------------------------------------------ audit log
+    def record_audit_event(self, action: str, resource_type: str, resource_id: str, *, actor: str = "system",
+                           role: str = "system", org_id: str = "default", case_id: Optional[str] = None,
+                           outcome: str = "success", details: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+        event_id, ts, details_obj = f"evt_{secrets.token_hex(8)}", _now(), details or {}
+        with self._conn() as c:
+            c.execute(
+                "INSERT INTO audit_events(event_id, timestamp, org_id, actor, role, action, resource_type, "
+                "resource_id, case_id, outcome, details_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                (event_id, ts, org_id, actor, role, action, resource_type, resource_id, case_id, outcome,
+                 json.dumps(details_obj, sort_keys=True)),
+            )
+        return {"event_id": event_id, "timestamp": ts, "org_id": org_id, "actor": actor, "role": role,
+                "action": action, "resource_type": resource_type, "resource_id": resource_id, "case_id": case_id,
+                "outcome": outcome, "details": details_obj}
+
+    def list_audit_events(self, case_id: Optional[str] = None, *, org_id: Optional[str] = None,
+                          limit: int = 100) -> list[dict[str, Any]]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if case_id is not None:
+            clauses.append("case_id=?")
+            params.append(case_id)
+        if org_id is not None:
+            clauses.append("org_id=?")
+            params.append(org_id)
+        where = f"WHERE {' AND '.join(clauses)} " if clauses else ""
+        params.append(max(1, int(limit)))
+        with self._conn() as c:
+            rows = [dict(r) for r in c.execute(
+                "SELECT event_id, timestamp, org_id, actor, role, action, resource_type, resource_id, case_id, "
+                f"outcome, details_json FROM audit_events {where}ORDER BY seq DESC LIMIT ?", params).fetchall()]
+        for row in rows:
+            row["details"] = json.loads(row.pop("details_json") or "{}")
+        return rows
+
+    # --------------------------------------------------- retention & purge
+    def set_retention_policy(self, org_id: str, retain_days: int, *, delete_raw_bytes: bool = False) -> dict[str, Any]:
+        if retain_days < 0:
+            raise ValueError("retain_days must be non-negative.")
+        now = _now()
+        sql = upsert_sql("retention_policies", ["org_id", "retain_days", "delete_raw_bytes", "updated"],
+                         ["org_id"], ["retain_days", "delete_raw_bytes", "updated"], "sqlite")
+        with self._conn() as c:
+            c.execute(sql, (org_id, retain_days, 1 if delete_raw_bytes else 0, now))
+        return {"org_id": org_id, "retain_days": retain_days, "delete_raw_bytes": delete_raw_bytes, "updated": now}
+
+    def get_retention_policy(self, org_id: str) -> Optional[dict[str, Any]]:
+        with self._conn() as c:
+            row = c.execute("SELECT org_id, retain_days, delete_raw_bytes, updated FROM retention_policies "
+                            "WHERE org_id=?", (org_id,)).fetchone()
+        if row is None:
+            return None
+        return {**dict(row), "delete_raw_bytes": bool(row["delete_raw_bytes"])}
+
+    def purge_expired_cases(self, *, org_id: Optional[str] = None, now: Optional[datetime] = None) -> dict[str, Any]:
+        """Delete cases older than their organization's retention policy (optionally scrubbing raw bytes)."""
+        ref_now = now or datetime.now(timezone.utc)
+        with self._conn() as c:
+            policies = [dict(r) for r in c.execute(
+                "SELECT org_id, retain_days, delete_raw_bytes FROM retention_policies"
+                + (" WHERE org_id=?" if org_id is not None else ""), (org_id,) if org_id is not None else ()).fetchall()]
+        deleted: list[str] = []
+        scrubbed = 0
+        for pol in policies:
+            cutoff = (ref_now - timedelta(days=int(pol["retain_days"]))).isoformat(timespec="seconds")
+            with self._conn() as c:
+                expired = [r["id"] for r in c.execute(
+                    "SELECT id FROM cases WHERE org_id=? AND created < ?", (pol["org_id"], cutoff)).fetchall()]
+            for case_id in expired:
+                with self.transaction(write=True), self._conn() as c:
+                    if pol["delete_raw_bytes"]:
+                        scrubbed += c.execute("UPDATE documents SET raw_b64=NULL WHERE case_id=? AND raw_b64 IS NOT NULL",
+                                              (case_id,)).rowcount
+                    self._erase_case(c, case_id)
+                    self.record_audit_event("case.delete", "case", case_id, actor="retention-policy",
+                                            org_id=pol["org_id"], case_id=case_id)
+                deleted.append(case_id)
+        return {"deleted_cases": deleted, "scrubbed_raw_docs": scrubbed}
+
+    # ------------------------------------- backup / restore / integrity (thin
+    # wrappers over the vetted snapshot code in persistence.py; no logic duplicated here)
+    def backup(self, dest_path: str | Path) -> dict[str, Any]:
+        """Write a verified, non-overwriting snapshot and return its checksum metadata."""
+        from .persistence import copy_snapshot
+
+        if self.path == ":memory:":
+            raise NotImplementedError("An in-memory store has no database file to back up.")
+        dest = Path(dest_path)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        result = copy_snapshot(Path(self.path), dest)
+        return {**result, "path": str(dest), "size_bytes": dest.stat().st_size,
+                "storage_schema_version": result["schema_version"], "schema_version": self.migrator.current_version()}
+
+    def restore(self, src_path: str | Path, *, expected_sha256: Optional[str] = None) -> dict[str, Any]:
+        """Verify a snapshot (checksum, integrity, structure) and load it into this store."""
+        from .persistence import inspect_snapshot
+
+        src = Path(src_path)
+        if not src.is_file():
+            raise FileNotFoundError(f"Backup file not found: {src}")
+        with src.open("rb") as stream:
+            actual = hashlib.file_digest(stream, "sha256").hexdigest()
+        if expected_sha256 is not None and actual != expected_sha256.lower():
+            raise ValueError(f"Backup SHA-256 mismatch: expected {expected_sha256}, got {actual}.")
+        details = inspect_snapshot(src)
+        if details["schema_version"] != SCHEMA_VERSION:
+            raise ValueError(f"Backup schema {details['schema_version']} must be migrated to {SCHEMA_VERSION} first.")
+        with closing(sqlite3.connect(src.resolve().as_uri() + "?mode=ro", uri=True, timeout=5)) as source:
+            with self._conn() as dest:
+                source.backup(dest)
+        self.migrator.migrate()
+        return {"restored_from": str(src), "sha256": actual, "schema_version": self.migrator.current_version()}
+
+    def verify_integrity(self) -> dict[str, Any]:
+        with self._conn() as c:
+            checks = [row[0] for row in c.execute("PRAGMA integrity_check").fetchall()]
+            integrity = "ok" if checks == ["ok"] else "; ".join(map(str, checks))
+            storage_version = c.execute("PRAGMA user_version").fetchone()[0]
+            counts = {t: c.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in OPS_TABLES}
+        return {"ok": integrity == "ok", "integrity_check": integrity, "dialect": "sqlite",
+                "schema_version": self.migrator.current_version(), "storage_schema_version": storage_version,
+                "tables": counts}
