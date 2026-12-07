@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import argparse
+from collections import deque
+from email.parser import BytesParser
+from email.policy import default as email_policy
 import hashlib
 import json
 import os
@@ -25,6 +28,7 @@ MAX_BUNDLE_BYTES = 400 * 1024 * 1024
 MAX_UNZIPPED_BYTES = 300 * 1024 * 1024
 MAX_MEMBERS = 40_000
 MAX_MANIFEST_BYTES = 64 * 1024
+MAX_WHEEL_METADATA_BYTES = 2 * 1024 * 1024
 WHEEL_NAME = re.compile(r"[A-Za-z0-9_.+-]+\.whl")
 SHA = re.compile(r"[0-9a-f]{64}")
 BUILD_REQ = "setuptools==80.9.0 --hash=sha256:062d34222ad13e0cc312a4c02d73f059e86a4acbfbdea8f8f76b28c99f306922\n"
@@ -111,6 +115,133 @@ def _run(args: list[str], *, cwd: Path, offline: bool = False) -> None:
     subprocess.run(args, cwd=cwd, env=env, check=True, timeout=300)
 
 
+
+def _member_headers(archive: zipfile.ZipFile, key: str):
+    item = archive.getinfo(key)
+    if not 0 < item.file_size <= MAX_WHEEL_METADATA_BYTES or item.is_dir():
+        raise ValueError("Invalid wheel metadata member size or type.")
+    with archive.open(item) as stream:
+        payload = stream.read(MAX_WHEEL_METADATA_BYTES + 1)
+    if len(payload) > MAX_WHEEL_METADATA_BYTES:
+        raise ValueError("Wheel metadata exceeds the parse limit.")
+    return BytesParser(policy=email_policy).parsebytes(payload, headersonly=True)
+
+
+def _singleton(message, key, *, optional=False):
+    candidates = message.get_all(key, [])
+    if not candidates and optional:
+        return None
+    if len(candidates) != 1 or not candidates[0].strip():
+        raise ValueError(f"Wheel header {key} is absent, duplicate or empty.")
+    return str(candidates[0]).strip()
+
+
+def _runtime_metadata_check(wheels: list[str], project: str) -> None:
+    """Called only in a clean local bootstrap interpreter; never imports a wheel."""
+    from pip._vendor.packaging.markers import default_environment
+    from pip._vendor.packaging.requirements import Requirement
+    from pip._vendor.packaging.specifiers import SpecifierSet
+    from pip._vendor.packaging.tags import parse_tag, sys_tags
+    from pip._vendor.packaging.utils import canonicalize_name, parse_wheel_filename
+    from pip._vendor.packaging.version import Version
+
+    tags = set(sys_tags())
+    current_python = Version(platform.python_version())
+    env = default_environment()
+    inventory = {}
+    for raw in wheels:
+        wheel = Path(raw)
+        try:
+            name, filename_version, _, filename_tags = parse_wheel_filename(wheel.name)
+            if tags.isdisjoint(filename_tags):
+                raise ValueError("Wheel is not compatible with this interpreter's supported tags.")
+            if name in inventory:
+                raise ValueError("Multiple wheels for the same normalized distribution.")
+            with zipfile.ZipFile(wheel) as archive:
+                folders = [key.removesuffix("/WHEEL") for key in archive.namelist()
+                           if key.count("/") == 1 and key.endswith(".dist-info/WHEEL")]
+                if len(folders) != 1:
+                    raise ValueError("Wheel has no unambiguous metadata directory.")
+                meta = _member_headers(archive, folders[0] + "/METADATA")
+                wheel_headers = _member_headers(archive, folders[0] + "/WHEEL")
+                if not re.fullmatch(r"1\.[0-9]+", _singleton(wheel_headers, "Wheel-Version")):
+                    raise ValueError("Wheel format metadata is not supported.")
+                internal_tags = set().union(*(parse_tag(str(t)) for t in wheel_headers.get_all("Tag", [])))
+                if internal_tags != filename_tags:
+                    raise ValueError("Wheel metadata tags do not agree with its filename.")
+                if (canonicalize_name(_singleton(meta, "Name"), validate=True) != name
+                        or Version(_singleton(meta, "Version")) != filename_version):
+                    raise ValueError("Distribution name/version differs from the wheel filename.")
+                folder_name, sep, folder_version = folders[0].removesuffix(".dist-info").rpartition("-")
+                if not sep or canonicalize_name(folder_name, validate=True) != name or Version(folder_version) != filename_version:
+                    raise ValueError("Metadata directory does not match the wheel filename.")
+                python_req = _singleton(meta, "Requires-Python", optional=True)
+                if python_req is not None and current_python not in SpecifierSet(python_req):
+                    raise ValueError("Requires-Python excludes the target interpreter.")
+                reqs = [Requirement(str(req)) for req in meta.get_all("Requires-Dist", [])]
+                if any(req.url is not None for req in reqs):
+                    raise ValueError("Non-index direct-reference requirement is unsupported.")
+                extras = {canonicalize_name(str(extra), validate=True) for extra in meta.get_all("Provides-Extra", [])}
+                inventory[name] = (filename_version, reqs, extras)
+        except (KeyError, ValueError) as exc:
+            raise ValueError(f"Invalid runtime metadata in {wheel.name}: {exc}") from None
+
+    root, *_ = parse_wheel_filename(project)
+    if root != "pharos" or root not in inventory:
+        raise ValueError("Missing Pharos distribution.")
+    requested: dict[str, set[str]] = {root: {""}}
+    visited: dict[str, set[str]] = {}
+    todo = deque([root])
+    while todo:
+        name = todo.popleft()
+        _, requirements, _ = inventory[name]
+        seen = visited.setdefault(name, set())
+        remaining = requested[name] - seen
+        if not remaining:
+            continue
+        seen.update(remaining)
+        for req in requirements:
+            if req.marker is not None and not any(req.marker.evaluate({**env, "extra": extra}) for extra in remaining):
+                continue
+            dependency = canonicalize_name(req.name, validate=True)
+            if dependency not in inventory:
+                raise ValueError(f"Missing runtime dependency {dependency} required by {name}.")
+            version, _, provided = inventory[dependency]
+            if req.specifier and not req.specifier.contains(version, prereleases=True):
+                raise ValueError(f"Bundled version does not satisfy {dependency} required by {name}.")
+            new_extras = {canonicalize_name(extra, validate=True) for extra in req.extras}
+            if not new_extras <= provided:
+                raise ValueError(f"Missing runtime extra on {dependency} required by {name}.")
+            targets = requested.setdefault(dependency, {""})
+            targets.update(new_extras)
+            if targets - visited.get(dependency, set()):
+                todo.append(dependency)
+    unused = inventory.keys() - requested.keys()
+    if unused:
+        raise ValueError(f"Bundle contains distributions outside the target runtime dependency graph: {', '.join(sorted(unused))}.")
+
+
+def _check_runtime_closure(bundle: Path, names: list[str], project: str) -> None:
+    # The verifier itself has no installed third-party prerequisites. Start a
+    # throwaway venv using the interpreter's bundled offline ensurepip, then
+    # reuse pip's vendored PEP 425/508 parsers rather than hand-parsing tags,
+    # markers, and version specifiers. Do not install or import wheel content.
+    bundle = bundle.absolute()
+    with tempfile.TemporaryDirectory(prefix="pharos-wheel-preflight-") as temp:
+        root = Path(temp)
+        venv = root / "bootstrap"
+        src = str(Path(__file__).resolve())
+        _run([sys.executable, "-I", "-m", "venv", str(venv)], cwd=root, offline=True)
+        child = ("import runpy,sys\n"
+                 "try:\n runpy.run_path(sys.argv[1])['_runtime_metadata_check'](sys.argv[3:],sys.argv[2])\n"
+                 "except (ValueError,OSError) as error:\n sys.exit(str(error))")
+        try:
+            _run([str(venv / "bin/python"), "-I", "-c", child, src, project, *[str(bundle / n) for n in names]],
+                 cwd=root, offline=True)
+        except subprocess.CalledProcessError:
+            raise ValueError("Runtime wheel compatibility or dependency preflight failed.") from None
+
+
 def prepare(repo: Path, bundle: Path) -> str:
     scope = platform_scope()
     lock = repo / "uv.lock"
@@ -155,6 +286,7 @@ def prepare(repo: Path, bundle: Path) -> str:
             raise ValueError(f"Dependency does not match the pinned lock: {entry['name']}")
     if digest(lock) != lock_sha:
         raise ValueError("The lockfile changed during the build.")
+    _check_runtime_closure(bundle, [entry["name"] for entry in entries], app[0].name)
     manifest = {"format": 1, "platform": scope, "lock_sha256": lock_sha, "project_wheel": app[0].name, "wheels": entries}
     path = bundle / MANIFEST
     path.write_text(json.dumps(manifest, sort_keys=True, indent=2) + "\n", encoding="ascii")
@@ -165,10 +297,13 @@ def prepare(repo: Path, bundle: Path) -> str:
 def verify(bundle: Path, manifest_sha: str, lock: Path) -> dict:
     scope = platform_scope()
     path = bundle / MANIFEST
-    if (not SHA.fullmatch(manifest_sha) or not _plain(path) or path.stat().st_size > MAX_MANIFEST_BYTES
-            or digest(path) != manifest_sha):
+    if not SHA.fullmatch(manifest_sha) or not _plain(path):
         raise ValueError("Manifest does not match the trusted SHA-256.")
-    manifest = json.loads(path.read_text(encoding="ascii"))
+    with path.open("rb") as stream:
+        raw = stream.read(MAX_MANIFEST_BYTES + 1)
+    if len(raw) > MAX_MANIFEST_BYTES or hashlib.sha256(raw).hexdigest() != manifest_sha:
+        raise ValueError("Manifest does not match the trusted SHA-256.")
+    manifest = json.loads(raw.decode("ascii"))
     if manifest.get("format") != 1 or manifest.get("platform") != scope or manifest.get("lock_sha256") != digest(lock):
         raise ValueError("Bundle format, target platform, or trusted lockfile does not match.")
     project = manifest.get("project_wheel")
@@ -191,6 +326,7 @@ def verify(bundle: Path, manifest_sha: str, lock: Path) -> dict:
         inspected = inspect_wheel(bundle / entry["name"])
         if inspected != entry or entry["name"] != project and locked.get(entry["name"]) != entry["sha256"]:
             raise ValueError(f"Wheel hash or recorded metadata is invalid: {entry['name']}")
+    _check_runtime_closure(bundle, names, project)
     return manifest
 
 

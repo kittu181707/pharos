@@ -102,7 +102,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 11. Verified plant capacity: **External**.
 12. Drift monitoring: **Partial**, [descriptive backtest error and coverage changes](FORECAST_DRIFT.md) with same-row baselines; production alerting remains open.
 13. Production/approval/transit/install decomposition: **Partial**, no complete empirical calibration.
-14. Independently validated error and baselines: **External**.
+14. Independently validated error and baselines: **External**. [Synthetic replay scale](FORECAST_REPLAY_SCALE.md) verifies matching output, not accuracy on independent delivery records.
 
 ## 7. Bid leveling and commercial analysis
 
@@ -110,7 +110,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 2. Complex commercial terms: **Partial** deterministic coverage and tests only.
 3. Cash flows and staged payments: **Partial**, sourced dated share/amount arithmetic and [ambiguous duplicate clauses held](BID_CASH_FLOW_UNCERTAINTY.md); cash status and arbitrary natural offers are unverified.
 4. Tax assumptions: **Partial** if supplied and sourced; no independent jurisdiction calculation.
-5. Dated sourced FX: **Partial**, dated planning references and ECB XML adapter; live ECB fetch was not verified in this environment.
+5. Dated sourced FX: **Partial**, [strict ECB publication dates, bounded freshness and raw-source digest](BID_FX_FRESHNESS.md), tested offline; current live ECB fetch remains unverified.
 6. Exclusions and attachments/footnotes: **Partial**, [explicit PDF/text packet review](BID_PACKET_REVIEW.md) surfaces sourced qualifiers/exclusions and attachment references; arbitrary and automatically resolved annexes remain open.
 7. Volume discounts and options: **Partial**, sourced fixed-plus-variable and explicit all-units tiers with unit, extension and firm-term reconciliation; arbitrary/marginal packages remain open.
 8. Unit/lump/mixed pricing: **Partial**, fixed plus variable is supported under explicit sourced assumptions, not arbitrary commercial forms.
@@ -175,7 +175,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 1. Cloud/local accuracy parity: **External** comparative run.
 2. Broader local-PDF benchmark: **Partial** two real local runs on a small synthetic fixture; representative documents and independent outcomes remain external.
 3. Network-disabled model-assisted run: **Partial**, standalone provisioned CPU model ran in a network namespace with no external route; full isolated Pharos HTTP workflow remains unverified.
-4. Reproducible offline artifacts: **Partial**, platform-specific deterministic wheel bundle and two clean no-index smoke installs verified. Cross-platform provisioning, model redistribution, and full air-gap deployment are not claimed.
+4. Reproducible offline artifacts: **Partial**, two prior clean no-index installs and a [target wheel/dependency preflight](OFFLINE_WHEEL_PREFLIGHT.md). Cross-platform provisioning, model redistribution, and full air-gap deployment are not claimed.
 5. Hardware profiling: **External** representative CPU/RAM/GPU access.
 6. Concurrent workloads: **Open** full capacity benchmark.
 7. Private access: **Partial**, scoped HTTP/MCP tenant protections; full identity and browser flow open.

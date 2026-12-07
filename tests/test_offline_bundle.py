@@ -46,6 +46,8 @@ def test_verify_binds_inventory_to_manifest_and_pinned_runtime_lock(tmp_path, mo
     # This test verifies synthetic wheels as archives; the live test uses actual pinned dependencies.
     eyes = MOD["verify"].__globals__
     monkeypatch.setitem(eyes, "platform_scope", lambda: {"test_scope": True})
+    # Archive-only fixture; real metadata closure is covered by the CLI tests.
+    monkeypatch.setitem(eyes, "_check_runtime_closure", lambda bundle, names, project: None)
     bundle = tmp_path / "bundle"
     bundle.mkdir()
     dep = bundle / "sample-1-py3-none-any.whl"

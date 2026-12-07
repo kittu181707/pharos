@@ -1,6 +1,8 @@
 """Source-linked historical lead time baseline and chronological evaluation (calendar days)."""
 from __future__ import annotations
 
+from bisect import bisect_left
+from dataclasses import dataclass
 from datetime import date
 from math import ceil, floor
 from statistics import median
@@ -53,21 +55,54 @@ class Request(BaseModel, extra="forbid"):
     coverage: float = Field(default=0.8, gt=0.5, lt=0.99, allow_inf_nan=False)
 
 
-def _predict(config, target_date, family, region, supplier, history):
-    usable = sorted(
-        (row for row in history if row.family.casefold() == family.casefold()
-         and row.region.casefold() == region.casefold()
-         and row.observed_at < target_date and 0 < (target_date - row.ordered).days <= config.lookback_days),
-        key=lambda row: (row.ordered, row.observed_at, row.id),
-    )
-    if len(usable) < config.minimum_fit_orders:
-        return None
-    estimate = median(row.days for row in usable)
-    suppliers = [row for row in usable if row.supplier.casefold() == supplier.casefold()]
-    chosen = suppliers if len(suppliers) >= config.minimum_supplier_orders else usable
-    return {"estimate_days": median(row.days for row in chosen), "category_median_days": estimate,
-            "fit": "supplier" if chosen is suppliers else "family_region",
-            "source_records": [{"order_id": row.id, "source": row.source} for row in chosen]}
+@dataclass(frozen=True, slots=True)
+class _TimedOrder:
+    order: Order
+    ordered: int
+    observed: int
+    duration: int
+    supplier: str
+
+
+class _MarketReplay:
+    """Request-local source/date index and memo of numeric replay fits."""
+
+    def __init__(self, request: Request):
+        self.request = request
+        family = request.family.casefold()
+        region = request.region.casefold()
+        self.rows = sorted(
+            (_TimedOrder(row, row.ordered.toordinal(), row.observed_at.toordinal(),
+                         row.days, row.supplier.casefold()) for row in request.history
+             if row.family.casefold() == family and row.region.casefold() == region),
+            key=lambda row: (row.ordered, row.observed, row.order.id),
+        )
+        self.ordered = [row.ordered for row in self.rows]
+        self.fits = {}
+
+    def eligible(self, target: int) -> list[_TimedOrder]:
+        lo = bisect_left(self.ordered, target - self.request.lookback_days)
+        hi = bisect_left(self.ordered, target, lo)
+        return [row for row in self.rows[lo:hi] if row.observed < target]
+
+    def fit(self, target: int, supplier: str, eligible: list[_TimedOrder] | None = None) -> tuple | None:
+        key = (target, supplier)
+        if key in self.fits:
+            return self.fits[key]
+        if eligible is None:
+            eligible = self.eligible(target)
+        if len(eligible) < self.request.minimum_fit_orders:
+            result = None
+        else:
+            category = median(row.duration for row in eligible)
+            supplier_days = [row.duration for row in eligible if row.supplier == supplier]
+            result = (median(supplier_days), category, "supplier") if (
+                len(supplier_days) >= self.request.minimum_supplier_orders
+            ) else (category, category, "family_region")
+        # Cache numeric summaries only: do not duplicate evidence lists across
+        # all historical fit dates or retain any cross-request state.
+        self.fits[key] = result
+        return result
 
 
 def _validate_ids(history):
@@ -77,29 +112,36 @@ def _validate_ids(history):
 
 def forecast(request: Request) -> dict:
     _validate_ids(request.history)
-    same_market = [row for row in request.history if row.family.casefold() == request.family.casefold()
-                   and row.region.casefold() == request.region.casefold()]
-    matched = [row for row in same_market if row.observed_at < request.as_of and
-               0 < (request.as_of - row.ordered).days <= request.lookback_days]
-    point = _predict(request, request.as_of, request.family, request.region, request.supplier, matched)
-    if point is None:
+    return _forecast_at(_MarketReplay(request), request.as_of.toordinal(), request.supplier.casefold(), with_sources=True)
+
+
+def _forecast_at(replay: _MarketReplay, target: int, supplier: str, *, with_sources: bool = False) -> dict:
+    request = replay.request
+    matched = replay.eligible(target)
+    fit = replay.fit(target, supplier, matched)
+    if fit is None:
         return {"status": "insufficient_comparable_history", "estimate_days": None,
                 "interval_days": None, "eligible_orders": len(matched),
                 "reason": "No estimate borrowed from unrelated families or regions."}
+    estimate, category_median, fit_level = fit
+    point = {"estimate_days": estimate, "category_median_days": category_median, "fit": fit_level}
+    if with_sources:
+        point["source_records"] = [{"order_id": row.order.id, "source": row.order.source} for row in matched
+                                   if fit_level == "family_region" or row.supplier == supplier]
     candidates = matched
-    if point["fit"] == "supplier":
+    if fit_level == "supplier":
         # Exclude other suppliers before bounding the window. Otherwise a
         # burst of unrelated outcomes could erase an ample supplier sample.
-        candidates = [row for row in matched if row.supplier.casefold() == request.supplier.casefold()]
-    candidates = sorted(candidates, key=lambda item: (item.ordered, item.id))[-MAX_CALIBRATION_CANDIDATES:]
+        candidates = [row for row in matched if row.supplier == supplier]
+    candidates = sorted(candidates, key=lambda item: (item.ordered, item.order.id))[-MAX_CALIBRATION_CANDIDATES:]
     errors = []
     # Replay each candidate using its own lookback window from the supplied
     # market history. Restricting training to today's window truncates older
     # replay windows, but _predict still enforces then-observed outcomes.
     for row in candidates:
-        fit = _predict(request, row.ordered, row.family, row.region, row.supplier, same_market)
-        if fit and fit["fit"] == point["fit"]:
-            errors.append(abs(fit["estimate_days"] - row.days))
+        historical = replay.fit(row.ordered, row.supplier)
+        if historical is not None and historical[2] == fit_level:
+            errors.append(abs(historical[0] - row.duration))
     rank = ceil((len(errors) + 1) * request.coverage)
     interval = None
     if len(errors) < MIN_CALIBRATION_RESIDUALS:
@@ -202,8 +244,9 @@ def backtest(request: Request, test_from: date) -> dict:
     if len(eligible) > 200:
         raise ValueError("The backtest supports at most 200 test orders; narrow the date range.")
     results = []
+    replay = _MarketReplay(request)
     for row in eligible:
-        prediction = forecast(request.model_copy(update={"as_of": row.ordered, "supplier": row.supplier}))
+        prediction = _forecast_at(replay, row.ordered.toordinal(), row.supplier.casefold())
         if prediction["estimate_days"] is None:
             continue
         interval = prediction["interval_days"]
