@@ -29,7 +29,7 @@ SECURITY_HEADERS: dict[str, str] = {
     "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; object-src 'none'",
     "X-Frame-Options": "DENY",
     "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Referrer-Policy": "no-referrer",
 }
 
 
@@ -614,7 +614,7 @@ class SecurityContext:
     rate_limiter: TokenBucketRateLimiter = field(default_factory=TokenBucketRateLimiter)
     quotas: OrgQuotaTracker = field(default_factory=OrgQuotaTracker)
     csrf_enabled: bool = False
-    csrf: CSRFProtector = field(default_factory=lambda: CSRFProtector("pharos-dev-csrf"))
+    csrf: CSRFProtector = field(default_factory=lambda: CSRFProtector(secrets.token_urlsafe(32)))
     rate_limit_enabled: bool = False
     security_headers_enabled: bool = True
 
@@ -632,7 +632,7 @@ class SecurityContext:
             api_keys=ApiKeyRegistry.from_env(),
             rate_limiter=TokenBucketRateLimiter(rate_per_sec=rate, capacity=cap),
             csrf_enabled=csrf_enabled,
-            csrf=CSRFProtector(secret or "pharos-dev-csrf"),
+            csrf=CSRFProtector(secret or secrets.token_urlsafe(32)),
             rate_limit_enabled=rate_enabled,
         )
 
