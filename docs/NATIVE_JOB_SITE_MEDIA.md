@@ -58,7 +58,7 @@ capture when you're done. The tab also stops recording when hidden or closed,
 or when the two-minute session limit is reached. This is a human review
 workflow, not a safety monitor or a source of automatic procurement decisions.
 
-Chrome/Chromium testing uses the browser's real MediaRecorder and synthetic
+Chrome/Chromium testing uses the browser's real MediaRecorder and team-authored sample
 devices. Live video needs a browser that can record VP8/VP9 WebM. Live mic
 can use WebM/Opus or the separately validated AAC audio format when both
 browser and profile support it. If there is no compatible recorder, use
@@ -125,7 +125,7 @@ clients). Allow same-origin camera and microphone permissions on the workbench. 
 slowest enabled inference option. Do not record request bodies, credentials,
 or transcriptions in proxy logs. Apply a restrictive egress policy to the
 inference host; asset provisioning is separate from inference.
-See [private HTTP](PRIVATE_HTTP.md) and [authenticated MCP](MCP_READINESS_DRILL.md).
+See [SQLite operations and private HTTP](SQLITE_OPERATIONS.md) and [Private deployment](PRIVATE_DEPLOYMENT.md).
 Do not enable this on the public Vercel demo, which does not provision the
 native binaries. An already provisioned host does not need network access
 for inference. This profile does not prove a live deployment or production
@@ -159,13 +159,13 @@ uv run --locked --extra media pytest -q tests/test_local_speech.py tests/test_vi
 
 ## Measured speech trade-off
 
-The exact paired synthetic inputs and outputs are in
+The exact paired team-authored sample inputs and outputs are in
 `eval/results/native-speech-comparison.json`; use
 `eval/native_speech_comparison.py --help` to reproduce. On the same 45
-normalized words across six synthetic clean phrases, PocketSphinx had 12
+normalized words across six clean sample phrases, PocketSphinx had 12
 errors (26.7%), tiny.en 8 (17.8%), and base.en 5 (11.1%). Median local call
 times were 0.78, 1.04, and 2.00 seconds respectively. On one separately
-scored synthetic noisy phrase, PocketSphinx made 4 errors per 8 reference
+scored noisy sample phrase, PocketSphinx made 4 errors per 8 reference
 words and the two Whisper profiles made 0. Base.en still misread technical
 words, including “rigging.” These are small controlled tests, not measured
 accuracy on real crews, accents or jobsite conditions.
@@ -173,7 +173,7 @@ accuracy on real crews, accents or jobsite conditions.
 ## Stress results and limits
 
 - The seeded box-only benchmark in `eval/results/native-tracking-stress.json`
-  ran 96 synthetic clips against the previous and current tracker.
+  ran 96 sample clips against the previous and current tracker.
   Fully preserved similar parallel tracks improved from 8/48 to 48/48;
   inappropriate carryovers when an object left and another appeared at a
   frame edge fell from 24 to zero. Both revisions withheld IDs on all 24
@@ -188,11 +188,11 @@ accuracy on real crews, accents or jobsite conditions.
 - Stressed pinned vision suppressed a collapsed pose on a partly covered
   person and a tiny false airplane box. This deliberately trades away some
   recall on distant subjects. The tested OCR fallback recovered all seven
-  expected tokens from each 90°, 180°, and 270° version of a synthetic
+  expected tokens from each 90°, 180°, and 270° version of a sample
   equipment label, while preserving boxes in the original coordinates.
 - The separate 12-clip speech recheck in `eval/results/native-speech-stress.json`
   fixed a source-time bug for long exact leading digital silence. It did not
-  improve normalized word error (7/38 on seven synthetic speech clips).
+  improve normalized word error (7/38 on seven sample speech clips).
   Neither revision produced a transcript on the five non-speech controls.
   The local decoder does not infer silence from low volume; key numbers
   and commitments still require human readback.
@@ -206,16 +206,16 @@ accuracy on real crews, accents or jobsite conditions.
 - The browser harness (`eval/native_live_browser.py`) exercises the built
   workbench, real Chromium codecs, pinned vision and speech models, and
   localhost HTTP and authenticated HTTPS. It uses authorized fixtures
-  and synthetic devices, not a deployed service or physical camera.
+  and sample devices, not an external production camera.
   It validates source digests, review-only outputs, capture permissions,
   original playback and device release. See `eval/results/native-live-browser.json`.
 - The paired stress test (`eval/results/native-speech-model-profiles.json`)
-  found that small.en q5_1 reduced normalized synthetic word errors from
+  found that small.en q5_1 reduced normalized sample word errors from
   7/38 to 5/38, but preserved fewer critical phrases (4/5 versus 5/5),
   took roughly four times longer, and exceeded its CPU budget on a human
   recording that base.en transcribed accurately. Keep base.en and read
   back every segment. In a browser capture even base.en omitted the
-  number from a synthetic measurement; no critical phrase is authoritative.
+  number from a sample measurement; no critical phrase is authoritative.
 - A single digest-verified vision worker now handles a dense 16-frame batch.
   In a fixed 16-frame A/B run the median vision-worker time fell from
   6.08 s to 3.61 s, with identical outputs. This excludes decoding, OCR,

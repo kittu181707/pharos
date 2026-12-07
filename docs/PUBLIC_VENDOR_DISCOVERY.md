@@ -1,6 +1,6 @@
 # Public vendor and product discovery
 
-`pharos.public_vendor_discovery.discover_public_vendors(request)` widens the buyer's pool beyond a supplied registry. It queries free, key-less public sources and ranks **real companies with sources**. It extends, and does not replace, `discover_vendors` (buyer registry), `find_alternatives` (buyer library) and the opt-in [public catalogue lookup](PUBLIC_CATALOGUE.md).
+`pharos.public_vendor_discovery.discover_public_vendors(request)` widens the buyer's pool beyond a supplied registry. It queries free, key-less public sources and ranks **real companies with sources**. It extends, and does not replace, `discover_vendors` (buyer registry), `find_alternatives` (buyer library) and [vendor evidence screening](VENDOR_EVIDENCE.md).
 
 ```python
 from pharos.public_vendor_discovery import PublicVendorRequest, PublicVendorDiscoveryResult, discover_public_vendors

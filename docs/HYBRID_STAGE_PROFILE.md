@@ -34,12 +34,12 @@ energy, and is not directly convertible to total operating cost.
 
 Every timing profile carries a sample count. p95 is omitted below 20 samples,
 p99 below 100; short eligible tails remain unstable. The report does not turn a
-synthetic or repeated sample into target hardware evidence.
+team-authored or repeated sample into target hardware evidence.
 
 ## Recorded deterministic control
 
 [Current report](../eval/results/hybrid_stage_deterministic_smoke.json): five
-synthetic field cases on Linux x86-64/Python 3.12.16. The median across the
+team-authored field cases on Linux x86-64/Python 3.12.16. The median across the
 deterministic arm was 1.00 ms wall and 1.00 ms evaluator CPU; parsing separately
 had a 0.04 ms median. No inference was called or charged; tiny samples correctly
 have no p95/p99. The accepted fixture review lead is tested through real Pharos

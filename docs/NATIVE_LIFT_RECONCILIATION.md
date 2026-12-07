@@ -1,5 +1,0 @@
-# Reconciling native lift masses
-
-Document screening reconciles the reported gross load against the section and additional payload in normalized kilograms before formatting a comparison. Independently rounding the three source numbers can make an equal sum look inconsistent or hide an actual disagreement. The screen allows only floating-point conversion noise; it does not apply a reporting increment or engineering tolerance to the mass records or elevator capacity.
-
-When the gross is inconsistent, the finding keeps the source quotes and the separately reported and computed masses, withholds a gross weight clearance, and asks the vendor to reconcile them. The local regression covers a 3,000.0004 kg section and 0.0004 kg payload against a matching 3,000.0008 kg gross, a gross below the section, and a gross above the section but different from the sum. It also covers tonnes-to-kilograms normalization. The standalone structured elevator check and its three-decimal input contract are unchanged. This remains a weight check, not a lift authorization.
