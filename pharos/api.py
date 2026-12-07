@@ -5,15 +5,17 @@ import base64
 import json
 import os
 import re
+import threading
+import time
 from dataclasses import dataclass
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any, Literal, Optional
 
 import uvicorn
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -26,6 +28,16 @@ from .quote_intake import ExpediteImport, ExpediteIntake, QuotePreview, preview_
 from .schemas import CaseInput, DocumentInput
 from .schedule import DeliveryRiskResult, PurchaseOrderLine, assess_delivery_risk
 from .scope import LeveledScope, ScopeRequest, level_recovery_quote
+from .security import (
+    SECURITY_HEADERS,
+    AuthPrincipal,
+    SecurityContext,
+    SecurityError,
+    check_document_access,
+    check_permission,
+    cors_origins_from_env,
+    enforce_org_access,
+)
 from .stages import Stage, StagePlan, assess_stage_path
 from .vendors import (PrequalificationRequest, VendorDiscoveryRequest, VendorDiscoveryResult,
                       VendorPrequalification, discover_vendors, prequalify_vendor)
@@ -40,7 +52,179 @@ except PackageNotFoundError:  # Vercel can import the source tree without instal
     _VERSION = "0.2.0"
 
 app = FastAPI(title="Pharos", version=_VERSION, description="Substitution decision tools: workbench API")
-app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"], allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=cors_origins_from_env(),
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+_SECURITY_CTX = SecurityContext.from_env()
+
+
+def get_security_context() -> SecurityContext:
+    return _SECURITY_CTX
+
+
+def configure_security(ctx: Optional[SecurityContext] = None) -> SecurityContext:
+    global _SECURITY_CTX
+    _SECURITY_CTX = ctx if ctx is not None else SecurityContext.from_env()
+    return _SECURITY_CTX
+
+
+class _MetricsCollector:
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self.started_at = time.monotonic()
+        self.requests_total = 0
+        self.errors_total = 0
+        self.latency_ms_sum = 0.0
+        self.status_counts: dict[str, int] = {}
+
+    def record(self, status_code: int, latency_ms: float) -> None:
+        with self._lock:
+            self.requests_total += 1
+            if status_code >= 400:
+                self.errors_total += 1
+            self.latency_ms_sum += latency_ms
+            key = str(status_code)
+            self.status_counts[key] = self.status_counts.get(key, 0) + 1
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            avg = (self.latency_ms_sum / self.requests_total) if self.requests_total else 0.0
+            return {
+                "requests_total": self.requests_total,
+                "errors_total": self.errors_total,
+                "avg_latency_ms": round(avg, 3),
+                "uptime_seconds": round(time.monotonic() - self.started_at, 3),
+                "status_counts": dict(self.status_counts),
+            }
+
+
+_METRICS = _MetricsCollector()
+
+
+@app.middleware("http")
+async def _security_and_metrics_middleware(request: Request, call_next: Any) -> Response:
+    started = time.perf_counter()
+    ctx = get_security_context()
+    path = request.url.path
+
+    # Rate limiting for API endpoints (excluding health probes)
+    if ctx.rate_limit_enabled and path.startswith("/api/") and path not in {"/api/health", "/api/health/ready"}:
+        rate_key = request.headers.get("X-API-Key") or (request.client.host if request.client else "unknown")
+        decision = ctx.rate_limiter.allow(rate_key)
+        if not decision.allowed:
+            resp = JSONResponse(
+                {"detail": "Rate limit exceeded."},
+                status_code=429,
+                headers={"Retry-After": str(decision.retry_after_sec)},
+            )
+            _METRICS.record(429, (time.perf_counter() - started) * 1000)
+            if ctx.security_headers_enabled:
+                for hk, hv in SECURITY_HEADERS.items():
+                    resp.headers[hk] = hv
+            return resp
+
+    # CSRF check for state-changing browser/cookie requests when enabled
+    if (
+        ctx.csrf_enabled
+        and request.method in {"POST", "PUT", "PATCH", "DELETE"}
+        and not request.headers.get("Authorization")
+        and not request.headers.get("X-API-Key")
+    ):
+        try:
+            ctx.csrf.verify_token(
+                request.headers.get("X-CSRF-Token"),
+                request.cookies.get("pharos_csrf"),
+            )
+        except SecurityError as exc:
+            resp = JSONResponse({"detail": str(exc)}, status_code=exc.status_code)
+            _METRICS.record(exc.status_code, (time.perf_counter() - started) * 1000)
+            if ctx.security_headers_enabled:
+                for hk, hv in SECURITY_HEADERS.items():
+                    resp.headers[hk] = hv
+            return resp
+
+    response = await call_next(request)
+    elapsed_ms = (time.perf_counter() - started) * 1000
+    _METRICS.record(response.status_code, elapsed_ms)
+    if ctx.security_headers_enabled:
+        for hk, hv in SECURITY_HEADERS.items():
+            response.headers.setdefault(hk, hv)
+    return response
+
+
+def _principal(
+    authorization: Optional[str] = Header(default=None),
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
+) -> AuthPrincipal:
+    try:
+        return get_security_context().authenticate(authorization=authorization, api_key=x_api_key)
+    except SecurityError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc))
+
+
+def _require_perm(principal: AuthPrincipal, permission: str) -> None:
+    try:
+        check_permission(principal, permission)
+    except SecurityError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc))
+
+
+def _enforce_case_org(principal: AuthPrincipal, case_id: Optional[str]) -> bool:
+    """Enforce org ownership if case already exists. Returns True if case already existed."""
+    if not case_id:
+        return False
+    st = core.get_store()
+    existing_org = st.get_case_org(case_id)
+    if existing_org is not None:
+        try:
+            enforce_org_access(principal, existing_org)
+        except SecurityError as exc:
+            st.record_audit_event(
+                "case.access_denied",
+                "case",
+                case_id,
+                actor=principal.subject,
+                role=principal.role,
+                org_id=existing_org,
+                case_id=case_id,
+                outcome="denied",
+                details={"actor_org_id": principal.org_id},
+            )
+            raise HTTPException(status_code=exc.status_code, detail=str(exc))
+        return True
+    return False
+
+
+def _assign_new_case_org(principal: AuthPrincipal, case_id: Optional[str], existed: bool) -> None:
+    if not existed and case_id and principal.org_id not in {"default", "*"}:
+        core.get_store().set_case_org(case_id, principal.org_id)
+
+
+def _audit(
+    principal: AuthPrincipal,
+    action: str,
+    resource_type: str,
+    resource_id: str,
+    *,
+    case_id: Optional[str] = None,
+    outcome: str = "success",
+    details: Optional[dict[str, Any]] = None,
+) -> None:
+    core.get_store().record_audit_event(
+        action,
+        resource_type,
+        resource_id,
+        actor=principal.subject,
+        role=principal.role,
+        org_id=principal.org_id,
+        case_id=case_id,
+        outcome=outcome,
+        details=details,
+    )
 
 
 def _inside(path: Path, root: Path) -> bool:
@@ -174,6 +358,44 @@ def health() -> dict[str, Any]:
     ]}
 
 
+@app.get("/api/health/ready")
+def health_ready() -> JSONResponse:
+    integrity = core.get_store().verify_integrity()
+    status_code = 200 if integrity.get("ok") else 503
+    return JSONResponse(
+        {"status": "ready" if integrity.get("ok") else "not_ready", "database": integrity},
+        status_code=status_code,
+    )
+
+
+@app.get("/api/metrics")
+def metrics(format: Optional[str] = Query(default=None)) -> Any:
+    snap = _METRICS.snapshot()
+    integrity = core.get_store().verify_integrity()
+    snap["database"] = {
+        "dialect": integrity.get("dialect"),
+        "schema_version": integrity.get("schema_version"),
+        "tables": integrity.get("tables", {}),
+    }
+    if format == "prometheus":
+        lines = [
+            "# HELP pharos_http_requests_total Total HTTP requests processed",
+            "# TYPE pharos_http_requests_total counter",
+            f"pharos_http_requests_total {snap['requests_total']}",
+            "# HELP pharos_http_errors_total Total HTTP 4xx/5xx responses",
+            "# TYPE pharos_http_errors_total counter",
+            f"pharos_http_errors_total {snap['errors_total']}",
+            "# HELP pharos_http_avg_latency_ms Average HTTP latency in milliseconds",
+            "# TYPE pharos_http_avg_latency_ms gauge",
+            f"pharos_http_avg_latency_ms {snap['avg_latency_ms']}",
+            "# HELP pharos_cases_total Total persisted cases",
+            "# TYPE pharos_cases_total gauge",
+            f"pharos_cases_total {snap['database']['tables'].get('cases', 0)}",
+        ]
+        return PlainTextResponse("\n".join(lines) + "\n")
+    return snap
+
+
 class ArrivalRequest(BaseModel):
     quoted_production_weeks: ProductionRange
     transit_weeks: WeekFact
@@ -285,10 +507,16 @@ def tool_prequalify_vendor(inp: PrequalificationRequest) -> VendorPrequalificati
 
 @app.post("/api/cases/{case_id}/expedites")
 def tool_import_expedite(case_id: str, inp: ExpediteImport,
-                        hints: DemoHints = Depends(_demo_hints)):
+                        hints: DemoHints = Depends(_demo_hints),
+                        principal: AuthPrincipal = Depends(_principal)):
+    _require_perm(principal, "write")
+    existed = _enforce_case_org(principal, case_id)
     _ensure_demo_case(case_id, hints, decide=True)
     try:
-        return core.import_expedite(case_id, inp)
+        res = core.import_expedite(case_id, inp)
+        _assign_new_case_org(principal, case_id, existed)
+        _audit(principal, "case.import_expedite", "case", case_id, case_id=case_id)
+        return res
     except ValueError as exc:
         raise _err(exc)
 
@@ -314,7 +542,10 @@ def samples() -> list[dict[str, Any]]:
 
 
 @app.post("/api/tools/compare")
-def tool_compare(inp: CaseInput, hints: DemoHints = Depends(_demo_hints)) -> Any:
+def tool_compare(inp: CaseInput, hints: DemoHints = Depends(_demo_hints),
+                 principal: AuthPrincipal = Depends(_principal)) -> Any:
+    _require_perm(principal, "read")
+    _enforce_case_org(principal, inp.case_id)
     try:
         return core.compare_substitution(_guard(_demo_input(inp, hints))).model_dump(mode="json")
     except (ValueError, FileNotFoundError) as exc:
@@ -322,7 +553,10 @@ def tool_compare(inp: CaseInput, hints: DemoHints = Depends(_demo_hints)) -> Any
 
 
 @app.post("/api/tools/screen")
-def tool_screen(inp: CaseInput, hints: DemoHints = Depends(_demo_hints)) -> Any:
+def tool_screen(inp: CaseInput, hints: DemoHints = Depends(_demo_hints),
+                principal: AuthPrincipal = Depends(_principal)) -> Any:
+    _require_perm(principal, "read")
+    _enforce_case_org(principal, inp.case_id)
     try:
         return core.screen_consequences(_guard(_demo_input(inp, hints))).model_dump(mode="json")
     except (ValueError, FileNotFoundError) as exc:
@@ -330,7 +564,10 @@ def tool_screen(inp: CaseInput, hints: DemoHints = Depends(_demo_hints)) -> Any:
 
 
 @app.post("/api/tools/check-submittal")
-def tool_check_submittal(inp: CaseInput, hints: DemoHints = Depends(_demo_hints)) -> Any:
+def tool_check_submittal(inp: CaseInput, hints: DemoHints = Depends(_demo_hints),
+                         principal: AuthPrincipal = Depends(_principal)) -> Any:
+    _require_perm(principal, "read")
+    _enforce_case_org(principal, inp.case_id)
     try:
         return core.check_submittal(_guard(_demo_input(inp, hints))).model_dump(mode="json")
     except (ValueError, FileNotFoundError) as exc:
@@ -338,7 +575,10 @@ def tool_check_submittal(inp: CaseInput, hints: DemoHints = Depends(_demo_hints)
 
 
 @app.post("/api/tools/find-alternatives")
-def tool_find_alternatives(inp: CaseInput, hints: DemoHints = Depends(_demo_hints)) -> Any:
+def tool_find_alternatives(inp: CaseInput, hints: DemoHints = Depends(_demo_hints),
+                           principal: AuthPrincipal = Depends(_principal)) -> Any:
+    _require_perm(principal, "read")
+    _enforce_case_org(principal, inp.case_id)
     try:
         return core.find_alternatives(_guard(_demo_input(inp, hints))).model_dump(mode="json")
     except (ValueError, FileNotFoundError) as exc:
@@ -346,22 +586,38 @@ def tool_find_alternatives(inp: CaseInput, hints: DemoHints = Depends(_demo_hint
 
 
 @app.post("/api/tools/decide")
-def tool_decide(inp: CaseInput, hints: DemoHints = Depends(_demo_hints)) -> Any:
+def tool_decide(inp: CaseInput, hints: DemoHints = Depends(_demo_hints),
+                principal: AuthPrincipal = Depends(_principal)) -> Any:
+    _require_perm(principal, "decide")
+    existed = _enforce_case_org(principal, inp.case_id)
     try:
-        return core.decide_and_ask(_guard(_demo_input(inp, hints))).model_dump(mode="json")
+        res = core.decide_and_ask(_guard(_demo_input(inp, hints))).model_dump(mode="json")
+        if res.get("case_id"):
+            _assign_new_case_org(principal, res["case_id"], existed)
+            _audit(principal, "case.decide", "case", res["case_id"], case_id=res["case_id"])
+        return res
     except (ValueError, FileNotFoundError) as exc:
         raise _err(exc)
 
 
 @app.post("/api/cases/from-sample")
-def from_sample(sample_id: str = Form(...), case_id: Optional[str] = Form(None), recovery_target_weeks: Optional[float] = Form(None), project_facts_json: Optional[str] = Form(None)) -> Any:
+def from_sample(sample_id: str = Form(...), case_id: Optional[str] = Form(None),
+                recovery_target_weeks: Optional[float] = Form(None),
+                project_facts_json: Optional[str] = Form(None),
+                principal: AuthPrincipal = Depends(_principal)) -> Any:
+    _require_perm(principal, "decide")
+    existed = _enforce_case_org(principal, case_id)
     pkg = (SAMPLES / sample_id).resolve()
     if not _inside(pkg, SAMPLES) or not (pkg / "manifest.json").exists():
         raise HTTPException(404, "unknown sample package")
     inp = CaseInput(package_dir=str(pkg), case_id=case_id, recovery_target_weeks=recovery_target_weeks,
                     project_facts=_project_facts(project_facts_json))
     try:
-        return core.decide_and_ask(_guard(inp)).model_dump(mode="json")
+        res = core.decide_and_ask(_guard(inp)).model_dump(mode="json")
+        if res.get("case_id"):
+            _assign_new_case_org(principal, res["case_id"], existed)
+            _audit(principal, "case.from_sample", "case", res["case_id"], case_id=res["case_id"], details={"sample_id": sample_id})
+        return res
     except (ValueError, FileNotFoundError) as exc:
         raise _err(exc)
 
@@ -369,7 +625,10 @@ def from_sample(sample_id: str = Form(...), case_id: Optional[str] = Form(None),
 @app.post("/api/cases/{case_id}/apply-sample-revision")
 def apply_sample_revision(case_id: str, sample_id: str = Form(...), label: str = Form(...),
                           expected_version: Optional[int] = Form(None, ge=0),
-                          hints: DemoHints = Depends(_demo_hints)) -> Any:
+                          hints: DemoHints = Depends(_demo_hints),
+                          principal: AuthPrincipal = Depends(_principal)) -> Any:
+    _require_perm(principal, "decide")
+    _enforce_case_org(principal, case_id)
     pkg = (SAMPLES / sample_id).resolve()
     if not _inside(pkg, SAMPLES) or not (pkg / "manifest.json").exists():
         raise HTTPException(404, "unknown sample package")
@@ -386,7 +645,9 @@ def apply_sample_revision(case_id: str, sample_id: str = Form(...), label: str =
     docs = [DocumentInput(**{**d, "path": str(pkg / d["path"])}) for d in rev["documents"]]
     try:
         inp = CaseInput(case_id=case_id, revised_documents=docs, expected_version=expected_version)
-        return core.decide_and_ask(_guard(inp)).model_dump(mode="json")
+        res = core.decide_and_ask(_guard(inp)).model_dump(mode="json")
+        _audit(principal, "case.apply_revision", "case", case_id, case_id=case_id, details={"label": label})
+        return res
     except (ValueError, FileNotFoundError) as exc:
         raise _err(exc)
 
@@ -399,7 +660,10 @@ async def upload(
     case_id: Optional[str] = Form(None),
     recovery_target_weeks: Optional[float] = Form(None),
     project_facts_json: Optional[str] = Form(None),
+    principal: AuthPrincipal = Depends(_principal),
 ) -> Any:
+    _require_perm(principal, "decide")
+    existed = _enforce_case_org(principal, case_id)
     role_list = [r.strip() for r in roles.split(",")]
     rev_list = [r.strip() or None for r in revisions.split(",")] if revisions else [None] * len(files)
     if len(files) > 5 or len(set(role_list)) != len(role_list) or (revisions is not None and len(rev_list) != len(files)):
@@ -417,7 +681,11 @@ async def upload(
     facts = _project_facts(project_facts_json)
     inp = CaseInput(case_id=case_id, documents=docs, project_facts=facts, recovery_target_weeks=recovery_target_weeks)
     try:
-        return core.decide_and_ask(_guard(inp)).model_dump(mode="json")
+        res = core.decide_and_ask(_guard(inp)).model_dump(mode="json")
+        if res.get("case_id"):
+            _assign_new_case_org(principal, res["case_id"], existed)
+            _audit(principal, "case.upload", "case", res["case_id"], case_id=res["case_id"], details={"roles": role_list})
+        return res
     except (ValueError, FileNotFoundError) as exc:
         raise _err(exc)
 
@@ -425,7 +693,10 @@ async def upload(
 @app.post("/api/cases/{case_id}/revise")
 async def revise(case_id: str, file: UploadFile = File(...), role: str = Form("alternate"),
                  revision: Optional[str] = Form(None), expected_version: Optional[int] = Form(None, ge=0),
-                 hints: DemoHints = Depends(_demo_hints)) -> Any:
+                 hints: DemoHints = Depends(_demo_hints),
+                 principal: AuthPrincipal = Depends(_principal)) -> Any:
+    _require_perm(principal, "decide")
+    _enforce_case_org(principal, case_id)
     if role not in {"spec", "original", "alternate", "logistics", "schedule"}:
         raise HTTPException(400, f"unknown role '{role}'")
     _ensure_demo_case(case_id, hints, decide=True)
@@ -435,18 +706,28 @@ async def revise(case_id: str, file: UploadFile = File(...), role: str = Form("a
     doc = DocumentInput(role=role, content_base64=base64.b64encode(data).decode("ascii"), name=file.filename, revision=revision)  # type: ignore[arg-type]
     try:
         inp = CaseInput(case_id=case_id, revised_documents=[doc], expected_version=expected_version)
-        return core.decide_and_ask(_guard(inp)).model_dump(mode="json")
+        res = core.decide_and_ask(_guard(inp)).model_dump(mode="json")
+        _audit(principal, "case.revise", "case", case_id, case_id=case_id, details={"role": role})
+        return res
     except (ValueError, FileNotFoundError) as exc:
         raise _err(exc)
 
 
 @app.get("/api/cases")
-def list_cases() -> Any:
+def list_cases(principal: AuthPrincipal = Depends(_principal)) -> Any:
+    _require_perm(principal, "read")
+    ctx = get_security_context()
+    if ctx.auth_required or principal.auth_type != "anonymous":
+        org_filter = None if principal.org_id == "*" else principal.org_id
+        return core.get_store().list_cases(org_id=org_filter)
     return core.get_store().list_cases()
 
 
 @app.get("/api/cases/{case_id}")
-def get_case(case_id: str, hints: DemoHints = Depends(_demo_hints)) -> Any:
+def get_case(case_id: str, hints: DemoHints = Depends(_demo_hints),
+             principal: AuthPrincipal = Depends(_principal)) -> Any:
+    _require_perm(principal, "read")
+    _enforce_case_org(principal, case_id)
     _ensure_demo_case(case_id, hints, decide=True)
     st = core.get_store()
     with st.transaction(write=False):
@@ -465,8 +746,11 @@ class ClarificationUpdate(BaseModel):
 
 
 @app.get("/api/cases/{case_id}/clarifications")
-def get_clarifications(case_id: str, hints: DemoHints = Depends(_demo_hints)) -> Any:
+def get_clarifications(case_id: str, hints: DemoHints = Depends(_demo_hints),
+                       principal: AuthPrincipal = Depends(_principal)) -> Any:
     """The clarification queue of the latest decision, with the saved sent/not-sent state of each question."""
+    _require_perm(principal, "read")
+    _enforce_case_org(principal, case_id)
     _ensure_demo_case(case_id, hints, decide=True)
     st = core.get_store()
     latest = st.latest_decision(case_id)
@@ -483,16 +767,24 @@ def get_clarifications(case_id: str, hints: DemoHints = Depends(_demo_hints)) ->
 
 @app.post("/api/cases/{case_id}/clarifications")
 def update_clarification(case_id: str, body: ClarificationUpdate,
-                        hints: DemoHints = Depends(_demo_hints)) -> Any:
+                        hints: DemoHints = Depends(_demo_hints),
+                        principal: AuthPrincipal = Depends(_principal)) -> Any:
+    _require_perm(principal, "write")
+    _enforce_case_org(principal, case_id)
     _ensure_demo_case(case_id, hints, decide=True)
     st = core.get_store()
     if not st.case_exists(case_id):
         raise HTTPException(404, "unknown case")
-    return st.set_clarification(case_id, body.question, body.party, body.sent)
+    res = st.set_clarification(case_id, body.question, body.party, body.sent)
+    _audit(principal, "case.clarification", "clarification", res["qkey"], case_id=case_id, details={"sent": body.sent})
+    return res
 
 
 @app.get("/api/cases/{case_id}/versions/{version}")
-def get_version(case_id: str, version: int, hints: DemoHints = Depends(_demo_hints)) -> Any:
+def get_version(case_id: str, version: int, hints: DemoHints = Depends(_demo_hints),
+                principal: AuthPrincipal = Depends(_principal)) -> Any:
+    _require_perm(principal, "read")
+    _enforce_case_org(principal, case_id)
     _ensure_demo_case(case_id, hints, decide=True)
     d = core.get_store().get_decision(case_id, version)
     if d is None:
@@ -501,7 +793,10 @@ def get_version(case_id: str, version: int, hints: DemoHints = Depends(_demo_hin
 
 
 @app.get("/api/cases/{case_id}/compare")
-def case_compare(case_id: str, hints: DemoHints = Depends(_demo_hints)) -> Any:
+def case_compare(case_id: str, hints: DemoHints = Depends(_demo_hints),
+                 principal: AuthPrincipal = Depends(_principal)) -> Any:
+    _require_perm(principal, "read")
+    _enforce_case_org(principal, case_id)
     _ensure_demo_case(case_id, hints)
     try:
         return core.compare_substitution(CaseInput(case_id=case_id)).model_dump(mode="json")
@@ -510,7 +805,10 @@ def case_compare(case_id: str, hints: DemoHints = Depends(_demo_hints)) -> Any:
 
 
 @app.get("/api/cases/{case_id}/screen")
-def case_screen(case_id: str, hints: DemoHints = Depends(_demo_hints)) -> Any:
+def case_screen(case_id: str, hints: DemoHints = Depends(_demo_hints),
+                principal: AuthPrincipal = Depends(_principal)) -> Any:
+    _require_perm(principal, "read")
+    _enforce_case_org(principal, case_id)
     _ensure_demo_case(case_id, hints)
     try:
         return core.screen_consequences(CaseInput(case_id=case_id)).model_dump(mode="json")
@@ -519,12 +817,36 @@ def case_screen(case_id: str, hints: DemoHints = Depends(_demo_hints)) -> Any:
 
 
 @app.get("/api/cases/{case_id}/page")
-def case_page(case_id: str, sha: str, page: int, hints: DemoHints = Depends(_demo_hints)) -> Any:
+def case_page(case_id: str, sha: str, page: int, hints: DemoHints = Depends(_demo_hints),
+              principal: AuthPrincipal = Depends(_principal)) -> Any:
+    _require_perm(principal, "read")
+    _enforce_case_org(principal, case_id)
+    if principal.max_page is not None and page > principal.max_page:
+        raise HTTPException(403, f"Page {page} exceeds caller's page access limit ({principal.max_page}).")
     _ensure_demo_case(case_id, hints)
     p = core.get_store().get_page(case_id, sha, page)
     if p is None:
         raise HTTPException(404, "page not found")
+    try:
+        check_document_access(principal, doc_role=str(p["role"]), page=page)
+    except SecurityError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc))
     return p
+
+
+@app.get("/api/cases/{case_id}/audit")
+def case_audit(
+    case_id: str,
+    limit: int = Query(default=100, ge=1, le=1000),
+    principal: AuthPrincipal = Depends(_principal),
+) -> Any:
+    _require_perm(principal, "audit")
+    _enforce_case_org(principal, case_id)
+    st = core.get_store()
+    if not st.case_exists(case_id):
+        raise HTTPException(404, "unknown case")
+    org_filter = None if principal.org_id == "*" else principal.org_id
+    return {"case_id": case_id, "events": st.list_audit_events(case_id, org_id=org_filter, limit=limit)}
 
 
 def _current_ui_asset(suffix: str) -> Optional[Path]:
