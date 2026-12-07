@@ -15,7 +15,7 @@ import json
 import re
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Any, Callable, Literal, Protocol, runtime_checkable
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -53,11 +53,23 @@ _EXPIRY = re.compile(rf"\b(?:expir(?:es|y|ation)(?: on| date)?|valid through)\s*
 _HOLDER = re.compile(r"\b(?:certificate holder|credential holder|named insured|licensee|issued to|holder)\s*[:=]\s*([^·;\n]+)", re.I)
 
 
+_DOTTED_SUFFIX = re.compile(
+    r"\b(?:s\.?\s*a\.?\s*r\.?\s*l\.?|s\.?\s*a\.?\s*s\.?|s\.?\s*p\.?\s*a\.?|s\.?\s*r\.?\s*l\.?|"
+    r"s\.?\s*a\.?|s\.?\s*l\.?|b\.?\s*v\.?|n\.?\s*v\.?|k\.?\s*k\.?|g\.?\s*k\.?|p\.?\s*t\.?\s*y\.?)\b",
+    re.I,
+)
+_LEGAL_SUFFIXES = {
+    "llc", "limited", "ltd", "incorporated", "inc", "corp", "corporation", "pvt", "private",
+    "gmbh", "ag", "kg", "ug", "mbh", "ohg", "sa", "sas", "sarl", "sl", "spa", "srl",
+    "bv", "nv", "pty", "pte", "sdn", "bhd", "kk", "gk", "plc", "llp", "lp",
+}
+
+
 def _entity(value: str) -> tuple[str, ...]:
     name = re.sub(r"\(synthetic\)", "", value, flags=re.I)
+    name = _DOTTED_SUFFIX.sub(lambda m: re.sub(r"[\s.]+", "", m.group(0)), name)
     tokens = re.findall(r"[^\W_]+", name.casefold())
-    suffix = {"llc", "limited", "ltd", "incorporated", "inc", "corp", "corporation", "pvt", "private"}
-    while tokens and tokens[-1] in suffix:
+    while tokens and tokens[-1] in _LEGAL_SUFFIXES:
         tokens.pop()
     return tuple(tokens)
 
@@ -1381,4 +1393,923 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
             "Safety, financial and capacity figures are not independently audited.",
             "A pass is not an award, a contract or a guarantee of availability.",
         ],
+    )
+
+
+# =============================================================================
+# T2.9: Alias, DBA, Subsidiary & Parent Legal-Entity Resolution
+# =============================================================================
+
+_DBA_SPLIT = re.compile(r"\b(?:d/?b/?a|doing\s+business\s+as|trading\s+as|t/a|a/?k/?a)\b", re.I)
+
+
+class EntityNode(BaseModel):
+    """One corporate entity with optional aliases, DBAs, parent, subsidiaries, and affiliates."""
+
+    canonical_name: Text
+    aliases: list[Text] = Field(default_factory=list)
+    dba_names: list[Text] = Field(default_factory=list)
+    parent_entity: Text | None = None
+    subsidiaries: list[Text] = Field(default_factory=list)
+    affiliates: list[Text] = Field(default_factory=list)
+    country_code: str | None = None
+
+
+class CorporateEntityGraph(BaseModel):
+    """Registry of corporate entities for alias, DBA, parent, and affiliate resolution."""
+
+    nodes: list[EntityNode] = Field(default_factory=list)
+
+    def _index(self) -> tuple[dict[tuple[str, ...], EntityNode], dict[str, EntityNode]]:
+        by_norm: dict[tuple[str, ...], EntityNode] = {}
+        by_canonical: dict[str, EntityNode] = {}
+        for node in self.nodes:
+            by_canonical[node.canonical_name.casefold()] = node
+            for candidate in [node.canonical_name, *node.aliases, *node.dba_names]:
+                key = _entity(candidate)
+                if key:
+                    by_norm[key] = node
+        return by_norm, by_canonical
+
+    def ultimate_parent(self, name: str) -> str:
+        """Walk parent links (cycle-safe) to find the ultimate parent corporate group."""
+        by_norm, by_canonical = self._index()
+        parts = [p.strip() for p in _DBA_SPLIT.split(name) if p.strip()]
+        node = None
+        for part in parts:
+            node = by_norm.get(_entity(part))
+            if node is not None:
+                break
+        if node is None:
+            return name.strip()
+        seen: set[str] = set()
+        cur = node
+        while cur.parent_entity and cur.canonical_name.casefold() not in seen:
+            seen.add(cur.canonical_name.casefold())
+            parent_node = by_canonical.get(cur.parent_entity.casefold()) or by_norm.get(_entity(cur.parent_entity))
+            if parent_node is None:
+                return cur.parent_entity
+            cur = parent_node
+        return cur.canonical_name
+
+
+class EntityResolutionResult(BaseModel):
+    input_name: str
+    normalized_tokens: tuple[str, ...]
+    canonical_name: str
+    ultimate_parent: str
+    matched_via: Literal["exact", "normalized_suffix", "dba", "alias", "unresolved"]
+    dba_names_extracted: list[str] = Field(default_factory=list)
+    affiliates: list[str] = Field(default_factory=list)
+
+
+def resolve_entity_name(name: str, graph: CorporateEntityGraph | None = None) -> EntityResolutionResult:
+    """Resolve a vendor name, DBA string, or alias against an optional corporate entity graph."""
+    parts = [p.strip() for p in _DBA_SPLIT.split(name) if p.strip()]
+    primary = parts[0] if parts else name.strip()
+    dba_extracted = parts[1:] if len(parts) > 1 else []
+    norm_tokens = _entity(primary)
+
+    if graph is None:
+        return EntityResolutionResult(
+            input_name=name,
+            normalized_tokens=norm_tokens,
+            canonical_name=primary,
+            ultimate_parent=primary,
+            matched_via="dba" if dba_extracted else "unresolved",
+            dba_names_extracted=dba_extracted,
+        )
+
+    by_norm, _ = graph._index()
+    for idx, part in enumerate(parts or [name]):
+        node = by_norm.get(_entity(part))
+        if node is not None:
+            if part.casefold() == node.canonical_name.casefold():
+                via: Literal["exact", "normalized_suffix", "dba", "alias", "unresolved"] = "exact"
+            elif idx > 0 or any(_entity(part) == _entity(d) for d in node.dba_names):
+                via = "dba"
+            elif any(_entity(part) == _entity(a) for a in node.aliases):
+                via = "alias"
+            else:
+                via = "normalized_suffix"
+            return EntityResolutionResult(
+                input_name=name,
+                normalized_tokens=_entity(part),
+                canonical_name=node.canonical_name,
+                ultimate_parent=graph.ultimate_parent(node.canonical_name),
+                matched_via=via,
+                dba_names_extracted=dba_extracted,
+                affiliates=list(dict.fromkeys([*node.subsidiaries, *node.affiliates])),
+            )
+
+    return EntityResolutionResult(
+        input_name=name,
+        normalized_tokens=norm_tokens,
+        canonical_name=primary,
+        ultimate_parent=primary,
+        matched_via="dba" if dba_extracted else "unresolved",
+        dba_names_extracted=dba_extracted,
+    )
+
+
+def are_related_entities(
+    left: str,
+    right: str,
+    graph: CorporateEntityGraph | None = None,
+) -> tuple[bool, str]:
+    """Determine if two entity names refer to the same company or corporate family."""
+    if left.strip().casefold() == right.strip().casefold():
+        return True, "exact"
+    left_parts = [p.strip() for p in _DBA_SPLIT.split(left) if p.strip()]
+    right_parts = [p.strip() for p in _DBA_SPLIT.split(right) if p.strip()]
+    for lp in left_parts:
+        for rp in right_parts:
+            if _entity(lp) and _entity(lp) == _entity(rp):
+                if len(left_parts) > 1 or len(right_parts) > 1:
+                    return True, "dba"
+                return True, "normalized_suffix"
+
+    if graph is not None:
+        rl = resolve_entity_name(left, graph)
+        rr = resolve_entity_name(right, graph)
+        if rl.canonical_name.casefold() == rr.canonical_name.casefold():
+            return True, rl.matched_via if rl.matched_via != "unresolved" else "alias"
+        if rl.ultimate_parent.casefold() == rr.ultimate_parent.casefold():
+            if rr.canonical_name.casefold() in {a.casefold() for a in rl.affiliates}:
+                return True, "affiliate_or_subsidiary"
+            return True, "shared_parent"
+        if rr.canonical_name.casefold() in {a.casefold() for a in rl.affiliates} or rl.canonical_name.casefold() in {a.casefold() for a in rr.affiliates}:
+            return True, "affiliate_or_subsidiary"
+
+    return False, "unrelated"
+
+
+# =============================================================================
+# T2.8: ISO-3166 Country/Region Normalization & International Sourcing / Incoterms
+# =============================================================================
+
+class CountryInfo(BaseModel):
+    alpha2: str
+    alpha3: str
+    name: str
+    region: str
+    eu_member: bool = False
+
+
+_COUNTRIES: list[CountryInfo] = [
+    CountryInfo(alpha2="US", alpha3="USA", name="United States", region="North America"),
+    CountryInfo(alpha2="CA", alpha3="CAN", name="Canada", region="North America"),
+    CountryInfo(alpha2="MX", alpha3="MEX", name="Mexico", region="North America"),
+    CountryInfo(alpha2="GB", alpha3="GBR", name="United Kingdom", region="Europe"),
+    CountryInfo(alpha2="DE", alpha3="DEU", name="Germany", region="Europe", eu_member=True),
+    CountryInfo(alpha2="FR", alpha3="FRA", name="France", region="Europe", eu_member=True),
+    CountryInfo(alpha2="IT", alpha3="ITA", name="Italy", region="Europe", eu_member=True),
+    CountryInfo(alpha2="ES", alpha3="ESP", name="Spain", region="Europe", eu_member=True),
+    CountryInfo(alpha2="NL", alpha3="NLD", name="Netherlands", region="Europe", eu_member=True),
+    CountryInfo(alpha2="BE", alpha3="BEL", name="Belgium", region="Europe", eu_member=True),
+    CountryInfo(alpha2="IE", alpha3="IRL", name="Ireland", region="Europe", eu_member=True),
+    CountryInfo(alpha2="AT", alpha3="AUT", name="Austria", region="Europe", eu_member=True),
+    CountryInfo(alpha2="SE", alpha3="SWE", name="Sweden", region="Europe", eu_member=True),
+    CountryInfo(alpha2="DK", alpha3="DNK", name="Denmark", region="Europe", eu_member=True),
+    CountryInfo(alpha2="FI", alpha3="FIN", name="Finland", region="Europe", eu_member=True),
+    CountryInfo(alpha2="PL", alpha3="POL", name="Poland", region="Europe", eu_member=True),
+    CountryInfo(alpha2="CH", alpha3="CHE", name="Switzerland", region="Europe"),
+    CountryInfo(alpha2="NO", alpha3="NOR", name="Norway", region="Europe"),
+    CountryInfo(alpha2="AE", alpha3="ARE", name="United Arab Emirates", region="Middle East"),
+    CountryInfo(alpha2="SA", alpha3="SAU", name="Saudi Arabia", region="Middle East"),
+    CountryInfo(alpha2="QA", alpha3="QAT", name="Qatar", region="Middle East"),
+    CountryInfo(alpha2="KW", alpha3="KWT", name="Kuwait", region="Middle East"),
+    CountryInfo(alpha2="OM", alpha3="OMN", name="Oman", region="Middle East"),
+    CountryInfo(alpha2="BH", alpha3="BHR", name="Bahrain", region="Middle East"),
+    CountryInfo(alpha2="IN", alpha3="IND", name="India", region="South Asia"),
+    CountryInfo(alpha2="SG", alpha3="SGP", name="Singapore", region="Asia-Pacific"),
+    CountryInfo(alpha2="JP", alpha3="JPN", name="Japan", region="Asia-Pacific"),
+    CountryInfo(alpha2="KR", alpha3="KOR", name="South Korea", region="Asia-Pacific"),
+    CountryInfo(alpha2="CN", alpha3="CHN", name="China", region="Asia-Pacific"),
+    CountryInfo(alpha2="TW", alpha3="TWN", name="Taiwan", region="Asia-Pacific"),
+    CountryInfo(alpha2="AU", alpha3="AUS", name="Australia", region="Asia-Pacific"),
+    CountryInfo(alpha2="NZ", alpha3="NZL", name="New Zealand", region="Asia-Pacific"),
+    CountryInfo(alpha2="BR", alpha3="BRA", name="Brazil", region="Latin America"),
+    CountryInfo(alpha2="ZA", alpha3="ZAF", name="South Africa", region="Africa"),
+]
+
+_COUNTRY_LOOKUP: dict[str, CountryInfo] = {}
+for _c in _COUNTRIES:
+    _COUNTRY_LOOKUP[_c.alpha2.lower()] = _c
+    _COUNTRY_LOOKUP[_c.alpha3.lower()] = _c
+    _COUNTRY_LOOKUP[_c.name.lower()] = _c
+
+_COUNTRY_ALIASES: dict[str, str] = {
+    "u.s.": "US", "u.s.a.": "US", "usa": "US", "united states of america": "US",
+    "uk": "GB", "u.k.": "GB", "great britain": "GB", "britain": "GB", "england": "GB",
+    "uae": "AE", "u.a.e.": "AE", "dubai": "AE", "abu dhabi": "AE",
+    "ksa": "SA", "kingdom of saudi arabia": "SA",
+    "deutschland": "DE", "holland": "NL", "the netherlands": "NL",
+    "republic of korea": "KR", "korea": "KR", "republic of singapore": "SG",
+}
+
+
+def normalize_country(value: str) -> CountryInfo | None:
+    """Normalize a country code, name, or common alias to ISO-3166 CountryInfo."""
+    cleaned = re.sub(r"\s+", " ", (value or "").strip()).lower()
+    if not cleaned:
+        return None
+    if cleaned in _COUNTRY_LOOKUP:
+        return _COUNTRY_LOOKUP[cleaned]
+    alias_code = _COUNTRY_ALIASES.get(cleaned)
+    if alias_code:
+        return _COUNTRY_LOOKUP.get(alias_code.lower())
+    # Also check trailing country token in location strings like "Munich, Germany" or "Austin, TX, US"
+    parts = [p.strip().lower() for p in re.split(r"[,;/]+", value) if p.strip()]
+    for part in reversed(parts):
+        if part in _COUNTRY_LOOKUP:
+            return _COUNTRY_LOOKUP[part]
+        if part in _COUNTRY_ALIASES:
+            return _COUNTRY_LOOKUP.get(_COUNTRY_ALIASES[part].lower())
+    return None
+
+
+class IncotermRule(BaseModel):
+    code: str
+    name: str
+    seller_pays_main_freight: bool
+    seller_pays_insurance: bool
+    seller_clears_import_customs: bool
+    risk_transfer_point: str
+
+
+INCOTERMS_2020: dict[str, IncotermRule] = {
+    "EXW": IncotermRule(code="EXW", name="Ex Works", seller_pays_main_freight=False, seller_pays_insurance=False, seller_clears_import_customs=False, risk_transfer_point="Seller premises"),
+    "FCA": IncotermRule(code="FCA", name="Free Carrier", seller_pays_main_freight=False, seller_pays_insurance=False, seller_clears_import_customs=False, risk_transfer_point="Named carrier / place"),
+    "FAS": IncotermRule(code="FAS", name="Free Alongside Ship", seller_pays_main_freight=False, seller_pays_insurance=False, seller_clears_import_customs=False, risk_transfer_point="Alongside vessel at port of shipment"),
+    "FOB": IncotermRule(code="FOB", name="Free On Board", seller_pays_main_freight=False, seller_pays_insurance=False, seller_clears_import_customs=False, risk_transfer_point="On board vessel at port of shipment"),
+    "CFR": IncotermRule(code="CFR", name="Cost and Freight", seller_pays_main_freight=True, seller_pays_insurance=False, seller_clears_import_customs=False, risk_transfer_point="On board vessel at port of shipment"),
+    "CIF": IncotermRule(code="CIF", name="Cost Insurance and Freight", seller_pays_main_freight=True, seller_pays_insurance=True, seller_clears_import_customs=False, risk_transfer_point="On board vessel at port of shipment"),
+    "CPT": IncotermRule(code="CPT", name="Carriage Paid To", seller_pays_main_freight=True, seller_pays_insurance=False, seller_clears_import_customs=False, risk_transfer_point="Handover to first carrier"),
+    "CIP": IncotermRule(code="CIP", name="Carriage and Insurance Paid To", seller_pays_main_freight=True, seller_pays_insurance=True, seller_clears_import_customs=False, risk_transfer_point="Handover to first carrier"),
+    "DAP": IncotermRule(code="DAP", name="Delivered at Place", seller_pays_main_freight=True, seller_pays_insurance=False, seller_clears_import_customs=False, risk_transfer_point="Ready for unloading at named destination"),
+    "DPU": IncotermRule(code="DPU", name="Delivered at Place Unloaded", seller_pays_main_freight=True, seller_pays_insurance=False, seller_clears_import_customs=False, risk_transfer_point="Unloaded at named destination"),
+    "DDP": IncotermRule(code="DDP", name="Delivered Duty Paid", seller_pays_main_freight=True, seller_pays_insurance=True, seller_clears_import_customs=True, risk_transfer_point="Ready for unloading at destination, duties paid"),
+}
+
+
+class SourcingEvaluationRequest(BaseModel):
+    vendor: Text
+    origin_country: Text
+    destination_country: Text
+    quoted_price: Annotated[Decimal, Field(ge=0)]
+    currency: Currency
+    incoterm: str | None = None
+    tariff_pct: float = Field(default=0.0, ge=0.0, le=200.0)
+    estimated_freight: Annotated[Decimal, Field(ge=0)] = Decimal("0")
+    estimated_insurance: Annotated[Decimal, Field(ge=0)] = Decimal("0")
+    customs_clearance_fee: Annotated[Decimal, Field(ge=0)] = Decimal("0")
+    customs_lead_time_weeks: float = Field(default=0.0, ge=0.0)
+
+
+class SourcingEvaluationResult(BaseModel):
+    vendor: str
+    origin: CountryInfo | None
+    destination: CountryInfo | None
+    cross_border: bool
+    incoterm_rule: IncotermRule | None
+    tariff_amount: Decimal
+    buyer_freight_adder: Decimal
+    buyer_insurance_adder: Decimal
+    buyer_customs_adder: Decimal
+    landed_cost: Decimal
+    customs_lead_time_weeks: float
+    holds: list[str] = Field(default_factory=list)
+
+
+def evaluate_international_sourcing(req: SourcingEvaluationRequest) -> SourcingEvaluationResult:
+    """Normalize origin/destination ISO-3166 countries and compute landed cost under Incoterms 2020."""
+    origin = normalize_country(req.origin_country)
+    dest = normalize_country(req.destination_country)
+    holds: list[str] = []
+    if origin is None:
+        holds.append(f"Unrecognized origin country: {req.origin_country!r}.")
+    if dest is None:
+        holds.append(f"Unrecognized destination country: {req.destination_country!r}.")
+
+    cross_border = bool(origin and dest and origin.alpha2 != dest.alpha2)
+    rule: IncotermRule | None = None
+    if req.incoterm:
+        code = req.incoterm.strip().upper().split()[0]
+        rule = INCOTERMS_2020.get(code)
+        if rule is None:
+            holds.append(f"Unrecognized Incoterm {req.incoterm!r}; specify a valid Incoterms 2020 code.")
+    else:
+        holds.append("No Incoterm stated; confirm freight, insurance, and import duty responsibility.")
+
+    tariff_amt = Decimal("0")
+    freight_adder = Decimal("0")
+    ins_adder = Decimal("0")
+    customs_adder = Decimal("0")
+
+    if cross_border:
+        if rule is None or not rule.seller_pays_main_freight:
+            freight_adder = req.estimated_freight
+        if rule is None or not rule.seller_pays_insurance:
+            ins_adder = req.estimated_insurance
+        if rule is None or not rule.seller_clears_import_customs:
+            tariff_amt = (req.quoted_price * Decimal(str(req.tariff_pct)) / Decimal("100")).quantize(Decimal("0.01"))
+            customs_adder = req.customs_clearance_fee
+
+    landed = req.quoted_price + freight_adder + ins_adder + tariff_amt + customs_adder
+    return SourcingEvaluationResult(
+        vendor=req.vendor,
+        origin=origin,
+        destination=dest,
+        cross_border=cross_border,
+        incoterm_rule=rule,
+        tariff_amount=tariff_amt,
+        buyer_freight_adder=freight_adder,
+        buyer_insurance_adder=ins_adder,
+        buyer_customs_adder=customs_adder,
+        landed_cost=landed,
+        customs_lead_time_weeks=req.customs_lead_time_weeks if cross_border else 0.0,
+        holds=holds,
+    )
+
+
+# =============================================================================
+# T2.11: Single-Source & Geographic Concentration Risk Scoring
+# =============================================================================
+
+class VendorSourcingRecord(BaseModel):
+    vendor: Text
+    country: Text
+    award_share: float = Field(default=1.0, gt=0.0)
+
+
+class ConcentrationRiskReport(BaseModel):
+    total_vendors: int
+    unique_corporate_groups: int
+    unique_countries: int
+    unique_regions: int
+    corporate_hhi: float
+    country_hhi: float
+    region_hhi: float
+    corporate_shares: dict[str, float]
+    country_shares: dict[str, float]
+    region_shares: dict[str, float]
+    single_source_risk: bool
+    high_geographic_concentration: bool
+    high_corporate_concentration: bool
+    risk_score: float = Field(ge=0.0, le=100.0)
+    risk_level: Literal["low", "moderate", "high", "critical"]
+    findings: list[str]
+
+
+def assess_concentration_risk(
+    records: list[VendorSourcingRecord],
+    graph: CorporateEntityGraph | None = None,
+) -> ConcentrationRiskReport:
+    """Assess single-source, corporate-family, and geographic concentration risk using HHI."""
+    if not records:
+        return ConcentrationRiskReport(
+            total_vendors=0, unique_corporate_groups=0, unique_countries=0, unique_regions=0,
+            corporate_hhi=1.0, country_hhi=1.0, region_hhi=1.0,
+            corporate_shares={}, country_shares={}, region_shares={},
+            single_source_risk=True, high_geographic_concentration=True, high_corporate_concentration=True,
+            risk_score=100.0, risk_level="critical",
+            findings=["No qualified vendors supplied; 100% supply risk."],
+        )
+
+    total_weight = sum(r.award_share for r in records)
+    corp_buckets: dict[str, float] = {}
+    country_buckets: dict[str, float] = {}
+    region_buckets: dict[str, float] = {}
+
+    for rec in records:
+        w = rec.award_share / total_weight
+        res = resolve_entity_name(rec.vendor, graph)
+        corp_key = res.ultimate_parent
+        corp_buckets[corp_key] = corp_buckets.get(corp_key, 0.0) + w
+
+        c_info = normalize_country(rec.country)
+        c_key = c_info.alpha2 if c_info else rec.country.strip().upper()
+        r_key = c_info.region if c_info else "Unknown"
+        country_buckets[c_key] = country_buckets.get(c_key, 0.0) + w
+        region_buckets[r_key] = region_buckets.get(r_key, 0.0) + w
+
+    corp_hhi = round(sum(s * s for s in corp_buckets.values()), 4)
+    country_hhi = round(sum(s * s for s in country_buckets.values()), 4)
+    region_hhi = round(sum(s * s for s in region_buckets.values()), 4)
+
+    single_source = len(corp_buckets) <= 1
+    max_country_share = max(country_buckets.values())
+    max_corp_share = max(corp_buckets.values())
+    high_geo = max_country_share >= 0.70 or len(country_buckets) <= 1
+    high_corp = max_corp_share >= 0.70 or single_source
+
+    # Composite 0-100 score: 50% corporate HHI + 35% country HHI + 15% region HHI
+    score = round(min(100.0, (0.50 * corp_hhi + 0.35 * country_hhi + 0.15 * region_hhi) * 100.0), 2)
+    if single_source or score >= 80.0:
+        level: Literal["low", "moderate", "high", "critical"] = "critical"
+    elif score >= 55.0:
+        level = "high"
+    elif score >= 35.0:
+        level = "moderate"
+    else:
+        level = "low"
+
+    findings: list[str] = []
+    if single_source:
+        only_group = next(iter(corp_buckets))
+        findings.append(f"Single-source corporate concentration: all {len(records)} vendor(s) resolve to '{only_group}'.")
+    elif high_corp:
+        top_corp = max(corp_buckets, key=lambda k: corp_buckets[k])
+        findings.append(f"High corporate concentration: '{top_corp}' accounts for {corp_buckets[top_corp]:.0%} of supply.")
+    if high_geo:
+        top_c = max(country_buckets, key=lambda k: country_buckets[k])
+        findings.append(f"High geographic concentration: '{top_c}' accounts for {country_buckets[top_c]:.0%} of supply.")
+    if not findings:
+        findings.append("Supply base is diversified across multiple independent corporate groups and countries.")
+
+    return ConcentrationRiskReport(
+        total_vendors=len(records),
+        unique_corporate_groups=len(corp_buckets),
+        unique_countries=len(country_buckets),
+        unique_regions=len(region_buckets),
+        corporate_hhi=corp_hhi,
+        country_hhi=country_hhi,
+        region_hhi=region_hhi,
+        corporate_shares={k: round(v, 4) for k, v in sorted(corp_buckets.items())},
+        country_shares={k: round(v, 4) for k, v in sorted(country_buckets.items())},
+        region_shares={k: round(v, 4) for k, v in sorted(region_buckets.items())},
+        single_source_risk=single_source,
+        high_geographic_concentration=high_geo,
+        high_corporate_concentration=high_corp,
+        risk_score=score,
+        risk_level=level,
+        findings=findings,
+    )
+
+
+# =============================================================================
+# T3.12: Country-Specific Qualification Rulebooks (US, EU, UK, AE, SA, IN, SG)
+# =============================================================================
+
+class CountryRulebook(BaseModel):
+    code: Literal["US", "EU", "UK", "AE", "SA", "IN", "SG"]
+    jurisdiction_name: str
+    default_currency: Currency
+    required_registrations: list[str]
+    required_tax_ids: list[str]
+    mandatory_product_standards: list[str]
+    recommended_certifications: list[str]
+    safety_or_local_content_rules: list[str]
+
+
+COUNTRY_RULEBOOKS: dict[str, CountryRulebook] = {
+    "US": CountryRulebook(
+        code="US",
+        jurisdiction_name="United States",
+        default_currency="USD",
+        required_registrations=["State Secretary of State Good Standing", "SAM.gov / DUNS-UEI (if federal)"],
+        required_tax_ids=["W-9", "EIN"],
+        mandatory_product_standards=["UL", "ANSI/IEEE", "NFPA 70 / NEC"],
+        recommended_certifications=["ISO 9001", "OSHA 300A"],
+        safety_or_local_content_rules=["EMR <= 1.00", "Buy American / BABA check if public"],
+    ),
+    "EU": CountryRulebook(
+        code="EU",
+        jurisdiction_name="European Union",
+        default_currency="EUR",
+        required_registrations=["National Commercial Register", "EORI"],
+        required_tax_ids=["EU VAT"],
+        mandatory_product_standards=["CE Marking", "EN / IEC", "RoHS / REACH"],
+        recommended_certifications=["ISO 9001", "ISO 14001", "ISO 45001"],
+        safety_or_local_content_rules=["GDPR data processing compliance", "EU Directive 2014/35/EU (LVD)"],
+    ),
+    "UK": CountryRulebook(
+        code="UK",
+        jurisdiction_name="United Kingdom",
+        default_currency="GBP",
+        required_registrations=["Companies House Active Status"],
+        required_tax_ids=["UK VAT", "UTR"],
+        mandatory_product_standards=["UKCA or CE", "BS EN / IEC"],
+        recommended_certifications=["ISO 9001", "ISO 45001", "CHAS / SafeContractor"],
+        safety_or_local_content_rules=["HSE compliance", "Modern Slavery Act statement (if threshold)"],
+    ),
+    "AE": CountryRulebook(
+        code="AE",
+        jurisdiction_name="United Arab Emirates",
+        default_currency="AED",
+        required_registrations=["DED / Free Zone Trade License", "Chamber of Commerce Membership"],
+        required_tax_ids=["UAE TRN (VAT)"],
+        mandatory_product_standards=["ESMA / EQM", "DEWA / ADDC / ADQCC approval"],
+        recommended_certifications=["ISO 9001", "ISO 14001", "ISO 45001"],
+        safety_or_local_content_rules=["ICV (In-Country Value) certificate"],
+    ),
+    "SA": CountryRulebook(
+        code="SA",
+        jurisdiction_name="Saudi Arabia",
+        default_currency="SAR",
+        required_registrations=["Commercial Registration (CR)", "Chamber of Commerce"],
+        required_tax_ids=["ZATCA VAT Certificate"],
+        mandatory_product_standards=["SASO / SABER", "SEC / Saudi Aramco vendor approval"],
+        recommended_certifications=["ISO 9001", "ISO 45001"],
+        safety_or_local_content_rules=["Saudization (Nitaqat) certificate", "GOSI compliance"],
+    ),
+    "IN": CountryRulebook(
+        code="IN",
+        jurisdiction_name="India",
+        default_currency="INR",
+        required_registrations=["MCA / CIN Incorporation", "Factory / Udyam MSME (if applicable)"],
+        required_tax_ids=["GSTIN", "PAN"],
+        mandatory_product_standards=["BIS / ISI", "CEA / IS Standards"],
+        recommended_certifications=["ISO 9001", "ISO 45001"],
+        safety_or_local_content_rules=["EPFO / ESIC labor compliance", "Make in India Class-I/II declaration (if public)"],
+    ),
+    "SG": CountryRulebook(
+        code="SG",
+        jurisdiction_name="Singapore",
+        default_currency="SGD",
+        required_registrations=["ACRA BizFile (UEN)"],
+        required_tax_ids=["IRAS GST Registration (if taxable)"],
+        mandatory_product_standards=["EMA / SPRING", "SS / IEC Standards"],
+        recommended_certifications=["ISO 9001", "bizSAFE Level 3+"],
+        safety_or_local_content_rules=["MOM WSH compliance", "BCA CRS workhead (if construction)"],
+    ),
+}
+
+
+class CountryQualificationInput(BaseModel):
+    vendor: Text
+    country: Text
+    registrations: list[str] = Field(default_factory=list)
+    tax_ids: list[str] = Field(default_factory=list)
+    product_standards: list[str] = Field(default_factory=list)
+    certifications: list[str] = Field(default_factory=list)
+    safety_or_local_docs: list[str] = Field(default_factory=list)
+
+
+class CountryQualificationResult(BaseModel):
+    vendor: str
+    rulebook_code: str
+    status: Literal["pass", "needs_data", "unsupported_jurisdiction"]
+    matched_items: list[str] = Field(default_factory=list)
+    missing_registrations: list[str] = Field(default_factory=list)
+    missing_tax_ids: list[str] = Field(default_factory=list)
+    missing_standards: list[str] = Field(default_factory=list)
+    completeness: float = Field(ge=0.0, le=1.0)
+    needs_human: list[str] = Field(default_factory=list)
+
+
+def _resolve_rulebook_code(country: str) -> str | None:
+    cleaned = (country or "").strip().upper()
+    if cleaned in COUNTRY_RULEBOOKS:
+        return cleaned
+    c_info = normalize_country(country)
+    if c_info is None:
+        return None
+    if c_info.alpha2 == "GB":
+        return "UK"
+    if c_info.alpha2 in COUNTRY_RULEBOOKS:
+        return c_info.alpha2
+    if c_info.eu_member:
+        return "EU"
+    return None
+
+
+def evaluate_country_qualification(inp: CountryQualificationInput) -> CountryQualificationResult:
+    """Evaluate a vendor's supplied credentials against a country-specific rulebook."""
+    code = _resolve_rulebook_code(inp.country)
+    if code is None:
+        return CountryQualificationResult(
+            vendor=inp.vendor,
+            rulebook_code=inp.country,
+            status="unsupported_jurisdiction",
+            completeness=0.0,
+            needs_human=[f"No country qualification rulebook configured for {inp.country!r}."],
+        )
+
+    book = COUNTRY_RULEBOOKS[code]
+
+    def _has_any(required_list: list[str], supplied_list: list[str]) -> tuple[list[str], list[str]]:
+        matched, missing = [], []
+        for req in required_list:
+            req_options = [opt.strip() for opt in re.split(r"\s*/\s*|\s+or\s+", req, flags=re.I)]
+            if any(_matches(opt, sup) for opt in req_options for sup in supplied_list):
+                matched.append(req)
+            else:
+                missing.append(req)
+        return matched, missing
+
+    m_reg, miss_reg = _has_any(book.required_registrations, inp.registrations)
+    m_tax, miss_tax = _has_any(book.required_tax_ids, inp.tax_ids)
+    m_std, miss_std = _has_any(book.mandatory_product_standards, [*inp.product_standards, *inp.certifications])
+
+    matched = m_reg + m_tax + m_std
+    total_req = len(book.required_registrations) + len(book.required_tax_ids) + len(book.mandatory_product_standards)
+    completeness = round(len(matched) / total_req, 3) if total_req else 1.0
+
+    needs_human: list[str] = []
+    if miss_reg:
+        needs_human.append(f"Missing {code} registration(s): {', '.join(miss_reg)}.")
+    if miss_tax:
+        needs_human.append(f"Missing {code} tax ID(s): {', '.join(miss_tax)}.")
+    if miss_std:
+        needs_human.append(f"Missing {code} product standard(s): {', '.join(miss_std)}.")
+
+    return CountryQualificationResult(
+        vendor=inp.vendor,
+        rulebook_code=code,
+        status="pass" if not needs_human else "needs_data",
+        matched_items=matched,
+        missing_registrations=miss_reg,
+        missing_tax_ids=miss_tax,
+        missing_standards=miss_std,
+        completeness=completeness,
+        needs_human=needs_human,
+    )
+
+
+# =============================================================================
+# T3.11: Signed vs Unsigned vs Cryptographically Verified Document Classification
+# =============================================================================
+
+DocumentVerificationTier = Literal[
+    "cryptographically_verified",
+    "signed",
+    "unsigned",
+    "invalid_signature",
+]
+
+
+class DocumentSignatureInfo(BaseModel):
+    document_name: Text
+    sha256: str | None = None
+    has_signature: bool = False
+    signature_type: Literal[
+        "none", "wet_ink", "electronic_image", "pkcs7", "x509", "pgp", "docusign_audit"
+    ] = "none"
+    signer_name: str | None = None
+    signer_role: str | None = None
+    signed_at: date | None = None
+    certificate_thumbprint: str | None = None
+    signature_verified: bool | None = None
+    tamper_detected: bool = False
+
+
+class DocumentClassificationResult(BaseModel):
+    document_name: str
+    tier: DocumentVerificationTier
+    binding_eligible: bool
+    trust_weight: float = Field(ge=0.0, le=1.0)
+    rationale: str
+    needs_human: list[str] = Field(default_factory=list)
+
+
+_CRYPTO_SIG_TYPES = {"pkcs7", "x509", "pgp", "docusign_audit"}
+
+
+def classify_document_verification(doc: DocumentSignatureInfo) -> DocumentClassificationResult:
+    """Classify a submitted vendor document as cryptographically_verified, signed, unsigned, or invalid_signature."""
+    if doc.tamper_detected or doc.signature_verified is False:
+        return DocumentClassificationResult(
+            document_name=doc.document_name,
+            tier="invalid_signature",
+            binding_eligible=False,
+            trust_weight=0.0,
+            rationale="Signature verification failed or post-signing tampering was detected.",
+            needs_human=[f"Reject or re-request {doc.document_name!r}: invalid or tampered signature."],
+        )
+
+    if doc.has_signature and doc.signature_type in _CRYPTO_SIG_TYPES and doc.signature_verified is True and doc.signer_name:
+        return DocumentClassificationResult(
+            document_name=doc.document_name,
+            tier="cryptographically_verified",
+            binding_eligible=True,
+            trust_weight=1.0,
+            rationale=f"Cryptographic signature ({doc.signature_type}) verified for signer {doc.signer_name!r}.",
+            needs_human=[],
+        )
+
+    if doc.has_signature and doc.signature_type != "none" and doc.signer_name:
+        return DocumentClassificationResult(
+            document_name=doc.document_name,
+            tier="signed",
+            binding_eligible=True,
+            trust_weight=0.75,
+            rationale=f"Document carries a {doc.signature_type} signature by {doc.signer_name!r}, without cryptographic verification.",
+            needs_human=[f"Confirm authenticity of non-cryptographic signature on {doc.document_name!r}."],
+        )
+
+    return DocumentClassificationResult(
+        document_name=doc.document_name,
+        tier="unsigned",
+        binding_eligible=False,
+        trust_weight=0.25,
+        rationale="Document is unsigned or lacks an identifiable signer.",
+        needs_human=[f"Request an executed/signed copy of {doc.document_name!r} before binding approval."],
+    )
+
+
+# =============================================================================
+# T2.3, T3.3, T3.4, T3.5, T3.7: Pluggable Registry / License / Public-Record Verifier
+# =============================================================================
+
+RecordType = Literal[
+    "corporate_registry",
+    "contractor_license",
+    "tax_compliance",
+    "sanctions_debarment",
+    "certification_issuer",
+]
+
+VerificationStatus = Literal[
+    "verified",
+    "mismatch",
+    "not_found",
+    "expired",
+    "flagged",
+    "unverified_offline",
+]
+
+
+class VerificationQuery(BaseModel):
+    record_type: RecordType
+    entity_name: Text
+    identifier: str | None = None
+    jurisdiction: str | None = None
+    as_of: date | None = None
+
+
+class VerificationResult(BaseModel):
+    query: VerificationQuery
+    verifier_name: str
+    status: VerificationStatus
+    matched_entity: str | None = None
+    matched_identifier: str | None = None
+    expires_on: date | None = None
+    source_reference: str | None = None
+    checked_at: date | None = None
+    details: str
+
+
+@runtime_checkable
+class RegistryVerifier(Protocol):
+    """Protocol for pluggable corporate, license, tax, sanctions, or issuer verifiers."""
+
+    name: str
+    record_types: tuple[RecordType, ...]
+
+    def verify(self, query: VerificationQuery) -> VerificationResult:
+        ...
+
+
+class StaticTableVerifier:
+    """Deterministic verifier backed by a caller-supplied table of public-record snapshots."""
+
+    def __init__(self, name: str, record_types: tuple[RecordType, ...], records: list[dict[str, Any]]) -> None:
+        self.name = name
+        self.record_types = record_types
+        self.records = records
+
+    def verify(self, query: VerificationQuery) -> VerificationResult:
+        for rec in self.records:
+            rec_type = rec.get("record_type")
+            if rec_type and rec_type != query.record_type:
+                continue
+            rec_id = rec.get("identifier")
+            rec_entity = str(rec.get("entity_name", ""))
+            id_match = bool(query.identifier and rec_id and query.identifier.strip().casefold() == str(rec_id).strip().casefold())
+            entity_match = _same_entity(query.entity_name, rec_entity)
+            if not (id_match or entity_match):
+                continue
+            if query.identifier and rec_id and not id_match:
+                return VerificationResult(
+                    query=query, verifier_name=self.name, status="mismatch",
+                    matched_entity=rec_entity, matched_identifier=str(rec_id),
+                    source_reference=rec.get("source_reference"),
+                    details=f"Identifier mismatch: expected {query.identifier!r}, registry has {rec_id!r}.",
+                )
+            if rec.get("flagged") or rec.get("debarred") or rec.get("sanctioned"):
+                return VerificationResult(
+                    query=query, verifier_name=self.name, status="flagged",
+                    matched_entity=rec_entity, matched_identifier=rec_id,
+                    source_reference=rec.get("source_reference"),
+                    details=str(rec.get("details") or "Entity flagged on sanctions/debarment list."),
+                )
+            exp = rec.get("expires_on")
+            if isinstance(exp, str):
+                exp = date.fromisoformat(exp)
+            if exp and query.as_of and exp < query.as_of:
+                return VerificationResult(
+                    query=query, verifier_name=self.name, status="expired",
+                    matched_entity=rec_entity, matched_identifier=rec_id, expires_on=exp,
+                    source_reference=rec.get("source_reference"),
+                    details=f"Record expired on {exp.isoformat()}.",
+                )
+            return VerificationResult(
+                query=query, verifier_name=self.name, status="verified",
+                matched_entity=rec_entity, matched_identifier=rec_id, expires_on=exp,
+                source_reference=rec.get("source_reference"),
+                checked_at=query.as_of,
+                details=str(rec.get("details") or "Record verified against supplied registry snapshot."),
+            )
+
+        # For sanctions_debarment, absence from a populated sanctions list means verified clear;
+        # for corporate/license/tax/certification, absence means not_found.
+        if query.record_type == "sanctions_debarment":
+            return VerificationResult(
+                query=query, verifier_name=self.name, status="verified",
+                checked_at=query.as_of,
+                details="No sanctions or debarment match found in supplied screening list.",
+            )
+        return VerificationResult(
+            query=query, verifier_name=self.name, status="not_found",
+            checked_at=query.as_of,
+            details="No matching record found in supplied registry snapshot.",
+        )
+
+
+class CallableVerifier:
+    """Adapter wrapping a callable `(VerificationQuery) -> VerificationResult`."""
+
+    def __init__(self, name: str, record_types: tuple[RecordType, ...], fn: Callable[[VerificationQuery], VerificationResult]) -> None:
+        self.name = name
+        self.record_types = record_types
+        self._fn = fn
+
+    def verify(self, query: VerificationQuery) -> VerificationResult:
+        return self._fn(query)
+
+
+class NullOfflineVerifier:
+    """Fallback verifier when no live or snapshot registry is configured."""
+
+    name = "offline_stub"
+    record_types: tuple[RecordType, ...] = (
+        "corporate_registry", "contractor_license", "tax_compliance", "sanctions_debarment", "certification_issuer",
+    )
+
+    def verify(self, query: VerificationQuery) -> VerificationResult:
+        return VerificationResult(
+            query=query,
+            verifier_name=self.name,
+            status="unverified_offline",
+            details="No live registry adapter configured; external public-record verification is required.",
+        )
+
+
+class VerifierRegistry:
+    """Manages pluggable registry verifiers by record type."""
+
+    def __init__(self) -> None:
+        self._verifiers: list[RegistryVerifier] = []
+
+    def register(self, verifier: RegistryVerifier) -> None:
+        self._verifiers.append(verifier)
+
+    def get_for(self, record_type: RecordType) -> RegistryVerifier:
+        for v in reversed(self._verifiers):
+            if record_type in v.record_types:
+                return v
+        return NullOfflineVerifier()
+
+    def verify(self, query: VerificationQuery) -> VerificationResult:
+        return self.get_for(query.record_type).verify(query)
+
+
+class PublicRecordVerificationReport(BaseModel):
+    overall_status: Literal["cleared", "flagged", "incomplete"]
+    results: list[VerificationResult]
+    needs_human: list[str] = Field(default_factory=list)
+
+
+def run_public_record_checks(
+    queries: list[VerificationQuery],
+    registry: VerifierRegistry | None = None,
+) -> PublicRecordVerificationReport:
+    """Run all public-record, license, tax, and sanctions checks via the pluggable registry."""
+    reg = registry or VerifierRegistry()
+    results = [reg.verify(q) for q in queries]
+    needs_human: list[str] = []
+    has_flag = False
+    has_incomplete = False
+
+    for res in results:
+        if res.status in {"flagged", "mismatch", "expired"}:
+            has_flag = True
+            needs_human.append(f"{res.query.record_type} ({res.query.entity_name}): {res.status} — {res.details}")
+        elif res.status in {"not_found", "unverified_offline"}:
+            has_incomplete = True
+            needs_human.append(f"{res.query.record_type} ({res.query.entity_name}): {res.status} — {res.details}")
+
+    if has_flag:
+        overall: Literal["cleared", "flagged", "incomplete"] = "flagged"
+    elif has_incomplete or not results:
+        overall = "incomplete"
+    else:
+        overall = "cleared"
+
+    return PublicRecordVerificationReport(
+        overall_status=overall,
+        results=results,
+        needs_human=needs_human,
     )
