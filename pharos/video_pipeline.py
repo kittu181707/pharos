@@ -283,6 +283,84 @@ def _normalize_label(raw_label: str) -> str:
     return _LABEL_MAP.get(cleaned, cleaned or "equipment")
 
 
+def _run_mediapipe_direct(
+    blobs: list[bytes],
+    *,
+    detect_objects: bool,
+    estimate_pose: bool,
+) -> list[dict[str, Any]]:
+    """In-process MediaPipe Tasks fallback when local_vision's Unix resource worker is unavailable."""
+    from contextlib import ExitStack
+
+    import mediapipe as mp
+    import numpy as np
+
+    active: dict[str, Any] = {}
+    statuses: dict[str, dict[str, Any]] = {}
+    with ExitStack() as resources:
+        for model, enabled in (
+            (local_vision.OBJECT_MODEL, detect_objects),
+            (local_vision.POSE_MODEL, estimate_pose),
+        ):
+            if not enabled or not os.environ.get(model.environment):
+                statuses[model.key] = local_vision._engine(model, "not_requested")
+                continue
+            model_bytes = local_vision._model_bytes(model)
+            base = mp.tasks.BaseOptions(
+                model_asset_buffer=model_bytes,
+                delegate=mp.tasks.BaseOptions.Delegate.CPU,
+            )
+            if model == local_vision.OBJECT_MODEL:
+                det = resources.enter_context(
+                    mp.tasks.vision.ObjectDetector.create_from_options(
+                        mp.tasks.vision.ObjectDetectorOptions(
+                            base_options=base,
+                            max_results=local_vision.MAX_OBJECTS,
+                            score_threshold=local_vision.MIN_OBJECT_SCORE,
+                        )
+                    )
+                )
+                active[model.key] = det.detect
+            else:
+                land = resources.enter_context(
+                    mp.tasks.vision.PoseLandmarker.create_from_options(
+                        mp.tasks.vision.PoseLandmarkerOptions(
+                            base_options=base,
+                            num_poses=local_vision.MAX_POSES,
+                        )
+                    )
+                )
+                active[model.key] = land.detect
+            statuses[model.key] = {
+                "engine": "mediapipe_tasks_cpu",
+                "model": model.name,
+                "status": "ok",
+                "runtime_version": getattr(mp, "__version__", None),
+                "model_sha256": model.sha256,
+                "reason": None,
+            }
+
+        results: list[dict[str, Any]] = []
+        flags = int(detect_objects) | (int(estimate_pose) << 1)
+        for raw in blobs:
+            res = local_vision._empty(flags)
+            res["engines"] = dict(statuses)
+            parsed = local_vision._read_frame(raw)
+            if parsed is not None:
+                image, res["image"] = parsed
+                vision_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=np.asarray(image))
+                if local_vision.OBJECT_MODEL.key in active:
+                    predicted = active[local_vision.OBJECT_MODEL.key](vision_image)
+                    res["objects"] = local_vision._objects(predicted, image.width, image.height)
+                    local_vision._hold_small_objects(res, image.width, image.height)
+                if local_vision.POSE_MODEL.key in active:
+                    predicted_pose = active[local_vision.POSE_MODEL.key](vision_image)
+                    res["poses"] = local_vision._poses(predicted_pose)
+            local_vision._corroborate_poses(res)
+            results.append(res)
+        return results
+
+
 def detect(
     frames: list[DecodedFrame],
     *,
@@ -313,11 +391,21 @@ def detect(
     batch_size = local_vision.MAX_FRAMES
     for start in range(0, len(frames), batch_size):
         batch = frames[start : start + batch_size]
+        blobs = [f.image_bytes for f in batch]
         raw_results = local_vision.analyze_local_vision_batch(
-            [f.image_bytes for f in batch],
+            blobs,
             detect_objects=detect_objects,
             estimate_pose=estimate_pose,
         )
+        # If local_vision's Unix-only resource worker or 0.10.32 version pin blocked execution,
+        # run verified MediaPipe Tasks directly in-process.
+        if raw_results and all(
+            all(e.get("status") in {"error", "unavailable", "not_requested"} for e in (r.get("engines") or {}).values())
+            for r in raw_results
+        ):
+            raw_results = _run_mediapipe_direct(
+                blobs, detect_objects=detect_objects, estimate_pose=estimate_pose
+            )
         for frame_meta, res in zip(batch, raw_results):
             dets = []
             for obj in res.get("objects") or []:
