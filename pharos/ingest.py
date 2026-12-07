@@ -52,6 +52,9 @@ class Page(BaseModel):
     raw_text: Optional[str] = None  # original text when `text` was rewritten by a model-column view
 
 
+DOCUMENT_PARSE_GENERATION = 2
+
+
 class ParsedDocument(BaseModel):
     role: str
     name: str
@@ -62,6 +65,7 @@ class ParsedDocument(BaseModel):
     data: Any = None  # parsed JSON for schedule documents
     text_revision: Optional[str] = None
     parse_error: Optional[str] = None
+    parse_generation: Optional[int] = None
     quote_map: dict[str, str] = Field(default_factory=dict, exclude=True)  # synthetic line -> original table row
     table_notes: list[str] = Field(default_factory=list, exclude=True)
     ambiguous_rows: list[dict[str, Any]] = Field(default_factory=list, exclude=True)
@@ -176,15 +180,26 @@ def _ocr_orientations(image: Any, executable: str) -> str | None:
     return best[1] if best else None
 
 
+PRODUCT_DIMENSION_AXES = {
+    "product length/depth": "length",
+    "product length": "length",
+    "product depth": "length",
+    "product width": "width",
+    "product height": "height",
+}
+_PRODUCT_DIMENSION_HEADER_SPAN_PT = 72
+
+
 def _aligned_cells(page: Any) -> dict[str, str]:
     """Find explicit label/value pairs stacked in the same PDF column."""
     from operator import itemgetter
 
     from pdfplumber.utils import cluster_objects
 
-    labels = {"primary voltage", "secondary voltage", "product weight"}
+    labels = {"primary voltage", "secondary voltage", "product weight", *PRODUCT_DIMENSION_AXES}
     rows = cluster_objects(page.extract_words(), itemgetter("top"), 2.5)
     cells: dict[str, list[str]] = {}
+    axis_headers: list[tuple[str, float, str]] = []
     for row, below in zip(rows, rows[1:]):
         row = sorted(row, key=itemgetter("x0"))
         for i, word in enumerate(row[:-1]):
@@ -197,7 +212,15 @@ def _aligned_cells(page: Any) -> dict[str, str]:
             if not lane or abs(lane[0]["x0"] - left) > 3 or not 3 <= lane[0]["top"] - word["top"] <= 25:
                 continue
             value = " ".join(w["text"] for w in lane)
-            cells.setdefault(label, []).append(value)
+            if label in PRODUCT_DIMENSION_AXES:
+                axis_headers.append((label, word["top"], value))
+            else:
+                cells.setdefault(label, []).append(value)
+    if len(axis_headers) == 3 and {PRODUCT_DIMENSION_AXES[label] for label, _, _ in axis_headers} == {"length", "width", "height"}:
+        tops = [top for _, top, _ in axis_headers]
+        if max(tops) - min(tops) <= _PRODUCT_DIMENSION_HEADER_SPAN_PT:
+            for label, _, value in axis_headers:
+                cells[label] = [value]
     return {label: values[0] for label, values in cells.items() if len(values) == 1}
 
 
@@ -222,7 +245,7 @@ def _parse_pdf(data: bytes) -> list[Page]:
                 remaining -= 1
                 review = _ocr_review_text(page, executable)
             cells = {}
-            if status == "ok" and re.search(r"\b(primary voltage|secondary voltage|product weight)\b", text, re.I):
+            if status == "ok" and re.search(r"\b(primary voltage|secondary voltage|product (?:weight|length|depth|height|width))\b", text, re.I):
                 try:
                     cells = _aligned_cells(page)
                 except (TypeError, ValueError):
@@ -286,7 +309,8 @@ def parse_bytes(name: str, data: bytes, role: str, revision: Optional[str] = Non
         for i, chunk in enumerate(chunks, start=1):
             status, reason = _page_quality(chunk, False)
             pages.append(Page(number=i, text=chunk, status=status, reason=reason))
-    doc = ParsedDocument(role=role, name=name, revision=revision, sha256=sha, kind=kind, pages=pages, data=parsed, parse_error=err)
+    doc = ParsedDocument(role=role, name=name, revision=revision, sha256=sha, kind=kind, pages=pages, data=parsed,
+                         parse_error=err, parse_generation=DOCUMENT_PARSE_GENERATION)
     if pages and pages[0].status == "ok" and kind != "json":
         doc.text_revision = detect_revision(pages[0].text)
     doc.raw_b64 = base64.b64encode(data).decode("ascii")

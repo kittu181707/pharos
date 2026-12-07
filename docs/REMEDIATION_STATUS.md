@@ -27,7 +27,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 7. Availability versus capability: **Partial**; historical awards/capability do not establish current capacity or availability.
 8. Geographic discovery: **Partial**, UK/US official awards and reported performance regions. These are not worldwide distribution, recipient facilities or office locations.
 9. Company identity: **Partial**, recognized publisher identifiers group [in-window aliases](VENDOR_AWARD_IDENTITY.md); independent entity, subsidiary, and cross-publisher reconciliation remain open.
-10. Contact discovery: **Open** unless a current authoritative contact record is independently retrieved.
+10. Contact discovery: **Partial**, [official Multiquip department contact channels](VENDOR_CONTACT_CHANNELS.md) observed with exact public quotes; no delivery, response, broader directory, or current reachability claim.
 11. Diversity and concentration: **Partial**, [award-by-identifier counts](VENDOR_AWARD_IDENTITY.md) within each returned window are not spend, ownership, portfolio, or market diversity.
 
 ## 3. Vendor prequalification
@@ -48,7 +48,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 
 ## 4. Specification and submittal compliance
 
-1. Layout and semantic extraction: **Partial**, existing table handling and evidence-verified local review assistance.
+1. Layout and semantic extraction: **Partial**, [native model-bound product dimensions](NATIVE_PRODUCT_DIMENSIONS.md) now recover three exact cited axes on pinned Eaton pages; general layouts and semantics remain open.
 2. Engineering field breadth: **Open** outside the supported deterministic field set.
 3. Unseen categories: **External**, independently sourced and labeled holdout.
 4. Paraphrases, abbreviations and terminology: **Partial**, regression cases are not broad evaluation.
@@ -110,7 +110,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 2. Complex commercial terms: **Partial** deterministic coverage and tests only.
 3. Cash flows and staged payments: **Partial**, sourced dated share/amount arithmetic and [ambiguous duplicate clauses held](BID_CASH_FLOW_UNCERTAINTY.md); cash status and arbitrary natural offers are unverified.
 4. Tax assumptions: **Partial** if supplied and sourced; no independent jurisdiction calculation.
-5. Dated sourced FX: **Partial**, [strict ECB publication dates, bounded freshness and raw-source digest](BID_FX_FRESHNESS.md), tested offline; current live ECB fetch remains unverified.
+5. Dated sourced FX: **Partial**, [strict publication dates and source digests](BID_FX_FRESHNESS.md), with [exact one-step rounding](BID_FX_PRECISION.md) for planning estimates; live ECB fetch remains unverified.
 6. Exclusions and attachments/footnotes: **Partial**, [explicit PDF/text packet review](BID_PACKET_REVIEW.md) surfaces sourced qualifiers/exclusions and attachment references; arbitrary and automatically resolved annexes remain open.
 7. Volume discounts and options: **Partial**, sourced fixed-plus-variable and explicit all-units tiers with unit, extension and firm-term reconciliation; arbitrary/marginal packages remain open.
 8. Unit/lump/mixed pricing: **Partial**, fixed plus variable is supported under explicit sourced assumptions, not arbitrary commercial forms.
@@ -188,12 +188,12 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 1. Hosted durable database: **External/Open**, provisioned target and migration.
 2. Authorized uploaded history: **Partial** durable file deployment; ephemeral hosts not made durable by code.
 3. Real uploads over restart: **Partial**, actual local MCP document uploads and authenticated restore of an isolated synthetic case; hosted verification open, no sample rehydration as persistence.
-4. Durable revisions: **Partial** local database/backup, not verified on serverless host.
+4. Durable revisions: **Partial**, local database and backup plus [review and parse generations](RECOVERY_REVIEW_GENERATIONS.md); historical briefs are not silently rewritten. Serverless persistence remains unverified.
 5. Multi-instance consistency: **Partial**, [two authenticated MCP workers on one local SQLite file](MCP_SHARED_SQLITE.md) agreed on saved history, stale writes and retry receipts; shared production database and distributed tests remain external.
 6. Concurrent updates: **Partial** local transaction tests; multi-host coordination open.
 7. Disaster recovery: **Partial**, [local restore drill](SQLITE_OPERATIONS.md#local-restore-drill) plus [read-only backup diagnostics](SNAPSHOT_DIAGNOSTIC.md) distinguish age, hash and schema failures; off-host recovery remains open.
 8. Long-running checkpoints: **Partial**, local transactional leases, checkpoint/retry, fenced reclaim and a runnable CLI for deterministic planning jobs; hosted worker wiring is open.
-9. Network interruptions and resume: **Open** systematic workload validation.
+9. Network interruptions and resume: **Partial**, [local worker interruption drill](JOB_WORKER_INTERRUPTION.md) verifies planned-job checkpoint replay and finite retries; network and distributed workload validation remain open.
 10. Failure injection: **Partial**, scoped local termination/rollback; DB outage and storage matrix open.
 11. Availability SLO: **Open** measurement.
 12. Versioned migrations: **Partial**, SQLite handling, production migration review open.
@@ -211,7 +211,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 9. Secrets management/history: **Open** complete history and operational secret audit.
 10. Vulnerability scanning: **Verified, scoped** runtime Python and npm dependency checks. No known advisories in the local runtime scans; development, image and secret scanning are separate.
 11. Supply chain: **Partial**, commit-pinned actions, runtime advisory checks and [locked Python/npm inventories](RUNTIME_INVENTORY.md); signed attestations, model and image inventories and wider policy remain open.
-12. Audit trail: **Partial** controlled access log, no durable central audit store.
+12. Audit trail: **Partial**, [optional private API audit events](PRIVATE_AUDIT_LOG.md) persist minimal admission/outcome records; no distributed audit, tamper protection, or automated retention.
 13. Retention/deletion: **Partial**, private case delete requires a current preview and removes case documents/history atomically. Automatic retention and backup/exports erasure remain operational work.
 14. Transport/storage encryption: **External** target TLS/at-rest validation.
 15. Independent assessment: **External**, defensive code review is not that sign-off.

@@ -24,6 +24,7 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import core
+from .private_audit import PrivateAudit
 from .store import SCHEMA_VERSION, Store, verify_structure
 
 MAX_REQUEST_BYTES = 32 * 1024 * 1024
@@ -187,10 +188,20 @@ class APISafetyBoundary:
 
         received = 0
         if caller and directory:
+            audit = None
+            audit_path = os.environ.get("PHAROS_PRIVATE_AUDIT_PATH")
+            if audit_path is not None:
+                try:
+                    audit = PrivateAudit(audit_path, caller, method, path)
+                    await anyio.to_thread.run_sync(audit.append, "admitted")
+                except (OSError, ValueError):
+                    await stop(503, "private_audit", "Private API audit storage is not available.")
+                    return
             try:
                 store = await anyio.to_thread.run_sync(_tenant_store, directory, caller)
             except (OSError, ValueError, sqlite3.Error):
                 await stop(503, "private_storage", "Private API storage is not available.")
+                await self._finish_audit(audit, response_status)
                 return
             try:
                 with core.request_store(store):
@@ -202,5 +213,18 @@ class APISafetyBoundary:
             finally:
                 # Never log case IDs, bearer tokens, raw URLs, query strings, or bid bodies.
                 _LOG.info("private_api principal=%s method=%s status=%d", caller, method, response_status)
+                await self._finish_audit(audit, response_status)
         else:
             await self.app(scope, guarded_receive, secure_send)
+
+    @staticmethod
+    async def _finish_audit(audit: PrivateAudit | None, status: int) -> None:
+        if audit is None:
+            return
+        try:
+            with anyio.CancelScope(shield=True):
+                await anyio.to_thread.run_sync(audit.append, "finished", status or None)
+        except (OSError, ValueError):
+            # A late log failure cannot undo an API result. The persisted
+            # admission remains visible; no path or request data goes to logs.
+            _LOG.error("Private API audit outcome could not be stored.")

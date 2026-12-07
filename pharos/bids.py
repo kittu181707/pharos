@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from datetime import date
 from decimal import Decimal, ROUND_DOWN, ROUND_HALF_EVEN
+from fractions import Fraction
 from statistics import median
 from typing import Annotated, Literal
 
@@ -306,6 +307,17 @@ def _payment_schedule(bid: CommercialBid, as_of: date) -> tuple[list[DatedPaymen
             for p, amount in zip(payments, amounts)], notes
 
 
+def _planning_fx_amount(subtotal: Decimal, rate: Decimal) -> Decimal | None:
+    """Round the exact product to cents once, independent of the Decimal context."""
+    if not subtotal.is_finite() or not rate.is_finite() or subtotal < 0 or rate <= 0:
+        return None
+    # The input models allow up to 14 and 10 whole digits respectively.
+    if (subtotal and subtotal.adjusted() >= 14) or rate.adjusted() >= 10:
+        return None
+    cents = round(Fraction(subtotal) * Fraction(rate) * 100)
+    return Decimal(f"{cents // 100}.{cents % 100:02d}")
+
+
 def _planning_fx(bid: CommercialBid, request: BidLevelRequest) -> tuple[ConvertedPlanningSubtotal | None, list[str]]:
     if bid.currency == request.currency:
         return None, []
@@ -315,10 +327,15 @@ def _planning_fx(bid: CommercialBid, request: BidLevelRequest) -> tuple[Converte
         return None, ["No current sourced conversion on the requested currency pair."]
     latest = max(x.observed_on for x in matching)
     candidates = [x for x in matching if x.observed_on == latest]
+    cannot_convert = ["Planning conversion withheld: the subtotal or latest rate is outside the supported numeric range."]
+    if any(not x.units_per_source_unit.is_finite() for x in candidates):
+        return None, cannot_convert
     if len({x.units_per_source_unit for x in candidates}) != 1:
         return None, ["Planning conversion withheld: observations on the latest date conflict."]
     observation = min(candidates, key=lambda x: x.source)
-    amount = (bid.quoted_subtotal * observation.units_per_source_unit).quantize(_CENT, rounding=ROUND_HALF_EVEN)
+    amount = _planning_fx_amount(bid.quoted_subtotal, observation.units_per_source_unit)
+    if amount is None:
+        return None, cannot_convert
     return ConvertedPlanningSubtotal(amount=amount, currency=request.currency, observation=observation), []
 
 

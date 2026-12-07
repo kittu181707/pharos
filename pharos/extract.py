@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Optional
 
 from . import units as U
-from .ingest import ParsedDocument
+from .ingest import PRODUCT_DIMENSION_AXES, ParsedDocument
 from .schemas import Evidence, FieldValue
 
 NUM = U.NUM
@@ -681,7 +681,52 @@ def _unresolved_dimensions(page: int, line: str, reason: str) -> Cand:
     return Cand(None, page, line, "mm", kind="unresolved_dimension", note=reason)
 
 
-def scan_dimensions(doc: ParsedDocument) -> list[Cand]:
+_ALIGNED_DIM_VALUE = re.compile(rf"({NUM})\s*{_UNIT_RE}", re.I)
+
+
+def _aligned_product_dimensions(doc: ParsedDocument, offered_model: Optional[str]) -> list[Cand]:
+    """Read an intact, same-page native PDF axes strip with independent citations."""
+    if doc.kind != "pdf" or doc.role == "spec" or doc.table_notes:
+        return []
+    _, identities = scan_identity(doc)
+    models = {str(identity.value).casefold() for identity in identities}
+    if len(models) != 1 or (offered_model and offered_model.strip().casefold() not in models):
+        return []
+    by_page = {identity.page: identity.quote for identity in identities}
+    candidates = []
+    for page in doc.pages:
+        if page.status != "ok" or page.number not in by_page:
+            continue
+        native = page.raw_text or page.text
+        identity_quote = by_page[page.number]
+        if not verify_quote(native, identity_quote):
+            continue
+        values: dict[str, float] = {}
+        quotes: list[str] = []
+        for label, axis in PRODUCT_DIMENSION_AXES.items():
+            cell = page.aligned_cells.get(label, "")
+            match = _ALIGNED_DIM_VALUE.fullmatch(cell)
+            if not match:
+                continue
+            amount = U.parse_number(match[1])
+            mm = U.length_to_mm(amount, match[2]) if amount is not None else None
+            labels = list(re.finditer(rf"(?<![\w/]){re.escape(label)}(?![\w/])", native, re.I))
+            if mm is None or not math.isfinite(mm) or mm <= 0 or len(labels) != 1:
+                continue
+            quote = f"{labels[0].group()} | {cell}"
+            if not verify_quote(native, quote) or axis in values:
+                break
+            values[axis] = mm
+            quotes.append(quote)
+        else:
+            if set(values) == {"length", "width", "height"}:
+                candidate = Cand(values, page.number, quotes[0], "mm", detail={"ordered": True})
+                candidate.extra_quotes = [(page.number, quote) for quote in [*quotes[1:], identity_quote]]
+                candidates.append(candidate)
+    return candidates
+
+
+def scan_dimensions(doc: ParsedDocument, offered_model: Optional[str] = None) -> list[Cand]:
     out: list[Cand] = []
     singles: dict[int, dict[str, tuple[float, str]]] = {}
     for page, line in _lines(doc):
@@ -756,6 +801,7 @@ def scan_dimensions(doc: ParsedDocument) -> list[Cand]:
                 c = Cand({k: d[k][0] for k in ("length", "width", "height")}, page, lines[0], "mm", detail={"ordered": True})
                 c.extra_quotes = [(page, x) for x in lines[1:]]
                 out.append(c)
+    out.extend(_aligned_product_dimensions(doc, offered_model))
     return out
 
 
@@ -1530,7 +1576,7 @@ def _resolve_lead(doc: ParsedDocument, lts: list[Cand], starts: list[Cand]) -> t
     return fv, sv
 
 
-def extract_equipment(doc: ParsedDocument) -> dict[str, FieldValue]:
+def extract_equipment(doc: ParsedDocument, *, offered_model: Optional[str] = None) -> dict[str, FieldValue]:
     out: dict[str, FieldValue] = {}
     mans, models = scan_identity(doc)
     out["manufacturer"] = _resolve_string("manufacturer", doc, mans)
@@ -1542,7 +1588,7 @@ def extract_equipment(doc: ParsedDocument) -> dict[str, FieldValue]:
     out["impedance_pct"] = _resolve_numeric("impedance_pct", doc, scan_impedance(doc))
     out["xd_subtransient_pct"] = _resolve_numeric("xd_subtransient_pct", doc, scan_xd(doc))
     out["winding_config"] = _resolve_string("winding_config", doc, scan_winding(doc))
-    out["dimensions_mm"] = _resolve_dims(doc, scan_dimensions(doc))
+    out["dimensions_mm"] = _resolve_dims(doc, scan_dimensions(doc, offered_model))
     out.update(_resolve_weights(doc, scan_weights(doc)))
     out["heat_loss_kw"] = _resolve_heat(doc, scan_heat(doc))
     lts, starts = scan_lead_time(doc)
@@ -1711,7 +1757,7 @@ def extract_document(doc: ParsedDocument, offered_model: Optional[str] = None) -
             doc = spec_clause_view(doc)
         doc = apply_unit_columns(doc)
         view = apply_model_view(doc, offered_model or _own_model(doc))
-        fields = extract_equipment(view)
+        fields = extract_equipment(view, offered_model=offered_model)
         if view.role == "alternate" and not view.ambiguous_rows:
             fields["gross_lift_kg"] = _resolve_numeric("gross_lift_kg", view, scan_gross_lift(view))
         col_note = next((n for n in view.table_notes if "read column" in n), None)
