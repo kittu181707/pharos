@@ -1,0 +1,534 @@
+"""Run the local Pharos evaluation inventory and write the judge scoreboard."""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+from collections import Counter
+from contextlib import redirect_stdout
+from datetime import datetime, timezone
+import hashlib
+from io import StringIO
+import json
+import math
+import os
+from pathlib import Path
+import platform
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from time import perf_counter
+from types import SimpleNamespace
+from unittest.mock import patch
+
+# The evaluation modules and any children must use the checkout, with no bytecode writes.
+ROOT = Path(__file__).resolve().parents[1]
+EVAL = ROOT / "eval"
+METRICS = ("cases", "passed", "accuracy", "citation_coverage", "false_approvals",
+           "model_calls", "cost_usd", "runtime_seconds")
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def score(cases, passed, *, accuracy=None, citation_coverage=None,
+          false_approvals=None, model_calls=0, cost_usd=0, **details):
+    return dict(cases=cases, passed=passed,
+                accuracy=passed / cases if accuracy is None and cases and passed is not None else accuracy,
+                citation_coverage=citation_coverage, false_approvals=false_approvals,
+                model_calls=model_calls, cost_usd=cost_usd, details=details)
+
+
+def usage(metas):
+    metas = list(metas)
+    return {key: sum(meta[key] for meta in metas) if all(meta.get(key) is not None for meta in metas) else None
+            for key in ("model_calls", "cost_usd")}
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def source_fingerprint():
+    return {"files": {
+        path.relative_to(ROOT).as_posix(): digest(path)
+        for path in sorted((ROOT / "pharos").rglob("*.py"))
+    }}
+
+
+def blind_score(dataset, name, reports):
+    from eval.audit_blind import audit
+    from pharos import blind_eval
+
+    # The blind runner compares both snapshots even when its Git cleanliness gate is disabled.
+    with patch.object(blind_eval, "source_fingerprint", source_fingerprint):
+        report = blind_eval.run(name, dataset)
+    if report["source_changed_during_run"] or report["dataset_changed_during_run"]:
+        raise ValueError("Source or dataset changed during scoring.")
+    reports[name] = report
+    totals = report["totals"]
+    checks = audit(report)
+    has_compliance = "check_submittal" in report["by_kind"]
+    return score(totals["scenarios"], totals["scenarios_ok"],
+                 accuracy=totals["items_ok"] / totals["items"],
+                 false_approvals=checks["false_compliance"] if has_compliance else None,
+                 **usage(row.get("meta") or {} for row in report["scenarios"]),
+                 unit="scenarios", accuracy_unit="labeled checks", labeled_checks=totals["items"],
+                 labeled_checks_passed=totals["items_ok"], dataset_sha256=report["dataset_sha256"],
+                 by_kind=report["by_kind"], failed_cases=[row["id"] for row in report["scenarios"]
+                                                         if not row["scenario_ok"]])
+
+
+def procurement_audit(dataset):
+    from eval import audit_procurement
+
+    metas = []
+
+    # Override the audit module's core reference without changing Pharos itself.
+    core_check = audit_procurement.core.check_submittal
+
+    def observed_check(*args, **kwargs):
+        result = core_check(*args, **kwargs)
+        metas.append(result.meta.model_dump() if result.meta else {})
+        return result
+
+    with patch.object(audit_procurement, "core", SimpleNamespace(check_submittal=observed_check)):
+        return audit_procurement.audit(dataset), usage(metas)
+
+
+def citation_score(report, telemetry):
+    citations = report["citation_native_text"]
+    total, verified = citations.get("total", 0), citations.get("native_text_match", 0)
+    return score(total, verified, citation_coverage=verified / total if total else None,
+                 unit="emitted citations", **telemetry)
+
+
+def approval_score(report):
+    outcomes = report["outcomes"]
+    return score(outcomes["labels"], outcomes["exact"], false_approvals=outcomes.get("false_approvals", 0),
+                 unit="labeled submittal checks", false_rejections=outcomes.get("false_rejections", 0),
+                 shared_execution="citation-audit", model_calls=None, cost_usd=None)
+
+
+def run_cli(relative, *args):
+    result = subprocess.run([sys.executable, "-B", str(EVAL / relative), *map(str, args)],
+                            cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+                            check=True, timeout=300)
+    return result.stdout
+
+
+def local_runners():
+    from eval import (bid_level_scale, kaya_rc_schedule, native_tracking_occlusion,
+                      native_tracking_stress, recovery_scope_check, schedule_scale, stress_submittal)
+    from pharos import core, vision_tracking
+    from pharos.schemas import CaseInput, DocumentInput
+    from pharos.store import Store
+    from random import Random
+
+    def tracking(groups, occlusion=False):
+        cases = passed = 0
+        for row in groups.values():
+            if occlusion:
+                cases += row["clips"]
+                passed += row.get("correct_full_tracks", row["clips"] - row.get("false_id_reuses", 0))
+            else:
+                cases += row.get("expected_tracks", row["clips"])
+                passed += row.get("complete_correct_tracks", row.get("clips_without_carryover", 0))
+        return score(cases, passed, unit="tracking checks", cohorts=groups)
+
+    def stress():
+        rng = Random(7)
+        cases = passed = items = correct = false_approvals = 0
+        metas = []
+        for _ in range(300):
+            spec, alternate, expected, _ = stress_submittal.build(rng)
+            docs = [DocumentInput(role="spec", text=spec, name="spec.txt"),
+                    DocumentInput(role="alternate", text=alternate, name="alternate.txt")]
+            result = core.check_submittal(CaseInput(documents=docs), Store(":memory:"))
+            metas.append(result.meta.model_dump())
+            actual = {row.field: row.verdict for row in result.requirements}
+            matches = sum(actual.get(field) == want for field, want in expected.items())
+            false_approvals += sum(actual.get(field) == "complies" and want != "complies"
+                                   for field, want in expected.items())
+            cases += 1
+            passed += matches == len(expected)
+            items += len(expected)
+            correct += matches
+        return score(cases, passed, accuracy=correct / items, false_approvals=false_approvals,
+                     **usage(metas), unit="sample packages", accuracy_unit="labeled checks",
+                     labeled_checks=items, labeled_checks_passed=correct)
+
+    def recovery():
+        # The evaluator only uses this subprocess call for report metadata.
+        with patch.object(recovery_scope_check, "subprocess", SimpleNamespace(check_output=lambda *a, **k: "")):
+            result = recovery_scope_check.score(20261201, 20)
+        return score(result["cases"], result["exact"], unit="sample recovery cases",
+                     model_calls=result["model_calls"], cost_usd=result["model_api_cost_usd"],
+                     cohorts=result["by_cohort"])
+
+    def schedule_sim():
+        report = kaya_rc_schedule.run()
+        cases = len(report["known_distribution"]["trials"]) + len(report["deterministic_chain"]["wall_ms"])
+        return score(cases, cases, unit="assertion-checked runs")
+
+    def bid_scale():
+        result = bid_level_scale.benchmark(48, 36, 25)
+        return score(1, int(not result["violations"]), unit="repeated matrix benchmark",
+                     runs=result["runs"], violations=result["violations"])
+
+    def schedule_benchmark():
+        for size in (500, 2000, 4000):
+            schedule_scale.benchmark(size)
+        return score(3, 3, unit="assertion-checked workload sizes")
+
+    def range_check():
+        report = json.loads(run_cli("range_negative/check_v37_mock.py"))
+        rows = report["rows"]
+        return score(len(rows), len(rows), unit="assertion-checked guard controls",
+                     injected_responses=sum(row["provider_calls"] for row in rows))
+
+    return {
+        "bid_level_scale.py": ("bid-level-scale", bid_scale),
+        "kaya_rc_schedule.py": ("schedule-simulation", schedule_sim),
+        "native_tracking_occlusion.py": ("tracking-occlusion", lambda: tracking(
+            native_tracking_occlusion._score(vision_tracking, 51671, 100), occlusion=True)),
+        "native_tracking_stress.py": ("tracking-stress", lambda: tracking(native_tracking_stress._run()["cases"])),
+        "range_negative/check_v37_mock.py": ("range-guard-controls", range_check),
+        "recovery_scope_check.py": ("recovery-scope", recovery),
+        "schedule_scale.py": ("schedule-scale", schedule_benchmark),
+        "stress_submittal.py": ("submittal-stress", stress),
+    }
+
+
+class Unavailable(Exception):
+    """A fixture or execution dependency is unavailable in the offline run."""
+
+
+def discover_datasets(eval_dir):
+    datasets = {path.parent.parent for path in eval_dir.rglob("labels.json")
+                if path.with_name("request.json").is_file() or path.with_name("manifest.json").is_file()
+                or any(path.parent.glob("spec.*"))}
+    return sorted(datasets)
+
+
+def replay_prepared(prepare, name, scratch, reports):
+    dataset = scratch / name
+    expected = prepare(dataset)
+    result = blind_score(dataset, name, reports)
+    if result["cases"] != expected:
+        raise ValueError(f"Prepared {expected} cases and scored {result['cases']}.")
+    return result
+
+
+def run_mcp():
+    from eval import kaya_rc_mcp
+
+    params = kaya_rc_mcp.StdioServerParameters
+
+    def server_parameters(**kwargs):
+        kwargs["args"].insert(0, "-B")
+        kwargs["env"].update(PYTHONPATH=str(ROOT), PHAROS_LOCAL_PROVIDER="none")
+        return params(**kwargs)
+
+    with (patch.object(kaya_rc_mcp, "revision", lambda root: source_fingerprint()["files"]),
+          patch.object(kaya_rc_mcp, "StdioServerParameters", server_parameters)):
+        report = asyncio.run(kaya_rc_mcp.run_suite(ROOT))
+    summary = report["summary"]
+    claims = summary["fixture_claims_checked"]
+    return score(summary["attempted_calls"], summary["passed_calls"],
+                 citation_coverage=summary["fixture_claims_supported"] / claims if claims else None,
+                 **usage(report["calls"]), unit="MCP calls", citation_claims_checked=claims,
+                 tools_listed=len(report["tools_listed"]),
+                 tools_unexercised=report["listed_unexercised_tools"])
+
+
+def forecast_score(supplied):
+    from eval.forecast_backtest import SOURCE_SHA256, backtest
+
+    if supplied is None:
+        supplied = next((path for folder in (ROOT / "data", EVAL, ROOT / ".cache")
+                         for path in sorted(folder.rglob("*.csv")) if digest(path) == SOURCE_SHA256), None)
+        if supplied is None:
+            raise Unavailable("The pinned USAID SCMS delivery CSV is absent. Supply it with --forecast-csv.")
+    result = backtest(supplied)
+    return score(result["forecast_orders"], None, unit="held-out orders with comparable history",
+                 **{key: result[key] for key in ("holdout_orders", "estimate_mae_days",
+                                                "scheduled_date_mae_days", "upper_90_coverage", "on_time_brier")})
+
+
+def vendor_score():
+    from eval import vendor_pdf_probe
+
+    directory = ROOT / ".cache" / "public_docs"
+    vendors = [item["file"] for item in read_json(ROOT / "data/public_docs_manifest.json") if "ratings" in item]
+    missing = [name for name in vendors if not (directory / name).is_file()]
+    if len(missing) == len(vendors):
+        raise Unavailable("The pinned publisher PDFs are absent from .cache/public_docs.")
+    with patch.object(vendor_pdf_probe, "source_fingerprint", source_fingerprint):
+        result = vendor_pdf_probe.probe(directory, allow_missing=missing)["runs"]["rules"]
+    totals = result["counts"]
+    return score(totals["checks"], totals["correct"], **usage(row["meta"] for row in result["rows"]),
+                 unit="publisher PDF field and page checks", missing_documents=missing)
+
+
+def template_score():
+    from eval import public_template_probe
+
+    candidates = sorted((ROOT / ".cache" / "public_docs").glob("*.pdf"))
+    pdf = next((path for path in candidates if digest(path) == public_template_probe.SHA256), None)
+    if pdf is None:
+        raise Unavailable("The pinned UFGS PDF is absent from .cache/public_docs.")
+    stdout = StringIO()
+    with patch.object(public_template_probe, "source_fingerprint", source_fingerprint), redirect_stdout(stdout):
+        public_template_probe.main(pdf)
+    result = json.loads(stdout.getvalue())
+    return score(result["total"], result["passed"], **usage([result["meta"]]), unit="guide specification checks")
+
+
+def benchmark_score():
+    from eval.benchmark_extended import run_extended_benchmark
+
+    result = run_extended_benchmark()
+    security = result["security_probe"]
+    return score(security["total_checks"] + 3,
+                 security["passed_checks"] + sum((result["slo_compliance"]["compliant"],
+                                                  result["provenance_summary"]["is_acyclic"],
+                                                  result["fabrication_audit"]["passed"])),
+                 unit="benchmark checks", p95_ms=result["slo_compliance"]["p95_ms"])
+
+
+def branch_score():
+    if sys.implementation.name != "cpython" or sys.version_info[:2] != (3, 12):
+        raise Unavailable("The conditional-edge audit requires CPython 3.12.")
+    report = json.loads(run_cli("decision_branch_footprint.py"))
+    modules = report["modules"]
+    counted = sum(row["counted"] for row in modules)
+    observed = sum(row["observed"] for row in modules)
+    return score(counted, None, unit="conditional bytecode edges", edges_observed=observed,
+                 edge_coverage=observed / counted if counted else None)
+
+
+def round1_disposition(reports, scratch):
+    from eval.round1_failure_disposition import disposition
+
+    replay = scratch / "round1-replay.json"
+    replay.write_text(json.dumps(reports["independent-round1"]), encoding="utf-8")
+    first = EVAL / "results/blind-independent-round1.json"
+    retained = EVAL / "results/blind-independent-round1-contract-regression.json"
+    result = disposition(first, retained, replay)
+    totals = result["totals"]["replay"]
+    return score(totals["items"], totals["items_ok"], unit="labeled checks",
+                 same_dataset_digest=result["comparable_same_dataset"],
+                 disposition=dict(Counter(row["state"] for row in result["checks"])))
+
+
+UNAVAILABLE_MODULES = {
+    "catalogue_coverage.py": "A separately compiled publisher reference roster and matching catalogue report are required.",
+    "decision_calibration.py": "Scoring requires paired probabilities and adjudications. The checkout includes a sample test fixture only.",
+    "mcp_readiness.py": "The HTTP readiness benchmark binds to a network socket.",
+    "mcp_workload.py": "The HTTP workload benchmark binds to a network socket.",
+    "mutation_smoke.py": "The mutation runner writes disposable source copies and invokes pytest with its own cache settings.",
+    "native_live_browser.py": "The browser benchmark needs an authorized body image, browser, and an HTTP listener.",
+    "native_speech_comparison.py": "The comparison requires pinned speech binaries, model weights, and FFmpeg.",
+    "native_speech_stress.py": "The stress run requires a provisioned speech backend and FFmpeg.",
+    "native_vision_batch.py": "The batch run requires pinned vision models and an authorized full-body image.",
+    "range_negative/check_v37_live.py": "The live control requires a configured model service.",
+}
+
+UTILITIES = {
+    "export_recovery_adjudication.py": "Exports cases for adjudication.",
+    "holdout_manifest.py": "Creates or verifies a manifest for a caller-supplied corpus.",
+    "sealed/independent-round1/_generate.py": "Generates Round 1 inputs and labels.",
+}
+
+
+def audit_report(reports, action):
+    from eval import accuracy_split, audit_blind, issue_taxonomy, tool_coverage
+
+    report = reports["independent-round1"]
+    data = json.dumps(report).encode()
+    checks = [check for row in report["scenarios"] if row["kind"] == "check_submittal"
+              for check in row["checks"].values()]
+    if action == "accuracy":
+        counts = Counter(accuracy_split.classify(c["expected"], c["got"]) for c in checks)
+        return score(len(checks), counts["correct"], unit="labeled submittal checks", outcomes=dict(counts))
+    if action == "taxonomy":
+        audit = issue_taxonomy.audit(data)
+        return score(audit["scenarios"], report["totals"]["scenarios_ok"], unit="scenarios",
+                     mismatch_count=len(audit["mismatches"]))
+    if action == "coverage":
+        inventory = asyncio.run(tool_coverage._live_inventory())
+        audit = tool_coverage.summarize(data, inventory)
+        return score(len(inventory), None, unit="registered tools", labeled_tools=audit["labeled_tools"],
+                     unlabeled_tools=[name for name, tool in audit["by_tool"].items() if not tool["checks"]])
+    audit = audit_blind.audit(report)
+    return score(sum(audit["totals"].values()), audit["totals"]["correct"],
+                 false_approvals=audit["false_compliance"], unit="labeled checks",
+                 unexpected_unconditional_date_answers=audit["unexpected_unconditional_date_answer"])
+
+
+def run_inventory(scratch, forecast_csv):
+    from eval import prepare_round2, prepare_track03
+
+    reports = {}
+    for dataset in discover_datasets(EVAL):
+        name = dataset.name
+        yield name, dataset.relative_to(ROOT).as_posix(), lambda: blind_score(dataset, name, reports)
+
+    audit = {}
+
+    def citations():
+        audit["report"], telemetry = procurement_audit(EVAL / "sealed/independent-round1")
+        return citation_score(audit["report"], telemetry)
+
+    runners = local_runners() | {
+        "prepare_round2.py": ("independent-round2", lambda: replay_prepared(
+            prepare_round2.prepare, "independent-round2", scratch, reports)),
+        "prepare_track03.py": ("track03-public-records", lambda: replay_prepared(
+            prepare_track03.prepare, "track03-public-records", scratch, reports)),
+        "audit_procurement.py": ("citation-audit", citations),
+        "audit_blind.py": ("blind-outcome-audit", lambda: audit_report(reports, "outcomes")),
+        "accuracy_split.py": ("submittal-accuracy-split", lambda: audit_report(reports, "accuracy")),
+        "issue_taxonomy.py": ("issue-taxonomy", lambda: audit_report(reports, "taxonomy")),
+        "tool_coverage.py": ("tool-coverage", lambda: audit_report(reports, "coverage")),
+        "kaya_rc_mcp.py": ("mcp-stdio", run_mcp),
+        "benchmark_extended.py": ("extended-benchmark", benchmark_score),
+        "decision_branch_footprint.py": ("decision-branch-footprint", branch_score),
+        "forecast_backtest.py": ("forecast-backtest", lambda: forecast_score(forecast_csv)),
+        "public_template_probe.py": ("guide-specification", template_score),
+        "vendor_pdf_probe.py": ("publisher-pdfs", vendor_score),
+        "round1_failure_disposition.py": ("round1-failure-disposition", lambda: round1_disposition(reports, scratch)),
+    }
+    modules = sorted(path.relative_to(EVAL).as_posix() for path in EVAL.rglob("*.py"))
+    for module in modules:
+        source = f"eval/{module}"
+        if module in runners:
+            name, runner = runners[module]
+            yield name, source, runner
+        elif module in UNAVAILABLE_MODULES or module in UTILITIES:
+            reason = (UNAVAILABLE_MODULES | UTILITIES)[module]
+            yield Path(module).stem, source, reason
+        else:
+            yield Path(module).stem, source, None
+    if "audit_procurement.py" in modules:
+        yield "false-approval-checks", "eval/audit_procurement.py", lambda: approval_score(audit["report"])
+
+
+def collect(inventory):
+    rows = []
+    for name, source, runner in inventory:
+        started = perf_counter()
+        row = {"name": name, "source": source, **dict.fromkeys(METRICS)}
+        if isinstance(runner, str):
+            row.update(status="skipped", reason=runner)
+        elif runner is None:
+            row.update(status="error", reason="A discovered evaluation needs a scoreboard adapter.")
+        else:
+            try:
+                row.update(runner(), status="completed")
+            except Unavailable as exc:
+                row.update(status="skipped", reason=str(exc))
+            except Exception as exc:
+                row.update(status="error", reason=f"{type(exc).__name__}: {exc}")
+            row["runtime_seconds"] = round(perf_counter() - started, 6)
+        rows.append(row)
+    return rows
+
+
+def threshold_failures(rows, thresholds):
+    failures = [f"{row['name']}: {row['reason']}" for row in rows if row["status"] == "error"]
+    by_name = {row["name"]: row for row in rows}
+    if len(by_name) != len(rows):
+        failures.append("Evaluation names must be unique.")
+    for name, limits in thresholds.items():
+        row = by_name.get(name)
+        if row is None or row["status"] != "completed":
+            failures.append(f"{name}: thresholded evaluation did not complete.")
+            continue
+        for limit, bound in limits.items():
+            direction, _, metric = limit.partition("_")
+            if (direction not in {"min", "max"} or metric not in METRICS
+                    or type(bound) not in (int, float) or not math.isfinite(bound)):
+                raise ValueError(f"Invalid threshold {name}.{limit}.")
+            value = row[metric]
+            if type(value) not in (int, float) or not math.isfinite(value):
+                failures.append(f"{name}.{metric}: measurement unavailable for {limit}={bound}.")
+            elif (direction == "min" and value < bound) or (direction == "max" and value > bound):
+                failures.append(f"{name}.{metric}: {value} violates {limit}={bound}.")
+    return failures
+
+
+def build_scoreboard(rows, thresholds):
+    failures = threshold_failures(rows, thresholds)
+    return {"schema_version": 1, "ran_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "python_version": platform.python_version(), "mode": "offline deterministic",
+            "sets": rows, "thresholds_passed": not failures, "failures": failures}
+
+
+def markdown(board):
+    def display(key, value):
+        if value is None:
+            return "—"
+        if key in {"accuracy", "citation_coverage"}:
+            return f"{value:.2%}"
+        if key == "cost_usd":
+            return f"${value:.4f}"
+        if key == "runtime_seconds":
+            return f"{value:.3f}"
+        return str(value)
+
+    lines = ["# Pharos evaluation scoreboard", "",
+             f"Ran at {board['ran_at_utc']} with Python {board['python_version']}.",
+             f"Thresholds **{'PASS' if board['thresholds_passed'] else 'FAIL'}**.", "",
+             "| Evaluation | Cases | Passed | Accuracy | Citation coverage | False approvals | Model calls | Cost (USD) | Runtime (s) |",
+             "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+    for row in board["sets"]:
+        if row["status"] == "completed":
+            cells = [row["name"], *(display(key, row[key]) for key in METRICS)]
+            lines.append("| " + " | ".join(cells) + " |")
+    lines.extend(["", "Blind-set accuracy uses labeled checks. A scenario passes when every check passes. "
+                  "Citation coverage is the verified share of emitted citations in the citation audit. "
+                  "The MCP row uses the supported share of audited fixture claims. "
+                  "Cost covers model API fees. A dash marks an unavailable or inapplicable measurement.",
+                  "The false-approval row shares the citation audit's engine calls and reports its own summary time."])
+    notes = [row for row in board["sets"] if row["status"] != "completed"]
+    if notes:
+        lines.extend(["", "## Evaluation availability", ""])
+        lines.extend(f"- **{row['name']}** ({row['status']}). {row['reason']}" for row in notes)
+    if board["failures"]:
+        lines.extend(["", "## Failed gates", "", *(f"- {failure}" for failure in board["failures"])])
+    return "\n".join(lines) + "\n"
+
+
+def write_reports(board, destination):
+    (destination / "SCOREBOARD.json").write_text(json.dumps(board, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    (destination / "SCOREBOARD.md").write_text(markdown(board), encoding="utf-8")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--forecast-csv", type=Path, help="Local pinned USAID SCMS delivery history")
+    args = parser.parse_args(argv)
+    sys.dont_write_bytecode = True
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    env = {"PYTHONPATH": str(ROOT), "PYTHONDONTWRITEBYTECODE": "1", "PYTHONUTF8": "1",
+           "PYTEST_ADDOPTS": "-p no:cacheprovider", "PHAROS_LLM_PROVIDER": "none",
+           "PHAROS_LOCAL_PROVIDER": "none", "PHAROS_NATIVE_MEDIA": "disabled", "PHAROS_DB": ":memory:"}
+    with patch.dict(os.environ, env), TemporaryDirectory(prefix="pharos-scoreboard-") as tmp:
+        with patch.dict(os.environ, HYPOTHESIS_STORAGE_DIRECTORY=tmp):
+            rows = collect(run_inventory(Path(tmp), args.forecast_csv))
+    board = build_scoreboard(rows, read_json(EVAL / "thresholds.json"))
+    write_reports(board, EVAL / "results")
+    counts = Counter(row["status"] for row in rows)
+    result = "PASS" if board["thresholds_passed"] else "FAIL"
+    print(f"Scoreboard {result}: {counts['completed']} completed, {counts['skipped']} skipped, {counts['error']} errors.")
+    for failure in board["failures"]:
+        print(f"  {failure}")
+    print("Reports: eval/results/SCOREBOARD.json and eval/results/SCOREBOARD.md")
+    return int(not board["thresholds_passed"])
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
