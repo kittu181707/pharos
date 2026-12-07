@@ -791,6 +791,8 @@ def run_fabrication_audit(
                     reason=f"Quote not found in source document '{doc_name or 'corpus'}'.",
                 ))
 
+    evidence_seen = checked
+
     # 2. Audit vendor names
     vendor_entries = [] if decision_claims else _walk_field_values(data, {"vendor", "manufacturer", "supplier", "legal_name"})
     allowed_v_norm = {_norm(v) for v in (allowed_vendors or [])}
@@ -845,8 +847,14 @@ def run_fabrication_audit(
                     ))
 
     claim_results: list[DecisionClaimResult] = []
+    # With no citation of any kind, the supplied source texts are the only anchors: a claim found verbatim in
+    # one document is grounded there. Once the caller cites evidence, claims must be carried by those citations.
+    text_anchors = bool(decision_claims and evidence_seen == 0 and doc_texts)
     for category, location, claim in _decision_claims(data) if decision_claims else []:
         supporting = [ev for ev in valid_citations if _claim_in_quote(category, claim, ev["quote"])]
+        if not supporting and text_anchors:
+            supporting = [{"document": name, "page": None, "quote": claim}
+                          for name, text in doc_texts.items() if _claim_in_quote(category, claim, text)][:1]
         result = DecisionClaimResult(
             category=category, location=location, claim=claim, supported=bool(supporting), citations=supporting,
         )
