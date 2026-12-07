@@ -334,14 +334,9 @@ def _project_facts(raw: Optional[str]) -> dict | None:
 
 @app.get("/api/health")
 def health() -> dict[str, Any]:
-    return {"status": "ok", "tools": [
-        "check_submittal", "find_alternatives", "compare_substitution", "screen_consequences",
-        "assess_delivery_risk", "estimate_arrival", "assess_stage_path", "check_elevator_load",
-        "level_recovery_quote", "level_bids", "preview_expedite", "discover_vendors",
-        "prequalify_vendor", "recovery_brief", "forecast_lead_time", "import_project_schedule",
-        "simulate_schedule_risk", "link_procurement_records",
-        "discover_public_vendors", "track_site_video", "ingest_site_media",
-    ]}
+    from .server import mcp, tool_names
+
+    return {"status": "ok", "tools": tool_names(mcp)}
 
 
 @app.get("/api/health/ready")

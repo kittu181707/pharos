@@ -11,12 +11,17 @@ TOOLS = {
     "prequalify_vendor", "recovery_brief", "forecast_lead_time", "import_project_schedule",
     "simulate_schedule_risk", "link_procurement_records",
     "discover_public_vendors", "track_site_video", "ingest_site_media",
+    "evaluate_bid_tco_npv", "check_standards_and_multilingual",
+    "trace_decision_provenance", "create_adjudication_packet",
 }
 
 
 def test_health_lists_every_callable_tool_once():
     tools = TestClient(app).get("/api/health").json()["tools"]
-    assert len(tools) == 21 == len(set(tools))
+    from pharos.server import mcp, tool_names
+
+    assert len(tools) == 25 == len(set(tools))
+    assert tools == tool_names(mcp)
     assert set(tools) == TOOLS
 
 
