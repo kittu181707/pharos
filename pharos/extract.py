@@ -1415,16 +1415,27 @@ def _resolve_numeric(field_name: str, doc: ParsedDocument, cands: list[Cand], ke
     values = [key(c) for c in cands]
     base = values[0]
     bands = {tuple((c.detail or {}).get("range", [])) for c in cands if isinstance(c.detail, dict) or c.detail is None}
+    tolerances = (
+        {c.detail["tolerance_pct"] for c in cands if c.detail and c.detail.get("tolerance_pct") is not None}
+        if field_name == "impedance_pct" and doc.role == "spec" else set()
+    )
+    tolerance_conflict = len(tolerances) > 1
     agree = len(bands) <= 1 and all(U.same_number(base, v, rel=2e-3) for v in values)
-    if not agree:
+    if not agree or tolerance_conflict:
         return FieldValue(
             field=field_name,
             status="conflicting",
             unit=FIELD_UNITS.get(field_name),
-            detail={"candidates": [{"value": key(c), "page": c.page, "quote": c.quote} for c in cands]},
+            detail={"candidates": [
+                {"value": key(c), "page": c.page, "quote": c.quote, **(c.detail if tolerance_conflict and c.detail else {})}
+                for c in cands
+            ]},
             evidence=_evidence_for(doc, cands),
             confidence=0.0,
-            notes=["the document states different values for this field"],
+            notes=[
+                "the specification states different impedance tolerances; do not select a band without clarification"
+                if tolerance_conflict else "the document states different values for this field"
+            ],
         )
     notes = sorted({c.note for c in cands if c.note})
     qual = next((c.qualifier for c in cands if c.qualifier), None)

@@ -22,7 +22,7 @@ from .exposure import add_delay_exposure
 from .recovery_options import ExpediteQuote, QuotePrice, QuoteValidity, plan_quote_sets
 from .stages import Stage, assess_stage_path
 from .schedule import OpenCondition, PurchaseOrderLine, ReadyDate, Scenario, assess_delivery_risk
-from .scope import LeveledScope, ScopeRequest, level_recovery_quote
+from .scope import LeveledScope, ScopeRequest, level_recovery_quote, unmatched_scope_issue
 from .schemas import (
     SubmittalCheck,
     CostItem,
@@ -603,6 +603,8 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
                           source=row.offer.source if row.offer else row.requirement.source)
             for row in review.findings if row.issue
         ]
+        conditions.extend(OpenCondition(description=unmatched_scope_issue(offer), source=offer.source)
+                          for offer in review.unmatched_offers)
         return conditions
 
     def attach_scope(option: dict, quote_ids: list[str]) -> None:

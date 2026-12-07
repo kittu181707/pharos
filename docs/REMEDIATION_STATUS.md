@@ -62,7 +62,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 12. Cross-document standards: **Partial**, [explicit buyer references](SPEC_REFERENCE_COVERAGE.md) hold the decision until a reviewer verifies the material; no standard retrieval or interpretation.
 13. Exact standards editions: **Partial**, report only explicit printed edition years/revisions or flag absence; no edition-equivalence assumptions.
 14. Extraction coverage: **Partial**; [Unselected guide voltages](GUIDE_VOLTAGE_SELECTION.md) and a [blank guide main-bus rating beside a separate DC control bus](GUIDE_BUS_CURRENT.md) are cited and held rather than treated as issued project requirements. Other unsupported and unevaluated evidence remains reviewable.
-15. Tolerances: **Partial**, absolute/relative regressions; contractual interpretation not established.
+15. Tolerances: **Partial**, [contradictory buyer impedance bands](IMPEDANCE_TOLERANCE_CONFLICT.md) hold comparison instead of choosing the first; general contractual interpretation not established.
 16. Units/locales: **Partial**, [mixed-axis units convert independently](DIMENSION_UNIT_COVERAGE.md) and ambiguous, negative or compound input holds review; general locale and drawing formats remain open.
 17. Conflicting evidence: **Partial**; [explicit printed revision conflicts](DOCUMENT_REVISION_COVERAGE.md) hold comparison and recovery without guessing the authoritative version; arbitrary evidence conflicts remain open.
 18. Partial compliance: **Partial**; unresolved requirements remain not cleared.
@@ -111,7 +111,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 3. Cash flows and staged payments: **Partial**, sourced dated share/amount arithmetic and [ambiguous duplicate clauses held](BID_CASH_FLOW_UNCERTAINTY.md); cash status and arbitrary natural offers are unverified.
 4. Tax assumptions: **Partial** if supplied and sourced; no independent jurisdiction calculation.
 5. Dated sourced FX: **Partial**, [strict publication dates and source digests](BID_FX_FRESHNESS.md), with [exact one-step rounding](BID_FX_PRECISION.md) for planning estimates; live ECB fetch remains unverified.
-6. Exclusions and attachments/footnotes: **Partial**, [explicit PDF/text packet review](BID_PACKET_REVIEW.md) surfaces sourced qualifiers/exclusions and attachment references; arbitrary and automatically resolved annexes remain open.
+6. Exclusions and attachments/footnotes: **Partial**, [explicit packet review](BID_PACKET_REVIEW.md) surfaces sourced qualifiers; [unmatched supplier scope rows](RECOVERY_UNMATCHED_SCOPE.md) are carried into recovery questions rather than silently priced or discarded. Broader annex handling remains open.
 7. Volume discounts and options: **Partial**, sourced fixed-plus-variable and explicit all-units tiers with unit, extension and firm-term reconciliation; arbitrary/marginal packages remain open.
 8. Unit/lump/mixed pricing: **Partial**, fixed plus variable is supported under explicit sourced assumptions, not arbitrary commercial forms.
 9. Estimates vs executable offers: **Partial**, labels and documents do not make a binding quote.
@@ -142,7 +142,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 3. Semantic citation support: **Partial**, exact quotes and scoped matching; expert evaluation open.
 4. Source authenticity grades: **Partial** for inspected manufacturer/public records; not issuer signatures.
 5. Caller vs independently sourced facts: **Verified, scoped** for common document evidence: caller assertions carry a separate provenance label and are not flagged as verified document quotes. Vendor evidence and external authority use distinct checks.
-6. Expiry and revalidation: **Open** across all tools.
+6. Expiry and revalidation: **Partial**. [Catalogue observations](CATALOGUE_CLAIM_FRESHNESS.md), [dated FX](BID_FX_FRESHNESS.md), and [corporate contact observations](VENDOR_CONTACT_CHANNELS.md) have bounded freshness checks. A suite-wide policy, live revalidation and third-party confirmation remain open.
 7. All-tool citations audit: **Partial**, JSON contract report verifies a nonempty evidence reference across all 14 smoke samples; semantic support audit remains open.
 8. Conflicts: **Partial**, abstention paths need suite-wide tests.
 9. Hallucination audit: **Open** suite-wide independent verification.
@@ -177,7 +177,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 3. Network-disabled model-assisted run: **Partial**, standalone provisioned CPU model ran in a network namespace with no external route; full isolated Pharos HTTP workflow remains unverified.
 4. Reproducible offline artifacts: **Partial**, two prior clean no-index installs and a [target wheel/dependency preflight](OFFLINE_WHEEL_PREFLIGHT.md). Cross-platform provisioning, model redistribution, and full air-gap deployment are not claimed.
 5. Hardware profiling: **External** representative CPU/RAM/GPU access.
-6. Concurrent workloads: **Open** full capacity benchmark.
+6. Concurrent workloads: **Partial**, [one synthetic local authenticated run](LOCAL_MCP_WORKLOAD.md) exercised up to eight clients; private production capacity and realistic workloads are unverified.
 7. Private access: **Partial**, scoped HTTP/MCP tenant protections; full identity and browser flow open.
 8. Secure offline updates: **Partial**, [read-only comparison of two explicitly trusted wheel bundles](OFFLINE_UPDATE_PREFLIGHT.md); no automated install, release signature validation or rollback claim.
 9. Backup and restore: **Partial**, SQLite verification, not live restore drill.

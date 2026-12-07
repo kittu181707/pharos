@@ -288,6 +288,14 @@
       "title": "Findings",
       "type": "array"
     },
+    "unmatched_offers": {
+      "description": "Supplier scope rows whose IDs do not match the buyer list; they require review and are not priced.",
+      "items": {
+        "$ref": "#/$defs/OfferedScope"
+      },
+      "title": "Unmatched Offers",
+      "type": "array"
+    },
     "coverage": {
       "description": "Fraction of required scope included or closed by a sourced, on-time add-on.",
       "maximum": 1,
