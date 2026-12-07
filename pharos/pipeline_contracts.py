@@ -82,6 +82,48 @@ class DecisionBrief(ReviewedOutput):
     runner_up: RunnerUp | None = None
 
 
+_CLEAN_STATUSES = {"complies", "pass", "candidates_found", "comparable_bids", "met_on_stated_dates", "award", "ok"}
+CONFIDENCE_CAP_WITH_OPEN_ITEMS = 0.95
+
+
+def output_holds(output: dict) -> list[str]:
+    """Deviations, holds and unmet targets inside one specialist result, whatever its needs_human list says.
+
+    A result can carry a complete evidence base (high evidence confidence) and still contain a deviation or a
+    hold; the step flag and the brief must not read that as a clean pass.
+    """
+    holds: list[str] = []
+    rows = output.get("requirements")
+    if isinstance(rows, list):
+        holds += [f"{row.get('field')}: {row.get('verdict')}" for row in rows
+                  if isinstance(row, dict) and row.get("verdict") != "complies"]
+    for review in output.get("reviews") or []:
+        if isinstance(review, dict):
+            holds += [str(hold) for hold in review.get("holds") or []]
+    award = output.get("award")
+    if isinstance(award, dict):
+        holds += [str(condition) for condition in award.get("no_award_conditions") or []]
+        holds += [str(f.get("message")) for f in award.get("findings") or [] if isinstance(f, dict) and f.get("blocking")]
+        if award.get("decision") not in {None, "award"}:
+            holds.append(f"award decision: {award.get('decision')}")
+    status = output.get("status")
+    if isinstance(status, str) and status not in _CLEAN_STATUSES:
+        holds.append(f"status: {status}")
+    target = output.get("recovery_target_status")
+    if isinstance(target, str) and target != "met_on_stated_dates":
+        holds.append(f"recovery target: {target}")
+    proposed = output.get("proposed")
+    if isinstance(proposed, dict):
+        holds += [f"{line.get('line_id')}: {line.get('action')}" for line in proposed.get("lines_by_urgency") or []
+                  if isinstance(line, dict) and line.get("action") == "seek_earlier_date"]
+    return list(dict.fromkeys(holds))
+
+
+def step_needs_human(output: dict) -> bool:
+    """Human review flag for a trace step: open review items, or any deviation or hold in the result."""
+    return bool(output.get("needs_human")) or bool(output_holds(output))
+
+
 def qualification_inputs(
     output: dict, packets: list[VendorPacket], policy: PrequalificationRequirements
 ) -> list[tuple[VendorCandidate, PrequalificationRequest]]:
@@ -174,7 +216,9 @@ def handoff_hold_brief(
 ) -> HandoffHoldBrief:
     return HandoffHoldBrief(
         status=status, reason=reason, runner_up=runner_up, sources=sources,
-        confidence=min(confidences), confidence_basis="Minimum evidence confidence across the specialist results.",
+        confidence=min(min(confidences), CONFIDENCE_CAP_WITH_OPEN_ITEMS),
+        confidence_basis=("Minimum evidence confidence across the specialist steps, capped at "
+                          f"{CONFIDENCE_CAP_WITH_OPEN_ITEMS} because the handoff is on hold."),
         needs_human=[reason],
     )
 
@@ -214,6 +258,11 @@ def decision_brief(
         and risk.proposed is not None
         and all(line.action != "seek_earlier_date" for line in risk.proposed.lines_by_urgency)
     )
+    open_items = bool(review_items or risk.needs_human or output_holds(output) or any(
+        count for verdict, count in checked.counts.items() if verdict != "complies"))
+    decision_confidence = min([risk.confidence, *confidences])
+    if open_items:
+        decision_confidence = min(decision_confidence, CONFIDENCE_CAP_WITH_OPEN_ITEMS)
     return DecisionBrief.model_validate({
         "status": "review_required" if on_schedule else "schedule_hold",
         "vendor": lead.bid.vendor,
@@ -227,8 +276,12 @@ def decision_brief(
         "recovery_target_status": risk.recovery_target_status,
         "sources": sources,
         "runner_up": runner_up,
-        "confidence": min([risk.confidence, *confidences]),
-        "confidence_basis": "Minimum evidence confidence across the specialist results.",
+        "confidence": decision_confidence,
+        "confidence_basis": (
+            "Minimum evidence confidence across the specialist steps, capped at "
+            f"{CONFIDENCE_CAP_WITH_OPEN_ITEMS} while any step has open review items, a deviation or a hold. "
+            "Step confidence measures evidence completeness; it is not a probability of a good decision or on-time delivery."
+        ),
         "needs_human": list(dict.fromkeys([*review_items, *risk.needs_human,
             "Buyer and engineering reviewers must confirm the proposed offer and readiness date before award.",
         ])),

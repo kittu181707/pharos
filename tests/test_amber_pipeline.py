@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from examples import amber_procurement_pipeline as amber
 from examples.amber_procurement_pipeline import DATA, SamplePackage, run_pipeline
-from pharos.pipeline_contracts import SubmittalHold, bid_input, schedule_input, submittal_input
+from pharos.pipeline_contracts import SubmittalHold, output_holds, step_needs_human, bid_input, schedule_input, submittal_input
 
 
 def assert_trace_round_trip(path, trace):
@@ -18,10 +18,13 @@ def assert_trace_round_trip(path, trace):
         assert step["sources"]
         assert all(source.get("source_url") or source.get("document") or source.get("source")
                    for source in step["sources"])
-        assert 0 <= output["confidence"] == step["confidence"] <= 1
+        key = "decision_confidence" if step["tool"] == "decision_brief" else "evidence_confidence"
+        assert "confidence" not in step
+        assert 0 <= output["confidence"] == step[key] <= 1
         assert output["confidence_basis"]
         assert output["confidence_semantics"] == "evidence_heuristic"
-        assert step["needs_human"] == bool(output["needs_human"])
+        assert step["needs_human"] == step_needs_human(output)
+        assert step["needs_human"] or not output_holds(output)  # never needs_human=false beside a deviation or hold
         assert step["latency_ms"] >= 0
         assert step["derived_from"]
         assert output["meta"]["model_calls"] == 0
@@ -163,3 +166,41 @@ def test_amber_withholds_blocked_leader_and_cites_fallback(blocker, tmp_path, mo
         data = SamplePackage.model_validate(raw)
         with pytest.raises(SubmittalHold, match="Resolve award conditions"):
             submittal_input(leveled, data.offers, data.spec, required_basis=data.required_basis)
+
+
+def test_brief_confidence_is_capped_and_steps_report_evidence_confidence(tmp_path):
+    trace = asyncio.run(run_pipeline(tmp_path / "amber.json"))
+    mcp_steps = [s for s in trace["steps"] if s["kind"] == "mcp"]
+    assert all("evidence_confidence" in s and "confidence" not in s for s in mcp_steps)
+    brief = trace["steps"][-1]
+    assert "decision_confidence" in brief and "evidence_confidence" not in brief
+    assert brief["decision_confidence"] <= 0.95
+    assert brief["decision_confidence"] <= min(s["evidence_confidence"] for s in mcp_steps)
+    assert "not a probability" in trace["decision"]["confidence_basis"]
+
+
+def test_step_flag_counts_deviations_and_holds_even_without_needs_human():
+    deviating = {"needs_human": [], "confidence": 1.0, "requirements": [
+        {"field": "total_weight_kg", "verdict": "deviates"}, {"field": "rated_kva", "verdict": "complies"}]}
+    assert step_needs_human(deviating) and output_holds(deviating) == ["total_weight_kg: deviates"]
+    held_bids = {"needs_human": [], "reviews": [{"holds": ["freight not sourced"]}], "award": {"decision": "award"}}
+    assert step_needs_human(held_bids)
+    unmet = {"needs_human": [], "recovery_target_status": "not_met", "baseline": {}}
+    assert step_needs_human(unmet)
+    clean = {"needs_human": [], "requirements": [{"field": "rated_kva", "verdict": "complies"}]}
+    assert not step_needs_human(clean)
+
+
+def test_decision_brief_confidence_cap_applies_with_deviation(tmp_path):
+    from pharos.pipeline_contracts import CONFIDENCE_CAP_WITH_OPEN_ITEMS, decision_brief
+    from pharos.schemas import SubmittalCheck
+    trace = asyncio.run(run_pipeline(tmp_path / "amber.json"))
+    steps = {s["tool"]: s for s in trace["steps"]}
+    checked = deepcopy(steps["check_submittal"]["output"])
+    checked["counts"]["deviates"] = 1
+    data = SamplePackage.model_validate_json(DATA.read_text(encoding="utf-8"))
+    lead, _ = submittal_input(steps["level_bids"]["output"], data.offers, data.spec, required_basis=data.required_basis)
+    brief = decision_brief(steps["assess_delivery_risk"]["output"], lead, SubmittalCheck.model_validate(checked),
+                           [1.0, 1.0], [], trace["steps"][-1]["sources"])
+    assert brief.confidence == min(1.0, steps["assess_delivery_risk"]["output"]["confidence"], CONFIDENCE_CAP_WITH_OPEN_ITEMS)
+    assert brief.confidence <= CONFIDENCE_CAP_WITH_OPEN_ITEMS

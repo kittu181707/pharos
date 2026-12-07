@@ -856,6 +856,7 @@ _SECTION_WORDS = re.compile(r"\b(section|piece|split|segment|lift|lifting|shippi
 _SHIP_WORDS = re.compile(r"\b(shipping|shipped|ships?|shipment|transport(?:ation|ed)?)\b", re.I)
 _COMPONENT_WORDS = re.compile(r"\b(core|coil|tank|radiator|conservator|bushing|skid|assembly|cabinet|enclosure|module|cubicle|vessel|crate|housing)\b", re.I)
 _TOTAL_WORDS = re.compile(r"\b(total|net|gross|operating|in[- ]service|complete(?:d)?|installed|filled)\b", re.I)
+_UNIT_SUBJECT = re.compile(r"\b(transformer|unit|equipment|assembly|switchgear|lineup)\b", re.I)
 _OIL = re.compile(r"\b(oil|coolant|fluid|liquid)\b", re.I)
 
 
@@ -929,6 +930,11 @@ def scan_weights(doc: ParsedDocument) -> dict[str, list[Cand]]:
             res["ship_total"].append(Cand(kg, page, quote, "kg", qualifier=_qualifier(s)))
         elif is_total:
             res["total"].append(Cand(kg, page, quote, "kg", qualifier=_qualifier(s)))
+        elif ((has_weight_word or (doc.role == "spec" and _UNIT_SUBJECT.search(s)))
+              and (_qualifier(s) == "max" or _HEAVIEST.search(s)) and not _COMPONENT_WORDS.search(s)):
+            # "Maximum weight", "weight shall not exceed N", "The transformer shall not exceed N kg": a limit on the unit.
+            res["total"].append(Cand(kg, page, quote, "kg", explicit_unit=True, qualifier=_qualifier(s) or "max",
+                                     note="limit on weight read as total weight"))
         elif has_weight_word and re.match(r"^\s*(?:approx\.?\s*)?(?:unit\s+)?(?:weight|mass)\b", low):
             res["total"].append(Cand(kg, page, quote, "kg", explicit_unit=True,
                                      note="unqualified 'weight' read as total weight"))
@@ -1345,7 +1351,7 @@ MIN_DEFAULT_QUANTITY_FIELDS = {"fuel_tank_l", "efficiency_pct", "autonomy_min", 
 MAX_DEFAULT_QUANTITY_FIELDS = {"sound_level_dba", "thd_pct"}  # an emission: unqualified means "at most"
 
 _AXIS_LINE = re.compile(
-    rf"^\s*(?:(?:maximum|minimum|max\.?|min\.?)\s+)?(?:(?:overall|unit|package|assembly|enclosure|installed)\s+)*"
+    rf"^\s*(?:(?:maximum|minimum|max\.?|min\.?)\s+)?(?:(?:overall|unit|package|assembly|enclosure|installed|transformer|equipment|switchgear|cabinet)\s+)*"
     rf"(width|length|depth|height)\b[^\d\n]{{0,30}}?({NUM})\s*(mm|cm|m|inches|inch|in|feet|ft|\"|')(?![\w²³/])",
     re.I,
 )
@@ -1691,10 +1697,10 @@ _MENTION = {
     "door_height_mm": re.compile(r"\bdoor", re.I),
     "ceiling_clearance_mm": re.compile(r"(ceiling|overhead|headroom|clear\s+height)", re.I),
     "cooling_capacity_kw": re.compile(r"(cooling|heat\s+(?:removal|gain)|hvac|crah)", re.I),
-    "overall_width_mm": re.compile(r"^\s*(?:overall\s+)?width\b", re.I),
-    "overall_length_mm": re.compile(r"^\s*(?:overall\s+)?length\b", re.I),
-    "overall_depth_mm": re.compile(r"^\s*(?:overall\s+)?depth\b", re.I),
-    "overall_height_mm": re.compile(r"^\s*(?:overall\s+)?height\b", re.I),
+    "overall_width_mm": re.compile(r"^\s*(?:(?:overall|transformer|unit|equipment|switchgear)\s+)?width\b", re.I),
+    "overall_length_mm": re.compile(r"^\s*(?:(?:overall|transformer|unit|equipment|switchgear)\s+)?length\b", re.I),
+    "overall_depth_mm": re.compile(r"^\s*(?:(?:overall|transformer|unit|equipment|switchgear)\s+)?depth\b", re.I),
+    "overall_height_mm": re.compile(r"^\s*(?:(?:overall|transformer|unit|equipment|switchgear)\s+)?height\b", re.I),
     "fuel_tank_l": re.compile(r"\bfuel\b", re.I),
     "sound_level_dba": re.compile(r"\b(?:sound|noise|acoustic)", re.I),
     "efficiency_pct": re.compile(r"\befficien", re.I),
@@ -2039,7 +2045,7 @@ def extract_equipment(doc: ParsedDocument, *, offered_model: Optional[str] = Non
     dims = out["dimensions_mm"]
     full_dims = dims.status == "documented" and isinstance(dims.value, dict) and {"length", "width", "height"} <= set(dims.value)
     for name in QUANTITY_FIELDS:
-        if name in AXIS_QUANTITY_FIELDS and full_dims:
+        if name in AXIS_QUANTITY_FIELDS and full_dims and not (doc.role != "spec" and quantities[name]):
             continue  # the complete L x W x H check already covers these axes
         out[name] = _resolve_quantity(name, doc, quantities[name])
     return out

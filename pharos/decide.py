@@ -804,6 +804,10 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
             multiple = len({q.line for q in expedites}) < len(expedites)
             scope = ", ".join(f"{names[q.line]} ({q.id})" if multiple else names[q.line] for q in bundle)
             append_plan(bundle, use_sub, option_id, prefix + scope)
+    # A conclusive physical blocker with no cited alternative route leaves the substitution undeliverable:
+    # its modeled weeks are potential recovery only and are not credited.
+    route_holds = [f"{f.title} ({f.formula})" if f.formula else f.title
+                   for f in (unresolved if timing_hold is None else []) if f.topic == "physical"]
     for option in options:
         validity = [validity_by_id[qid] for qid in option.get("quote_ids", []) if qid in validity_by_id]
         if validity:
@@ -820,6 +824,13 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         if option["type"] == "substitute" and timing_hold is not None:
             option["eligible_for_recommendation"] = False
             option["conditions"].extend(compliance_holds)
+        elif option["type"] in {"substitute", "combined"} and route_holds:
+            option["conditions"].extend(route_holds)
+            option["next_action"] = "Hold substitution: " + "; ".join(route_holds)
+            option["eligible_for_recommendation"] = False
+            option["meets_target"] = False
+            option["target_status"] = "route_blocked"
+            option["recovery_weeks_credited"] = 0.0
         elif option["type"] in {"substitute", "combined"} and compliance_holds:
             option["conditions"].extend(compliance_holds)
             option["next_action"] = "Hold substitution: " + "; ".join(compliance_holds)
@@ -1128,6 +1139,18 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
     fits = (assessed.hard_deadline_status, assessed.requested_target_status)
     priority: tuple[PlanFit, ...] = ("not_met", "needs_data", "conditional", "met", "not_set")
     schedule_answer = next(status for status in priority if status in fits)
+
+    if route_holds and swap_target is not None and answer in {"yes", "only_if"}:
+        held_txt = "; ".join(route_holds)
+        potential_txt = (f" The modeled {_g(max_rec)} weeks is potential recovery only and is not credited"
+                         " until a dated alternative route (crane, rigging or another documented path) is supplied.")
+        answer = substitute_answer = "no"
+        substitute_recovery_weeks = 0.0
+        headline = f"No. The substitute cannot be delivered by the documented route: {held_txt}.{potential_txt}"
+        substitute_headline = headline
+        schedule_answer = "not_met"
+        if milestone is not None:
+            milestone.conservative_recoverable_weeks = 0.0
 
     return result(
         answer, headline, milestone=milestone, substitute_answer=substitute_answer,

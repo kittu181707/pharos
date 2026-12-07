@@ -181,3 +181,35 @@ def test_no_exception_statements_are_not_denials(statement):
     result = check("Contactors shall be vacuum type.", f"Rated power: 100 kVA\n{statement}")
     row = next(r for r in result.requirements if r.field.startswith("unassessed:"))
     assert row.verdict == "needs_review"
+
+
+# ---- weight and labelled-dimension limits in the forms specifications really use
+@pytest.mark.parametrize("spec,offered,expected", [
+    ("Transformer weight shall not exceed 3000 kg", "Total weight: 7,000 lb", "deviates"),   # 3175 kg
+    ("Weight: not to exceed 3000 kg", "Total weight: 7,000 lb", "deviates"),
+    ("Maximum weight 3 tonnes", "Maximum weight: 7,000 lb", "deviates"),
+    ("Max. weight 3000 kg", "Total weight: 3.1 t", "deviates"),
+    ("The transformer shall not exceed 3000 kg.", "Total weight: 6,500 lb", "complies"),     # 2948 kg
+    ("Maximum weight: 3000 kg", "Total weight: 2.9 t", "complies"),
+    ("Weight: not to exceed 3000 kg", "Shipping weight: 7,000 lb", "deviates"),             # shipping is a floor for total
+])
+def test_weight_limit_forms_are_converted_and_evaluated(spec, offered, expected):
+    result = check(spec, offered)
+    assert verdict(result, "total_weight_kg") == expected
+
+
+def test_shipping_weight_under_the_limit_is_never_a_compliance():
+    result = check("Weight: not to exceed 3000 kg", "Shipping weight: 5,000 lb")
+    assert verdict(result, "total_weight_kg") == "needs_review"
+
+
+@pytest.mark.parametrize("spec,offered,field,expected", [
+    ("Transformer width not to exceed 2000 mm", "Transformer width: 2400 mm", "overall_width_mm", "deviates"),
+    ("Transformer width not to exceed 2000 mm", "Transformer width: 1900 mm", "overall_width_mm", "complies"),
+    ("Maximum height 2.5 m", "Transformer height: 2600 mm", "overall_height_mm", "deviates"),
+    ("Transformer depth shall not exceed 80 in", "Transformer depth: 2200 mm", "overall_depth_mm", "deviates"),
+    ("Maximum width 2000 mm", "Overall dimensions (L x W x H): 2100 x 2400 x 2100 mm", "overall_width_mm", "deviates"),
+    ("Maximum width 2000 mm", "Overall dimensions (L x W x H): 2100 x 1800 x 2100 mm", "overall_width_mm", "complies"),
+])
+def test_labelled_transformer_dimensions_are_evaluated(spec, offered, field, expected):
+    assert verdict(check(spec, offered), field) == expected
