@@ -96,16 +96,16 @@ def _snapshot(sandbox):
     source = ROOT / "samples" / "buyer" / "target-tradeoff"
     shutil.copytree(source, package)
     alternate = package / "alternate.txt"
-    text = alternate.read_text().replace("Lead time: 30 weeks ARO", LEAD).replace("Total losses: 12.0 kW", HEAT)
+    text = alternate.read_text(encoding="utf-8").replace("Lead time: 30 weeks ARO", LEAD).replace("Total losses: 12.0 kW", HEAT)
     text = text.replace("Impedance (%Z) at 75 C: 5.00 %", IMPEDANCE)
-    alternate.write_text(text)
+    alternate.write_text(text, encoding="utf-8", newline=chr(10))
     spec = package / "spec.txt"
-    spec.write_text(spec.read_text() + "\n" + HEAT + "\n")
-    (package / "revised.txt").write_text(text.replace("Revision: A", "Revision: B"))
-    manifest = json.loads((package / "manifest.json").read_text())
+    spec.write_text(spec.read_text(encoding="utf-8") + "\n" + HEAT + "\n", encoding="utf-8", newline="\n")
+    (package / "revised.txt").write_text(text.replace("Revision: A", "Revision: B"), encoding="utf-8", newline=chr(10))
+    manifest = json.loads((package / "manifest.json").read_text(encoding="utf-8"))
     manifest["revisions"] = [{"label": "B", "documents": [{"role": "alternate", "path": "revised.txt", "revision": "B"}]}]
-    (package / "manifest.json").write_text(json.dumps(manifest))
-    documents = [{"role": row["role"], "name": row["path"], "text": (package / row["path"]).read_text()}
+    (package / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8", newline=chr(10))
+    documents = [{"role": row["role"], "name": row["path"], "text": (package / row["path"]).read_text(encoding="utf-8")}
                  for row in manifest["documents"]]
     library = {"role": "library", "name": "listing.txt", "text": text}
     complete = [{"role": d["role"], "name": d["name"],
@@ -211,7 +211,7 @@ def _replay(mode, package, documents, library, complete, monkeypatch):
             _record(result, lambda: _body(http.post("/api/upload", files=upload_docs,
                                                   data={"case_id": "uploaded", "roles": ",".join(d["role"] for d in documents)})),
                     "POST /api/upload", provider, observed)
-            _record(result, lambda: _body(http.post("/api/cases/uploaded/revise", files={"file": ("revised.txt", (package / "revised.txt").read_text())},
+            _record(result, lambda: _body(http.post("/api/cases/uploaded/revise", files={"file": ("revised.txt", (package / "revised.txt").read_text(encoding="utf-8"))},
                                                    data={"role": "alternate", "revision": "B"})),
                     "POST /api/cases/{id}/revise", provider, observed)
             with monkeypatch.context() as demo:

@@ -5,3 +5,8 @@ ui/dist/index.html text eol=lf
 # The evaluation fingerprints the exact bytes of these inputs and labels.
 eval/public-procurement/**/*.json text eol=lf
 eval/sealed/independent-round2/** text eol=lf
+# Byte-pinned fixtures: committed blobs are LF, so a CRLF checkout (core.autocrlf) changes their hashes.
+samples/** text eol=lf
+data/** text eol=lf
+examples/** text eol=lf
+eval/** text eol=lf

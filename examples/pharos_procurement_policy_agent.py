@@ -11,6 +11,7 @@ import asyncio
 from dataclasses import dataclass
 import hashlib
 import json
+import os
 from pathlib import Path
 import sys
 from typing import Any, Awaitable, Callable
@@ -257,14 +258,19 @@ def local_stdio_params() -> StdioServerParameters:
     offline = (
         "import sys\n"
         "def audit(event, args):\n"
-        "    if event == 'socket.connect': raise OSError('network disabled for synthetic demo')\n"
+        # Windows asyncio builds its wakeup pipe from a loopback socket pair, so only
+        # that loopback connect is allowed there; everything else stays blocked.
+        "    if event == 'socket.connect' and not (sys.platform == 'win32' and "
+        "isinstance(args[1], tuple) and args[1][0] in ('127.0.0.1', '::1')):\n"
+        "        raise OSError('network disabled for synthetic demo')\n"
         "sys.addaudithook(audit)\n"
         "from pharos.server import main\n"
         "main()\n"
     )
     return StdioServerParameters(
         command=sys.executable, args=["-c", offline], cwd=str(ROOT),
-        env={"PHAROS_DB": ":memory:", "PHAROS_LLM_PROVIDER": "", "PHAROS_LLM_MODEL": ""},
+        env={"PHAROS_DB": ":memory:", "PHAROS_LLM_PROVIDER": "", "PHAROS_LLM_MODEL": "",
+             **({"SYSTEMROOT": os.environ["SYSTEMROOT"]} if os.environ.get("SYSTEMROOT") else {})},
     )
 
 

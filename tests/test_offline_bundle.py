@@ -2,6 +2,7 @@ from hashlib import sha256
 import json
 import runpy
 import stat
+import sys
 from pathlib import Path
 import zipfile
 
@@ -37,7 +38,12 @@ def test_rejects_symlink_members_and_wheels(tmp_path):
     with pytest.raises(ValueError, match="Unsafe wheel archive member"):
         MOD["inspect_wheel"](binary)
     alias = tmp_path / "other-1-py3-none-any.whl"
-    alias.symlink_to(binary)
+    try:
+        alias.symlink_to(binary)
+    except OSError as exc:
+        if sys.platform != "win32":
+            raise
+        pytest.skip(f"Creating symlinks needs an elevated privilege on this Windows account: {exc}")
     with pytest.raises(ValueError, match="nonregular"):
         MOD["inspect_wheel"](alias)
 

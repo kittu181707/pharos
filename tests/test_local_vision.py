@@ -4,6 +4,7 @@ import io
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace as Box
 
@@ -79,6 +80,7 @@ def test_worker_timeout_is_a_hold_not_an_empty_success(monkeypatch, tmp_path):
     assert result["engines"]["body_pose"]["status"] == "timeout"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="The worker needs POSIX resource limits (RLIMIT_*) and deliberately fails closed without them; Windows reports an error instead of unavailable.")
 def test_bad_operator_model_refuses_inference_in_real_child(monkeypatch, tmp_path):
     fake = tmp_path / "object.tflite"
     fake.write_bytes(b"not the pinned artifact")

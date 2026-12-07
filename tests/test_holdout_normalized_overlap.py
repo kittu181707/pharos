@@ -38,7 +38,7 @@ def test_json_canonicalizes_encodings_order_and_exact_equivalent_decimals(tmp_pa
     held, reused = _corpora(tmp_path)
     exact_key_order = '{"rating": 5.00e+1, "list":[1, true], "word":"Café"}'
     variant = '{"word":"Caf\\u00e9","list":[1.0,true],"rating":50}'
-    (held / "new.json").write_text(exact_key_order)
+    (held / "new.json").write_text(exact_key_order, encoding="utf-8")
     (reused / "source.json").write_bytes(variant.encode("utf-16"))
     # Preserve array order, Boolean versus number, and changes beyond IEEE754 precision.
     (held / "ordered.json").write_text('{"list":[1,2]}')
