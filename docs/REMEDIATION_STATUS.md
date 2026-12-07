@@ -75,7 +75,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 2. Primavera P6 and Microsoft Project: **Partial** fail-closed Primavera P6 XER and Microsoft Project XML subsets with reviewed calendar; no native MPP, application round-trip or parity claim.
 3. Crew/equipment capacity: **Partial**, sourced overload intervals and a separate bounded, capacity-aware resource-leveling heuristic. It is not a global optimum, split-task or multi-calendar planner.
 4. Shared manufacturing/logistics dependencies: **Partial**, explicit shared events/dependencies only.
-5. Continuous supplier commitment monitoring: **Partial**, [reviewed atomic batches and historical snapshots](COMMITMENT_CONTINUITY.md); automatic monitoring is not wired.
+5. Continuous supplier commitment monitoring: **Partial**, [reviewed atomic batches and historical snapshots](COMMITMENT_CONTINUITY.md), plus [same-source qualifications retained](PROCUREMENT_COMMITMENTS.md). Automatic monitoring is not wired.
 6. Automatic schedule synchronization: **Partial**, read-only [P6 XER](SCHEDULE_REVISION.md) and [Project XML](PROJECT_XML_REVISION.md) revision diffs hold unresolved mappings; no live synchronization or automatic edits.
 7. Holidays, shutdowns and work calendars: **Partial**, [exclusive-boundary semantics](SCHEDULE_CALENDAR_BOUNDARIES.md) and independent local calendar properties verified; alternate contract semantics and calendars remain unverified.
 8. Correlated risk: **Partial**, shared events are not independently calibrated distributions.
@@ -206,7 +206,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 4. Confidential bid protection: **Partial** isolation; managed key encryption not configured.
 5. Upload limits and quotas: **Partial**, request caps, local private throttling and [authenticated MCP envelope admission](MCP_REQUEST_LIMITS.md); public edge and distributed quotas remain open.
 6. Document processing isolation: **Partial**, opt-in process-level PDF CPU/memory/output/time caps and deterministic failure handling; network/filesystem sandbox and independent assessment remain open.
-7. Resource exhaustion: **Partial**, [process-local MCP body size, deadline and admission limits](MCP_REQUEST_LIMITS.md) complement bounded document/model processing; no production saturation or memory-bound claim.
+7. Resource exhaustion: **Partial**, [MCP request admission limits](MCP_REQUEST_LIMITS.md) and [aggregate parsed pages per case](case-page-budget.md) complement per-document limits; no production saturation or memory-bound claim.
 8. Embedded instructions: **Partial**, defensive local-model verification; suite-wide adversarial evaluation open.
 9. Secrets management/history: **Open** complete history and operational secret audit.
 10. Vulnerability scanning: **Verified, scoped** runtime Python and npm dependency checks. No known advisories in the local runtime scans; development, image and secret scanning are separate.

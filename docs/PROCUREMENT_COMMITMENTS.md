@@ -26,3 +26,23 @@ For an event, record the time the update was **observed** with its UTC offset an
 ```
 
 Events are immutable and duplicate submissions of the same event are idempotent. Timestamps are normalized to UTC; two different events for the same PO line and instant conflict. An older out-of-order event is saved but cannot supersede a more recent update. An explicitly withdrawn week remains undated and cannot recover a superseded date. Open conditions follow the existing conditional-scenario rules. SQLite is local storage here, not a multi-tenant authorization boundary, durable hosted deployment, automatic vendor data feed, or backup service.
+
+### Qualifications in the same originating record
+
+Use a distinct, specific reference for each original supplier record or
+revision, not a generic label such as “supplier email”. A newer
+transcription citing exactly the same source for the same PO line does
+not clear earlier recorded open conditions or a partial-scope update.
+The original event is preserved in `active_revisions`, while
+`active_line_status` and the schedule reflect the retained qualification.
+`retained_source_qualifications` lists the supporting earlier event IDs by
+line, including in historical `--as-of` views. Partial scope leaves the
+whole line undated; otherwise an affected date remains a conditional
+what-if rather than a firm handoff. An undated or withdrawn latest event
+does not regain a date from earlier observations.
+
+A different reference is not proof of authenticity or of the actual
+resolution. Before entering an unqualified date under a distinct
+reference, confirm that the new original supports it for the whole line.
+This guard compares exact caller-supplied references; it does not resolve
+aliases or authenticate source text.

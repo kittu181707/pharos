@@ -6,6 +6,7 @@ import json
 import math
 import re
 import threading
+from collections.abc import Iterable
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import date
@@ -17,7 +18,7 @@ from .compare import compare as _compare
 from .context import CaseContext, build_context, resolve_schedule
 from .decide import decide as _decide
 from .discovery import find_alternatives as _find_alternatives
-from .ingest import ParsedDocument, load_document
+from .ingest import DocumentLimitError, ParsedDocument, load_document
 from .quote_intake import ExpediteImport, preview_expedite
 from .schemas import (
     CaseInput,
@@ -92,6 +93,19 @@ def set_default_store(store: Optional[Store]) -> None:
 
 
 MAX_CASE_DOCUMENTS = 64
+MAX_CASE_PARSED_PAGES = 1200
+
+
+class CasePageLimitError(DocumentLimitError):
+    """The combined incoming or active case pages exceed the case budget."""
+
+
+def _check_active_page_budget(documents: Iterable[ParsedDocument]) -> None:
+    if sum(len(doc.pages) for doc in documents) > MAX_CASE_PARSED_PAGES:
+        raise CasePageLimitError(
+            f"Active case documents exceed the combined {MAX_CASE_PARSED_PAGES}-page limit. "
+            "Replace large documents with shorter complete versions or use a smaller case."
+        )
 
 
 def checked_path(path: Path, root: Path | None) -> Path:
@@ -129,11 +143,19 @@ def load_manifest(package_dir: str, root: Path | None = None) -> tuple[dict[str,
 
 def _docs_from_inputs(inputs: list[DocumentInput], base: Optional[Path], root: Path | None) -> list[ParsedDocument]:
     docs = []
+    page_count = 0
     for item in inputs:
         if item.path:
             path = checked_path((base or Path.cwd()) / item.path, root)
             item = item.model_copy(update={"path": str(path)})
-        docs.append(load_document(item, base))
+        doc = load_document(item, base)
+        page_count += len(doc.pages)
+        if page_count > MAX_CASE_PARSED_PAGES:
+            raise CasePageLimitError(
+                f"New and revised documents exceed the combined {MAX_CASE_PARSED_PAGES}-page request limit. "
+                "Submit fewer or shorter documents."
+            )
+        docs.append(doc)
     return docs
 
 
@@ -178,15 +200,15 @@ def prepare_case(inp: CaseInput, store: Store, *, save_brief: bool = False,
         docs_in.extend(DocumentInput(role="library", path=str(f), name=str(f.relative_to(lib))) for f in sorted(discovered))
     if len(docs_in) + len(inp.revised_documents) > MAX_CASE_DOCUMENTS:
         raise ValueError(f"Use at most {MAX_CASE_DOCUMENTS} documents per request.")
-    loaded = _docs_from_inputs(docs_in, base, root)
-    revised = _docs_from_inputs(list(inp.revised_documents), base, root)
+    incoming = _docs_from_inputs(docs_in + list(inp.revised_documents), base, root)
+    loaded = incoming[:len(docs_in)]
 
     case_id = inp.case_id
     if case_id is None:
         if not loaded:
             raise ValueError("provide case_id, package_dir or documents")
         case_id = _auto_case_id(loaded)
-    writes = bool(loaded or revised or facts or target is not None)
+    writes = bool(incoming or facts or target is not None)
     with store.transaction(write=writes or save_brief):
         if receipt is not None:
             _replay_recovery(store, case_id, receipt)
@@ -197,10 +219,13 @@ def prepare_case(inp: CaseInput, store: Store, *, save_brief: bool = False,
                 raise CaseVersionConflict(f"Case is now at version {actual}. Reopen the saved case before applying your update.")
         if writes:
             store.ensure_case(case_id, title)
-            for d in loaded + revised:
+            for d in incoming:
                 store.add_document(case_id, d)
             store.set_case_inputs(case_id, facts or None, target)
         active = store.active_documents(case_id)
+        # Check the actual persisted active set before analysis. Any staged writes
+        # (including facts and immutable revisions) roll back on rejection.
+        _check_active_page_budget(active.values())
         if not active:
             raise ValueError(f"case '{case_id}' has no documents; provide documents or package_dir")
         saved_facts, saved_target = store.case_inputs(case_id)
@@ -381,6 +406,7 @@ def import_expedite(case_id: str, request: ExpediteImport, store: Optional[Store
         if last["version"] != request.expected_version:
             raise CaseVersionConflict(f"Case is now at version {last['version']}. Reopen it before importing.")
         docs = st.active_documents(case_id)
+        _check_active_page_budget(docs.values())
         facts, _ = st.case_inputs(case_id)
         schedule = resolve_schedule(docs, facts) or {}
         if not any(item.get("id") == request.line_id and item.get("requires") is not False

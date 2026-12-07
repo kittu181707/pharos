@@ -135,6 +135,9 @@ class _ProtectedMCP(FastMCP):
             if isinstance(cause, core.CaseVersionConflict):
                 return _protected_error("CASE_VERSION_CONFLICT", "The case changed after the supplied version.",
                                         "Read the current case and review its version before a new write.")
+            if isinstance(cause, core.CasePageLimitError):
+                return _protected_error("CASE_PAGE_LIMIT", "The combined incoming or active case page limit was exceeded.",
+                                        "Use fewer or shorter documents in the request and active case, or start a smaller case.")
             if isinstance(cause, DocumentLimitError):
                 return _protected_error("DOCUMENT_LIMIT", "A supplied document exceeded a processing limit.",
                                         "Reduce the file size or page count, then submit again.")

@@ -2,11 +2,11 @@
 from __future__ import annotations
 
 import argparse
-from contextlib import closing
-from datetime import datetime, timezone
 import json
-from pathlib import Path
 import sqlite3
+from contextlib import closing
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Literal
 
 from pydantic import AwareDatetime, BaseModel, Field, field_validator, model_validator
@@ -45,7 +45,7 @@ class CommitmentRevision(BaseModel, extra="forbid"):
     @field_validator("observed_at")
     @classmethod
     def utc(cls, value: datetime) -> datetime:
-        return value.astimezone(timezone.utc)
+        return value.astimezone(UTC)
 
 
     @model_validator(mode="after")
@@ -121,15 +121,49 @@ def _assessment(connection: sqlite3.Connection, case: CommitmentCase, *, as_of: 
         ) s ON u.line_id=s.line_id AND u.observed_at=s.recent
         WHERE u.case_id=? ORDER BY u.line_id
     """, (case.case_id, stamp or "9999-12-31T23:59:59.999999+00:00", case.case_id))]
-    by_line = {update.line_id: update for update in latest}
-    revised = [line.model_copy(update={"proposed": by_line[line.line_id].whole_line_readiness})
+    by_line: dict[str, ReadyDate] = {}
+    statuses: dict[str, str] = {}
+    retained: dict[str, list[str]] = {}
+    for update in latest:
+        readiness = update.whole_line_readiness
+        status = update.status_label
+        if readiness.week is not None:
+            # The newer observation time identifies the latest transcription, not
+            # a new release of restrictions stated in the same originating record.
+            prior_rows = connection.execute("""
+                SELECT payload FROM updates
+                WHERE case_id=? AND line_id=? AND observed_at<?
+                ORDER BY observed_at DESC
+            """, (case.case_id, update.line_id, update.observed_at.isoformat(timespec="microseconds")))
+            conditions = {(item.description, item.source): item for item in readiness.open_conditions}
+            partial = False
+            for (payload,) in prior_rows:
+                prior = CommitmentRevision.model_validate_json(payload)
+                if prior.readiness.source != readiness.source:
+                    continue
+                if prior.status != "partial" and not prior.readiness.open_conditions:
+                    continue
+                retained.setdefault(update.line_id, []).append(prior.event_id)
+                partial |= prior.status == "partial"
+                for item in prior.readiness.open_conditions:
+                    conditions.setdefault((item.description, item.source), item)
+            if update.line_id in retained:
+                readiness = readiness.model_copy(update={
+                    "week": None if partial else readiness.week,
+                    "open_conditions": list(conditions.values()),
+                })
+                status = "partial" if partial else "conditional"
+        by_line[update.line_id] = readiness
+        statuses[update.line_id] = status
+    revised = [line.model_copy(update={"proposed": by_line[line.line_id]})
                if line.line_id in by_line else line for line in case.po_lines]
     score = assess_delivery_risk(revised, case.post_handoff_weeks, case.required_handoff_week,
                                  case.recovery_target_weeks)
     return {"case_id": case.case_id, "as_of": stamp,
             "active_revisions": [event.model_dump(mode="json", exclude={"status"} if event.status is None else None)
                                  for event in latest],
-            "active_line_status": {event.line_id: event.status_label for event in latest},
+            "active_line_status": statuses,
+            "retained_source_qualifications": retained,
             "assessment": score.model_dump(mode="json")}
 
 
@@ -190,7 +224,7 @@ def read_status(path: Path, case_id: str, *, as_of: datetime | str | None = None
     if cutoff is not None:
         if cutoff.utcoffset() is None:
             raise ValueError("An as-of cutoff requires an explicit UTC offset.")
-        cutoff = cutoff.astimezone(timezone.utc)
+        cutoff = cutoff.astimezone(UTC)
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=10)) as connection, connection:
         connection.execute("BEGIN")
         return _assessment(connection, _case(connection, case_id), as_of=cutoff)
