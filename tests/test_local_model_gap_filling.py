@@ -6,7 +6,7 @@ from pharos.extract import extract_equipment
 from pharos.ingest import parse_bytes
 
 GOOD = "Percent resistance and reactance combined, nominal: five point seven five percent, i.e. 5.75 pct on base."
-GAP_DOC = "Synthetic supplier document.\n" + GOOD
+GAP_DOC = "Supplier document.\n" + GOOD
 ROUTER = H.TaskRouter(hardware=H.HardwareProfile(ram_gb=16.0, cpu_count=8))
 
 
@@ -59,7 +59,7 @@ def test_wrong_number_for_a_real_quote_is_rejected():
 
 
 def test_rules_value_is_never_overridden_and_disagreement_goes_to_a_person():
-    text = "Synthetic supplier document.\nImpedance: 7.00 %\n" + GOOD
+    text = "Supplier document.\nImpedance: 7.00 %\n" + GOOD
     doc = _doc(text)
     fields = extract_equipment(doc)
     rules_value = fields["impedance_pct"].value

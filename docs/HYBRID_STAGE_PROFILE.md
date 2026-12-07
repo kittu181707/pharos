@@ -84,7 +84,7 @@ uv run --locked python eval/local_model_benchmark.py --label qwen05 --sets sampl
 ### Measured results (samples set)
 
 Hardware: Intel Core i7-1355U (12 logical CPUs), 15.7 GB RAM, Intel Iris Xe, no discrete GPU, CPU-only
-inference, Windows 11, Python 3.12.13, Ollama 0.23.0. Five synthetic sample packages (`samples/dev`,
+inference, Windows 11, Python 3.12.13, Ollama 0.23.0. Five bundled sample packages (`samples/dev`,
 `samples/milestone`), 15 documents, 195 labeled field checks. Report:
 [local_model_benchmark-samples-qwen2.5-0.5b.json](../eval/results/local_model_benchmark-samples-qwen2.5-0.5b.json).
 
