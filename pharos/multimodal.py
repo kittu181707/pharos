@@ -50,6 +50,15 @@ _CLEARANCE_DIM_RE = re.compile(
 )
 _SERIAL_RE = re.compile(r"\b(?:s/n|serial(?:\s+no\.?|\s+number)?)\s*[:#]?\s*([A-Z0-9-]{4,32})\b", re.I)
 _MODEL_RE = re.compile(r"\b(?:model(?:\s+no\.?|\s+number)?|cat\.?\s*no\.?)\s*[:#]?\s*([A-Z0-9-]{3,32})\b", re.I)
+_IMPEDANCE_RE = re.compile(
+    r"(?:\bimpedance(?:\s*\(?%?\s*Z\)?)?|%\s*Z\b|\bZ\s*%|\bZ\b)\s*[:=@]?\s*([0-9]+(?:\.[0-9]+)?)\s*%"
+    r"|\b([0-9]+(?:\.[0-9]+)?)\s*%\s*(?:Z\b|impedance)",
+    re.I,
+)
+_MANUFACTURER_RE = re.compile(
+    r"\b(?:manufacturer|mfr\.?|mfg\.?|made\s+by)\s*[:#]?\s*([A-Za-z][A-Za-z0-9&.,' -]{1,40}?)(?=\s*(?:[,;|]|\bmodel\b|\bs/n\b|\bserial\b|\bcat\b|$))",
+    re.I,
+)
 _DELAY_WEEKS_RE = re.compile(r"\b([0-9]+(?:\.[0-9]+)?)\s*(weeks?|wks?)\b", re.I)
 
 _OBSTRUCTION_KEYWORDS = (
@@ -254,6 +263,16 @@ def _parse_technical_text(
                 "weight_kg", round(w_kg, 2), "kg", file=file, sha256=sha256, quote=text, confidence=confidence, verified=verified
             )
 
+    if z_m := _IMPEDANCE_RE.search(text):
+        z = parse_number(z_m.group(1) or z_m.group(2))
+        if z is not None:
+            extracted["impedance_pct"] = z
+            fields["impedance_pct"] = _make_field(
+                "impedance_pct", z, "%", file=file, sha256=sha256, quote=text, confidence=confidence, verified=verified
+            )
+    if mf_m := _MANUFACTURER_RE.search(text):
+        extracted["manufacturer"] = mf_m.group(1).strip()
+
     if sn_m := _SERIAL_RE.search(text):
         extracted["serial_number"] = sn_m.group(1)
     if md_m := _MODEL_RE.search(text):
@@ -281,7 +300,7 @@ def _parse_technical_text(
         extracted["obstructions"] = obstructions
 
     # Determine primary category
-    if any(k in extracted for k in ("kva", "primary_voltage_v", "secondary_voltage_v", "weight_kg", "serial_number", "model_number")):
+    if any(k in extracted for k in ("kva", "primary_voltage_v", "secondary_voltage_v", "weight_kg", "serial_number", "model_number", "impedance_pct", "manufacturer")):
         category = "nameplate_rating"
     elif "clearance_width_mm" in extracted or "clearance_height_mm" in extracted:
         category = "clearance"
