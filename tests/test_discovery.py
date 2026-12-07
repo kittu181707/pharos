@@ -52,3 +52,26 @@ def test_no_recognized_requirements_cannot_support_a_candidate():
     r = run("The vendor must include bilingual manuals and witnessed commissioning.", ("lib.csv", CSV))
     assert not r.requirements_used and r.none_supported
     assert r.candidates and all(c.verdict == "needs_confirmation" and c.open_points for c in r.candidates)
+
+
+def test_known_impedance_deviation_takes_precedence_over_missing_loss():
+    # The original Larkspur label omitted the impedance deviation; preserve the source fixture.
+    from pathlib import Path
+
+    from pharos.blind_eval import _docs
+
+    d = Path(__file__).resolve().parents[1] / "eval/sealed/independent-round1/larkspur-02"
+    result = core.find_alternatives(CaseInput(documents=_docs(d)), Store(":memory:"))
+    c = next(c for c in result.candidates if c.model == "RV-1500-C")
+    assert c.verdict == "falls_short"
+    assert any("6.2" in v for v in c.shortfalls)
+    assert any("Heat loss" in v and "missing" in v for v in c.open_points)
+    action = next(a for a in result.needs_human if "RV-1500-C" in a)
+    assert "6.2" in action and "Heat loss" in action
+
+
+def test_nonfinite_csv_rating_does_not_become_documented():
+    result = run(SPEC, ("lib.csv", CSV.replace(",2500,13800,", ",NaN,13800,")))
+    candidate = next(c for c in result.candidates if c.model == "AF-2500")
+    assert candidate.verdict == "needs_confirmation"
+    assert any("Rated" in v for v in candidate.open_points)

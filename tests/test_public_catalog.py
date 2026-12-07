@@ -1,0 +1,87 @@
+import hashlib
+import json
+from urllib.error import URLError
+
+import pytest
+
+from pharos.public_catalog import _model, _Redirects, _url, discover
+
+
+def page(model, name, *, offers=None, links=(), extra=()):
+    records = [{"@type": "Product", "sku": model, "name": name, "brand": {"name": "Fixture Brand"}, "offers": offers}, *extra]
+    return ('<script type="application/ld+json">' + json.dumps(records) + "</script>"
+            + "".join(f'<a href="{href}">related</a>' for href in links)).encode()
+
+
+def offer(model, status, **fields):
+    return {"@type": "Offer", "url": _url(model), "availability": "https://schema.org/" + status, **fields}
+
+
+def test_discovers_unseen_exact_model_and_only_reports_source_claims():
+    first = page("TRANS-1", "Dry type transformer", offers=offer("TRANS-1", "Discontinued"),
+                 links=("/us/en/product/TRANS-2/current-model/", "https://other.example/us/en/product/FAKE/",
+                        "/us/en/product/download-pdf/TRANS-1?filename=data.pdf"))
+    second = page("TRANS-2", "Dry type transformer", offers=offer("TRANS-2", "InStock", price="12.34", priceCurrency="USD"))
+    fixtures = {"TRANS-1": first, "TRANS-2": second}
+    seen = []
+
+    def fetch(url):
+        seen.append(_model(url))
+        return url, fixtures[_model(url)]
+
+    report = discover("dry-type transformer", start_model="TRANS-1", fetch=fetch)
+    assert seen == ["TRANS-1", "TRANS-2"]
+    a, b = report["products"]
+    assert a["availability"] == "listed_discontinued"
+    assert a["price"] is None
+    assert a["source_sha256"] == hashlib.sha256(first).hexdigest()
+    assert a["retrieved_at"].endswith("+00:00")
+    assert a["engineering_status"] == "not_evaluated" and a["document_revision"] is None
+    assert a["datasheet_links"][0].endswith("/TRANS-1?filename=data.pdf")
+    assert b["price"] == {"amount": "12.34", "currency": "USD", "kind": "manufacturer_listed_price"}
+
+
+@pytest.mark.parametrize("record", [
+    page("WRONG", "Distribution transformer"),
+    page("TRANS-1", "Travel accessories"),
+    page("TRANS-1", "Dry transformer", extra=({"@type": "Product", "sku": "TRANS-1", "name": "Conflict"},)),
+])
+def test_rejects_unsupported_or_ambiguous_records(record):
+    report = discover("transformer", start_model="TRANS-1", fetch=lambda url: (url, record))
+    assert not report["products"] and len(report["skipped"]) == 1
+
+
+def test_unverified_offer_and_availability_are_unknown():
+    body = page("TRANS-1", "Distribution transformer", offers=offer("TRANS-2", "InStock", price=10, priceCurrency="USD"))
+    report = discover("transformer", start_model="TRANS-1", fetch=lambda url: (url, body))
+    result = report["products"][0]
+    assert result["availability"] == "unknown" and result["price"] is None
+
+
+@pytest.mark.parametrize("price", ["NaN", "Infinity", "-0.01", "1e99999999"])
+def test_noncommercial_numbers_are_not_prices(price):
+    data = page("TRANS-1", "Transformer", offers=offer("TRANS-1", "InStock", price=price, priceCurrency="USD"))
+    assert discover("transformers", start_model="TRANS-1", fetch=lambda url: (url, data))["products"][0]["price"] is None
+
+
+def test_repeated_links_are_deduplicated_and_attempts_bounded():
+    data = page("TRANS-1", "Transformer", links=tuple(_url(f"TRANS-{n}") for n in [1, 2, 2, 3, 4]))
+    record = discover("transformer", start_model="TRANS-1", max_pages=2,
+                      fetch=lambda url: (url, data if _model(url) == "TRANS-1" else page("TRANS-2", "Transformer")))
+    assert record["pages_attempted"] == 2 and len(record["products"]) == 2
+
+
+def test_redirects_are_rejected_before_contact_and_failures_stay_visible():
+    handler = _Redirects()
+    from urllib.request import Request
+
+    for target in (_url("WRONG"), "https://other.example/a", "http://www.se.com/us/en/product/TRANS-1/"):
+        with pytest.raises(URLError):
+            handler.redirect_request(Request(_url("TRANS-1")), None, 302, "", {}, target)
+
+    def unreachable(_):
+        raise TimeoutError
+
+    report = discover("transformer", start_model="TRANS-1", fetch=unreachable)
+    assert not report["products"]
+    assert report["skipped"] == [{"source_url": _url("TRANS-1"), "reason": "TimeoutError"}]

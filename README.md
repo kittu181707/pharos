@@ -150,3 +150,5 @@ Python · FastAPI · Pydantic · pdfplumber · Model Context Protocol · React �
 - **Sontineni Sai Krishna Chowdary**, Vignan's LARA Institute of Technology & Science
 
 [MIT License](LICENSE)
+
+For optional, source-linked manufacturer product lookup without a supplied catalogue, see [Public product lookup](docs/PUBLIC_CATALOGUE.md). It does not replace exact-configuration review.

@@ -1,0 +1,241 @@
+"""Opt-in public product lookup. Source listings never constitute an engineering approval."""
+from __future__ import annotations
+
+import argparse
+from collections import deque
+from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
+import hashlib
+from html.parser import HTMLParser
+import json
+from pathlib import Path
+import re
+from urllib.error import HTTPError, URLError
+from urllib.parse import urljoin, urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+HOST = "www.se.com"
+REGION = "US"
+SEEDS = {
+    "transformer": ("EX75T3H", "EE75T3H"),
+    "drive": ("ATV630D15N4",),
+    "circuit breaker": ("QDL22200",),
+}
+ALIASES = {
+    "transformer": "transformer", "transformers": "transformer",
+    "dry type transformer": "transformer", "distribution transformer": "transformer",
+    "drive": "drive", "vfd": "drive", "variable frequency drive": "drive",
+    "variable speed drive": "drive",
+    "breaker": "circuit breaker", "circuit breaker": "circuit breaker", "circuit breakers": "circuit breaker",
+}
+CATEGORY = {
+    "transformer": re.compile(r"\btransformers?\b", re.I),
+    "drive": re.compile(r"\b(?:variable (?:speed|frequency) drive|vfd)\b", re.I),
+    "circuit breaker": re.compile(r"\bcircuit breakers?\b", re.I),
+}
+PRODUCT_PATH = re.compile(r"/us/en/product/([A-Za-z0-9_-]{1,48})/(?:[A-Za-z0-9_-]{1,350}/)?")
+SKU = re.compile(r"[A-Za-z0-9_-]{1,48}")
+MAX_BYTES = 4_000_000
+MAX_PAGES = 12
+
+
+def _model(url: str) -> str | None:
+    try:
+        parts = urlsplit(url)
+        if parts.scheme != "https" or parts.netloc != HOST or parts.query or parts.fragment:
+            return None
+    except ValueError:
+        return None
+    match = PRODUCT_PATH.fullmatch(parts.path)
+    return match[1].upper() if match else None
+
+
+def _url(model: str) -> str:
+    if not SKU.fullmatch(model) or model.lower() == "download-pdf":
+        raise ValueError("Model must be a single manufacturer catalogue identifier.")
+    return f"https://{HOST}/us/en/product/{model.upper()}/"
+
+
+class _Redirects(HTTPRedirectHandler):
+    max_redirections = 3
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not _model(newurl) or _model(newurl) != _model(req.full_url):
+            raise URLError("Redirect left the exact manufacturer product.")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _fetch(url: str) -> tuple[str, bytes]:
+    if not _model(url):
+        raise ValueError("Only reviewed manufacturer product URLs are allowed.")
+    request = Request(url, headers={"User-Agent": "Pharos-Catalog/1.0", "Accept": "text/html"})
+    with build_opener(_Redirects()).open(request, timeout=8) as response:
+        if response.headers.get_content_type() != "text/html":
+            raise ValueError("Expected a manufacturer HTML product page.")
+        body = response.read(MAX_BYTES + 1)
+        if len(body) > MAX_BYTES:
+            raise ValueError("Manufacturer page exceeds the byte limit.")
+        return response.url, body
+
+
+class _ProductPage(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.links: list[str] = []
+        self.records: list[dict] = []
+        self._json: list[str] | None = None
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "a" and attrs.get("href"):
+            self.links.append(attrs["href"])
+        elif tag == "script" and attrs.get("type") == "application/ld+json":
+            self._json = []
+
+    def handle_data(self, data):
+        if self._json is not None:
+            self._json.append(data)
+
+    def handle_endtag(self, tag):
+        if tag == "script" and self._json is not None:
+            raw = "".join(self._json)
+            self._json = None
+            try:
+                root = json.loads(raw)
+            except (ValueError, RecursionError):
+                return
+            records = root.get("@graph", [root]) if isinstance(root, dict) else root
+            if isinstance(records, list):
+                self.records.extend(item for item in records if isinstance(item, dict))
+
+
+def _parse(url: str, body: bytes, category: str, retrieved_at: str) -> tuple[dict | None, list[str]]:
+    model = _model(url)
+    if model is None:
+        return None, []
+    parser = _ProductPage()
+    parser.feed(body.decode("utf-8", errors="replace"))
+    parser.close()
+    matches = [
+        p for p in parser.records
+        if p.get("@type") == "Product" and isinstance(p.get("sku"), str)
+        and p["sku"].upper() == model and isinstance(p.get("name"), str)
+    ]
+    if len(matches) != 1 or not CATEGORY[category].search(matches[0]["name"]):
+        return None, []
+    p = matches[0]
+    raw = p.get("offers")
+    offer = raw if isinstance(raw, dict) and raw.get("@type") == "Offer" else {}
+    if not isinstance(offer.get("url"), str) or _model(offer["url"]) != model:
+        offer = {}
+    availability = offer.get("availability")
+    states = {
+        "InStock": "listed_in_stock", "OutOfStock": "listed_out_of_stock",
+        "BackOrder": "listed_backorder", "PreOrder": "listed_preorder",
+        "Discontinued": "listed_discontinued",
+    }
+    prefix = "https://schema.org/"
+    status = states.get(availability[len(prefix):], "unknown") if isinstance(availability, str) and availability.startswith(prefix) else "unknown"
+    price = None
+    currency = offer.get("priceCurrency")
+    if status != "listed_discontinued" and isinstance(currency, str) and re.fullmatch(r"[A-Z]{3}", currency):
+        try:
+            amount = Decimal(str(offer.get("price")))
+            if amount.is_finite() and 0 < amount <= Decimal("1000000000000") and amount.as_tuple().exponent >= -6:
+                price = {"amount": str(amount), "currency": currency, "kind": "manufacturer_listed_price"}
+        except InvalidOperation:
+            pass
+    brand = p.get("brand")
+    brand_name = brand.get("name") if isinstance(brand, dict) and isinstance(brand.get("name"), str) else None
+    edges: list[str] = []
+    datasheets: list[str] = []
+    for link in parser.links:
+        try:
+            resolved = urljoin(url, link)
+            parts = urlsplit(resolved)
+        except ValueError:
+            continue
+        next_model = _model(resolved)
+        if next_model and next_model != model and next_model.lower() != "download-pdf":
+            edges.append(next_model)
+        if (parts.scheme, parts.netloc, parts.path, parts.fragment) == (
+            "https", HOST, f"/us/en/product/download-pdf/{p['sku']}", "",
+        ):
+            datasheets.append(resolved)
+    return {
+        "model": p["sku"], "brand": brand_name, "title": p["name"], "market": REGION,
+        "source_url": url, "source_sha256": hashlib.sha256(body).hexdigest(),
+        "retrieved_at": retrieved_at, "document_revision": None,
+        "evidence": {"sku": p["sku"], "name": p["name"], "availability": availability,
+                     "price": offer.get("price") if price else None, "priceCurrency": currency if price else None},
+        "availability": status, "price": price, "datasheet_links": sorted(set(datasheets)),
+        "engineering_status": "not_evaluated",
+    }, list(dict.fromkeys(edges))
+
+
+def discover(category: str, *, start_model: str | None = None, max_pages: int = 5, fetch=_fetch):
+    """Walk bounded manufacturer product links without sending private project text."""
+    alias = " ".join(re.sub(r"[^a-z0-9]+", " ", category.lower()).split())
+    category = ALIASES.get(alias)
+    if category is None:
+        raise ValueError("Supported discovery categories: " + ", ".join(SEEDS) + ".")
+    if not 1 <= max_pages <= MAX_PAGES:
+        raise ValueError(f"max_pages must be in 1..{MAX_PAGES}.")
+    initial = [_url(start_model)] if start_model else [_url(s) for s in SEEDS[category]]
+    queue = deque(initial)
+    scheduled = {_model(u) for u in initial}
+    records, skipped = [], []
+    attempts = 0
+    while queue and attempts < max_pages:
+        url = queue.popleft()
+        attempts += 1
+        try:
+            final, body = fetch(url)
+            if _model(final) != _model(url) or len(body) > MAX_BYTES:
+                raise ValueError("Response did not match the requested model or size limit.")
+            record, related = _parse(final, body, category, datetime.now(timezone.utc).isoformat(timespec="seconds"))
+        except (OSError, ValueError) as exc:
+            reason = f"HTTP {exc.code}" if isinstance(exc, HTTPError) else type(exc).__name__
+            skipped.append({"source_url": url, "reason": reason})
+            continue
+        if record is None:
+            skipped.append({"source_url": url, "reason": "No unambiguous exact-SKU record in this category."})
+            continue
+        records.append(record)
+        for model in related:
+            if model not in scheduled and attempts + len(queue) < max_pages:
+                scheduled.add(model)
+                queue.append(_url(model))
+    return {
+        "category": category, "publisher": "Schneider Electric", "market": REGION,
+        "pages_attempted": attempts, "products": records, "skipped": skipped,
+        "limitations": [
+            "Bounded manufacturer catalogue discovery, not exhaustive market coverage.",
+            "Listed availability and price are source claims, not confirmed stock or binding offers.",
+            "Linked datasheets are not fetched, version-verified or assessed by this lookup.",
+            "Related product links are not proof of equivalence or an official successor.",
+        ],
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("category")
+    parser.add_argument("--start-model", help="Optional exact model to start from instead of the built-in seeds.")
+    parser.add_argument("--max-pages", type=int, default=5)
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args(argv)
+    try:
+        report = discover(args.category, start_model=args.start_model, max_pages=args.max_pages)
+    except ValueError as exc:
+        parser.error(str(exc))
+    payload = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
+    if args.output:
+        args.output.write_text(payload, encoding="utf-8")
+    else:
+        print(payload, end="")
+    return 0 if report["products"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

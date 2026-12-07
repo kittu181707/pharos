@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import csv
 import io
+import math
 import re
 from typing import Any, Optional
 
@@ -47,7 +48,10 @@ def _csv_candidates(doc: ParsedDocument) -> list[tuple[str, dict[str, FieldValue
                 fields[name] = FieldValue(field=name, status="not_stated", unit=FIELD_UNITS.get(name), confidence=0.85, notes=["the catalogue row leaves this blank"])
             elif name in CSV_NUMERIC:
                 try:
-                    fields[name] = FieldValue(field=name, status="documented", value=float(raw.replace(",", "")), unit=FIELD_UNITS.get(name), evidence=[ev], confidence=0.9)
+                    value = float(raw.replace(",", ""))
+                    if not math.isfinite(value):
+                        raise ValueError("catalogue number must be finite")
+                    fields[name] = FieldValue(field=name, status="documented", value=value, unit=FIELD_UNITS.get(name), evidence=[ev], confidence=0.9)
                 except ValueError:
                     fields[name] = FieldValue(field=name, status="could_not_read", unit=FIELD_UNITS.get(name), evidence=[ev], notes=[f"'{raw}' is not a number"])
             else:
@@ -154,7 +158,7 @@ def find_alternatives(ctx: CaseContext, max_candidates: int = 10) -> Alternative
         needs_human=[
             f"{c.manufacturer or 'Candidate'} {c.model or ''}: "
             + ("request a submittal for the exact configuration." if c.verdict == "supported"
-               else "; ".join(c.open_points or c.shortfalls) or "confirm the unstated requirement.")
+               else "; ".join(c.shortfalls + c.open_points) or "confirm the unstated requirement.")
             for c in shown
         ][:20],
         limitations=[
