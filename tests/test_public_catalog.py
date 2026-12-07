@@ -117,3 +117,23 @@ def test_index_failure_uses_reported_fallback():
     assert report["manufacturer_index"] is None
     assert report["products"][0]["model"] == SEEDS["transformer"][0]
     assert "TimeoutError" in report["skipped"][0]["reason"]
+
+
+def test_second_manufacturer_verifies_exact_configurator_identity_and_abstains_on_stock():
+    model = "AB-D014"
+    body = f"""
+    <title>Cut Sheet {model}</title>
+    <a href="https://configurator.rockwellautomation.com/#/configurator/{model}/summary">{model}</a>
+    <table>
+    <tr><td>Bulletin Number</td><td>Fixture AC Drive</td></tr>
+    <tr><td>Voltage Class</td><td>480 V</td></tr>
+    <tr><td>Output Current</td><td>16 A</td></tr>
+    <tr><td>Output Current</td><td>24 A</td></tr>
+    </table>""".encode()
+    report = discover("vfd", publisher="rockwell", start_model=model, fetch=lambda url: (url, body))
+    assert report["publisher"] == "Rockwell Automation"
+    item, = report["products"]
+    assert item["evidence"]["fields"] == {"Voltage Class": "480 V"}
+    assert item["availability"] == "unknown" and item["price"] is None
+    mismatch = discover("vfd", publisher="rockwell", start_model="DIFFERENT", fetch=lambda url: (url, body))
+    assert not mismatch["products"] and len(mismatch["skipped"]) == 1

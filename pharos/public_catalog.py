@@ -15,6 +15,7 @@ from urllib.parse import urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 HOST = "www.se.com"
+ROCKWELL_HOST = "configurator.rockwellautomation.com"
 REGION = "US"
 INDEXES = {
     "transformer": (
@@ -72,7 +73,7 @@ class _Redirects(HTTPRedirectHandler):
 
 
 def _fetch(url: str) -> tuple[str, bytes]:
-    if not _model(url) and url not in INDEXES.values():
+    if not _model(url) and not _rockwell_model(url) and url not in INDEXES.values():
         raise ValueError("Only reviewed manufacturer product and index URLs are allowed.")
     request = Request(url, headers={"User-Agent": "Pharos-Catalog/1.0", "Accept": "text/html"})
     with build_opener(_Redirects()).open(request, timeout=8) as response:
@@ -204,7 +205,101 @@ def _parse(url: str, body: bytes, category: str, retrieved_at: str) -> tuple[dic
     }, list(dict.fromkeys(edges))
 
 
-def discover(category: str, *, start_model: str | None = None, max_pages: int = 5, fetch=_fetch):
+def _rockwell_model(url: str) -> str | None:
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return None
+    if (parts.scheme, parts.netloc, parts.query, parts.fragment) != ("https", ROCKWELL_HOST, "", ""):
+        return None
+    match = re.fullmatch(r"/api/Product/([A-Za-z0-9_-]{1,48})/cutsheet", parts.path)
+    return match[1].upper() if match else None
+
+
+class _CutSheet(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.title = ""
+        self._tag = None
+        self._value: list[str] = []
+        self._cells: list[str] = []
+        self.rows: dict[str, set[str]] = {}
+        self.links: list[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "tr":
+            self._cells = []
+        elif tag in {"title", "td"}:
+            self._tag, self._value = tag, []
+        elif tag == "a" and (href := dict(attrs).get("href")):
+            self.links.append(href)
+
+    def handle_data(self, data):
+        if self._tag:
+            self._value.append(data)
+
+    def handle_endtag(self, tag):
+        if tag == self._tag:
+            value = " ".join("".join(self._value).split())
+            self._tag = None
+            if tag == "title":
+                self.title = value
+            elif tag == "td":
+                self._cells.append(value)
+        if tag == "tr" and len(self._cells) == 2:
+            label, value = self._cells
+            self.rows.setdefault(label, set()).add(value)
+
+
+def _rockwell_discover(start_model, fetch):
+    model = start_model or "25B-D024N104"
+    if not SKU.fullmatch(model):
+        raise ValueError("Model must be a single manufacturer catalogue identifier.")
+    model = model.upper()
+    url = f"https://{ROCKWELL_HOST}/api/Product/{model}/cutsheet"
+    records, skipped = [], []
+    try:
+        final, body = fetch(url)
+        if _rockwell_model(final) != model or len(body) > MAX_BYTES:
+            raise ValueError("Response does not match the requested cut sheet.")
+        page = _CutSheet()
+        page.feed(body.decode("utf-8", errors="replace"))
+        page.close()
+        bulletin = page.rows.get("Bulletin Number", set())
+        exact_link = f"https://{ROCKWELL_HOST}/#/configurator/{model}/summary"
+        if (page.title.casefold() != f"cut sheet {model}".casefold()
+                or exact_link.casefold() not in {link.casefold() for link in page.links}
+                or len(bulletin) != 1 or not re.search(r"\b(?:AC|variable (?:frequency|speed)) drive\b", next(iter(bulletin)), re.I)):
+            skipped.append({"source_url": url, "reason": "No unambiguous exact drive cut sheet."})
+        else:
+            fields = {
+                label: next(iter(page.rows[label]))
+                for label in ("Voltage Class", "Output Current", "Enclosure Type", "Frame Size", "EMC Filtering Options")
+                if len(page.rows.get(label, set())) == 1 and next(iter(page.rows[label]))
+            }
+            records.append({
+                "model": model, "brand": "Allen-Bradley", "title": next(iter(bulletin)), "market": REGION,
+                "source_url": final, "source_sha256": hashlib.sha256(body).hexdigest(),
+                "retrieved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "document_revision": None, "evidence": {"sku": model, "document_title": page.title, "fields": fields},
+                "availability": "unknown", "price": None, "datasheet_links": [],
+                "engineering_status": "not_evaluated",
+            })
+    except (OSError, ValueError) as exc:
+        reason = f"HTTP {exc.code}" if isinstance(exc, HTTPError) else type(exc).__name__
+        skipped.append({"source_url": url, "reason": reason})
+    return {
+        "category": "drive", "publisher": "Rockwell Automation", "market": REGION,
+        "pages_attempted": 1, "products": records, "skipped": skipped, "manufacturer_index": None,
+        "limitations": [
+            "Exact-model configurator lookup, not a Rockwell catalogue crawl.",
+            "The cut sheet is not evidence of stock, lifecycle status, or price.",
+            "The reported values are source fields, not a buyer-requirement assessment.",
+        ],
+    }
+
+
+def discover(category: str, *, publisher: str = "schneider", start_model: str | None = None, max_pages: int = 5, fetch=_fetch):
     """Walk bounded manufacturer product links without sending private project text."""
     alias = " ".join(re.sub(r"[^a-z0-9]+", " ", category.lower()).split())
     category = ALIASES.get(alias)
@@ -212,6 +307,12 @@ def discover(category: str, *, start_model: str | None = None, max_pages: int = 
         raise ValueError("Supported discovery categories: " + ", ".join(SEEDS) + ".")
     if not 1 <= max_pages <= MAX_PAGES:
         raise ValueError(f"max_pages must be in 1..{MAX_PAGES}.")
+    if publisher == "rockwell":
+        if category != "drive":
+            raise ValueError("Rockwell lookup currently supports drives only.")
+        return _rockwell_discover(start_model, fetch)
+    if publisher != "schneider":
+        raise ValueError("Unknown catalogue publisher.")
     records, skipped = [], []
     index = None
     index_attempted = False
@@ -275,12 +376,13 @@ def discover(category: str, *, start_model: str | None = None, max_pages: int = 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("category")
+    parser.add_argument("--publisher", choices=("schneider", "rockwell"), default="schneider")
     parser.add_argument("--start-model", help="Optional exact SKU to start from instead of the public index or fallback seeds.")
     parser.add_argument("--max-pages", type=int, default=5)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args(argv)
     try:
-        report = discover(args.category, start_model=args.start_model, max_pages=args.max_pages)
+        report = discover(args.category, publisher=args.publisher, start_model=args.start_model, max_pages=args.max_pages)
     except ValueError as exc:
         parser.error(str(exc))
     payload = json.dumps(report, indent=2, ensure_ascii=False) + "\n"

@@ -5,16 +5,19 @@ The default `find_alternatives` tool still uses only the supplied library and ca
 ```sh
 uv run --locked python -m pharos.public_catalog transformer --output catalogue.json
 uv run --locked python -m pharos.public_catalog vfd --max-pages 3
+uv run --locked python -m pharos.public_catalog vfd --publisher rockwell --start-model 25B-D024N104
 uv run --locked python -m pharos.public_catalog "circuit breaker" --max-pages 3
 ```
 
 The initial adapter follows product links on Schneider Electric's US catalogue for transformers, variable-frequency drives and circuit breakers. For transformers it starts with the manufacturer's public *Digest Plus* three-phase EXN/EX index, enumerates labeled order codes, then validates a bounded number of individual product pages. Unchecked order codes are reported separately from confirmed product listings. If the index is unavailable, the command says so and uses documented fallback entries. Drives and breakers currently start from individual catalogue pages. `--start-model` accepts an exact Schneider model instead. It checks the SKU on each retrieved page, rejects redirects to a different product, applies size and request-count limits (`--max-pages` product pages, plus at most one index page), and reports skipped pages. It does not send buyer specifications or bid text to the manufacturer.
 
+The Rockwell Automation path reads the exact Allen-Bradley drive cut sheet from its public configurator. It records named configuration fields and withholds contradictory values. It requires a known SKU (or uses one documented example when omitted), does not crawl Rockwell’s catalogue, and reports price and stock as unknown.
+
 Each result includes the source URL, retrieval time, source hash and the exact structured listing fields used. Listed stock is **not** a live supplier commitment, and a listed price is **not** an executable bid. Price and availability remain unknown when the page does not substantiate them. Discontinued listings remain visible with their status and no price; a linked model is not necessarily the manufacturer's designated successor. Catalogue-page evidence is separate from datasheet evidence: download and review the exact model/configuration's datasheet before checking requirements. This command does not approve substitutions, version linked PDFs, or search supplier inventories.
 
 ## What was tested
 
-Offline tests exercise discovery of an unseeded model through a manufacturer link, exact-SKU validation, category filtering, ambiguous records, discontinued items, source hashing, unverified offers, non-finite pricing, redirects, and bounded requests. These are regression tests, not an independent market-recall result. For an actual coverage benchmark, use a separately enumerated set of model IDs per market, publisher and category; report precision and recall against that set, plus requested-page failure and abstention rates. Broad cross-manufacturer or international coverage has not been demonstrated.
+Offline tests exercise discovery of an unseeded model through a manufacturer link, exact-SKU validation, category filtering, ambiguous records, discontinued items, source hashing, unverified offers, non-finite pricing, redirects, and bounded requests. These are regression tests, not an independent market-recall result. For an actual coverage benchmark, use a separately enumerated set of model IDs per market, publisher and category; report precision and recall against that set, plus requested-page failure and abstention rates. Broader cross-manufacturer catalogue coverage, international stock, and independent precision/recall have not been demonstrated.
 
 ## Independent Round 1 discrepancy: Larkspur 02
 
