@@ -5,7 +5,7 @@ import hashlib
 import re
 from datetime import date
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Any, Iterable, Literal, Mapping
 
 from pydantic import BaseModel, Field, StringConstraints
 
@@ -67,6 +67,109 @@ class QuotePreview(ReviewedOutput):
     citations: dict[str, QuoteCitation]
     issues: dict[str, str]
     option: dict | None
+
+
+class CitedQuoteCost(BaseModel):
+    amount: float
+    currency: str
+    quote_id: str
+    document: str
+    page: int
+    verbatim: str
+    source: str
+
+    def to_quote_price(self) -> dict[str, Any]:
+        return {
+            "amount": self.amount,
+            "currency": self.currency,
+            "source": self.source,
+            "quote_id": self.quote_id,
+            "document": self.document,
+            "page": self.page,
+            "verbatim": self.verbatim,
+        }
+
+
+_INCREMENTAL_QUOTE_LINE = re.compile(
+    r"^\s*Quote\s+(?:#)?(?P<quote_id>[A-Za-z0-9][A-Za-z0-9_-]{0,40})\s*[:\-–]\s*"
+    r"(?P<currency>[A-Z]{3})\s+"
+    r"(?P<amount>[1-9][0-9]{0,2}(?:,[0-9]{3}){1,3}|[1-9][0-9]{0,11}|0)(?:\.(?P<cents>[0-9]{2}))?"
+    r"\s+incremental\s+(?:premium|cost|price|charge)\b.*$",
+    re.I,
+)
+_INCREMENTAL_KEYWORD = re.compile(r"\bincremental\s+(?:premium|cost|price|charge)\b", re.I)
+
+
+def extract_cited_incremental_cost(
+    text: str,
+    *,
+    document: str = "quote",
+    page: int = 1,
+) -> list[CitedQuoteCost]:
+    """Extract explicitly cited supplier quote incremental costs without inferring currency or amount."""
+    results: list[CitedQuoteCost] = []
+    historical = False
+    for raw in text.splitlines():
+        cleaned = raw.strip()
+        if not cleaned:
+            continue
+        if _HISTORICAL.search(cleaned):
+            historical = True
+            continue
+        if historical:
+            continue
+        if not _INCREMENTAL_KEYWORD.search(cleaned):
+            continue
+        match = _INCREMENTAL_QUOTE_LINE.match(cleaned)
+        if not match:
+            continue
+        currency = match.group("currency")
+        # Require explicit uppercase 3-letter ISO currency code in the source text.
+        if not currency or not currency.isupper() or len(currency) != 3:
+            continue
+        cents = match.group("cents") or "00"
+        amount_dec = Decimal(match.group("amount").replace(",", "") + "." + cents)
+        if amount_dec < 0:
+            continue
+        quote_id = match.group("quote_id")
+        source = f"Quote {quote_id}, {document} p{page}: {cleaned}"
+        results.append(
+            CitedQuoteCost(
+                amount=float(amount_dec),
+                currency=currency,
+                quote_id=quote_id,
+                document=document,
+                page=page,
+                verbatim=cleaned,
+                source=source,
+            )
+        )
+    return results
+
+
+def extract_substitution_quote_cost(docs: Mapping[str, Any] | Iterable[Any]) -> CitedQuoteCost | None:
+    """Scan parsed documents for a single unambiguous cited incremental quote cost."""
+    doc_list = list(docs.values()) if isinstance(docs, Mapping) else list(docs)
+    found: list[CitedQuoteCost] = []
+    for doc in doc_list:
+        doc_name = getattr(doc, "name", None) or getattr(doc, "document", None) or "quote"
+        pages = getattr(doc, "pages", None)
+        if pages:
+            for p in pages:
+                page_num = getattr(p, "page", 1)
+                page_text = getattr(p, "text", "") or ""
+                found.extend(extract_cited_incremental_cost(page_text, document=doc_name, page=page_num))
+        else:
+            raw_text = getattr(doc, "text", None)
+            if isinstance(raw_text, str):
+                found.extend(extract_cited_incremental_cost(raw_text, document=doc_name, page=1))
+    if not found:
+        return None
+    distinct = {(item.amount, item.currency) for item in found}
+    if len(distinct) > 1:
+        # Conflicting quote amounts or currencies must not be silently resolved.
+        return None
+    return found[0]
 
 
 @measured

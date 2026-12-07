@@ -19,6 +19,7 @@ from decimal import Decimal
 from .checks import ComparableObservation, ProductionRange, WeekFact, estimate_arrival
 from .context import CaseContext
 from .exposure import CostRangeInput, add_delay_exposure
+from .quote_intake import extract_substitution_quote_cost
 from .recovery_options import ExpediteQuote, QuotePrice, QuoteValidity, plan_quote_sets
 from .stages import Stage, assess_stage_path
 from .schedule import OpenCondition, PurchaseOrderLine, ReadyDate, Scenario, assess_delivery_risk
@@ -626,7 +627,13 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         if checks:
             option["scope_reviews"] = checks
 
-    sub_parts = [scoped_price("substitute", sub_line_id, priced_part(sched.get("substitution_cost"), "substitute"),
+    raw_sub_cost = sched.get("substitution_cost")
+    if raw_sub_cost is None:
+        quote_docs = [d for role, d in ctx.docs.items() if role in {"alternate", "quote", "quotes"}]
+        cited_sub_cost = extract_substitution_quote_cost(quote_docs or list(ctx.docs.values()))
+        if cited_sub_cost is not None:
+            raw_sub_cost = cited_sub_cost.to_quote_price()
+    sub_parts = [scoped_price("substitute", sub_line_id, priced_part(raw_sub_cost, "substitute"),
                               sched.get("substitution_scope"))]
     sub_parts.extend(priced_part(r.get("cost"), "substitute") for r in sched.get("remediation") or [])
     if unresolved and not sched.get("remediation"):
