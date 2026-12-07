@@ -144,12 +144,43 @@ def translate_line(line: str) -> tuple[str, list[dict[str, str]]]:
 
 
 
+# Qualifiers that always hold a line (carried over from the vetted release behaviour).
+_ALWAYS_QUALIFIER = re.compile(
+    r"\b(?:no\s+disponible|non\s+disponible|n[aã]o\s+dispon[ií]vel|nicht\s+verf[uü]gbar|"
+    r"opcional|en\s+option|nicht\s+best[aä]tigt)\b|[؀-ۿ]",
+    re.I,
+)
+# Further negation/optionality/conditionality words, considered only on lines with recognized foreign terms
+# (so ordinary English prose is never touched).
+_FOREIGN_QUALIFIER = re.compile(
+    r"\b(?:optionnel(?:le)?|optionell|sin\s+confirmar|non\s+confirm[eé]e?|n[aã]o\s+confirmad[oa]|nicht|kein(?:e|en)?|"
+    r"n[aã]o|sujeto\s+a|sous\s+r[eé]serve|sob\s+consulta|auf\s+anfrage|bajo\s+pedido|sur\s+demande|"
+    r"proyectado|provisoire|vorl[aä]ufig|provis[oó]rio|aproximad[oa]|approximatif|ungef[aä]hr|sin|sans|ohne|"
+    r"ghayr|laysa|ikhtiyari|ikhtiyary)\b|غير|ليس|اختياري|تقريبي",
+    re.I,
+)
+
+# A bare "Label: value unit" assertion once translated: nothing but the label, number and unit remains.
+_CLEAN_ASSERTION = re.compile(r"^[A-Za-z][A-Za-z ./()-]{0,60}:\s*[+-]?\d[\d.,]*\s*[A-Za-z%]{0,6}\.?$")
+
+
 def needs_language_review(quote: str) -> bool:
-    """Native bytes can carry a unit even when their surrounding prose is unsupported."""
-    return bool(translate_line(quote)[1]) or bool(re.search(
-        r"[؀-ۿ]|\b(?:no\s+disponible|non\s+disponible|não\s+disponível|nicht\s+verfügbar|"
-        r"opcional|en\s+option|nicht\s+bestätigt)\b", quote, re.I,
-    ))
+    """Native bytes can carry a unit even when their surrounding prose is unsupported.
+
+    A line that, once its recognized terms are translated, is nothing more than a plain
+    "label: number unit" assertion with no qualifier is read as stated; any other foreign prose,
+    qualifier or untranslated script is held for review."""
+    if _ALWAYS_QUALIFIER.search(quote):
+        # Arabic script is only cleared when every recognized term translated and nothing else remains.
+        translated, hits = translate_line(quote)
+        if not (hits and not _ALWAYS_QUALIFIER.search(translated) and not _FOREIGN_QUALIFIER.search(quote)
+                and _CLEAN_ASSERTION.match(translated.strip())):
+            return True
+    translated, hits = translate_line(quote)
+    if hits:
+        return bool(_FOREIGN_QUALIFIER.search(quote)) or not _CLEAN_ASSERTION.match(translated.strip())
+    return False
+
 
 def extract_multilingual_terms(doc: ParsedDocument) -> list[dict[str, Any]]:
     """Return all recognized multilingual terms and their canonical English concepts across `doc`."""

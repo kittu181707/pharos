@@ -399,7 +399,10 @@ def _parse_pdf(data: bytes) -> list[Page]:
             except (TypeError, ValueError, AttributeError):
                 images = []
             has_images = bool(images)
-            is_hybrid = status == "ok" and _has_substantial_raster(page, images)
+            # A logo on a text-rich page is not a scan, but an image beside only a few words of native text
+            # (a header over a pasted table or picture) can hide content that needs the OCR hook.
+            is_hybrid = status == "ok" and bool(images) and (
+                _has_substantial_raster(page, images) or len(text.strip()) < _HYBRID_TEXT_THRESHOLD)
             ocr_meta: dict[str, Any] = {}
             if is_hybrid:
                 ocr_meta = {
