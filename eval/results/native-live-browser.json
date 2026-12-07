@@ -1,0 +1,146 @@
+{
+  "browser": "158.0.8127.107",
+  "input": "synthetic hardware fixtures, real browser encoders",
+  "profiles": {
+    "local": {
+      "capture": [
+        {
+          "mode": "Camera and microphone",
+          "results": [
+            {
+              "type": "audio_file",
+              "analysis": null,
+              "processing_status": "speech_transcribed",
+              "compute_ms": 3025.805,
+              "words": "go forward and meters and check the level go forward",
+              "duration_sec": 3.96
+            },
+            {
+              "type": "video_file",
+              "analysis": "timeline",
+              "processing_status": "timeline_analyzed",
+              "compute_ms": 4676.067,
+              "longest_gap_sec": 0.5339999999999998,
+              "tracks": 1,
+              "samples": 8,
+              "object_boxes": 8,
+              "poses": 8
+            }
+          ]
+        },
+        {
+          "mode": "Camera only",
+          "results": [
+            {
+              "type": "video_file",
+              "analysis": "tracking",
+              "processing_status": "timeline_analyzed",
+              "compute_ms": 7459.979,
+              "longest_gap_sec": 0.27,
+              "tracks": 1,
+              "samples": 16,
+              "object_boxes": 16,
+              "poses": 16
+            }
+          ]
+        },
+        {
+          "mode": "Microphone only",
+          "results": [
+            {
+              "type": "audio_file",
+              "analysis": null,
+              "processing_status": "speech_transcribed",
+              "compute_ms": 2407.249,
+              "words": "Go forward and meeters and check the line below.",
+              "duration_sec": 3.96
+            }
+          ]
+        }
+      ],
+      "upload": {
+        "type": "photo",
+        "analysis": null,
+        "processing_status": "photo_analyzed",
+        "compute_ms": 3792.749,
+        "samples": 1,
+        "object_boxes": 1,
+        "poses": 1
+      },
+      "outbound_requests": 0,
+      "devices_released": true,
+      "originals_released_on_clear": true,
+      "denied_permission_submitted_nothing": true
+    },
+    "private": {
+      "capture": [
+        {
+          "mode": "Camera and microphone",
+          "results": [
+            {
+              "type": "audio_file",
+              "analysis": null,
+              "processing_status": "speech_transcribed",
+              "compute_ms": 2177.88,
+              "words": "go forward and meters and check the level go forward",
+              "duration_sec": 3.96
+            },
+            {
+              "type": "video_file",
+              "analysis": "timeline",
+              "processing_status": "timeline_analyzed",
+              "compute_ms": 3721.791,
+              "longest_gap_sec": 0.533,
+              "tracks": 1,
+              "samples": 8,
+              "object_boxes": 8,
+              "poses": 8
+            }
+          ]
+        },
+        {
+          "mode": "Camera only",
+          "results": [
+            {
+              "type": "video_file",
+              "analysis": "tracking",
+              "processing_status": "timeline_analyzed",
+              "compute_ms": 6520.623,
+              "longest_gap_sec": 0.27,
+              "tracks": 1,
+              "samples": 16,
+              "object_boxes": 16,
+              "poses": 16
+            }
+          ]
+        },
+        {
+          "mode": "Microphone only",
+          "results": [
+            {
+              "type": "audio_file",
+              "analysis": null,
+              "processing_status": "speech_transcribed",
+              "compute_ms": 2068.542,
+              "words": "Go forward and meeters and check the line below.",
+              "duration_sec": 3.96
+            }
+          ]
+        }
+      ],
+      "upload": {
+        "type": "photo",
+        "analysis": null,
+        "processing_status": "photo_analyzed",
+        "compute_ms": 3691.618,
+        "samples": 1,
+        "object_boxes": 1,
+        "poses": 1
+      },
+      "outbound_requests": 0,
+      "devices_released": true,
+      "originals_released_on_clear": true,
+      "denied_permission_submitted_nothing": true
+    }
+  }
+}

@@ -8,26 +8,40 @@ on:
 permissions:
   contents: read
 
+env:
+  UV_PYTHON: "3.12"
+
 jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: ui/package-lock.json
-      - run: pipx install uv
+      - run: pipx install uv==0.13.9
       - run: uv sync --locked
+      - name: Audit locked Python runtime dependencies
+        run: |
+          uv export --locked --no-dev --no-emit-project --format requirements-txt --output-file /tmp/pharos-runtime-requirements.txt > /dev/null
+          uvx --python 3.12 --from pip-audit==2.10.0 pip-audit --disable-pip --no-deps --requirement /tmp/pharos-runtime-requirements.txt
       - run: uv run --locked ruff check pharos tests eval examples scripts api
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .cache/public_docs
           key: pharos-public-docs-v1-${{ hashFiles('data/public_docs_manifest.json') }}
       - run: uv run --locked python scripts/fetch_public_docs.py --allow-blocked schneider-470r480.pdf
-      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-eng fonts-dejavu-core
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-eng fonts-dejavu-core ffmpeg
       - run: uv run --locked pytest -q
+      - name: Verify optional native media contracts
+        run: >-
+          uv run --locked --extra media pytest -q
+          tests/test_video_frames.py tests/test_local_speech.py
+          tests/test_native_media_transports.py tests/test_native_media_visuals.py
+          tests/test_live_media_contract.py tests/test_vision_tracking.py
+      - run: uv run --locked python -m eval.mutation_smoke
       - run: uv run --locked python eval/audit_blind.py
       - run: uv run --locked python eval/prepare_round2.py .cache/round2-ci
       - run: uv run --locked python eval/audit_procurement.py
@@ -35,9 +49,42 @@ jobs:
       - run: uv run --locked python scripts/export_schemas.py && git diff --exit-code -- schemas
       - run: uv run --locked python eval/recovery_scope_check.py
       - run: uv run --locked python examples/judge_replay.py
+      - run: uv run --locked python examples/judge_release_check.py > /tmp/pharos-kaya-release.json
       - run: uv run --locked python examples/mcp_client_demo.py samples/buyer/scope-tradeoff
-      - run: uv run --locked python examples/mcp_verify.py
+      - run: uv run --locked python examples/mcp_verify.py --json-report /tmp/pharos-mcp-contract.json
+      - run: uv run --locked --extra media python -m eval.kaya_rc_mcp --strict-registry --local-media --json-report /tmp/pharos-kaya-rc-mcp.json
+      - run: uv run --locked python eval/issue_taxonomy.py eval/results/blind-first-run.json > /tmp/pharos-historical-error-taxonomy.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: pharos-mcp-contract
+          path: |
+            /tmp/pharos-mcp-contract.json
+            /tmp/pharos-kaya-rc-mcp.json
+            /tmp/pharos-kaya-release.json
+            /tmp/pharos-historical-error-taxonomy.json
+          if-no-files-found: error
+          retention-days: 14
       - run: npm ci
+        working-directory: ui
+      - run: npm audit --omit=dev --audit-level=high
+        working-directory: ui
+      - name: Export locked runtime inventories
+        run: |
+          mkdir -p /tmp/pharos-sbom
+          uv export --locked --offline --no-dev --format cyclonedx1.5 --output-file /tmp/pharos-sbom/python.cdx.json
+          npm --offline --prefix ui sbom --omit=dev --package-lock-only --sbom-format=cyclonedx > /tmp/pharos-sbom/ui.cdx.json
+          uv run --locked python scripts/verify_runtime_sbom.py --python /tmp/pharos-sbom/python.cdx.json --npm /tmp/pharos-sbom/ui.cdx.json
+          sha256sum uv.lock ui/package-lock.json > /tmp/pharos-sbom/lockfiles.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: pharos-runtime-inventory
+          path: /tmp/pharos-sbom/
+          if-no-files-found: error
+          retention-days: 14
+      - run: node --experimental-strip-types ui/verify-evidence.mjs
+      - run: node --experimental-strip-types ui/verify-sample-resume.mjs
+      - run: node --experimental-strip-types ui/verify-decision-metrics.mjs
+      - run: node --experimental-strip-types verify-media-capture.mjs
         working-directory: ui
       - run: npm run build
         working-directory: ui
@@ -46,7 +93,7 @@ jobs:
   container:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - run: docker compose up --build --wait
       - run: curl --fail --silent --show-error --retry 8 --retry-all-errors --retry-delay 1 http://127.0.0.1:8000/api/health
       - name: Verify the Compose MCP endpoint

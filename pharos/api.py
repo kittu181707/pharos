@@ -6,27 +6,40 @@ import json
 import os
 import re
 from dataclasses import dataclass
+from datetime import date
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any, Literal, Optional
 
 import uvicorn
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from . import core
 from .bids import BidLevelRequest, LeveledBids, level_bids
 from .checks import (ArrivalResult, ComparableObservation, MassFact, ProductionRange, WeekFact, WeightResult,
                      check_elevator_load, estimate_arrival)
 from .ingest import MAX_DOCUMENT_BYTES
+from .lead_time_forecast import Request as LeadTimeRequest, forecast as forecast_lead_time, backtest as backtest_lead_time
+from .http_boundary import APISafetyBoundary
+from .native_media import (MAX_MEDIA_JSON_BYTES, MediaMode, NativeMediaCapabilities, NativeMediaRequest,
+                           NativeMediaResult, configured_media_mode, ingest_jobsite_media, native_media_capabilities)
 from .quote_intake import ExpediteImport, ExpediteIntake, QuotePreview, preview_expedite
-from .schemas import CaseInput, DocumentInput
+from .rc_records import LinkRequest, LinkResult, link_procurement_records
+from .rc_specialists import (ForecastResult, ScheduleImportRequest, ScheduleImportResult,
+                             forecast_lead_time as review_forecast, import_project_schedule)
+from .schedule_sim import MonteCarloResult, ScheduleSimulationRequest, simulate_schedule_risk
+from .schemas import CaseInput, DocumentInput, Role
 from .schedule import DeliveryRiskResult, PurchaseOrderLine, assess_delivery_risk
+from .schedule_network import NetworkRequest, assess_network
+from .schedule_leveling import LevelingRequest, level_resources
 from .scope import LeveledScope, ScopeRequest, level_recovery_quote
 from .stages import Stage, StagePlan, assess_stage_path
+from .store import AmbiguousEvidenceSource, PageSource, RecoveryReceiptLimit
 from .vendors import (PrequalificationRequest, VendorDiscoveryRequest, VendorDiscoveryResult,
                       VendorPrequalification, discover_vendors, prequalify_vendor)
 
@@ -40,6 +53,7 @@ except PackageNotFoundError:  # Vercel can import the source tree without instal
     _VERSION = "0.2.0"
 
 app = FastAPI(title="Pharos", version=_VERSION, description="Substitution decision tools: workbench API")
+app.add_middleware(APISafetyBoundary)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"], allow_methods=["*"], allow_headers=["*"])
 
 
@@ -87,7 +101,7 @@ def _demo_hints(
 
 
 def _demo_enabled() -> bool:
-    return os.environ.get("PHAROS_DEMO_REHYDRATE") == "1"
+    return os.environ.get("PHAROS_DEMO_REHYDRATE") == "1" and "PHAROS_API_TOKEN_DIGESTS" not in os.environ
 
 
 def _sample_target(case_id: str, prefix: str) -> Optional[float]:
@@ -170,8 +184,137 @@ def health() -> dict[str, Any]:
         "check_submittal", "find_alternatives", "compare_substitution", "screen_consequences",
         "assess_delivery_risk", "estimate_arrival", "assess_stage_path", "check_elevator_load",
         "level_recovery_quote", "level_bids", "preview_expedite", "discover_vendors",
-        "prequalify_vendor", "recovery_brief",
+        "prequalify_vendor", "recovery_brief", "forecast_lead_time", "import_project_schedule",
+        "simulate_schedule_risk", "link_procurement_records",
     ]}
+
+
+@app.post("/api/tools/forecast-lead-time", response_model=ForecastResult)
+def tool_forecast(request: LeadTimeRequest) -> ForecastResult:
+    try:
+        return review_forecast(request)
+    except ValueError as exc:
+        raise _err(exc)
+
+
+@app.post("/api/tools/import-project-schedule", response_model=ScheduleImportResult)
+def tool_schedule_import(request: ScheduleImportRequest) -> ScheduleImportResult:
+    return import_project_schedule(request)
+
+
+@app.post("/api/tools/simulate-schedule-risk", response_model=MonteCarloResult)
+def tool_schedule_simulation(request: ScheduleSimulationRequest) -> MonteCarloResult:
+    try:
+        return simulate_schedule_risk(request)
+    except ValueError as exc:
+        raise _err(exc)
+
+
+@app.post("/api/tools/link-procurement-records", response_model=LinkResult)
+def tool_record_links(request: LinkRequest) -> LinkResult:
+    return link_procurement_records(request)
+
+
+def _native_media_access(request: Request) -> MediaMode:
+    mode = configured_media_mode()
+    if mode == "disabled":
+        return mode
+    origin = request.headers.getlist("origin")
+    if (
+        (origin and origin != [str(request.base_url).rstrip("/")])
+        or request.headers.get("sec-fetch-site") in {"cross-site", "same-site"}
+    ):
+        raise HTTPException(403, "Native media requires a same-origin browser request.")
+    if mode == "private":
+        if not core.has_request_store():
+            raise HTTPException(403, "Native media requires the authenticated private API.")
+    else:
+        loopback = {"localhost", "127.0.0.1", "::1"}
+        if request.client is None or request.client.host not in loopback or request.url.hostname not in loopback:
+            raise HTTPException(403, "Local native media requires a direct same-origin loopback request.")
+    return mode
+
+
+@app.get("/api/media/capabilities", response_model=NativeMediaCapabilities)
+def media_capabilities(request: Request) -> NativeMediaCapabilities:
+    """Let the browser check permissions and provisioning before requesting microphone or camera access."""
+    return native_media_capabilities(_native_media_access(request))
+
+
+@app.post("/api/tools/ingest-jobsite-media", response_model=NativeMediaResult)
+async def tool_ingest_jobsite_media(request: Request) -> NativeMediaResult:
+    """Process one inline jobsite recording or selected video still for review."""
+    if _native_media_access(request) == "disabled":
+        raise HTTPException(503, "Native media is disabled.")
+    if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
+        raise HTTPException(415, "Send the media request as application/json.")
+    payload = bytearray()
+    async for chunk in request.stream():
+        if len(payload) + len(chunk) > MAX_MEDIA_JSON_BYTES:
+            raise HTTPException(413, "Native media request exceeds the aggregate byte limit.")
+        payload.extend(chunk)
+    try:
+        media_request = NativeMediaRequest.model_validate_json(payload)
+    except ValidationError:
+        # Do not reflect input bytes (or a transcription) in error bodies.
+        raise HTTPException(422, "Use the native media schema with inline media bytes.") from None
+    return await run_in_threadpool(ingest_jobsite_media, media_request)
+
+
+class ForecastBacktestRequest(BaseModel):
+    request: LeadTimeRequest
+    test_from: date
+
+
+@app.post("/api/planning/network")
+def planning_network(inp: NetworkRequest) -> dict[str, Any]:
+    """Evaluate an explicitly bounded, source-linked delivery network."""
+    plans = [*inp.plans, *inp.risk_cases]
+    estimated_work = sum(task.duration for task in inp.activities) * (1 + len(plans))
+    estimated_work += sum(
+        sum(change.duration or 0 for change in plan.changes)
+        + sum(delay.days * len(delay.activities) for delay in plan.delays)
+        for plan in plans
+    )
+    estimated_edges = sum(len(task.predecessors) for task in inp.activities)
+    assignment_work = sum(len(task.resource_demand) for task in inp.activities) * (1 + len(plans))
+    if (len(inp.activities) > 5_000 or estimated_work > 2_000_000 or estimated_edges > 50_000
+            or len(inp.calendar.shutdowns) > 1_000 or assignment_work > 100_000):
+        raise HTTPException(422, "Network exceeds the HTTP planning-work budget. Use a narrower model or run the local CLI.")
+    try:
+        return assess_network(inp)
+    except ValueError as exc:
+        raise _err(exc)
+
+
+@app.post("/api/planning/level-resources")
+def planning_level_resources(inp: LevelingRequest) -> dict[str, Any]:
+    """Build a bounded feasible candidate, separate from calendar-only CPM."""
+    try:
+        return level_resources(inp)
+    except ValueError as exc:
+        raise _err(exc)
+
+
+@app.post("/api/planning/lead-time")
+def planning_lead_time(inp: LeadTimeRequest) -> dict[str, Any]:
+    """Run the chronological historical estimator without retaining or forwarding the input."""
+    if len(inp.history) > 1_000:
+        raise HTTPException(422, "Use at most 1,000 historical rows through HTTP or run the local CLI.")
+    try:
+        return forecast_lead_time(inp)
+    except ValueError as exc:
+        raise _err(exc)
+
+
+@app.post("/api/planning/lead-time/backtest")
+def planning_lead_time_backtest(inp: ForecastBacktestRequest) -> dict[str, Any]:
+    if len(inp.request.history) > 512:
+        raise HTTPException(422, "Use at most 512 rows for HTTP backtesting or run the local CLI.")
+    try:
+        return backtest_lead_time(inp.request, inp.test_from)
+    except ValueError as exc:
+        raise _err(exc)
 
 
 class ArrivalRequest(BaseModel):
@@ -346,9 +489,23 @@ def tool_find_alternatives(inp: CaseInput, hints: DemoHints = Depends(_demo_hint
 
 
 @app.post("/api/tools/decide")
-def tool_decide(inp: CaseInput, hints: DemoHints = Depends(_demo_hints)) -> Any:
+def tool_decide(inp: CaseInput, hints: DemoHints = Depends(_demo_hints),
+                idempotency_keys: Optional[list[str]] = Header(default=None, alias="Idempotency-Key")) -> Any:
+    key = None
+    if idempotency_keys is not None:
+        if not core.has_request_store():
+            raise HTTPException(400, {"code": "private_idempotency_required"})
+        if len(idempotency_keys) != 1 or not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", idempotency_keys[0]):
+            raise HTTPException(400, {"code": "invalid_idempotency_key"})
+        if not inp.case_id or inp.expected_version is None:
+            raise HTTPException(400, {"code": "missing_case_version_for_idempotency"})
+        key = idempotency_keys[0]
     try:
-        return core.decide_and_ask(_guard(_demo_input(inp, hints))).model_dump(mode="json")
+        return core.decide_and_ask(_guard(_demo_input(inp, hints)), idempotency_key=key).model_dump(mode="json")
+    except core.RecoveryKeyConflict:
+        raise HTTPException(409, {"code": "idempotency_conflict"}) from None
+    except RecoveryReceiptLimit:
+        raise HTTPException(422, {"code": "idempotency_limit"}) from None
     except (ValueError, FileNotFoundError) as exc:
         raise _err(exc)
 
@@ -458,6 +615,31 @@ def get_case(case_id: str, hints: DemoHints = Depends(_demo_hints)) -> Any:
         return {"decision": latest, "history": history, "document_revisions": st.document_revisions(case_id)}
 
 
+@app.get("/api/cases/{case_id}/deletion-preview")
+def deletion_preview(case_id: str) -> Any:
+    if not core.has_request_store():
+        raise HTTPException(403, "Case deletion requires the authenticated private API.")
+    fingerprint = core.get_store().case_deletion_fingerprint(case_id)
+    if fingerprint is None:
+        raise HTTPException(404, "unknown case")
+    return JSONResponse({"case_id": case_id, "operation": "delete_current_case_and_its_documents_and_history",
+                         "retains": ["backups", "external exports"]}, headers={"ETag": f'"{fingerprint}"'})
+
+
+@app.delete("/api/cases/{case_id}", status_code=204, response_class=Response)
+def delete_private_case(case_id: str, if_match: Optional[str] = Header(default=None)) -> Response:
+    if not core.has_request_store():
+        raise HTTPException(403, "Case deletion requires the authenticated private API.")
+    if not if_match or not re.fullmatch(r'"[0-9a-f]{64}"', if_match):
+        raise HTTPException(428, "Supply the current deletion preview ETag as If-Match.")
+    result = core.get_store().delete_case(case_id, if_match[1:-1])
+    if result == "not_found":
+        raise HTTPException(404, "unknown case")
+    if result == "stale":
+        raise HTTPException(412, "Case content changed. Review a new deletion preview.")
+    return Response(status_code=204)
+
+
 class ClarificationUpdate(BaseModel):
     question: str
     party: str
@@ -519,12 +701,21 @@ def case_screen(case_id: str, hints: DemoHints = Depends(_demo_hints)) -> Any:
 
 
 @app.get("/api/cases/{case_id}/page")
-def case_page(case_id: str, sha: str, page: int, hints: DemoHints = Depends(_demo_hints)) -> Any:
+def case_page(case_id: str, sha: str, page: int, hints: DemoHints = Depends(_demo_hints),
+              document: str | None = None, role: Role | None = None, revision: str | None = None) -> Any:
+    source = None
+    if any(value is not None for value in (document, role, revision)):
+        if not document or role is None or revision is None:
+            raise HTTPException(400, "Provide document, role and revision together; use an empty revision for an unlabelled source.")
+        source = PageSource(document, role, revision or None)
     _ensure_demo_case(case_id, hints)
-    p = core.get_store().get_page(case_id, sha, page)
-    if p is None:
+    try:
+        result = core.get_store().get_page(case_id, sha, page, source=source)
+    except AmbiguousEvidenceSource as exc:
+        raise HTTPException(409, str(exc)) from exc
+    if result is None:
         raise HTTPException(404, "page not found")
-    return p
+    return result
 
 
 def _current_ui_asset(suffix: str) -> Optional[Path]:

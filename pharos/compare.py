@@ -5,10 +5,24 @@ import re
 
 from typing import Any, Optional
 
+from . import standards as STD
 from . import units as U
 from .context import CaseContext
-from .extract import FIELD_LABELS, SPEC_DIRECTIVE, SPEC_OBLIGATION, spec_clause_view
-from .schemas import SubmittalCheck, CompareResult, Difference, FieldComparison, FieldValue, SupplierGap
+from .extract import (
+    FIELD_LABELS,
+    SPEC_DIRECTIVE,
+    SPEC_OBLIGATION,
+    classify_obligation,
+    classify_obligations,
+    extract_document,
+    spec_clause_view,
+)
+from .ingest import ParsedDocument
+from .multilingual import extract_multilingual_terms
+from .schemas import SubmittalCheck, CompareResult, Difference, FieldComparison, FieldValue, RequirementCheck, SupplierGap
+from .requirement_coverage import preserve_footnote_review
+from .revision_coverage import revision_reviewer
+from .spec_reference_coverage import has_spec_reference, preserve_reference_review
 
 COMMON_FIELDS = [
     "manufacturer",
@@ -271,8 +285,11 @@ def requirement_checks(fields: list[str], spec_f: dict, cand_f: dict, cand_doc) 
                                          requirement_evidence=sp.evidence, notes=sp.notes))
             continue
         if sp.status == "conflicting":
-            reqs.append(RequirementCheck(field=name, label=label, basis="the specification states conflicting values", verdict="conflicting",
-                                         requirement_evidence=sp.evidence, notes=["the buyer's own specification is ambiguous; resolve it first"]))
+            unresolved_dimensions = (sp.detail or {}).get("unresolved_dimension_input")
+            basis = "Buyer dimension values or units require review" if unresolved_dimensions else "the specification states conflicting values"
+            notes = sp.notes if unresolved_dimensions else ["the buyer's own specification is ambiguous; resolve it first"]
+            reqs.append(RequirementCheck(field=name, label=label, basis=basis, verdict="conflicting",
+                                         requirement_evidence=sp.evidence, notes=notes))
             continue
         if sp.status != "documented":
             continue
@@ -313,6 +330,7 @@ _TABLE_REQUIREMENTS_HEADER = re.compile(
 _SECTION_HEADER = re.compile(r"^(?:[\d.]+\s+)?(?:notes|examples|references|definitions|scope|general|products|execution)\s*:?$", re.I)
 _NUMBERED_HEADER = re.compile(r"^\d+(?:\.\d+)+\s+[^:=]+$")
 _LABELLED_VALUE = re.compile(r"^[A-Za-z][\w /()&,-]{2,55}?(?:[:=≤≥]|\s{2,}|\t)\s*\S")
+_CLAUSE_SPLIT = re.compile(r";|(?<!\bStd\.)(?<!\bRev\.)(?<!\bNo\.)(?<!\bEd\.)(?<=[.!?])\s+", re.I)
 _LIST_PREFIX = re.compile(r"^(?:[•*–-]\s+|[A-Z]\.\s+|\d+(?:\.\d+)*[.)]\s+)")
 
 
@@ -326,9 +344,10 @@ def _coverage_clauses(spec_doc):
             continue
         if _SECTION_HEADER.fullmatch(line) or _NUMBERED_HEADER.fullmatch(line):
             requirement_section = False
-        for raw in re.split(r";|(?<=[.!?])\s+", line):
+        for raw in _CLAUSE_SPLIT.split(line):
             candidate = _LIST_PREFIX.sub("", raw.strip())
             if (SPEC_OBLIGATION.search(candidate) or SPEC_DIRECTIVE.match(candidate) or _REQUIREMENT_LABEL.search(candidate)
+                    or has_spec_reference(candidate)
                     or _BARE_INSULATION_CLASS.fullmatch(candidate)
                     or (requirement_section and _LABELLED_VALUE.search(candidate))):
                 yield page, raw.strip()
@@ -361,13 +380,17 @@ def unassessed_requirements(spec_doc, assessed: list) -> list:
         seen.add(key)
         evidence = _evidence(view, page, clause)
         procedural = bool(_SUBSTITUTION_PROCEDURE.match(clause))
+        obligation_level = classify_obligation(clause)
         prefix = "procedure" if procedural else "unassessed"
+        notes = ["Have the specification owner verify this clause against the offer."]
+        if obligation_level in {"mandatory", "conditional", "optional"}:
+            notes.append(f"Obligation level: {obligation_level}.")
         unresolved.append(RequirementCheck(
             field=f"{prefix}:{page}:{len(unresolved) + 1}",
             label="Substitution documentation procedure" if procedural else "Unassessed specification obligation",
             basis="Specification requirement outside evaluated field coverage", verdict="needs_review",
             requirement_evidence=[evidence.model_copy(update={"quote": native_quote})],
-            notes=["Have the specification owner verify this clause against the offer."],
+            notes=notes,
         ))
     pages = [page.number for page in spec_doc.pages if page.status != "ok"]
     if pages:
@@ -380,6 +403,78 @@ def unassessed_requirements(spec_doc, assessed: list) -> list:
     return unresolved
 
 
+def check_standards_compliance(spec_doc: ParsedDocument, alt_doc: ParsedDocument) -> tuple[list[RequirementCheck], list[str]]:
+    """Surface explicit requirements and review exceptions, never assert a certification."""
+    from .extract import _evidence
+
+    required = [
+        r for r in STD.extract_standards(spec_doc)
+        if classify_obligation(r.quote) == "mandatory"
+    ]
+    supplier = STD.extract_standards(alt_doc)
+    checks: list[RequirementCheck] = []
+    warnings: list[str] = []
+    for finding in STD.compare_standards(required, supplier):
+        req_refs = [r for r in required if r.canonical_id == finding.canonical_id]
+        alt_refs = [r for r in supplier if r.canonical_id == finding.canonical_id]
+        if finding.submittal_standard and finding.submittal_standard not in alt_refs:
+            alt_refs.append(finding.submittal_standard)
+        req_ev = [_evidence(spec_doc, r.page, r.quote) for r in req_refs]
+        alt_ev = [_evidence(alt_doc, r.page, r.quote) for r in alt_refs]
+        # A mere citation can describe exceptions, old tests, or background.
+        # Even an exact edition discrepancy needs a person to decide applicability.
+        verdict = "conflicting" if finding.kind == "version_conflict" else "needs_review"
+        checks.append(RequirementCheck(
+            field=f"standard:{finding.canonical_id}",
+            label=f"Standard {finding.canonical_id}",
+            requirement=finding.spec_standard.raw if finding.spec_standard else finding.canonical_id,
+            basis=finding.message,
+            submittal_value=finding.submittal_standard.raw if finding.submittal_standard else None,
+            verdict=verdict,
+            requirement_evidence=req_ev,
+            submittal_evidence=alt_ev,
+            searched=_searched(alt_doc, f"native references to {finding.canonical_id}"),
+            confidence=0.0,
+            notes=["Citations do not certify compliance; confirm the required edition and the applicable supplier test report."],
+        ))
+        warnings.append(finding.message)
+    return checks, warnings
+
+
+def _document_review_holds(doc: ParsedDocument) -> list[RequirementCheck]:
+    """Keep unsupported engineering evidence visible without inventing verified values."""
+    from .extract import _evidence
+
+    holds: list[RequirementCheck] = []
+    translated = extract_multilingual_terms(doc)
+    if translated:
+        evidence = [_evidence(doc, row["page"], row["original"]) for row in translated[:8]]
+        holds.append(RequirementCheck(
+            field=f"multilingual:{doc.role}", label=f"Multilingual {doc.role} evidence",
+            basis=f"{len(translated)} technical label(s) need language and context review.",
+            verdict="needs_review", confidence=0.0,
+            requirement_evidence=evidence if doc.role == "spec" else [],
+            submittal_evidence=evidence if doc.role == "alternate" else [],
+            notes=["Label matches are review leads. Negations, qualifications, and locale-specific quantities must be confirmed from the original."],
+        ))
+    if doc.needs_engineering_drawing_review:
+        evidence = [
+            _evidence(doc, page.number, quote)
+            for page in doc.pages
+            if (quote := page.drawing_metadata.get("native_cue_quote"))
+        ][:8]
+        holds.append(RequirementCheck(
+            field=f"drawing:{doc.role}", label=f"Engineering drawing in {doc.role}",
+            basis="Drawing indicators detected; geometry and connections cannot be verified from text.",
+            verdict="needs_review", confidence=0.0,
+            requirement_evidence=evidence if doc.role == "spec" else [],
+            submittal_evidence=evidence if doc.role == "alternate" else [],
+            searched=_searched(doc, "engineering drawing or schematic pages"),
+            notes=["Review original drawings and confirm geometry, units, revision, and connections."],
+        ))
+    return holds
+
+
 def check_submittal(ctx: CaseContext) -> SubmittalCheck:
 
     if not ctx.has("alternate"):
@@ -388,8 +483,17 @@ def check_submittal(ctx: CaseContext) -> SubmittalCheck:
         raise ValueError("check_submittal needs a 'spec' (buyer specification) document")
     reqs = requirement_checks(applicable_fields(ctx), ctx.fields.get("spec", {}), ctx.fields.get("alternate", {}), ctx.docs["alternate"])
     reqs.extend(unassessed_requirements(ctx.docs["spec"], reqs))
+    reqs = preserve_footnote_review(ctx.docs["spec"], reqs)
+    reqs = preserve_reference_review(ctx.docs["spec"], reqs)
+    reqs = revision_reviewer(ctx.docs["spec"], ctx.docs["alternate"])(reqs)
+    std_checks, std_warnings = check_standards_compliance(ctx.docs["spec"], ctx.docs["alternate"])
+    reqs.extend(std_checks)
+    for role in ("spec", "alternate"):
+        reqs.extend(_document_review_holds(ctx.docs[role]))
     counts = {v: sum(1 for r in reqs if r.verdict == v) for v in ("complies", "deviates", "missing", "unreadable", "conflicting", "needs_review")}
-    warnings = sorted({n for role in ("spec", "original", "alternate") for fv in ctx.fields.get(role, {}).values() for n in fv.notes if "table lists" in n})
+    warnings = sorted({n for role in ("spec", "original", "alternate") for fv in ctx.fields.get(role, {}).values() for n in fv.notes if "table lists" in n} | set(std_warnings))
+    if ctx.docs["alternate"].needs_engineering_drawing_review or ctx.docs["spec"].needs_engineering_drawing_review:
+        warnings.append("Engineering drawing / SLD detected; visual review by an engineer is required.")
     assessed = counts["complies"] + counts["deviates"]
     review = [f"{r.label}: {r.verdict} ({r.basis})" for r in reqs if r.verdict != "complies"]
     return SubmittalCheck(
@@ -409,3 +513,222 @@ def check_submittal(ctx: CaseContext) -> SubmittalCheck:
             "Table values stay withheld when the offered model column cannot be identified.",
         ],
     )
+
+
+def compare_revisions(
+    doc_a: ParsedDocument,
+    doc_b: ParsedDocument,
+    offered_model: Optional[str] = None,
+) -> dict[str, Any]:
+    """Semantic revision comparison between two versions of a specification or submittal."""
+    fields_a = extract_document(doc_a, offered_model)
+    fields_b = extract_document(doc_b, offered_model)
+    all_fields = sorted(set(fields_a) | set(fields_b))
+    field_changes: list[dict[str, Any]] = []
+    for name in all_fields:
+        fa = fields_a.get(name) or FieldValue(field=name, status="not_stated")
+        fb = fields_b.get(name) or FieldValue(field=name, status="not_stated")
+        if fa.status != "documented" and fb.status != "documented":
+            continue
+        if "could_not_read" in (fa.status, fb.status) or "conflicting" in (fa.status, fb.status):
+            kind = "unresolved"
+        elif fa.status == "not_stated" and fb.status == "documented":
+            kind = "added"
+        elif fa.status == "documented" and fb.status == "not_stated":
+            kind = "removed"
+        else:
+            same = _same(fa, fb)
+            if same is True and fa.qualifier == fb.qualifier:
+                continue
+            kind = "modified"
+        field_changes.append({
+            "field": name,
+            "label": FIELD_LABELS.get(name, name),
+            "kind": kind,
+            "from_status": fa.status,
+            "to_status": fb.status,
+            "from_value": _display(fa),
+            "to_value": _display(fb),
+            "unit": fb.unit or fa.unit,
+            "from_qualifier": fa.qualifier,
+            "to_qualifier": fb.qualifier,
+            "from_evidence": [e.model_dump() for e in fa.evidence],
+            "to_evidence": [e.model_dump() for e in fb.evidence],
+        })
+
+    stds_a = {s.canonical_id: s for s in STD.extract_standards(doc_a)}
+    stds_b = {s.canonical_id: s for s in STD.extract_standards(doc_b)}
+    std_added = sorted(set(stds_b) - set(stds_a))
+    std_removed = sorted(set(stds_a) - set(stds_b))
+    std_version_changes = [
+        {"canonical_id": cid, "from_year": stds_a[cid].year, "to_year": stds_b[cid].year}
+        for cid in sorted(set(stds_a) & set(stds_b))
+        if stds_a[cid].year != stds_b[cid].year
+    ]
+
+    obs_a = {c["quote"]: c["obligation_level"] for c in classify_obligations(doc_a)}
+    obs_b = {c["quote"]: c["obligation_level"] for c in classify_obligations(doc_b)}
+    clauses_added = [{"quote": q, "obligation_level": obs_b[q]} for q in sorted(set(obs_b) - set(obs_a))]
+    clauses_removed = [{"quote": q, "obligation_level": obs_a[q]} for q in sorted(set(obs_a) - set(obs_b))]
+
+    return {
+        "from_document": doc_a.name,
+        "to_document": doc_b.name,
+        "from_revision": doc_a.effective_revision,
+        "to_revision": doc_b.effective_revision,
+        "field_changes": field_changes,
+        "standard_changes": {
+            "added": std_added,
+            "removed": std_removed,
+            "version_changes": std_version_changes,
+        },
+        "clause_changes": {
+            "added": clauses_added,
+            "removed": clauses_removed,
+        },
+        "summary": (
+            f"{len(field_changes)} field change(s), "
+            f"{len(std_added) + len(std_removed) + len(std_version_changes)} standard change(s), "
+            f"{len(clauses_added) + len(clauses_removed)} obligation clause change(s)."
+        ),
+    }
+
+
+_LINK_STOPWORDS = {
+    "shall", "must", "with", "that", "this", "from", "have", "unit", "each", "provided",
+    "equipment", "required", "minimum", "maximum", "supplier", "vendor", "buyer", "project",
+}
+
+
+def link_requirement_evidence(
+    spec_doc: ParsedDocument,
+    cand_doc: ParsedDocument,
+    reqs: list[RequirementCheck],
+) -> list[dict[str, Any]]:
+    """Link requirements across pages of `spec_doc` and `cand_doc` via direct fields, standards, and key terms."""
+    links: list[dict[str, Any]] = []
+    cand_stds = STD.extract_standards(cand_doc)
+    from .extract import verify_quote
+
+    cand_pages = {p.number: p.raw_text or p.text for p in cand_doc.pages if p.status == "ok"}
+
+    for req in reqs:
+        spec_pages = sorted({ev.page for ev in req.requirement_evidence if ev.page > 0})
+        cand_ev_pages = sorted({
+            ev.page for ev in req.submittal_evidence
+            if ev.sha256 == cand_doc.sha256 and ev.page in cand_pages
+            and verify_quote(cand_pages[ev.page], ev.quote)
+        })
+        if cand_ev_pages:
+            links.append({
+                "field": req.field,
+                "label": req.label,
+                "spec_pages": spec_pages,
+                "candidate_pages": cand_ev_pages,
+                "link_type": "direct_field",
+                "matched_terms": [req.field],
+                "authoritative_use": False,
+            })
+            continue
+
+        # Cross-page linking for unassessed / missing requirements using standards or technical keywords
+        req_text = " ".join(ev.quote for ev in req.requirement_evidence)
+        matched_pages: set[int] = set()
+        matched_terms: set[str] = set()
+        for cs in cand_stds:
+            if cs.canonical_id.lower() in req_text.lower():
+                matched_pages.add(cs.page)
+                matched_terms.add(cs.canonical_id)
+        if not matched_pages and req_text:
+            tokens = [
+                t.lower() for t in re.findall(r"[A-Za-z][A-Za-z0-9\-]{3,}", req_text)
+                if t.lower() not in _LINK_STOPWORDS
+            ]
+            # Use distinctive tokens (up to 6) to find candidate pages
+            for tok in tokens[:6]:
+                for pnum, ptext in cand_pages.items():
+                    if re.search(rf"\b{re.escape(tok)}\b", ptext, re.I):
+                        matched_pages.add(pnum)
+                        matched_terms.add(tok)
+        if matched_pages:
+            links.append({
+                "field": req.field,
+                "label": req.label,
+                "spec_pages": spec_pages,
+                "candidate_pages": sorted(matched_pages),
+                "link_type": "cross_page_keyword" if not any(t.isupper() for t in matched_terms) else "standard_match",
+                "matched_terms": sorted(matched_terms),
+                "authoritative_use": False,
+            })
+    return links
+
+
+def coverage_gap_report(
+    doc: ParsedDocument,
+    fields: Optional[dict[str, FieldValue]] = None,
+) -> dict[str, Any]:
+    """Summarize extraction coverage, unreadable/drawing pages, and unassessed obligations for `doc`."""
+    extracted = fields if fields is not None else extract_document(doc)
+    documented = sorted(k for k, v in extracted.items() if v.status == "documented")
+    missing = sorted(k for k, v in extracted.items() if v.status == "not_stated")
+    unreadable_fields = sorted(k for k, v in extracted.items() if v.status == "could_not_read")
+    conflicting = sorted(k for k, v in extracted.items() if v.status == "conflicting")
+
+    unreadable_pages = [p.number for p in doc.pages if p.status != "ok"]
+    ocr_review_pages = [p.number for p in doc.pages if p.ocr_text]
+    drawing_pages = [p.number for p in doc.pages if p.drawing_detected]
+    obligations = classify_obligations(doc)
+
+    gaps: list[dict[str, Any]] = []
+    if unreadable_pages:
+        gaps.append({
+            "kind": "unreadable_page",
+            "pages": unreadable_pages,
+            "detail": f"Pages {unreadable_pages} have no readable text layer.",
+            "recommended_action": "Request a text-selectable PDF or complete human OCR review.",
+        })
+    if doc.needs_engineering_drawing_review:
+        gaps.append({
+            "kind": "engineering_drawing",
+            "pages": drawing_pages,
+            "detail": doc.drawing_metadata.get("review_reason", "Engineering drawing / SLD detected."),
+            "recommended_action": "Have an engineer visually review title blocks, dimensions, and SLDs.",
+        })
+    for fname in conflicting:
+        gaps.append({
+            "kind": "conflicting_field",
+            "field": fname,
+            "detail": "; ".join(extracted[fname].notes) or f"{fname} has conflicting values.",
+            "recommended_action": f"Confirm the authoritative value for {FIELD_LABELS.get(fname, fname)}.",
+        })
+    for fname in unreadable_fields:
+        gaps.append({
+            "kind": "unreadable_field",
+            "field": fname,
+            "detail": "; ".join(extracted[fname].notes) or f"{fname} could not be read.",
+            "recommended_action": f"Supply a readable value for {FIELD_LABELS.get(fname, fname)}.",
+        })
+
+    total = len(extracted)
+    return {
+        "document": doc.name,
+        "role": doc.role,
+        "total_pages": len(doc.pages),
+        "readable_pages": [p.number for p in doc.pages if p.status == "ok"],
+        "unreadable_pages": unreadable_pages,
+        "ocr_review_pages": ocr_review_pages,
+        "drawing_pages": drawing_pages,
+        "needs_engineering_drawing_review": doc.needs_engineering_drawing_review,
+        "documented_fields": documented,
+        "missing_fields": missing,
+        "unreadable_fields": unreadable_fields,
+        "conflicting_fields": conflicting,
+        "coverage_ratio": round(len(documented) / total, 3) if total else 0.0,
+        "obligations_summary": {
+            "total": len(obligations),
+            "mandatory": sum(1 for o in obligations if o["obligation_level"] == "mandatory"),
+            "conditional": sum(1 for o in obligations if o["obligation_level"] == "conditional"),
+            "optional": sum(1 for o in obligations if o["obligation_level"] == "optional"),
+        },
+        "gaps": gaps,
+    }

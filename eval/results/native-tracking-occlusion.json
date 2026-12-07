@@ -1,0 +1,41 @@
+{
+  "source": "Generated normalized detection boxes from known paths with seeded detection jitter, random left/right travel, variable cadence and dropout. Not a camera or jobsite benchmark.",
+  "seed": 51671,
+  "trials_per_case": 100,
+  "current": {
+    "compact_acceleration": {
+      "clips": 100,
+      "correct_full_tracks": 96
+    },
+    "one_occluded_frame": {
+      "clips": 100,
+      "correct_full_tracks": 86
+    },
+    "stationary_during_detection_gap": {
+      "clips": 100,
+      "correct_full_tracks": 100
+    },
+    "wrong_return_during_detection_gap": {
+      "clips": 100,
+      "false_id_reuses": 0
+    }
+  },
+  "baseline": {
+    "compact_acceleration": {
+      "clips": 100,
+      "correct_full_tracks": 30
+    },
+    "one_occluded_frame": {
+      "clips": 100,
+      "correct_full_tracks": 86
+    },
+    "stationary_during_detection_gap": {
+      "clips": 100,
+      "correct_full_tracks": 100
+    },
+    "wrong_return_during_detection_gap": {
+      "clips": 100,
+      "false_id_reuses": 100
+    }
+  }
+}

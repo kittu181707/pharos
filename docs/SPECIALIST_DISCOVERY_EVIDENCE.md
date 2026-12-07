@@ -1,0 +1,7 @@
+# Discovery and insurance evidence at the tool boundary
+
+The offline integration tests replay a synthetic manufacturer listing into the catalogue acquisition function, then pass a separate exact-model datasheet to the real `find_alternatives` REST and MCP tools. The listing has unknown availability and no engineering verdict; a supplied datasheet can support a buyer requirement, with the returned quotation, page and hash checked. Acquisition does not run inside the library-only tool, and this is not a proof of live catalogue coverage.
+
+A synthetic response in the official UK awards format is replayed at the fetch boundary of the public vendor-discovery REST tool. The matching award lot, raw source hash and unknown availability remain visible. Historical leads are not promoted into current qualified vendors without a supplied registry. The authenticated MCP tests separately cover the registry-to-prequalification review.
+
+Insurance review now treats contrary expiry or inactive status for the same numbered policy as conflicting evidence. This applies to supplied excerpts for the coverage and to readable lines of the same exact original uploaded file. The criterion requests reconciliation instead of passing, and preserves the conflicting quotation and exact page/row/hash when available. A different policy number, or an explicit statement that the policy is not cancelled, does not trigger the hold. The bounded check only recognizes explicit policy-number evidence, does not fetch insurers' records, and does not establish binding or issuer identity.

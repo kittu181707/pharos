@@ -1,5 +1,181 @@
 {
   "$defs": {
+    "AwardIdentityCitation": {
+      "properties": {
+        "award_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Award Id"
+        },
+        "notice_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Notice Id"
+        },
+        "source_url": {
+          "title": "Source Url",
+          "type": "string"
+        },
+        "reported_name": {
+          "title": "Reported Name",
+          "type": "string"
+        },
+        "reported_legal_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reported Legal Name"
+        }
+      },
+      "required": [
+        "source_url",
+        "reported_name"
+      ],
+      "title": "AwardIdentityCitation",
+      "type": "object"
+    },
+    "AwardIdentityGroup": {
+      "properties": {
+        "publisher_identifier": {
+          "title": "Publisher Identifier",
+          "type": "string"
+        },
+        "reported_names": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Reported Names",
+          "type": "array"
+        },
+        "reported_legal_names": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Reported Legal Names",
+          "type": "array"
+        },
+        "distinct_award_count": {
+          "title": "Distinct Award Count",
+          "type": "integer"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/AwardIdentityCitation"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "publisher_identifier",
+        "reported_names",
+        "reported_legal_names",
+        "distinct_award_count",
+        "evidence"
+      ],
+      "title": "AwardIdentityGroup",
+      "type": "object"
+    },
+    "AwardIdentityReport": {
+      "properties": {
+        "identifier_scheme": {
+          "enum": [
+            "GB-COH",
+            "US-UEI"
+          ],
+          "title": "Identifier Scheme",
+          "type": "string"
+        },
+        "entity_verification": {
+          "const": "publisher_reported_not_registry_verified",
+          "default": "publisher_reported_not_registry_verified",
+          "title": "Entity Verification",
+          "type": "string"
+        },
+        "returned_lead_count": {
+          "title": "Returned Lead Count",
+          "type": "integer"
+        },
+        "leads_without_supported_identifier": {
+          "title": "Leads Without Supported Identifier",
+          "type": "integer"
+        },
+        "leads_without_award_key": {
+          "title": "Leads Without Award Key",
+          "type": "integer"
+        },
+        "distinct_publisher_identifiers": {
+          "title": "Distinct Publisher Identifiers",
+          "type": "integer"
+        },
+        "identified_award_entity_pairs": {
+          "title": "Identified Award Entity Pairs",
+          "type": "integer"
+        },
+        "highest_award_count_for_one_identifier": {
+          "title": "Highest Award Count For One Identifier",
+          "type": "integer"
+        },
+        "highest_share_of_identified_pairs": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Highest Share Of Identified Pairs"
+        },
+        "basis": {
+          "default": "Counts unique (publisher award key, reported entity identifier) pairs in the returned window only. The share excludes unidentified leads and is not spend, ownership, or market concentration.",
+          "title": "Basis",
+          "type": "string"
+        },
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/AwardIdentityGroup"
+          },
+          "title": "Groups",
+          "type": "array"
+        }
+      },
+      "required": [
+        "identifier_scheme",
+        "returned_lead_count",
+        "leads_without_supported_identifier",
+        "leads_without_award_key",
+        "distinct_publisher_identifiers",
+        "identified_award_entity_pairs",
+        "highest_award_count_for_one_identifier",
+        "groups"
+      ],
+      "title": "AwardIdentityReport",
+      "type": "object"
+    },
     "ExcludedVendor": {
       "properties": {
         "legal_name": {
@@ -37,6 +213,102 @@
       "title": "ExcludedVendor",
       "type": "object"
     },
+    "FederalAwardCitation": {
+      "properties": {
+        "award_id": {
+          "title": "Award Id",
+          "type": "string"
+        },
+        "publisher_award_id": {
+          "title": "Publisher Award Id",
+          "type": "string"
+        },
+        "psc_code": {
+          "title": "Psc Code",
+          "type": "string"
+        },
+        "psc_title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Psc Title"
+        },
+        "performance_start_date": {
+          "format": "date",
+          "title": "Performance Start Date",
+          "type": "string"
+        },
+        "publisher_performance_country_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Publisher Performance Country Code"
+        },
+        "publisher_performance_subdivision_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Publisher Performance Subdivision Code"
+        },
+        "awarding_agency": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Awarding Agency"
+        },
+        "description_excerpt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description Excerpt"
+        },
+        "source_url": {
+          "maxLength": 500,
+          "pattern": "^https?://[^\\s]+$",
+          "title": "Source Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "award_id",
+        "publisher_award_id",
+        "psc_code",
+        "performance_start_date",
+        "source_url"
+      ],
+      "title": "FederalAwardCitation",
+      "type": "object"
+    },
     "MatchedClaim": {
       "properties": {
         "value": {
@@ -71,6 +343,15 @@
           ],
           "default": null,
           "title": "Retrieved At"
+        },
+        "citation_basis": {
+          "default": "registry_fallback",
+          "enum": [
+            "claim_source_and_date",
+            "registry_fallback"
+          ],
+          "title": "Citation Basis",
+          "type": "string"
         }
       },
       "required": [
@@ -78,6 +359,677 @@
         "quote"
       ],
       "title": "MatchedClaim",
+      "type": "object"
+    },
+    "PublicAwardCitation": {
+      "properties": {
+        "award_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Award Id"
+        },
+        "notice_id": {
+          "title": "Notice Id",
+          "type": "string"
+        },
+        "matched_award_titles": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Matched Award Titles",
+          "type": "array"
+        },
+        "related_lots": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Related Lots",
+          "type": "array"
+        },
+        "published_date": {
+          "format": "date",
+          "title": "Published Date",
+          "type": "string"
+        },
+        "source_url": {
+          "maxLength": 500,
+          "pattern": "^https?://[^\\s]+$",
+          "title": "Source Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "notice_id",
+        "matched_award_titles",
+        "related_lots",
+        "published_date",
+        "source_url"
+      ],
+      "title": "PublicAwardCitation",
+      "type": "object"
+    },
+    "PublicAwardConcentration": {
+      "properties": {
+        "distinct_publisher_ids": {
+          "title": "Distinct Publisher Ids",
+          "type": "integer"
+        },
+        "lead_count": {
+          "title": "Lead Count",
+          "type": "integer"
+        },
+        "highest_lead_count_for_one_id": {
+          "title": "Highest Lead Count For One Id",
+          "type": "integer"
+        },
+        "basis": {
+          "title": "Basis",
+          "type": "string"
+        }
+      },
+      "required": [
+        "distinct_publisher_ids",
+        "lead_count",
+        "highest_lead_count_for_one_id",
+        "basis"
+      ],
+      "title": "PublicAwardConcentration",
+      "type": "object"
+    },
+    "PublicAwardSearch": {
+      "properties": {
+        "publisher": {
+          "const": "UK Find a Tender",
+          "title": "Publisher",
+          "type": "string"
+        },
+        "source_status": {
+          "default": "queried",
+          "enum": [
+            "queried",
+            "unavailable"
+          ],
+          "title": "Source Status",
+          "type": "string"
+        },
+        "source_url": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "pattern": "^https?://[^\\s]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Url"
+        },
+        "source_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Sha256"
+        },
+        "retrieved_at": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retrieved At"
+        },
+        "release_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Release Count"
+        },
+        "more_pages": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "More Pages"
+        },
+        "location_excluded_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Location Excluded Count"
+        },
+        "withheld_scope_award_count": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Withheld Scope Award Count"
+        },
+        "supplier_concentration": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublicAwardConcentration"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "award_identity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AwardIdentityReport"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "leads": {
+          "items": {
+            "$ref": "#/$defs/PublicVendorAwardLead"
+          },
+          "title": "Leads",
+          "type": "array"
+        }
+      },
+      "required": [
+        "publisher"
+      ],
+      "title": "PublicAwardSearch",
+      "type": "object"
+    },
+    "PublicAwardWindow": {
+      "additionalProperties": false,
+      "properties": {
+        "from_date": {
+          "format": "date",
+          "title": "From Date",
+          "type": "string"
+        },
+        "to_date": {
+          "format": "date",
+          "title": "To Date",
+          "type": "string"
+        },
+        "max_releases": {
+          "default": 30,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Max Releases",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "from_date",
+        "to_date"
+      ],
+      "title": "PublicAwardWindow",
+      "type": "object"
+    },
+    "PublicFederalAwardLead": {
+      "properties": {
+        "recipient_name": {
+          "title": "Recipient Name",
+          "type": "string"
+        },
+        "publisher_recipient_uei": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Publisher Recipient Uei"
+        },
+        "reported_performance_state": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reported Performance State"
+        },
+        "reported_performance_country": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reported Performance Country"
+        },
+        "performance_location_status": {
+          "default": "us_subdivision_unestablished",
+          "enum": [
+            "publisher_country_and_subdivision_agree",
+            "us_subdivision_unestablished"
+          ],
+          "title": "Performance Location Status",
+          "type": "string"
+        },
+        "supplier_location_verified": {
+          "const": false,
+          "default": false,
+          "title": "Supplier Location Verified",
+          "type": "boolean"
+        },
+        "availability": {
+          "const": "unknown",
+          "default": "unknown",
+          "title": "Availability",
+          "type": "string"
+        },
+        "current_capacity": {
+          "const": "unknown",
+          "default": "unknown",
+          "title": "Current Capacity",
+          "type": "string"
+        },
+        "source_status": {
+          "const": "publisher_reported_historical_prime_contract",
+          "title": "Source Status",
+          "type": "string"
+        },
+        "evidence": {
+          "$ref": "#/$defs/FederalAwardCitation"
+        }
+      },
+      "required": [
+        "recipient_name",
+        "source_status",
+        "evidence"
+      ],
+      "title": "PublicFederalAwardLead",
+      "type": "object"
+    },
+    "PublicFederalAwardSearch": {
+      "properties": {
+        "publisher": {
+          "const": "USAspending.gov",
+          "title": "Publisher",
+          "type": "string"
+        },
+        "source_status": {
+          "enum": [
+            "queried",
+            "unavailable"
+          ],
+          "title": "Source Status",
+          "type": "string"
+        },
+        "source_url": {
+          "maxLength": 500,
+          "pattern": "^https?://[^\\s]+$",
+          "title": "Source Url",
+          "type": "string"
+        },
+        "source_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Sha256"
+        },
+        "retrieved_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retrieved At"
+        },
+        "from_date": {
+          "format": "date",
+          "title": "From Date",
+          "type": "string"
+        },
+        "to_date": {
+          "format": "date",
+          "title": "To Date",
+          "type": "string"
+        },
+        "requested_psc_code": {
+          "title": "Requested Psc Code",
+          "type": "string"
+        },
+        "performance_state_filter": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Performance State Filter"
+        },
+        "returned_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Returned Count"
+        },
+        "more_pages": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "More Pages"
+        },
+        "withheld_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Withheld Count"
+        },
+        "withheld_performance_location_count": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Withheld Performance Location Count"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "award_identity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AwardIdentityReport"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "leads": {
+          "items": {
+            "$ref": "#/$defs/PublicFederalAwardLead"
+          },
+          "title": "Leads",
+          "type": "array"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "publisher",
+        "source_status",
+        "source_url",
+        "from_date",
+        "to_date",
+        "requested_psc_code"
+      ],
+      "title": "PublicFederalAwardSearch",
+      "type": "object"
+    },
+    "PublicUSAwardWindow": {
+      "additionalProperties": false,
+      "properties": {
+        "from_date": {
+          "format": "date",
+          "title": "From Date",
+          "type": "string"
+        },
+        "to_date": {
+          "format": "date",
+          "title": "To Date",
+          "type": "string"
+        },
+        "max_releases": {
+          "default": 30,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Max Releases",
+          "type": "integer"
+        },
+        "psc_code": {
+          "pattern": "^[A-Z0-9]{4}$",
+          "title": "Psc Code",
+          "type": "string"
+        },
+        "performance_state": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z]{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Performance State"
+        }
+      },
+      "required": [
+        "from_date",
+        "to_date",
+        "psc_code"
+      ],
+      "title": "PublicUSAwardWindow",
+      "type": "object"
+    },
+    "PublicVendorAwardLead": {
+      "properties": {
+        "supplier_id": {
+          "title": "Supplier Id",
+          "type": "string"
+        },
+        "display_name": {
+          "title": "Display Name",
+          "type": "string"
+        },
+        "publisher_legal_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Publisher Legal Name"
+        },
+        "publisher_company_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Publisher Company Id"
+        },
+        "publisher_company_id_scheme": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Publisher Company Id Scheme"
+        },
+        "publisher_website": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Publisher Website"
+        },
+        "website_verified": {
+          "const": false,
+          "default": false,
+          "title": "Website Verified",
+          "type": "boolean"
+        },
+        "country": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Country"
+        },
+        "locality": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Locality"
+        },
+        "source_status": {
+          "const": "publisher_reported_historical_award",
+          "title": "Source Status",
+          "type": "string"
+        },
+        "current_availability": {
+          "const": "unknown",
+          "default": "unknown",
+          "title": "Current Availability",
+          "type": "string"
+        },
+        "capacity": {
+          "const": "unknown",
+          "default": "unknown",
+          "title": "Capacity",
+          "type": "string"
+        },
+        "evidence": {
+          "$ref": "#/$defs/PublicAwardCitation"
+        }
+      },
+      "required": [
+        "supplier_id",
+        "display_name",
+        "source_status",
+        "evidence"
+      ],
+      "title": "PublicVendorAwardLead",
       "type": "object"
     },
     "RunMeta": {
@@ -192,6 +1144,40 @@
           ],
           "default": null,
           "title": "Retrieved At"
+        },
+        "current_availability": {
+          "const": "unknown",
+          "default": "unknown",
+          "title": "Current Availability",
+          "type": "string"
+        },
+        "supplier_risk": {
+          "const": "not_assessed",
+          "default": "not_assessed",
+          "title": "Supplier Risk",
+          "type": "string"
+        },
+        "ranking_basis": {
+          "default": "Buyer-supplied citation quality and freshness only; not supplier performance, verified risk or award suitability.",
+          "title": "Ranking Basis",
+          "type": "string"
+        },
+        "ranking_evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VendorRankingEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tied_candidate_count": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Tied Candidate Count",
+          "type": "integer"
         },
         "matched_capabilities": {
           "items": {
@@ -402,12 +1388,128 @@
           },
           "title": "Registry",
           "type": "array"
+        },
+        "max_registry_age_days": {
+          "anyOf": [
+            {
+              "maximum": 3650,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Registry Age Days"
+        },
+        "public_uk_awards": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublicAwardWindow"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "public_us_awards": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublicUSAwardWindow"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
         "category"
       ],
       "title": "VendorDiscoveryRequest",
+      "type": "object"
+    },
+    "VendorRankingEvidence": {
+      "properties": {
+        "method": {
+          "const": "registry_citation_quality_v1",
+          "default": "registry_citation_quality_v1",
+          "title": "Method",
+          "type": "string"
+        },
+        "oldest_evidence_date": {
+          "format": "date",
+          "title": "Oldest Evidence Date",
+          "type": "string"
+        },
+        "age_days_at_reference": {
+          "minimum": 0,
+          "title": "Age Days At Reference",
+          "type": "integer"
+        },
+        "reference_date": {
+          "format": "date",
+          "title": "Reference Date",
+          "type": "string"
+        },
+        "directly_cited_capabilities": {
+          "minimum": 0,
+          "title": "Directly Cited Capabilities",
+          "type": "integer"
+        },
+        "directly_cited_certifications": {
+          "minimum": 0,
+          "title": "Directly Cited Certifications",
+          "type": "integer"
+        },
+        "matched_claim_count": {
+          "minimum": 0,
+          "title": "Matched Claim Count",
+          "type": "integer"
+        },
+        "direct_citation_fraction": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Direct Citation Fraction"
+        },
+        "freshness_component": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Freshness Component",
+          "type": "number"
+        },
+        "location_evidence": {
+          "enum": [
+            "not_requested",
+            "buyer_registry_label_only"
+          ],
+          "title": "Location Evidence",
+          "type": "string"
+        }
+      },
+      "required": [
+        "oldest_evidence_date",
+        "age_days_at_reference",
+        "reference_date",
+        "directly_cited_capabilities",
+        "directly_cited_certifications",
+        "matched_claim_count",
+        "freshness_component",
+        "location_evidence"
+      ],
+      "title": "VendorRankingEvidence",
       "type": "object"
     },
     "VendorRegistryEntry": {
@@ -507,6 +1609,18 @@
       ],
       "default": null
     },
+    "confidence_semantics": {
+      "const": "evidence_heuristic",
+      "default": "evidence_heuristic",
+      "description": "If a confidence score is present, it summarizes evidence, not the likelihood of a correct decision.",
+      "title": "Confidence Semantics",
+      "type": "string"
+    },
+    "decision_confidence": {
+      "default": null,
+      "title": "Decision Confidence",
+      "type": "null"
+    },
     "confidence": {
       "default": 0.0,
       "description": "Completeness of the supplied evidence for this calculation, not a probability of a business outcome.",
@@ -537,15 +1651,35 @@
       "type": "array"
     },
     "source_verification": {
-      "const": "buyer_registry_only",
       "default": "buyer_registry_only",
+      "enum": [
+        "buyer_registry_only",
+        "buyer_registry_and_public_award_leads"
+      ],
       "title": "Source Verification",
       "type": "string"
     },
-    "decision_confidence": {
-      "default": null,
-      "title": "Decision Confidence",
-      "type": "null"
+    "public_award_search": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PublicAwardSearch"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "public_us_award_search": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PublicFederalAwardSearch"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "status": {
       "enum": [

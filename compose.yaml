@@ -6,6 +6,9 @@ services:
       - "127.0.0.1:${PHAROS_HTTP_PORT:-8000}:8000"
     volumes:
       - pharos-state:/state
+    environment:
+      PHAROS_PDF_PROCESS_ISOLATION: "${PHAROS_PDF_PROCESS_ISOLATION:-0}"
+      PHAROS_OCR_ROTATION_REVIEW: "${PHAROS_OCR_ROTATION_REVIEW:-0}"
   mcp:
     image: pharos:local
     build: .
@@ -14,5 +17,8 @@ services:
       - "127.0.0.1:${PHAROS_MCP_PORT:-8808}:8808"
     volumes:
       - pharos-state:/state
+    environment:
+      PHAROS_PDF_PROCESS_ISOLATION: "${PHAROS_PDF_PROCESS_ISOLATION:-0}"
+      PHAROS_OCR_ROTATION_REVIEW: "${PHAROS_OCR_ROTATION_REVIEW:-0}"
 volumes:
   pharos-state:
