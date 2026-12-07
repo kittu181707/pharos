@@ -1,0 +1,204 @@
+"""Replay a sample data-center transformer purchase through Pharos MCP."""
+
+import argparse
+import asyncio
+import json
+from contextlib import closing
+from pathlib import Path
+from time import perf_counter
+
+from mcp import ClientSession
+from mcp.shared.memory import create_connected_server_and_client_session
+from pydantic import BaseModel, ValidationError
+
+from pharos import core
+from pharos.bids import BidRequirement
+from pharos.checks import WeekFact
+from pharos.pipeline_contracts import (
+    OfferRecord,
+    bid_input,
+    decision_brief,
+    qualification_inputs,
+    schedule_input,
+    submittal_input,
+)
+from pharos.schedule import ReadyDate
+from pharos.schemas import DocumentInput, SubmittalCheck
+from pharos.server import mcp
+from pharos.store import Store
+from pharos.vendors import PrequalificationRequirements, VendorPacket
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA = ROOT / "examples/pipeline_data/amber-transformer.json"
+
+
+class SamplePackage(BaseModel):
+    scenario: str
+    discovery_capabilities: list[str]
+    qualification_policy: PrequalificationRequirements
+    additional_packet: VendorPacket
+    currency: str
+    bid_requirements: list[BidRequirement]
+    spec: DocumentInput
+    offers: list[OfferRecord]
+    baseline: ReadyDate
+    post_handoff_weeks: WeekFact
+    required_handoff_week: WeekFact
+    recovery_target_weeks: WeekFact
+
+
+def cited_sources(value: dict | list) -> list[dict]:
+    """Collect citations from native results while retaining the original fields."""
+    if isinstance(value, list):
+        return [source for item in value if isinstance(item, (dict, list)) for source in cited_sources(item)]
+    if value.get("quote") and (value.get("source_url") or value.get("document")):
+        return [value]
+    sources = []
+    if isinstance(value.get("source"), str):
+        sources.append({"source": value["source"]})
+    if value.get("source_url"):
+        sources.append({key: value[key] for key in ("source_url", "retrieved_at") if key in value})
+    for item in value.values():
+        if isinstance(item, (dict, list)):
+            sources.extend(cited_sources(item))
+    return sources
+
+
+def step_status(output: dict) -> str:
+    if "status" in output:
+        return output["status"]
+    if "comparable_vendors_by_price" in output:
+        return "comparable_bids" if output["comparable_vendors_by_price"] else "no_comparable_bids"
+    if "baseline" in output:
+        return output["recovery_target_status"] or output["baseline"]["status"]
+    rows = output["requirements"]
+    return "complies" if rows and all(row["verdict"] == "complies" for row in rows) else "review_required"
+
+
+def record_step(trace: dict, tool: str, inputs: dict, derived_from: list[str], output: dict,
+                latency_ms: float, *, kind: str = "mcp") -> None:
+    # Scope discovery citations to returned candidates, rather than the echoed registry.
+    evidence = output["candidates"] if tool == "discover_vendors" else output
+    status = step_status(output)
+    needs_human = bool(output["needs_human"])
+    trace["steps"].append({
+        "tool": tool, "kind": kind, "inputs": inputs, "derived_from": derived_from,
+        "status": status, "confidence": output["confidence"], "needs_human": needs_human,
+        "latency_ms": latency_ms, "sources": cited_sources(evidence), "output": output,
+    })
+    print(f"{tool} <- {', '.join(derived_from)} | {status} | "
+          f"confidence={output['confidence']:.3f} needs_human={str(needs_human).lower()} | {latency_ms:.3f} ms")
+
+
+async def call(session: ClientSession, trace: dict, tool: str, inputs: dict, *derived_from: str) -> dict:
+    started = perf_counter()
+    response = await session.call_tool(tool, inputs)
+    latency_ms = round((perf_counter() - started) * 1000, 3)
+    if response.isError or not isinstance(response.structuredContent, dict):
+        raise RuntimeError(f"{tool} failed to return structured output: {response.content}")
+    output = response.structuredContent
+    record_step(trace, tool, inputs, list(derived_from), output, latency_ms)
+    return output
+
+
+async def run_steps(session: ClientSession, trace: dict, data: SamplePackage, thin_evidence: bool) -> None:
+    registry_path = ROOT / "samples/vendor/discovery-request.json"
+    registry = json.loads(registry_path.read_text(encoding="utf-8"))
+    # Shortlist by capacity and assess the certificate excerpts at qualification.
+    registry["capabilities"] = data.discovery_capabilities
+    registry["certifications"] = []
+    discovery = await call(session, trace, "discover_vendors", registry, "sample sourced registry + RFQ")
+    if discovery["status"] != "candidates_found":
+        trace["hold"] = discovery["summary"]
+        return
+
+    packet_path = ROOT / "samples/vendor/prequalification-request.json"
+    northline = VendorPacket.model_validate(json.loads(packet_path.read_text(encoding="utf-8"))["packet"])
+    additional = data.additional_packet
+    if thin_evidence:
+        additional = additional.model_copy(update={"certifications": []})
+    qualifications = []
+    for candidate, request in qualification_inputs(discovery, [northline, additional], data.qualification_policy):
+        qualifications.append(await call(
+            session, trace, "prequalify_vendor",
+            request.model_dump(mode="json", include={"packet", "requirements"}),
+            f"discover_vendors.candidates[{candidate.legal_name}].legal_name",
+            "discover_vendors.request.category",
+        ))
+    if any(result["status"] in {"needs_data", "pass_with_flags"} for result in qualifications):
+        trace["hold"] = "Resolve the flagged qualification evidence before bid leveling."
+        return
+    if sum(result["status"] == "pass" for result in qualifications) < 2:
+        trace["hold"] = "Bid leveling requires two passing vendors."
+        return
+
+    bids = bid_input(qualifications, data.offers, data.bid_requirements, data.currency)
+    leveled = await call(
+        session, trace, "level_bids", {"request": bids.model_dump(mode="json")},
+        "prequalify_vendor.vendor/status/as_of",
+    )
+    if not leveled["comparable_vendors_by_price"]:
+        trace["hold"] = "No comparable bid is available for technical review."
+        return
+    lead, submittal = submittal_input(leveled, data.offers, data.spec)
+    checked_output = await call(
+        session, trace, "check_submittal", submittal.model_dump(mode="json"),
+        "level_bids.comparable_vendors_by_price[0]", "level_bids.reviews[].bid",
+    )
+    if step_status(checked_output) != "complies":
+        trace["hold"] = "Resolve the technical review items before assessing the bid's delivery scenario."
+        return
+    schedule = schedule_input(
+        checked_output, data.offers, data.baseline, data.post_handoff_weeks,
+        data.required_handoff_week, data.recovery_target_weeks,
+    )
+    risk = await call(
+        session, trace, "assess_delivery_risk", schedule.model_dump(mode="json"),
+        "check_submittal.offered_model/documents/requirements",
+    )
+    started = perf_counter()
+    steps = trace["steps"]
+    sources = {
+        json.dumps(source, sort_keys=True): source for step in steps for source in step["sources"]
+    }
+    confidences = [step["confidence"] for step in steps[:-1]]
+    review_items = [item for step in steps[:-1] for item in step["output"]["needs_human"]]
+    brief = decision_brief(
+        risk, lead, SubmittalCheck.model_validate(checked_output), confidences, review_items, list(sources.values()),
+    )
+    record_step(trace, "decision_brief", {
+        "leading_bid": lead.model_dump(mode="json"),
+        "submittal_check": checked_output,
+        "delivery_risk": risk,
+        "earlier_confidences": confidences,
+        "earlier_review_items": review_items,
+        "sources": list(sources.values()),
+    }, [
+        "assess_delivery_risk.baseline/proposed/recovery_target_status/potential_recovery_weeks",
+        "level_bids.reviews", "check_submittal.counts/offered_model", "all MCP step citations and review items",
+    ], brief.model_dump(mode="json"), round((perf_counter() - started) * 1000, 3), kind="local")
+    trace["decision"] = trace["steps"][-1]["output"]
+
+
+async def run_pipeline(out: Path, *, thin_evidence: bool = False) -> dict:
+    data = SamplePackage.model_validate_json(DATA.read_text(encoding="utf-8"))
+    trace = {"scenario": data.scenario, "thin_evidence": thin_evidence, "steps": [], "decision": None, "hold": None}
+    try:
+        with closing(Store(":memory:")) as store, core.request_store(store):
+            async with create_connected_server_and_client_session(mcp) as session:
+                await run_steps(session, trace, data, thin_evidence)
+    except ValidationError as exc:
+        trace["hold"] = f"Handoff validation failed: {exc.errors(include_input=False, include_url=False)}"
+    if trace["hold"]:
+        print(f"Hold | {trace['hold']}")
+    out.write_text(json.dumps(trace, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    print(f"Trace written to {out}")
+    return trace
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, required=True, help="Write the full JSON trace to this path.")
+    parser.add_argument("--thin-evidence", action="store_true", help="Replay with one certificate withheld.")
+    args = parser.parse_args()
+    asyncio.run(run_pipeline(args.out, thin_evidence=args.thin_evidence))
