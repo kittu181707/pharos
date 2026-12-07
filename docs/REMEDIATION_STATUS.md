@@ -144,7 +144,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 5. Caller vs independently sourced facts: **Verified, scoped** for common document evidence: caller assertions carry a separate provenance label and are not flagged as verified document quotes. Vendor evidence and external authority use distinct checks.
 6. Expiry and revalidation: **Partial**. [Catalogue observations](CATALOGUE_CLAIM_FRESHNESS.md), [dated FX](BID_FX_FRESHNESS.md), and [corporate contact observations](VENDOR_CONTACT_CHANNELS.md) have bounded freshness checks. A suite-wide policy, live revalidation and third-party confirmation remain open.
 7. All-tool citations audit: **Partial**, JSON contract report verifies a nonempty evidence reference across all 14 smoke samples; semantic support audit remains open.
-8. Conflicts: **Partial**, [native hard threshold conflicts](NATIVE_LOGISTICS_THRESHOLDS.md) and [caller-versus-document conflicts](LOGISTICS_CONSTRAINT_PROVENANCE.md) withhold physical clearance; suite-wide tests remain open.
+8. Conflicts: **Partial**, [native thresholds](NATIVE_LOGISTICS_THRESHOLDS.md) and [logistics claims](LOGISTICS_CONSTRAINT_PROVENANCE.md) withhold physical clearance; [conflicting controlling schedule inputs](SCHEDULE_INPUT_PROVENANCE.md) withhold recovery. Suite-wide tests remain open.
 9. Hallucination audit: **Open** suite-wide independent verification.
 10. Forged/adversarial inputs: **Partial**, test local defensive handling; independent assessment open.
 11. Source authority: **Partial**, explicit source kinds do not establish universal rank.
@@ -238,15 +238,15 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 
 ## Hybrid 1. Local model integration
 
-1. Models stronger than Qwen2.5 0.5B: **External** empirical runs.
-2. 0.5B/3B/7B/8B/14B comparison: **Partial** real CPU smokes for a 360M and a 0.5B configuration; 3B/7B/8B/14B remain untested.
-3. Accuracy/latency/memory/cost model selection: **External** report.
+1. Models stronger than Qwen2.5 0.5B: **Partial**, [publisher-pinned 3B CPU development run](MINISTRAL_3B_CPU_SMOKE.md); wider model coverage and independent labels remain open.
+2. 0.5B/3B/7B/8B/14B comparison: **Partial** real CPU smokes for 360M, 0.5B and 3B on a tiny synthetic corpus, not a controlled cross-run ranking. 7B/8B/14B remain untested.
+3. Accuracy/latency/memory/cost model selection: **Partial**, [3B synthetic wall time and runtime peak RSS](MINISTRAL_3B_CPU_SMOKE.md) recorded; neither improved verified extraction nor justified a model switch. Independent accuracy, energy and production costs remain unmeasured.
 4. Document reasoning beyond review leads: **Partial**, source-verified extraction; authoritative approval remains deterministic.
 5. Cross-specialist integration: **Open** evaluation and rollout.
 6. Automatic routing by model/hardware: **Open**.
 7. Interchangeable model configuration: **Partial**, configured local endpoint and model; runtime matrix needed.
 8. Quantization comparison: **External**.
-9. Commercial and redistribution licenses: **External** model-specific review.
+9. Commercial and redistribution licenses: **Partial**, official publisher terms checked for evaluated local artifacts; redistribution and other configurations require their own review.
 
 ## Hybrid 2. Architecture
 
@@ -325,7 +325,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 3. Hardware amortization: **External** assumptions and costs.
 4. Selective inference: **Partial** policy and cache.
 5. Median/p95/p99: **Partial** local median and p95 from small inference smokes; reliable p99 and broader hardware measurement are external.
-6. Token throughput: **Partial**, [stage profiler](HYBRID_STAGE_PROFILE.md) distinguishes evaluator CPU, round-trip wall time, and reported prompt/output tokens; real new model throughput and server CPU are unmeasured.
+6. Token throughput: **Partial**, [stage profiler](HYBRID_STAGE_PROFILE.md) and [3B smoke](MINISTRAL_3B_CPU_SMOKE.md) report wall time and model tokens on tiny synthetic cases; server CPU and representative throughput remain unmeasured.
 7. RAM/VRAM: **Partial** local CPU peak RSS observed for two small configurations; wider CPU/GPU measurement is external.
 8. Cost/accuracy tradeoff: **External**.
 9. End-to-end latency: **External** workload benchmark.
@@ -378,7 +378,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 ## Hybrid 11. Final acceptance
 
 1. Deterministic fallback without LLM: **Verified, scoped**; retain tests in integrated CI.
-2. Strong model selection: **External**.
+2. Strong model selection: **Partial**, a [3B local smoke](MINISTRAL_3B_CPU_SMOKE.md) did not improve the verified hybrid on five synthetic cases; not a reliable ranking or selection.
 3. Measured hybrid improvement: **External**.
 4. Selective inference: **Partial** focused policy.
 5. Zero third-party model API fees offline: **Partial** local route prevents third-party forwarding; end-to-end offline run still needed.

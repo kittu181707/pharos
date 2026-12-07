@@ -191,6 +191,18 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         timing_question = (copy_q if lt.status == "could_not_read" else vendor_q)[-1]
 
     # ---- needs data: schedule
+    if ctx.schedule_conflicts:
+        schedule_doc = ctx.docs["schedule"]
+        rev = f", revision {schedule_doc.effective_revision}" if schedule_doc.effective_revision else ""
+        keys = ", ".join(ctx.schedule_conflicts)
+        missing.append(
+            f"Controlling schedule inputs ({keys}): uploaded {schedule_doc.name}{rev} and "
+            "caller-supplied project facts do not agree. Confirm the uploaded schedule, or provide its revised document."
+        )
+        return result(
+            "needs_data", "The controlling schedule inputs need reconciliation before this recovery can be evaluated.",
+            conditions=[], cost_note="", confidence=0.0, schedule_answer="needs_data",
+        )
     items = (sched or {}).get("items") if isinstance(sched, dict) else None
     if not sched or not isinstance(items, list) or not items:
         missing.append("project schedule: baseline arrival week of the substituted item and the arrival weeks of the other items the milestone needs")
@@ -249,7 +261,8 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
     alt_ready_best = alt_ready_cons = None
 
     # ---- the shared schedule engine: baseline ranking and the substitution scenario, best and conservative
-    sched_src = ctx.docs["schedule"].name if "schedule" in ctx.docs else "project facts: schedule"
+    schedule_doc = ctx.docs.get("schedule")
+    sched_src = schedule_doc.name if schedule_doc and isinstance(schedule_doc.data, dict) else "project facts: schedule"
     base_lines: list[PurchaseOrderLine] = []
     for it in items:
         if it.get("requires") is False:

@@ -12,7 +12,7 @@ from .ingest import ParsedDocument
 from .schemas import Evidence, FieldValue
 
 ROLES = ("spec", "original", "alternate", "logistics", "schedule")
-RECOVERY_POLICY_GENERATION = b"pharos-recovery-v33\0"
+RECOVERY_POLICY_GENERATION = b"pharos-recovery-v34\0"
 
 
 @dataclass
@@ -27,6 +27,7 @@ class CaseContext:
     equipment_type: str
     inputs_hash: str = ""
     notes: list[str] = field(default_factory=list)
+    schedule_conflicts: tuple[str, ...] = ()
 
     def f(self, role: str, name: str) -> FieldValue:
         """Field value for a role, or a not-provided placeholder when the document is absent."""
@@ -104,14 +105,96 @@ def _merge_constraint(name: str, doc_fv: Optional[FieldValue], fact_fv: Optional
     return fact_fv if fact_fv.status == "documented" else doc_fv
 
 
-def resolve_schedule(docs: dict[str, ParsedDocument], facts: dict[str, Any]) -> dict[str, Any] | None:
+# Keys that establish the controlling baseline, hard deadline, or modeled readiness.
+_SCHEDULE_CONTROL_KEYS = frozenset({
+    "items", "milestone", "substituted_item", "order_release_week", "submittal_approval_weeks",
+    "transit_weeks", "alternate_routes", "remediation",
+})
+
+
+def _restrictive_extension(native: Any, proposed: Any, field: str) -> dict[str, Any] | None:
+    """Allow caller additions that can only introduce a hold, never clear one."""
+    if not isinstance(native, dict) or not isinstance(proposed, dict):
+        return None
+    if {k: v for k, v in native.items() if k != field} != {k: v for k, v in proposed.items() if k != field}:
+        return None
+    earlier = native.get(field)
+    earlier = [] if earlier is None else earlier
+    updated = proposed.get(field)
+    if not isinstance(earlier, list) or not isinstance(updated, list) or updated[:len(earlier)] != earlier:
+        return None
+    extra = updated[len(earlier):]
+    if not extra or not all(isinstance(term, dict) for term in extra):
+        return None
+    if field == "scope":
+        if not all(term.get("status") in {"qualified", "excluded"} and term.get("add_on") is None for term in extra):
+            return None
+    else:
+        extra = [{**term, "source": term.get("source") or "project facts: schedule condition (caller-supplied)"}
+                 for term in extra]
+    return {**native, field: [*earlier, *extra]}
+
+
+def _expedite_id(option: Any) -> str | None:
+    if not isinstance(option, dict) or option.get("type") != "expedite":
+        return None
+    return str(option.get("id") or f"expedite-{option.get('line')}")
+
+
+def _schedule_inputs(
+    docs: dict[str, ParsedDocument], facts: dict[str, Any],
+) -> tuple[dict[str, Any] | None, tuple[str, ...]]:
     schedule_doc = docs.get("schedule")
-    schedule = dict(schedule_doc.data) if schedule_doc and isinstance(schedule_doc.data, dict) else None
-    if isinstance(facts.get("schedule"), dict):
-        schedule = {**(schedule or {}), **facts["schedule"]}
+    native = schedule_doc.data if schedule_doc and isinstance(schedule_doc.data, dict) else None
+    caller = facts.get("schedule")
+    caller = caller if isinstance(caller, dict) else None
+    conflicts: set[str] = set()
+    schedule = dict(native) if native is not None else None
+    if caller is not None and native is None:
+        schedule = dict(caller)
+    elif caller is not None and native is not None:
+        conflicts.update(key for key in _SCHEDULE_CONTROL_KEYS
+                         if key in caller and (key not in native or caller[key] != native[key]))
+        schedule = {**native, **{key: value for key, value in caller.items()
+                                if key not in _SCHEDULE_CONTROL_KEYS and key != "options"}}
+        if "items" in conflicts and isinstance(native.get("items"), list) and isinstance(caller["items"], list):
+            if len(native["items"]) == len(caller["items"]):
+                merged = [left if left == right else _restrictive_extension(left, right, "baseline_conditions")
+                          for left, right in zip(native["items"], caller["items"], strict=True)]
+                if all(item is not None for item in merged):
+                    schedule["items"] = merged
+                    conflicts.remove("items")
+        if "options" in caller:
+            native_options = [] if native.get("options") is None else native["options"]
+            caller_options = [] if caller["options"] is None else caller["options"]
+            if not isinstance(native_options, list) or not isinstance(caller_options, list):
+                raise ValueError("Schedule options must be lists.")
+            options = list(native_options)
+            extended: set[int] = set()
+            for option in caller_options:
+                if option in native_options:
+                    continue
+                quote_id = _expedite_id(option)
+                same = [i for i, value in enumerate(options) if quote_id is not None and _expedite_id(value) == quote_id]
+                if same:
+                    if len(same) == 1 and same[0] < len(native_options) and same[0] not in extended:
+                        i = same[0]
+                        extension = _restrictive_extension(native_options[i], option, "scope")
+                        if extension is not None:
+                            options[i] = extension
+                            extended.add(i)
+                            continue
+                    conflicts.add("options")
+                    continue
+                options.append({**option, "source": option.get("source") or "project facts: schedule option (caller-supplied)"}
+                               if isinstance(option, dict) else option)
+            schedule["options"] = options
     if schedule is not None and facts.get("imported_expedites"):
         schedule["options"] = [*(schedule.get("options") or []), *facts["imported_expedites"]]
-    return schedule
+    return schedule, tuple(sorted(conflicts))
+
+def resolve_schedule(docs: dict[str, ParsedDocument], facts: dict[str, Any]) -> dict[str, Any] | None:
+    return _schedule_inputs(docs, facts)[0]
 
 
 def build_context(
@@ -136,7 +219,7 @@ def build_context(
     if constraints["gross_lift_kg"].status == "not_stated" and alternate_gross and alternate_gross.status == "documented":
         constraints["gross_lift_kg"] = alternate_gross
 
-    schedule = resolve_schedule(docs, facts)
+    schedule, schedule_conflicts = _schedule_inputs(docs, facts)
     eff_target = target
     if eff_target is None and schedule and isinstance(schedule.get("recovery_target_weeks"), (int, float)):
         eff_target = float(schedule["recovery_target_weeks"])
@@ -167,4 +250,5 @@ def build_context(
         equipment_type=eq_type,
         inputs_hash=h.hexdigest(),
         notes=notes,
+        schedule_conflicts=schedule_conflicts,
     )
