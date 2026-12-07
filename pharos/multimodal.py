@@ -26,7 +26,10 @@ SUPPORTED_IMAGE_FORMATS = {"PNG", "JPEG", "TIFF", "WEBP"}
 SUPPORTED_AUDIO_EXTENSIONS = {".wav", ".mp3", ".m4a", ".ogg", ".flac", ".aac"}
 SUPPORTED_VIDEO_EXTENSIONS = {".mp4", ".mov", ".avi", ".mkv", ".webm"}
 
-_TAG_RE = re.compile(r"\b([A-Z]{2,6}(?:-[A-Z0-9]{1,8})+)\b")
+_TAG_RE = re.compile(
+    r"\b([A-Z]{2,6}(?:-[A-Z0-9]{1,8})+|(?i:XFMR)\s+\d+)\b"
+    r"|\b(?i:transformer)\s+((?i:T)\d+[A-Za-z]?)\b"
+)
 _KVA_RE = re.compile(r"\b([0-9][0-9,]*(?:\.[0-9]+)?)\s*(kVA|MVA)\b", re.I)
 _VOLT_PAIR_RE = re.compile(
     r"\b([0-9][0-9,]*(?:\.[0-9]+)?)\s*(kV|V)\s*/\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*(kV|V)\b",
@@ -51,8 +54,9 @@ _CLEARANCE_DIM_RE = re.compile(
 _SERIAL_RE = re.compile(r"\b(?:s/n|serial(?:\s+no\.?|\s+number)?)\s*[:#]?\s*([A-Z0-9-]{4,32})\b", re.I)
 _MODEL_RE = re.compile(r"\b(?:model(?:\s+no\.?|\s+number)?|cat\.?\s*no\.?)\s*[:#]?\s*([A-Z0-9-]{3,32})\b", re.I)
 _IMPEDANCE_RE = re.compile(
-    r"(?:\bimpedance(?:\s*\(?%?\s*Z\)?)?|%\s*Z\b|\bZ\s*%|\bZ\b)\s*[:=@]?\s*([0-9]+(?:\.[0-9]+)?)\s*%"
-    r"|\b([0-9]+(?:\.[0-9]+)?)\s*%\s*(?:Z\b|impedance)",
+    r"(?:%\s*Z\b|\bZ\s*%)\s*[:=@]?\s*([0-9]+(?:\.[0-9]+)?)\b"
+    r"|(?:\bimpedance(?:\s*\(?%?\s*Z\)?)?|\bZ\b)\s*[:=@]?\s*([0-9]+(?:\.[0-9]+)?)\s*(?:%|percent\b)"
+    r"|\b([0-9]+(?:\.[0-9]+)?)\s*%\s*(?:Z|impedance)\b",
     re.I,
 )
 _MANUFACTURER_RE = re.compile(
@@ -60,6 +64,14 @@ _MANUFACTURER_RE = re.compile(
     re.I,
 )
 _DELAY_WEEKS_RE = re.compile(r"\b([0-9]+(?:\.[0-9]+)?)\s*(weeks?|wks?)\b", re.I)
+_DELIVERY_CONTEXT_RE = re.compile(
+    r"\b(?:deliver(?:y|ies|ed)|ship(?:s|ped|ping|ments?)?|arriv(?:al|e[sd]?|ing)|lead[ -]times?)\b", re.I
+)
+_DELAY_STATUS_RE = re.compile(
+    r"\b(?:(no|not)\s+(?:(?:delivery|shipping)\s+)?)?"
+    r"(?:delays?|delayed|slip(?:s|ped|ping)?|behind schedule|pushed back|late)\b", re.I
+)
+_AUDIO_CLAUSE_BREAK_RE = re.compile(r";|[.!?]\s+|\bbut\b", re.I)
 
 _OBSTRUCTION_KEYWORDS = (
     "obstruction",
@@ -204,7 +216,7 @@ def _parse_technical_text(
     fields: dict[str, FieldValue] = {}
 
     tag_match = _TAG_RE.search(text)
-    equipment_tag = tag_match.group(1) if tag_match else tag_hint
+    equipment_tag = (tag_match.group(1) or tag_match.group(2)) if tag_match else tag_hint
     if equipment_tag:
         extracted["equipment_tag"] = equipment_tag
         fields["equipment_tag"] = _make_field(
@@ -264,7 +276,7 @@ def _parse_technical_text(
             )
 
     if z_m := _IMPEDANCE_RE.search(text):
-        z = parse_number(z_m.group(1) or z_m.group(2))
+        z = parse_number(z_m.group(1) or z_m.group(2) or z_m.group(3))
         if z is not None:
             extracted["impedance_pct"] = z
             fields["impedance_pct"] = _make_field(
@@ -592,9 +604,17 @@ def _classify_audio_segment(
         text, file=file, sha256=sha256, confidence=confidence, verified=not _has_unclear_marker(text)
     )
 
-    if any(w in low for w in ("delay", "delayed", "slip", "behind schedule", "pushed back", "late")):
+    delay_clause = next(
+        (
+            clause for clause in _AUDIO_CLAUSE_BREAK_RE.split(text)
+            if _DELIVERY_CONTEXT_RE.search(clause)
+            and any(not match.group(1) for match in _DELAY_STATUS_RE.finditer(clause))
+        ),
+        None,
+    )
+    if delay_clause:
         category = "delivery_delay"
-        if dw := _DELAY_WEEKS_RE.search(text):
+        if dw := _DELAY_WEEKS_RE.search(delay_clause):
             if (w_val := parse_number(dw.group(1))) is not None:
                 extracted["delay_weeks"] = w_val
     elif any(w in low for w in ("crane", "rigging", "hoist", "spreader", "pick", "forklift", "outfitter")):
