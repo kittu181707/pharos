@@ -260,6 +260,74 @@
       ],
       "title": "UKSanctionsScreen",
       "type": "object"
+    },
+    "VendorDocumentSignatureCheck": {
+      "properties": {
+        "document": {
+          "title": "Document",
+          "type": "string"
+        },
+        "signature_status": {
+          "enum": [
+            "not_supplied",
+            "invalid",
+            "untrusted_signer",
+            "verified_trusted_key",
+            "verification_unavailable",
+            "document_unavailable"
+          ],
+          "title": "Signature Status",
+          "type": "string"
+        },
+        "document_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Document Sha256"
+        },
+        "key_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Key Id"
+        },
+        "trusted_key_fingerprint_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Trusted Key Fingerprint Sha256"
+        },
+        "issuer_status": {
+          "const": "not_independently_vetted",
+          "default": "not_independently_vetted",
+          "title": "Issuer Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "document",
+        "signature_status"
+      ],
+      "title": "VendorDocumentSignatureCheck",
+      "type": "object"
     }
   },
   "properties": {
@@ -369,6 +437,13 @@
       ],
       "default": null
     },
+    "document_signatures": {
+      "items": {
+        "$ref": "#/$defs/VendorDocumentSignatureCheck"
+      },
+      "title": "Document Signatures",
+      "type": "array"
+    },
     "counts": {
       "additionalProperties": {
         "type": "integer"
@@ -381,7 +456,7 @@
       "type": "string"
     },
     "notice": {
-      "default": "Pre-qualification only. Pharos compares supplied packet text with buyer criteria; it does not verify signatures, issuer databases or insurance binding, and it never awards a contract.",
+      "default": "Pre-qualification only. Pharos compares supplied packet text with buyer criteria; it does not verify issuer identity, credential registries or insurance binding, and it never awards a contract.",
       "title": "Notice",
       "type": "string"
     }

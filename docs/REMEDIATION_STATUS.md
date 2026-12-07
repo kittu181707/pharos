@@ -42,7 +42,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 8. Sanctions: **Verified, scoped** for exact UK Sanctions List/OFSI checking, not global clearance, fuzzy identity resolution or a legal conclusion.
 9. Safety freshness: **Partial**, policy and authoritative data availability are distinct.
 10. Evidence hashes: **Partial** for verified source-byte checks; source hashes do not authenticate the issuer.
-11. Digital signatures: **Open**.
+11. Digital signatures: **Partial**, offline detached Ed25519 signature checks against operator-provisioned keys. Embedded PDF signatures, authoritative issuer vetting, revocation and timestamps are not verified.
 12. Jurisdiction rules: **Open**, tailored legal requirements require review.
 13. Screening versus qualification: **Partial**; screening does not replace approval.
 
@@ -129,8 +129,8 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 4. Sourced cost ranges: **Open** general multi-objective uncertain optimization.
 5. Procurement manager evaluation: **External**.
 6. Cost/time/compliance/risk: **Partial**, tradeoff boundaries and unverified outcomes.
-7. Long-running workflows: **Partial**, local sourced PO commitment revision ledger and reassessment; durable local checkpoint primitive exists but hosted/event orchestration is open.
-8. Supplier replies: **Partial** structured/scoped intake; broader language verification open.
+7. Long-running workflows: **Partial**, local sourced PO commitment revision ledger, explicit supplier reply comparison and durable local checkpoint primitive. Hosted/event orchestration remains open.
+8. Supplier replies: **Partial**, exact quote/line-linked replacement or withdrawal with source-line and byte-hash evidence. Broader prose recognition, sender authentication, and automatic mailbox intake remain open.
 9. Event-triggered reassessment: **Partial**, commits to the local ledger trigger immediate recalculation; no external event subscription.
 10. Explanation support: **Partial**, evidence-linked focused tests; broader validation open.
 11. Real recovery outcomes: **External**.
@@ -141,7 +141,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 2. Observed-outcome calibration: **External**.
 3. Semantic citation support: **Partial**, exact quotes and scoped matching; expert evaluation open.
 4. Source authenticity grades: **Partial** for inspected manufacturer/public records; not issuer signatures.
-5. Caller vs independently sourced facts: **Partial**, preserve labels on every handoff.
+5. Caller vs independently sourced facts: **Verified, scoped** for common document evidence: caller assertions carry a separate provenance label and are not flagged as verified document quotes. Vendor evidence and external authority use distinct checks.
 6. Expiry and revalidation: **Open** across all tools.
 7. All-tool citations audit: **Partial**, JSON contract report verifies a nonempty evidence reference across all 14 smoke samples; semantic support audit remains open.
 8. Conflicts: **Partial**, abstention paths need suite-wide tests.
@@ -234,7 +234,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 12. Fuzzing: **Open** comprehensive defensive coverage.
 13. Negative/adversarial cases: **Partial**, expansion and independent review pending.
 14. Per-tool accuracy: **Open** for all tools.
-15. Final message item was truncated at “No systematic error”; systematic error taxonomy and measurement are **Open**.
+15. Final message item was truncated at “No systematic error”. **Partial**: `python eval/issue_taxonomy.py REPORT` now classifies observed mismatches by tool and syndrome without altering scores or assuming their causes. Root-cause adjudication and additional unseen scenarios remain open.
 
 ## Hybrid 1. Local model integration
 

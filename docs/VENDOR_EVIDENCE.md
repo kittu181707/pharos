@@ -19,3 +19,33 @@ No issuer-side certificate or license authentication, policy binding, document s
 Alternatively or alongside the UK feed, set `public_us_awards` with the explicit four-character `psc_code`, `from_date`, `to_date` (a window of up to 90 days), and optional `max_releases` (1–100). Pharos uses the official [USAspending awards search](https://api.usaspending.gov/docs/endpoints) to request only prime federal procurement contracts and keeps only rows with the requested publisher PSC and a start date in the window. For example, PSC `5950` is Coils and Transformers; separately confirm the actual equipment type, ratings and configuration. Pharos does not translate free-form category words into an inferred PSC or transmit buyer text to the service.
 
 The optional two-letter `performance_state` filters the single returned page locally. It describes **where the award is performed**, not a vendor address, manufacturing location or service region; it does not inherit the general `location` parameter. Pharos returns exact award URLs, cited descriptions, agency, start date, publisher IDs and the source response hash, and discloses whether another page exists and how many shortlisted API rows were withheld. The feed is historical procurement evidence, not a supplier directory, geographical coverage benchmark, quote, lead-time promise, or evidence a recipient manufactures the product. No results do not rule out relevant vendors.
+
+### Optional detached document signatures
+
+An operator may separately provision trusted **Ed25519 public keys** in the server's
+`PHAROS_VENDOR_TRUSTED_ED25519_KEYS` environment variable, as a JSON object
+mapping up to 64 operator-assigned key labels to 64 hexadecimal characters (the
+32 raw public-key bytes, not PEM, certificates, or private keys). The buyer
+cannot upload trust roots or choose a hashing/signature algorithm. Vet the
+public-key owner out of band before installation; remove or replace keys to
+withdraw or rotate trust. OpenSSL 3.x CLI must be installed and on the service's
+PATH when this optional check is used. Verification is local and offline.
+
+Each original document can carry `detached_signature: {key_id, signature_base64}`,
+where the signature is standard base64 of the 64 Ed25519 signature bytes over
+the **exact original file bytes** (not the quote, base64 text, or SHA-256 text).
+For example, an issuer that already has a vetted key can create the detached
+bytes with `openssl pkeyutl -sign -inkey issuer.pem -rawin -in original.pdf -out signature.bin`.
+Do not pass a private key to Pharos. A successful check reports a SHA-256
+fingerprint of the public key's DER SubjectPublicKeyInfo.
+
+`document_signatures` separates `not_supplied` (no detached signature submitted;
+embedded signatures are not evaluated), invalid signature, untrusted signer,
+unavailable verification, unavailable document, and `verified_trusted_key`.
+Original-byte SHA-256 and page/row checks are still separate. Set
+`require_trusted_document_signatures=true` to make any document-backed
+criterion with an unverifiable original, quote, or signature require more
+evidence; it cannot pass simply because a matching hash was submitted.
+Each result explicitly marks issuer status as not independently vetted. Even
+verified signatures do not prove an issuer's credentials, a signing date,
+certificate validity/revocation, policy binding, or vendor qualification.

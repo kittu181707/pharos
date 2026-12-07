@@ -150,8 +150,20 @@
         },
         "verified": {
           "default": true,
+          "description": "Exact local document quote verification, not source or issuer authentication.",
           "title": "Verified",
           "type": "boolean"
+        },
+        "provenance_kind": {
+          "default": "local_document_quote",
+          "description": "Derived evidence provenance; hashing a caller assertion does not independently validate it.",
+          "enum": [
+            "caller_assertion",
+            "local_document_quote",
+            "unverified_document_quote"
+          ],
+          "title": "Provenance Kind",
+          "type": "string"
         }
       },
       "required": [

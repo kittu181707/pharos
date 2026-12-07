@@ -295,12 +295,14 @@ def prequalify_vendor_tool(
     require_original_documents: bool = False,
     original_documents: list[VendorOriginalDocument] | None = None,
     check_uk_sanctions: bool = False,
+    require_trusted_document_signatures: bool = False,
 ) -> VendorPrequalification:
     """Screen the vendor packet; optionally check original document bytes and the UK public sanctions list. Missing evidence never passes. A list screen does not clear all jurisdictions."""
     return prequalify_vendor(PrequalificationRequest(
         packet=packet, requirements=requirements,
         require_original_documents=require_original_documents,
         original_documents=original_documents or [], check_uk_sanctions=check_uk_sanctions,
+        require_trusted_document_signatures=require_trusted_document_signatures,
     ))
 
 

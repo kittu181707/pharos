@@ -22,7 +22,7 @@ jobs:
       - run: uv sync --locked
       - name: Audit locked Python runtime dependencies
         run: |
-          uv export --locked --no-dev --no-emit-project --format requirements-txt --output-file /tmp/pharos-runtime-requirements.txt
+          uv export --locked --no-dev --no-emit-project --format requirements-txt --output-file /tmp/pharos-runtime-requirements.txt > /dev/null
           uvx --python 3.12 --from pip-audit==2.10.0 pip-audit --disable-pip --no-deps --requirement /tmp/pharos-runtime-requirements.txt
       - run: uv run --locked ruff check pharos tests eval examples scripts api
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
@@ -40,7 +40,16 @@ jobs:
       - run: uv run --locked python eval/recovery_scope_check.py
       - run: uv run --locked python examples/judge_replay.py
       - run: uv run --locked python examples/mcp_client_demo.py samples/buyer/scope-tradeoff
-      - run: uv run --locked python examples/mcp_verify.py
+      - run: uv run --locked python examples/mcp_verify.py --json-report /tmp/pharos-mcp-contract.json
+      - run: uv run --locked python eval/issue_taxonomy.py eval/results/blind-first-run.json > /tmp/pharos-historical-error-taxonomy.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: pharos-mcp-contract
+          path: |
+            /tmp/pharos-mcp-contract.json
+            /tmp/pharos-historical-error-taxonomy.json
+          if-no-files-found: error
+          retention-days: 14
       - run: npm ci
         working-directory: ui
       - run: npm audit --omit=dev --audit-level=high

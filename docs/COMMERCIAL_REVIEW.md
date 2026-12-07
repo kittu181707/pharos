@@ -47,3 +47,19 @@ All terms require the contractual due week, currency and citation. Tiers apply m
 ## Not independently established
 
 No autonomous bid award, comprehensive multi-layout bid table extraction, legal validation of contract language, independent estimator or procurement-manager evaluation, automatic supplier inbox monitoring, multi-milestone penalty aggregation or observed real-world procurement recovery. Synthetic exercise of dozens of bids is a scale sanity check, not evidence that dozens of unstructured real bids can be automatically normalized.
+
+### Supplier quote revisions (local review)
+
+`pharos.supplier_replies.reassess_supplier_reply` compares one previously reviewed expedite
+excerpt and one newly supplied raw reply. Pass the buyer's receipt dates, the decision
+date, and the prior quote ID. The reply must state `Revision of: <quote ID>`,
+`PO line: <line ID>`, and `Quote status: Replacement` or `Quote status: Withdrawn`.
+A replacement must repeat the four accepted terms: on-site readiness, incremental
+expedite premium, quote expiry, and conditions. The result cites original reply lines
+and hashes both excerpts; changes compare delivery ranges, premium and currency,
+expiry, and conditions. Linked, incomplete, conditional, expired, or ambiguous replies
+suppress reliance on the old offer pending review. A wrong-line or unidentified
+reply does not reassess it. Withdrawal has no replacement candidate. Multiple
+same-day messages require manual ordering. The function does not authenticate the
+sender or receipt dates, save revisions, alter case state, monitor mail, contact a
+supplier, or promote a quote into an award; confirmation and case import remain separate.

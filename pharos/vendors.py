@@ -1,7 +1,7 @@
 """Source-backed vendor discovery and document pre-qualification.
 
-Discovery reads a registry the buyer supplies. It never searches the open market
-and never generates a company. Pre-qualification scores a supplied evidence
+Discovery reads a buyer registry and can query supported official award sources.
+It never generates a company. Pre-qualification scores a supplied evidence
 packet against buyer criteria; missing evidence becomes a question, not a pass.
 """
 from __future__ import annotations
@@ -689,9 +689,17 @@ class PrequalificationRequirements(BaseModel, extra="forbid"):
     require_litigation_disclosure: bool = True
 
 
+class VendorDetachedSignature(BaseModel, extra="forbid"):
+    key_id: Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")]
+    signature_base64: Annotated[str, Field(min_length=88, max_length=88)]
+
+
 class VendorOriginalDocument(BaseModel, extra="forbid"):
     document: Text
     content_base64: Annotated[str, Field(min_length=4, max_length=4 * ((MAX_DOCUMENT_BYTES + 2) // 3))]
+
+
+    detached_signature: VendorDetachedSignature | None = None
 
 
 class PrequalificationRequest(BaseModel, extra="forbid"):
@@ -700,6 +708,7 @@ class PrequalificationRequest(BaseModel, extra="forbid"):
     require_original_documents: bool = False
     original_documents: list[VendorOriginalDocument] = Field(default_factory=list, max_length=12)
     check_uk_sanctions: bool = False
+    require_trusted_document_signatures: bool = False
 
 
 class CriterionResult(BaseModel):
@@ -725,6 +734,16 @@ class UKSanctionsScreen(BaseModel):
     limitations: list[str]
 
 
+class VendorDocumentSignatureCheck(BaseModel):
+    document: str
+    signature_status: Literal["not_supplied", "invalid", "untrusted_signer", "verified_trusted_key",
+                              "verification_unavailable", "document_unavailable"]
+    document_sha256: str | None = None
+    key_id: str | None = None
+    trusted_key_fingerprint_sha256: str | None = None
+    issuer_status: Literal["not_independently_vetted"] = "not_independently_vetted"
+
+
 class VendorPrequalification(ReviewedOutput):
     vendor: str
     packet_source: str
@@ -734,12 +753,13 @@ class VendorPrequalification(ReviewedOutput):
     criteria: list[CriterionResult]
     source_verification: Literal["buyer_excerpts_only", "buyer_document_bytes_checked"] = "buyer_excerpts_only"
     sanctions_screen: UKSanctionsScreen | None = None
+    document_signatures: list[VendorDocumentSignatureCheck] = Field(default_factory=list)
     decision_confidence: None = None
     counts: dict[str, int]
     summary: str
     notice: str = (
         "Pre-qualification only. Pharos compares supplied packet text with buyer criteria; it does not verify "
-        "signatures, issuer databases or insurance binding, and it never awards a contract."
+        "issuer identity, credential registries or insurance binding, and it never awards a contract."
     )
 
 
@@ -776,11 +796,18 @@ def _credential_conflict(records, identity) -> bool:
     return any(len(values) > 1 for values in dates.values())
 
 
-def _check_originals(criteria: list[CriterionResult], originals: list[VendorOriginalDocument]) -> None:
+def _check_originals(criteria: list[CriterionResult], originals: list[VendorOriginalDocument],
+                     require_signatures: bool) -> list[VendorDocumentSignatureCheck]:
     """Verify submitted excerpts against exact supplied bytes, never against an inferred filename."""
+    from .vendor_signatures import verify_detached
+
     files: dict[str, list] = {}
+    checks: list[VendorDocumentSignatureCheck] = []
+    signature_statuses: dict[str, str] = {}
     remaining = 24 * 1024 * 1024
     for item in originals:
+        digest = fingerprint = None
+        signature_status = "document_unavailable"
         try:
             if len(item.content_base64) > 4 * ((remaining + 2) // 3):
                 raise ValueError("Evidence volume limit reached.")
@@ -788,10 +815,23 @@ def _check_originals(criteria: list[CriterionResult], originals: list[VendorOrig
             remaining -= len(data)
             if remaining < 0:
                 raise ValueError("Evidence volume limit reached.")
+            digest = hashlib.sha256(data).hexdigest()
+            if item.detached_signature:
+                signature_status, fingerprint = verify_detached(
+                    data, item.detached_signature.key_id, item.detached_signature.signature_base64
+                )
+            else:
+                signature_status = "not_supplied"
             document = parse_bytes(item.document, data, "vendor_evidence")
         except (ValueError, binascii.Error):
             document = None
         files.setdefault(item.document, []).append(document)
+        checks.append(VendorDocumentSignatureCheck(
+            document=item.document, signature_status=signature_status, document_sha256=digest,
+            key_id=item.detached_signature.key_id if item.detached_signature else None,
+            trusted_key_fingerprint_sha256=fingerprint,
+        ))
+        signature_statuses[item.document] = signature_status
 
     for criterion in criteria:
         if not criterion.evidence:
@@ -825,6 +865,16 @@ def _check_originals(criteria: list[CriterionResult], originals: list[VendorOrig
             criterion.finding = "Original-document check needs review: " + "; ".join(problems) + "."
         else:
             criterion.provenance = "original_bytes_checked"
+            if require_signatures:
+                unsigned = [
+                    ev.document for ev in criterion.evidence
+                    if signature_statuses.get(ev.document) != "verified_trusted_key"
+                ]
+                if unsigned:
+                    criterion.status = "needs_data"
+                    criterion.confidence = 0.0
+                    criterion.finding = "Trusted detached signature required for: " + ", ".join(dict.fromkeys(unsigned)) + "."
+    return checks
 
 
 @measured
@@ -1050,9 +1100,12 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
                                                f"Largest documented unit {held.largest_unit:g} {held.unit} is below the required "
                                                f"{req.min_largest_unit:g}.", [held.evidence]))
 
-    check_originals = request.require_original_documents or bool(request.original_documents)
-    if check_originals:
-        _check_originals(criteria, request.original_documents)
+    check_originals = (request.require_original_documents or bool(request.original_documents)
+                       or request.require_trusted_document_signatures)
+    signature_checks = (
+        _check_originals(criteria, request.original_documents, request.require_trusted_document_signatures)
+        if check_originals else []
+    )
     sanctions_screen = None
     if request.check_uk_sanctions:
         from .vendor_sanctions import check_uk_sanctions
@@ -1096,7 +1149,7 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
         packet_sha256=hashlib.sha256(json.dumps(packet.model_dump(mode="json"), sort_keys=True).encode()).hexdigest(),
         as_of=packet.as_of, status=status, criteria=criteria, counts=counts, summary=summary,
         source_verification="buyer_document_bytes_checked" if check_originals else "buyer_excerpts_only",
-        sanctions_screen=sanctions_screen,
+        sanctions_screen=sanctions_screen, document_signatures=signature_checks,
         confidence=round(assessed / len(criteria), 3) if criteria else 0.0,
         confidence_basis=(
             f"{assessed}/{len(criteria)} criteria have supplied evidence; this is evidence completeness, "
@@ -1104,7 +1157,9 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
         ),
         needs_human=human or ["A named buyer still approves or rejects the vendor; this scorecard is a pre-screen."],
         limitations=[
-            "Packet and original files are buyer-supplied; quote matching does not authenticate the issuer, signatures or policy binding.",
+            "Packet and original files are buyer-supplied; a byte hash or quote match does not authenticate a signer.",
+            "Detached signature matching authenticates bytes against an operator-selected key only; issuer identity, "
+            "embedded PDF signatures, certificate status, signing dates and policy binding are not independently vetted.",
             "Insurance limits are compared as stated; aggregate versus per-occurrence basis is not evaluated unless labelled.",
             "Safety, financial and capacity figures are not independently audited.",
             "A pass is not an award, a contract or a guarantee of availability.",

@@ -152,3 +152,7 @@ Python · FastAPI · Pydantic · pdfplumber · Model Context Protocol · React �
 [MIT License](LICENSE)
 
 For optional, source-linked manufacturer product lookup without a supplied catalogue, see [Public product lookup](docs/PUBLIC_CATALOGUE.md). It does not replace exact-configuration review.
+
+### Remediation evidence
+
+See [the item-by-item status ledger](docs/REMEDIATION_STATUS.md) for verified scope and open prerequisites. Local model smoke results, private HTTP setup, planning interfaces, and SQLite recovery procedures are documented in [Hybrid extraction](docs/HYBRID_EXTRACTION.md), [Private HTTP](docs/PRIVATE_HTTP.md), [Procurement planning](docs/PROCUREMENT_PLANNING.md), and [SQLite operations](docs/SQLITE_OPERATIONS.md). The CI MCP artifact is a per-tool contract regression report, not an independent accuracy benchmark.
