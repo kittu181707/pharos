@@ -426,6 +426,16 @@
       "title": "Source Verification",
       "type": "string"
     },
+    "original_document_checks": {
+      "default": "not_requested",
+      "enum": [
+        "not_requested",
+        "complete",
+        "incomplete"
+      ],
+      "title": "Original Document Checks",
+      "type": "string"
+    },
     "sanctions_screen": {
       "anyOf": [
         {

@@ -274,8 +274,11 @@ def requirement_checks(fields: list[str], spec_f: dict, cand_f: dict, cand_doc) 
                                          requirement_evidence=sp.evidence, notes=sp.notes))
             continue
         if sp.status == "conflicting":
-            reqs.append(RequirementCheck(field=name, label=label, basis="the specification states conflicting values", verdict="conflicting",
-                                         requirement_evidence=sp.evidence, notes=["the buyer's own specification is ambiguous; resolve it first"]))
+            unresolved_dimensions = (sp.detail or {}).get("unresolved_dimension_input")
+            basis = "Buyer dimension values or units require review" if unresolved_dimensions else "the specification states conflicting values"
+            notes = sp.notes if unresolved_dimensions else ["the buyer's own specification is ambiguous; resolve it first"]
+            reqs.append(RequirementCheck(field=name, label=label, basis=basis, verdict="conflicting",
+                                         requirement_evidence=sp.evidence, notes=notes))
             continue
         if sp.status != "documented":
             continue

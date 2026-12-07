@@ -7,6 +7,7 @@ with a clear unit, the field stays not_stated.
 """
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Optional
@@ -616,12 +617,68 @@ def scan_winding(doc: ParsedDocument) -> list[Cand]:
 
 _UNIT_RE = r"(mm|cm|m|inches|inch|in|feet|ft|\")"
 _ITEM = rf"(?:([LWDH])\s*[=:]?\s*)?({NUM})\s*{_UNIT_RE}?(?:\s*\(([LWDH])\))?"
-_TRIPLE = re.compile(rf"{_ITEM}\s*[x×X*]\s*{_ITEM}\s*[x×X*]\s*{_ITEM}(?![\w/])")
+_TRIPLE = re.compile(rf"{_ITEM}\s*[x×X*]\s*{_ITEM}\s*[x×X*]\s*{_ITEM}(?![\w/])", re.I)
 _ORDER = re.compile(r"\b([LWDH])\s*[x×X*]\s*([LWDH])\s*[x×X*]\s*([LWDH])\b")
 _ORDER_WORDS = re.compile(r"\b(length|width|depth|height)\s*[x×X*]\s*(length|width|depth|height)\s*[x×X*]\s*(length|width|depth|height)\b", re.I)
 _DIM_LABEL = re.compile(r"(dimension|footprint|overall\s+size|\bsize\b|\bL\s*[x×]\s*W|\bW\s*[x×]\s*D)", re.I)
+_SINGLE_DIM_LABEL = re.compile(r"^\s*(?:overall\s+)?(?:length|width|depth|height)\b", re.I)
 _SINGLE_DIM = re.compile(rf"^\s*(?:overall\s+)?(length|width|depth|height)\b[^\d\n]{{0,25}}?({NUM})\s*{_UNIT_RE}", re.I)
+_DIM_HEADER_UNITS = re.compile(rf"\(\s*{_UNIT_RE}\s*\)", re.I)
+_DIM_SUFFIX_UNIT = re.compile(rf"^\s*\(\s*{_UNIT_RE}\s*\)", re.I)
+_LABELLED_DIM_ITEM = re.compile(rf"(?<![A-Za-z])([LWDH])\s*[=:]?\s*({NUM})(?:\s*{_UNIT_RE})?(?![\w/])", re.I)
+_DIM_GROUPED_NUMBER = re.compile(
+    rf"(?<![\d.,])\d{{1,3}}(?:(?:[ \u00a0\u202f]+|['’]|[.,][ \u00a0\u202f]+)\d{{3}})+"
+    rf"(?:[.,]\d+)?(?![\d.,])(?=\s*(?:{_UNIT_RE}(?![\w/])|[x×X*]|[LWDH]\s|$))",
+    re.I,
+)
+_DIM_COMPOUND_LENGTH = re.compile(
+    rf"""{NUM}\s*(?:f(?:oo|ee)t\b|ft\b|['′])\s*(?:and\s+)?{NUM}\s*(?:inch(?:es)?\b|in\b|["″])""",
+    re.I,
+)
+_DIM_NEGATIVE_LENGTH = re.compile(
+    rf"(?<![\w.])[-−]\s*\d+(?:[.,]\d+)?(?![\d.,])(?=\s*(?:{_UNIT_RE}(?![\w/])|[x×X*]|[LWDH]\s|$))",
+    re.I,
+)
 _DIM_KEY = {"l": "length", "w": "width", "d": "length", "h": "height", "length": "length", "width": "width", "depth": "length", "height": "height"}
+
+
+def _convert_dimension_axes(
+    items: list[tuple[str, str | None]], prefix: str, suffix: str,
+) -> list[float] | None:
+    """Convert explicit axis units; only fill omitted units from a clear shared default."""
+    explicit = [U.length_to_mm(1, unit) if unit else None for _, unit in items]
+    if any(unit is not None and factor is None for (_, unit), factor in zip(items, explicit, strict=True)):
+        return None
+    if None in explicit:
+        headers = _DIM_HEADER_UNITS.findall(prefix)
+        suffix_unit = _DIM_SUFFIX_UNIT.match(suffix)
+        if suffix_unit is not None:
+            headers.append(suffix_unit[1])
+        defaults = {U.length_to_mm(1, unit) for unit in headers}
+        if not defaults and explicit[-1] is not None:
+            # A trailing unit describes the whole group only if no other
+            # printed per-axis unit contradicts that convention.
+            defaults = {factor for factor in explicit if factor is not None}
+        if len(defaults) != 1 or None in defaults:
+            return None
+        (default,) = defaults
+    else:
+        default = None
+    mm_values = []
+    for (text, _), factor in zip(items, explicit, strict=True):
+        number = U.parse_number(text)
+        use = factor if factor is not None else default
+        if number is None or use is None:
+            return None
+        mm = number * use
+        if not math.isfinite(mm) or mm <= 0:
+            return None
+        mm_values.append(mm)
+    return mm_values
+
+
+def _unresolved_dimensions(page: int, line: str, reason: str) -> Cand:
+    return Cand(None, page, line, "mm", kind="unresolved_dimension", note=reason)
 
 
 def scan_dimensions(doc: ParsedDocument) -> list[Cand]:
@@ -629,25 +686,30 @@ def scan_dimensions(doc: ParsedDocument) -> list[Cand]:
     singles: dict[int, dict[str, tuple[float, str]]] = {}
     for page, line in _lines(doc):
         s = line.translate(_QUOTE_FIX)
-        if _DIM_LABEL.search(s) or _TRIPLE.search(s):
+        labelled = bool(_DIM_LABEL.search(s))
+        single_label = bool(_SINGLE_DIM_LABEL.match(s))
+        m = _TRIPLE.search(s)
+        if labelled or single_label or m:
             if re.search(r"\b(door|opening|corridor|elevator|room|clearance)\b", s, re.I):
                 continue
-            m = _TRIPLE.search(s)
-            if m and _DIM_LABEL.search(s):
+            if (labelled or single_label) and (_DIM_GROUPED_NUMBER.search(s) or _DIM_COMPOUND_LENGTH.search(s)):
+                out.append(_unresolved_dimensions(
+                    page, line, "Dimension number grouping or compound length units require confirmation.",
+                ))
+                continue
+            if (labelled or single_label) and _DIM_NEGATIVE_LENGTH.search(s):
+                out.append(_unresolved_dimensions(
+                    page, line, "A dimension is negative; confirm a positive length and unit for each axis.",
+                ))
+                continue
+            if m and labelled:
                 g = m.groups()
                 items = [(g[0], g[1], g[2], g[3]), (g[4], g[5], g[6], g[7]), (g[8], g[9], g[10], g[11])]
-                unit = next((it[2] for it in items if it[2]), None)
-                if unit is None:
-                    um = re.search(r"\b(mm|cm|in|inches|inch)\b|\(\s*(m)\s*\)", s, re.I)
-                    unit = (um.group(1) or um.group(2)) if um else None
-                if unit is None:
-                    continue
-                vals = []
-                for it in items:
-                    n = U.parse_number(it[1])
-                    mm = U.length_to_mm(n, unit) if n is not None else None
-                    vals.append(mm)
-                if None in vals:
+                vals = _convert_dimension_axes([(it[1], it[2]) for it in items], s[:m.start()], s[m.end():])
+                if vals is None:
+                    out.append(_unresolved_dimensions(
+                        page, line, "Dimension units or values are ambiguous; confirm a positive length and unit for each axis.",
+                    ))
                     continue
                 letters = [(it[0] or it[3] or "").lower() for it in items]
                 keys = None
@@ -666,25 +728,26 @@ def scan_dimensions(doc: ParsedDocument) -> list[Cand]:
                 else:
                     out.append(Cand({"unordered": sorted(vals)}, page, line, "mm", detail={"ordered": False}))
                 continue
-        if _DIM_LABEL.search(s) and not _TRIPLE.search(s):
-            items = re.findall(rf"(?<![A-Za-z])([LWDH])\s*[=:]?\s*({NUM})(?:\s*{_UNIT_RE})?(?![\w/])", s)
-            keys = {_DIM_KEY[i[0].lower()] for i in items}
-            if len(items) == 3 and keys == {"length", "width", "height"}:
-                unit = next((i[2] for i in items if i[2]), None)
-                if unit is None:
-                    um = re.search(r"\(\s*(mm|cm|m|in|inches|ft)\s*\)", s, re.I)
-                    unit = um.group(1) if um else None
-                if unit:
-                    vals = {_DIM_KEY[i[0].lower()]: U.length_to_mm(U.parse_number(i[1]) or 0.0, unit) for i in items}
-                    if all(v for v in vals.values()):
-                        out.append(Cand(vals, page, line, "mm", detail={"ordered": True}))
-                        continue
+        if labelled and not m:
+            items = list(_LABELLED_DIM_ITEM.finditer(s))
+            keys = [_DIM_KEY[item[1].lower()] for item in items]
+            if len(items) == 3 and set(keys) == {"length", "width", "height"}:
+                vals = _convert_dimension_axes(
+                    [(it[2], it[3]) for it in items], s[:items[0].start()], s[items[-1].end():],
+                )
+                if vals is None:
+                    out.append(_unresolved_dimensions(
+                        page, line, "Dimension units or values are ambiguous; confirm a positive length and unit for each axis.",
+                    ))
+                else:
+                    out.append(Cand(dict(zip(keys, vals)), page, line, "mm", detail={"ordered": True}))
+                continue
         sm = _SINGLE_DIM.match(s)
         if sm:
-            n = U.parse_number(sm.group(2))
-            mm = U.length_to_mm(n, sm.group(3)) if n is not None else None
-            if mm is not None:
-                key = _DIM_KEY[sm.group(1).lower()]
+            n = U.parse_number(sm[2])
+            mm = U.length_to_mm(n, sm[3]) if n is not None else None
+            if mm is not None and math.isfinite(mm) and mm > 0:
+                key = _DIM_KEY[sm[1].lower()]
                 singles.setdefault(page, {}).setdefault(key, (mm, line))
     if not out:
         for page, d in singles.items():
@@ -1344,6 +1407,13 @@ def _dim_values(c: Cand) -> list[float]:
 def _resolve_dims(doc: ParsedDocument, cands: list[Cand]) -> FieldValue:
     if not cands:
         return _absent("dimensions_mm", doc)
+    unresolved = [candidate for candidate in cands if candidate.kind == "unresolved_dimension"]
+    if unresolved:
+        return FieldValue(
+            field="dimensions_mm", status="conflicting", unit="mm", confidence=0,
+            detail={"unresolved_dimension_input": True}, evidence=_evidence_for(doc, cands),
+            notes=sorted({candidate.note for candidate in unresolved if candidate.note}),
+        )
     first = cands[0]
     for c in cands[1:]:
         first_values, next_values = _dim_values(first), _dim_values(c)

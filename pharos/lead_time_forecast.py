@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 from datetime import date
-from math import ceil
+from math import ceil, floor
 from statistics import median
 from typing import Annotated
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
+
+MAX_CALIBRATION_CANDIDATES = 100
+MIN_CALIBRATION_RESIDUALS = 8
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
 
@@ -74,34 +77,48 @@ def _validate_ids(history):
 
 def forecast(request: Request) -> dict:
     _validate_ids(request.history)
-    matched = [row for row in request.history if row.family.casefold() == request.family.casefold()
-               and row.region.casefold() == request.region.casefold()
-               and row.observed_at < request.as_of and
+    same_market = [row for row in request.history if row.family.casefold() == request.family.casefold()
+                   and row.region.casefold() == request.region.casefold()]
+    matched = [row for row in same_market if row.observed_at < request.as_of and
                0 < (request.as_of - row.ordered).days <= request.lookback_days]
     point = _predict(request, request.as_of, request.family, request.region, request.supplier, matched)
     if point is None:
         return {"status": "insufficient_comparable_history", "estimate_days": None,
                 "interval_days": None, "eligible_orders": len(matched),
                 "reason": "No estimate borrowed from unrelated families or regions."}
+    candidates = matched
+    if point["fit"] == "supplier":
+        # Exclude other suppliers before bounding the window. Otherwise a
+        # burst of unrelated outcomes could erase an ample supplier sample.
+        candidates = [row for row in matched if row.supplier.casefold() == request.supplier.casefold()]
+    candidates = sorted(candidates, key=lambda item: (item.ordered, item.id))[-MAX_CALIBRATION_CANDIDATES:]
     errors = []
-    # Chronological residuals for the same route, not a random split. Fit
-    # cannot see a historical outcome that was unknown at the target order date.
-    for row in sorted(matched, key=lambda item: (item.ordered, item.id))[-100:]:
-        if point["fit"] == "supplier" and row.supplier.casefold() != request.supplier.casefold():
-            continue
-        fit = _predict(request, row.ordered, row.family, row.region, row.supplier, matched)
+    # Replay each candidate using its own lookback window from the supplied
+    # market history. Restricting training to today's window truncates older
+    # replay windows, but _predict still enforces then-observed outcomes.
+    for row in candidates:
+        fit = _predict(request, row.ordered, row.family, row.region, row.supplier, same_market)
         if fit and fit["fit"] == point["fit"]:
             errors.append(abs(fit["estimate_days"] - row.days))
     rank = ceil((len(errors) + 1) * request.coverage)
     interval = None
-    if 1 <= rank <= len(errors) and len(errors) >= 8:
+    if len(errors) < MIN_CALIBRATION_RESIDUALS:
+        interval_reason = "insufficient_route_residuals"
+    elif rank > len(errors):
+        interval_reason = "target_coverage_exceeds_finite_rank"
+    else:
         residual = sorted(errors)[rank - 1]
-        interval = [max(0, point["estimate_days"] - residual), point["estimate_days"] + residual]
+        # Same-day/negative orders are prohibited. Round outwards so that
+        # half-day medians cannot create an interval with no integer outcome.
+        interval = [max(1, floor(point["estimate_days"] - residual)), ceil(point["estimate_days"] + residual)]
+        interval_reason = "available"
     return {**point, "status": "estimated" if interval is not None else "estimate_without_interval",
             "interval_days": interval, "interval_target_coverage": request.coverage if interval else None,
-            "interval_calibration_rows": len(errors), "eligible_orders": len(matched),
+            "interval_calibration_rows": len(errors), "interval_candidate_rows": len(candidates),
+            "interval_reason": interval_reason, "eligible_orders": len(matched),
             "limitations": ["Completed supplied orders only; unresolved orders may bias results.",
-                            "Interval uses at most 100 recent chronological residuals from the matching fit level; not a guarantee under drift.",
+                            "Scope-restricted, chronological residuals use each historical order's own fit window.",
+                            "At most 100 recent candidates; an interval is not a calibrated guarantee under drift.",
                             "Supplier quotes and market conditions are not validated by this estimate."]}
 
 
@@ -195,6 +212,8 @@ def backtest(request: Request, test_from: date) -> dict:
                         "actual_days": row.days, "estimate_days": prediction["estimate_days"],
                         "category_median_days": prediction["category_median_days"], "quoted_days": row.quoted_days,
                         "fit": prediction["fit"], "interval_days": interval,
+                        "interval_calibration_rows": prediction["interval_calibration_rows"],
+                        "interval_reason": prediction["interval_reason"],
                         "estimate_error": prediction["estimate_days"] - row.days,
                         "median_error": prediction["category_median_days"] - row.days,
                         "quote_error": row.quoted_days - row.days if row.quoted_days is not None else None,

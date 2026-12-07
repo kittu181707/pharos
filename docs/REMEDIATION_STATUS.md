@@ -32,8 +32,8 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 
 ## 3. Vendor prequalification
 
-1. Original documents: **Partial** for exact quote/page checks against supplied source bytes; acquiring authentic originals remains separate.
-2. Fabricated evidence: **Partial**; exact quotation verification is not proof of independent authenticity.
+1. Original documents: **Partial** for exact quote/page checks against supplied source bytes, with explicit incomplete checks; acquiring authentic originals remains separate.
+2. Fabricated evidence: **Partial**; [readable same-number credential conflicts](VENDOR_CREDENTIAL_CONFLICTS.md) hold a pass, even with a validated detached signature. Quotation matching is not independent authenticity.
 3. Certificate registry verification: **External** for authenticated industry registries.
 4. Official licenses: **External**, varies by authority and jurisdiction.
 5. Insurance binding: **External**, insurer confirmation needed.
@@ -63,7 +63,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 13. Exact standards editions: **Partial**, report only explicit printed edition years/revisions or flag absence; no edition-equivalence assumptions.
 14. Extraction coverage: **Partial**; unsupported/unevaluated evidence must be reported.
 15. Tolerances: **Partial**, absolute/relative regressions; contractual interpretation not established.
-16. Units/locales: **Partial**, existing conversions; edge-case corpus open.
+16. Units/locales: **Partial**, [mixed-axis units convert independently](DIMENSION_UNIT_COVERAGE.md) and ambiguous, negative or compound input holds review; general locale and drawing formats remain open.
 17. Conflicting evidence: **Partial**; [explicit printed revision conflicts](DOCUMENT_REVISION_COVERAGE.md) hold comparison and recovery without guessing the authoritative version; arbitrary evidence conflicts remain open.
 18. Partial compliance: **Partial**; unresolved requirements remain not cleared.
 19. Qualified engineering adjudication: **External**.
@@ -95,8 +95,8 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 4. Supplier quote/historical median comparison: **Partial**, comparison harness; no demonstrated superiority on target data.
 5. Comparable orders: **Partial**, explicit family/location/supplier filters.
 6. Market drift/correlated errors: **Partial**, chronological observed error cohorts; structural change and correlated-error calibration are not validated.
-7. Interval coverage: **Partial**, measured by provided walk-forward data; not a production claim.
-8. Sparse data: **Partial**, explicit abstention/fallback.
+7. Interval coverage: **Partial**, [historical as-of supplier/region residuals](FORECAST_INTERVAL_VALIDATION.md) prevent tested window truncation and supplier-sample bias; no target-domain calibration claim.
+8. Sparse data: **Partial**, distinguish sparse history from insufficient residuals for the requested interval; no borrowed confidence from unrelated suppliers/markets.
 9. Supplier delivery history: **Partial** when documented history supplied.
 10. Seasonality: **Open**.
 11. Verified plant capacity: **External**.

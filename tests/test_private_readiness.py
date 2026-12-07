@@ -61,3 +61,18 @@ def test_readiness_does_not_expose_demo_runtime(monkeypatch):
     monkeypatch.delenv("PHAROS_API_TOKEN_DIGESTS", raising=False)
     monkeypatch.delenv("PHAROS_API_TENANT_DIR", raising=False)
     assert TestClient(app).get("/api/private/readiness").status_code == 404
+
+
+def test_database_failure_after_provisioning_is_redacted_without_demo_fallback(monkeypatch, tmp_path):
+    state = tmp_path / "private"
+    a, _ = _configure(monkeypatch, state)
+    client = TestClient(app)
+    assert client.get("/api/cases", headers=a).status_code == 200
+    (db,) = state.glob("*.sqlite3")
+    db.write_bytes(b"unreadable local state")
+    for path in ("/api/private/readiness", "/api/cases", "/api/cases/scope-tradeoff"):
+        r = client.get(path, headers=a)
+        assert r.status_code == 503
+        assert r.json()["code"] == "private_storage"
+        assert str(db) not in r.text
+    assert db.read_bytes() == b"unreadable local state"

@@ -19,7 +19,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from .ingest import MAX_DOCUMENT_BYTES, parse_bytes
+from .ingest import MAX_DOCUMENT_BYTES, ParsedDocument, parse_bytes
 from .scope import Currency, Text
 from .telemetry import ReviewedOutput, measured
 from .vendor_identity import AwardIdentityReport, summarize_award_identity
@@ -807,6 +807,7 @@ class VendorPrequalification(ReviewedOutput):
     status: Literal["pass", "pass_with_flags", "fail", "needs_data"]
     criteria: list[CriterionResult]
     source_verification: Literal["buyer_excerpts_only", "buyer_document_bytes_checked"] = "buyer_excerpts_only"
+    original_document_checks: Literal["not_requested", "complete", "incomplete"] = "not_requested"
     sanctions_screen: UKSanctionsScreen | None = None
     document_signatures: list[VendorDocumentSignatureCheck] = Field(default_factory=list)
     decision_confidence: None = None
@@ -851,8 +852,54 @@ def _credential_conflict(records, identity) -> bool:
     return any(len(values) > 1 for values in dates.values())
 
 
+_CREDENTIAL_IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_./-]{1,127}")
+_CREDENTIAL_TYPE = {"license": r"licen[cs]e", "certificate": "certificate"}
+_INACTIVE_STATUS = r"(?:revoked|suspended|expired|inactive|withdrawn|cancelled|canceled)"
+
+
+def _credential_text_conflict(kind: str, identifier: str, expiry: date, text: str) -> bool:
+    """Detect explicit contradictory status/date statements bound to the exact same number."""
+    if not _CREDENTIAL_IDENTIFIER.fullmatch(identifier):
+        return False
+    marker = _CREDENTIAL_TYPE[kind]
+    trigger = re.compile(
+        rf"(?:^|[;·]\s*){marker}\s+(?:(?:number|no\.?|id)\s*[:#]?\s*|#\s*)?"
+        rf"{re.escape(identifier)}(?![\w./-])(?P<assertion>.*)", re.I,
+    )
+    for line in text.splitlines():
+        match = trigger.search(line.strip())
+        if not match:
+            continue
+        # Do not carry a status or date across to a second numbered credential.
+        assertion = re.split(r"[;·]\s*(?:licen[cs]e|certificate)\s+", match["assertion"], maxsplit=1, flags=re.I)[0]
+        inactive = re.match(rf"\s+(?:(?:is|was|has been)\s+)?{_INACTIVE_STATUS}\b", assertion, re.I)
+        inactive_field = re.search(rf"(?:^|[;·,:])\s*status\s*[:=]\s*{_INACTIVE_STATUS}\b", assertion, re.I)
+        stated_expiries = _expiry(assertion)
+        if inactive or inactive_field or (stated_expiries and stated_expiries != {expiry}):
+            return True
+    return False
+
+
+def _original_credential_conflicts(doc: ParsedDocument, anchor: PacketEvidence,
+                                   reference: tuple[str, str, date]) -> list[PacketEvidence]:
+    citations = []
+    for page in doc.pages:
+        if page.status != "ok":
+            continue
+        for row, line in enumerate(page.text.splitlines(), 1):
+            # Bound repeated/large machine-generated line excerpts; this is not
+            # a general revocation-notice language or document layout engine.
+            if len(line) > 2048 or not _credential_text_conflict(*reference, line):
+                continue
+            citations.append(PacketEvidence(document=anchor.document, sha256=doc.sha256, page=page.number,
+                                            row=row, quote=line.strip()))
+            if len(citations) == 4:
+                return citations
+    return citations
+
+
 def _check_originals(criteria: list[CriterionResult], originals: list[VendorOriginalDocument],
-                     require_signatures: bool) -> list[VendorDocumentSignatureCheck]:
+                     require_signatures: bool, credential_refs: dict[str, tuple[str, str, date]]) -> list[VendorDocumentSignatureCheck]:
     """Verify submitted excerpts against exact supplied bytes, never against an inferred filename."""
     from .vendor_signatures import verify_detached
 
@@ -892,6 +939,7 @@ def _check_originals(criteria: list[CriterionResult], originals: list[VendorOrig
         if not criterion.evidence:
             continue
         problems = []
+        cited_documents: dict[str, tuple[ParsedDocument, PacketEvidence]] = {}
         for ev in criterion.evidence:
             related = files.get(ev.document, [])
             doc = related[0] if len(related) == 1 else None
@@ -913,6 +961,8 @@ def _check_originals(criteria: list[CriterionResult], originals: list[VendorOrig
             normalized = " ".join(text.casefold().split())
             if not quote or not re.search(r"(?<!\w)" + re.escape(quote) + r"(?![\w]|[.,]\d)", normalized):
                 problems.append(f"{ev.document}: no matching quotation on the cited page/row")
+            else:
+                cited_documents[ev.document] = (doc, ev)
         if problems:
             criterion.status = "needs_data"
             criterion.confidence = 0.0
@@ -929,6 +979,18 @@ def _check_originals(criteria: list[CriterionResult], originals: list[VendorOrig
                     criterion.status = "needs_data"
                     criterion.confidence = 0.0
                     criterion.finding = "Trusted detached signature required for: " + ", ".join(dict.fromkeys(unsigned)) + "."
+            reference = credential_refs.get(criterion.key)
+            if criterion.status == "pass" and reference:
+                counterevidence = [other for doc, anchor in cited_documents.values()
+                                   for other in _original_credential_conflicts(doc, anchor, reference)]
+                if counterevidence:
+                    criterion.status = "needs_data"
+                    criterion.confidence = 0.0
+                    criterion.evidence.extend(counterevidence)
+                    criterion.finding = (
+                        "The cited original also states an inactive status or different expiry for this exact credential. "
+                        "Resolve the conflict with the issuer before relying on it."
+                    )
     return checks
 
 
@@ -937,6 +999,7 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
     """Score a supplied vendor packet against licensing, insurance, safety, financial, legal and capacity criteria."""
     packet, req = request.packet, request.requirements
     criteria: list[CriterionResult] = []
+    credential_refs: dict[str, tuple[str, str, date]] = {}
 
     legal = packet.legal
     name_match = _same_entity(legal.legal_name, packet.legal_name)
@@ -976,8 +1039,20 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
         valid = [license for license in proven if license.expires_on >= packet.as_of]
         if valid:
             held = max(valid, key=lambda license: license.expires_on)
-            criteria.append(_criterion(f"license:{jurisdiction}", f"License · {jurisdiction}", "pass",
-                                       f"License {held.number} is valid through {held.expires_on.isoformat()}.", [held.evidence]))
+            conflicts = [other.evidence for other in held_records if other.number.casefold() == held.number.casefold()
+                         and _credential_text_conflict("license", held.number, held.expires_on, other.evidence.quote)]
+            key = f"license:{jurisdiction}"
+            if conflicts:
+                criteria.append(_criterion(
+                    key, f"License · {jurisdiction}", "needs_data",
+                    "The packet gives an inactive status or different expiry for this exact license. Resolve with the issuer.",
+                    [held.evidence, *conflicts],
+                ))
+            else:
+                credential_refs[key] = ("license", held.number, held.expires_on)
+                criteria.append(_criterion(key, f"License · {jurisdiction}", "pass",
+                                           f"The packet states license {held.number} expires {held.expires_on.isoformat()}.",
+                                           [held.evidence]))
         else:
             held = max(proven, key=lambda license: license.expires_on)
             criteria.append(_criterion(f"license:{jurisdiction}", f"License · {jurisdiction}", "fail",
@@ -1118,6 +1193,8 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
         if valid:
             held = max(valid, key=lambda record: record.expires_on or date.max)
             expires = f" through {held.expires_on.isoformat()}" if held.expires_on else ""
+            if held.certificate_id and held.expires_on is not None:
+                credential_refs[f"certification:{required}"] = ("certificate", held.certificate_id, held.expires_on)
             criteria.append(_criterion(f"certification:{required}", f"Certification · {required}", "pass",
                                        f"Certificate supplied{expires}.", [held.evidence]))
         else:
@@ -1158,9 +1235,14 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
     check_originals = (request.require_original_documents or bool(request.original_documents)
                        or request.require_trusted_document_signatures)
     signature_checks = (
-        _check_originals(criteria, request.original_documents, request.require_trusted_document_signatures)
+        _check_originals(criteria, request.original_documents, request.require_trusted_document_signatures, credential_refs)
         if check_originals else []
     )
+    original_document_checks = "not_requested"
+    if check_originals:
+        cited = [criterion for criterion in criteria if criterion.evidence]
+        original_document_checks = ("complete" if cited and all(c.provenance == "original_bytes_checked" for c in cited)
+                                    else "incomplete")
     sanctions_screen = None
     if request.check_uk_sanctions:
         from .vendor_sanctions import check_uk_sanctions
@@ -1204,6 +1286,7 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
         packet_sha256=hashlib.sha256(json.dumps(packet.model_dump(mode="json"), sort_keys=True).encode()).hexdigest(),
         as_of=packet.as_of, status=status, criteria=criteria, counts=counts, summary=summary,
         source_verification="buyer_document_bytes_checked" if check_originals else "buyer_excerpts_only",
+        original_document_checks=original_document_checks,
         sanctions_screen=sanctions_screen, document_signatures=signature_checks,
         confidence=round(assessed / len(criteria), 3) if criteria else 0.0,
         confidence_basis=(

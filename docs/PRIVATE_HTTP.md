@@ -35,7 +35,7 @@ write a probe record, scan buyer data, or depend on another tenant's state.
 Provision a newly authorized tenant through the normal private API workflow
 before enabling its monitor. Missing, inaccessible, corrupt or incompatible
 storage receives a redacted 503 instead of exposing file paths or schema
-details. The normal private request limit also applies to this probe.
+details. The normal private request limit also applies to this probe. Private case requests likewise return a redacted 503 if the store fails before sending a response, rather than reading demo data or exposing SQLite errors.
 
 This is local schema/read readiness, not a write probe, full integrity scan,
 current host capacity check, or production service-level measurement.

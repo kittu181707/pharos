@@ -195,6 +195,10 @@ class APISafetyBoundary:
             try:
                 with core.request_store(store):
                     await self.app(scope, guarded_receive, secure_send)
+            except sqlite3.Error:
+                if response_status:
+                    raise
+                await stop(503, "private_storage", "Private API storage is not available.")
             finally:
                 # Never log case IDs, bearer tokens, raw URLs, query strings, or bid bodies.
                 _LOG.info("private_api principal=%s method=%s status=%d", caller, method, response_status)
