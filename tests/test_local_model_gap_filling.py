@@ -94,3 +94,57 @@ def test_profiles_reuse_offline_kit_license_data_and_adapter_factory():
     assert H.create_adapter("ollama", profile="3b").model_id == "qwen2.5:3b"
     assert H.create_adapter("llamacpp", profile="7b").provider == "llamacpp"
     assert H.create_adapter("openai_compat", profile="0.5b").model_id == "qwen2.5:0.5b"
+
+
+class _Resp:
+    def __init__(self, body):
+        self._body = json.dumps(body).encode()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def read(self):
+        return self._body
+
+
+def _capture(monkeypatch, adapter, body):
+    sent = {}
+
+    def fake_open(req, timeout=None):
+        sent["body"] = json.loads(req.data)
+        return _Resp(body)
+
+    monkeypatch.setattr(H.urllib.request, "urlopen", fake_open)
+    from pharos import llm_extract as L
+
+    ask = "Fields:\n- impedance_pct: impedance\n- rated_kva: kVA\n\nDocument:\nx"
+    adapter.complete(L.SYSTEM, ask)
+    return sent["body"]
+
+
+def test_ollama_request_carries_the_schema_at_temperature_zero(monkeypatch):
+    body = _capture(monkeypatch, H.OllamaAdapter(model="qwen2.5:0.5b"), {"message": {"content": "{}"}})
+    schema = body["format"]
+    assert isinstance(schema, dict) and schema["type"] == "object"
+    assert set(schema["properties"]) == {"impedance_pct", "rated_kva"} and schema["additionalProperties"] is False
+    assert body["options"]["temperature"] == 0 and body["stream"] is False
+    assert "minimum" not in json.dumps(schema) and "maxLength" not in json.dumps(schema)
+
+
+def test_openai_compat_and_llamacpp_requests_carry_the_schema(monkeypatch):
+    reply = {"choices": [{"message": {"content": "{}"}}]}
+    compat = _capture(monkeypatch, H.OpenAICompatAdapter(model="m"), reply)
+    assert compat["response_format"]["type"] == "json_schema"
+    assert set(compat["response_format"]["json_schema"]["schema"]["properties"]) == {"impedance_pct", "rated_kva"}
+    cpp = _capture(monkeypatch, H.LlamaCppAdapter(model="m", base_url="http://127.0.0.1:8080"), reply)
+    assert set(cpp["response_format"]["schema"]["properties"]) == {"impedance_pct", "rated_kva"}
+
+
+def test_non_pharos_prompt_stays_schema_free(monkeypatch):
+    sent = {}
+    monkeypatch.setattr(H.urllib.request, "urlopen", lambda req, timeout=None: (sent.update(b=json.loads(req.data)), _Resp({"message": {"content": "{}"}}))[1])
+    H.OllamaAdapter(model="m").complete("sys", "free text")
+    assert sent["b"]["format"] == "json"

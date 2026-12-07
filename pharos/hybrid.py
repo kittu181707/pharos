@@ -43,6 +43,38 @@ class LocalModelAdapter(Protocol):
     def complete(self, system: str, user: str) -> str: ...
 
 
+def _strip_bounds(node: Any) -> Any:
+    """Drop numeric/length bounds: Ollama 0.23's grammar converter crashes the runner on them.
+
+    Bounds are re-checked by the unchanged verifiers (value >= 0, quote length, unit), so nothing is lost.
+    """
+    if isinstance(node, dict):
+        return {k: _strip_bounds(v) for k, v in node.items() if k not in {"minimum", "maximum", "maxLength", "minLength"}}
+    if isinstance(node, list):
+        return [_strip_bounds(v) for v in node]
+    return node
+
+
+def _structured_request(system: str, user: str, portable: bool = False) -> tuple[str, Optional[dict[str, Any]]]:
+    """Return (system prompt, JSON Schema) so small models are constrained to the proposal contract.
+
+    The schema is built only from Pharos's own requested field names (llm_extract._schema_response);
+    when the prompt is not a standard Pharos extraction request the original prompt is kept, schema-free.
+    Verification of the quote and unit is unchanged and still applies to whatever the model returns.
+    """
+    from . import llm_extract as L
+
+    wrapper = L._schema_response(system, user)
+    if wrapper is None:
+        return system, None
+    short = L.SYSTEM.split("Reply with JSON only:", 1)[0] + (
+        "Return a JSON object with the exact requested field names. Each field is either null "
+        "or an object containing value, unit, page and a full verbatim quote."
+    )
+    schema = wrapper["json_schema"]["schema"]
+    return short, _strip_bounds(schema) if portable else schema
+
+
 class OllamaAdapter:
     """Adapter for a local Ollama server (/api/chat)."""
 
@@ -63,6 +95,7 @@ class OllamaAdapter:
         self.calls += 1
         usage: dict[str, Any] = {}
         try:
+            system, schema = _structured_request(system, user, portable=True)
             payload = {
                 "model": self.model_id,
                 "messages": [
@@ -70,7 +103,8 @@ class OllamaAdapter:
                     {"role": "user", "content": user},
                 ],
                 "stream": False,
-                "format": "json",
+                # Ollama structured outputs: the JSON Schema itself goes in `format`.
+                "format": schema if schema is not None else "json",
                 "options": {"temperature": 0, "num_ctx": 8192, "num_predict": 900},
             }
             req = urllib.request.Request(
@@ -117,6 +151,7 @@ class OpenAICompatAdapter:
         self.calls += 1
         usage: dict[str, Any] = {}
         try:
+            system, schema = _structured_request(system, user)
             payload = {
                 "model": self.model_id,
                 "messages": [
@@ -125,7 +160,9 @@ class OpenAICompatAdapter:
                 ],
                 "temperature": 0,
                 "max_tokens": 950,
-                "response_format": {"type": "json_object"},
+                "response_format": ({"type": "json_schema", "json_schema": {
+                    "name": "pharos_equipment_review", "strict": True, "schema": schema}}
+                    if schema is not None else {"type": "json_object"}),
             }
             headers = {"content-type": "application/json"}
             if self.api_key:
@@ -189,12 +226,16 @@ class LlamaCppAdapter:
                 return str(out["choices"][0]["message"]["content"])
 
             target_url = self.base_url or "http://127.0.0.1:8080"
+            system, schema = _structured_request(system, user, portable=True)
             payload = {
                 "model": self.model_id,
                 "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
                 "temperature": 0,
                 "max_tokens": 950,
             }
+            if schema is not None:
+                # llama-server converts the schema to a grammar (also accepted as `json_schema`).
+                payload["response_format"] = {"type": "json_object", "schema": schema}
             req = urllib.request.Request(
                 f"{target_url}/v1/chat/completions",
                 data=json.dumps(payload).encode("utf-8"),
