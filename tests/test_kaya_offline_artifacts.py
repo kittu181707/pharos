@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import sys
 from pathlib import Path
 
 import pytest
@@ -68,7 +69,12 @@ def test_symlink_artifacts_are_unsupported_even_if_bytes_match(tmp_path: Path):
     (actual / "standin.bin").write_bytes(artifact.read_bytes())
     manifest = generate_offline_manifest(tmp_path, ["artifact.bin"])
     artifact.unlink()
-    artifact.symlink_to(actual / "standin.bin")
+    try:
+        artifact.symlink_to(actual / "standin.bin")
+    except OSError as exc:
+        if sys.platform != "win32":
+            raise
+        pytest.skip(f"Creating symlinks needs an elevated privilege on this Windows account: {exc}")
     report = verify_offline_manifest(tmp_path, manifest, trusted_bundle_sha256=manifest.bundle_sha256)
     assert not report.ok
     assert report.modified_files == ["artifact.bin"]

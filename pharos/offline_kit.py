@@ -8,6 +8,7 @@ import math
 import os
 import re
 import stat
+import sys
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal, Mapping, Sequence
@@ -274,10 +275,34 @@ def _globs(patterns: Sequence[str]) -> list[str]:
     return [_relative(pattern) for pattern in result]
 
 
-def _measure_file(root: Path, relative_path: str) -> tuple[str, int]:
-    # Walk using directory descriptors, never following a symlink or opening a
-    # nonregular artifact. The expected deployment bundle is still immutable.
-    parts = PurePosixPath(_relative(relative_path)).parts
+def _is_link_like(path: Path) -> bool:
+    info = os.lstat(path)
+    return stat.S_ISLNK(info.st_mode) or bool(
+        getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
+    )
+
+
+def _open_without_following(root: Path, parts: tuple[str, ...]) -> tuple[int, int | None]:
+    """Open a file below root without following links; return (fd, parent_fd)."""
+    if not hasattr(os, "O_DIRECTORY"):
+        # Windows has no directory descriptors: reject any link or junction on the
+        # path, open the file in binary mode, then confirm it is the same file.
+        current = Path(root)
+        if _is_link_like(current):
+            raise OSError("Bundle root must not be a link.")
+        for part in parts[:-1]:
+            current = current / part
+            if _is_link_like(current) or not stat.S_ISDIR(os.lstat(current).st_mode):
+                raise OSError("Bundle paths must not traverse links.")
+        target = current / parts[-1]
+        if _is_link_like(target):
+            raise OSError("Bundle artifacts must not be links.")
+        descriptor = os.open(target, os.O_RDONLY | os.O_BINARY)
+        opened, listed = os.fstat(descriptor), os.lstat(target)
+        if (opened.st_ino, opened.st_dev) != (listed.st_ino, listed.st_dev):
+            os.close(descriptor)
+            raise OSError("Bundle changed during verification.")
+        return descriptor, None
     parent = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         for path in parts[:-1]:
@@ -285,6 +310,18 @@ def _measure_file(root: Path, relative_path: str) -> tuple[str, int]:
             os.close(parent)
             parent = child
         descriptor = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
+    except BaseException:
+        os.close(parent)
+        raise
+    return descriptor, parent
+
+
+def _measure_file(root: Path, relative_path: str) -> tuple[str, int]:
+    # Walk using directory descriptors, never following a symlink or opening a
+    # nonregular artifact. The expected deployment bundle is still immutable.
+    parts = PurePosixPath(_relative(relative_path)).parts
+    descriptor, parent = _open_without_following(root, parts)
+    try:
         with os.fdopen(descriptor, "rb") as fh:
             before = os.fstat(fh.fileno())
             if not stat.S_ISREG(before.st_mode):
@@ -295,13 +332,16 @@ def _measure_file(root: Path, relative_path: str) -> tuple[str, int]:
                 digest.update(chunk)
                 size += len(chunk)
             after = os.fstat(fh.fileno())
-            if (before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (
-                after.st_size, after.st_mtime_ns, after.st_ctime_ns
+            # Windows reports creation time as st_ctime, with differing precision across calls.
+            ctime = (lambda i: 0) if sys.platform == "win32" else (lambda i: i.st_ctime_ns)
+            if (before.st_size, before.st_mtime_ns, ctime(before)) != (
+                after.st_size, after.st_mtime_ns, ctime(after)
             ) or after.st_size != size:
                 raise ValueError("Bundle changed during verification.")
             return digest.hexdigest(), size
     finally:
-        os.close(parent)
+        if parent is not None:
+            os.close(parent)
 
 
 def _collect_matching_files(root: Path, include_globs: Sequence[str]) -> dict[str, Path]:

@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import re
+import sys
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -72,7 +73,7 @@ def copy_snapshot(source: Path, destination: Path) -> dict:
             src.backup(out)
             out.commit()
             result = _details(out)
-        with stage.open("rb") as file:
+        with stage.open("r+b") as file:
             result["sha256"] = hashlib.file_digest(file, "sha256").hexdigest()
             os.fsync(file.fileno())
         # Publishing by linking prevents a concurrent creator from being overwritten.
@@ -89,7 +90,10 @@ def copy_snapshot(source: Path, destination: Path) -> dict:
 
 
 def _stat_identity(stat):
-    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+    # On Windows st_ctime is the creation time and stat() and fstat() report it with
+    # different precision, so it cannot identify a change there.
+    ctime = 0 if sys.platform == "win32" else stat.st_ctime_ns
+    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, ctime
 
 
 def _has_sqlite_sidecars(path: Path) -> bool:
@@ -176,7 +180,8 @@ def diagnose_snapshot(source: Path, *, max_age_hours: int, expected: str | None 
         if expected is None:
             result["checksum"]["status"] = "expected_digest_not_supplied"
         else:
-            flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0)
+            flags = (os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0)
+                     | getattr(os, "O_BINARY", 0))
             with os.fdopen(os.open(path, flags), "rb") as stream:
                 stat = os.fstat(stream.fileno())
                 if not S_ISREG(stat.st_mode) or _stat_identity(stat) != _stat_identity(before):
