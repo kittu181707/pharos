@@ -23,6 +23,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ValidationError
 
 from . import core
+from .api_pipeline import router as _pipeline_router
 from .bids import BidLevelRequest, LeveledBids, level_bids
 from .checks import (ArrivalResult, ComparableObservation, MassFact, ProductionRange, WeekFact, WeightResult,
                      check_elevator_load, estimate_arrival)
@@ -64,6 +65,7 @@ except PackageNotFoundError:  # Vercel can import the source tree without instal
     _VERSION = "0.2.0"
 
 app = FastAPI(title="Pharos", version=_VERSION, description="Substitution decision tools: workbench API")
+app.include_router(_pipeline_router)
 app.add_middleware(APISafetyBoundary)
 app.add_middleware(CORSMiddleware, allow_origins=cors_origins_from_env(), allow_methods=["*"], allow_headers=["*"])
 

@@ -1,10 +1,11 @@
-import { ArrowRight, ArrowUpRight, CalendarDays, CircleDollarSign, ClipboardList, Clock3, Command, FileText, LayoutPanelLeft, Moon, Search, Sun, UsersRound, Video, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CalendarDays, CircleDollarSign, ClipboardList, Clock3, Command, FileText, GitBranch, Globe, LayoutPanelLeft, Moon, Search, ShieldCheck, Sun, TrendingUp, UsersRound, Video, X } from "lucide-react";
 import type { RefObject } from "react";
 import type { PlanAssessment, PlanFit } from "./types";
 import type { BidEvidence, BidResult, PastedQuote, QuotePreview, VendorCandidate, VendorDiscoveryResult, VendorPrequalification } from "./api";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
 import JobsiteMedia from "./JobsiteMedia";
+import { LeadTimeView, ProcurementPipelineView, PublicVendorDiscoveryView, SiteVideoView, TrustView } from "./Track03Views";
 import { rememberCaseSample, savedCaseSample } from "./sampleResume";
 import { baselineHandoffMetric } from "./decisionMetrics";
 import type { BuyerSnapshot, SubmittalCheck, CompareResult, Decision, Evidence, FieldValue, Finding, Label, PageText, Sample, SavedCase } from "./types";
@@ -238,9 +239,9 @@ function BidDesk() {
     amount == null ? "—" : `${Number(amount).toLocaleString(undefined, { maximumFractionDigits: 3 })} ${currency}`;
   return <section aria-label="Commercial bid leveling">
     <div className="card">
-      <h2>Commercial bid leveling</h2>
-      <p>Compare itemized bids against one buyer scope. Review exclusions, subtotal differences and current terms before choosing a vendor.</p>
-      <button type="button" disabled={busy} onClick={() => void run(true)}>Run five-bid sample</button>
+      <h2>Bid award &amp; commercial leveling</h2>
+      <p>Compare itemized bids against one buyer scope. Review award recommendation, exclusions, hidden clauses, scope plugs and FX before choosing a vendor.</p>
+      <button type="button" className="primary" disabled={busy} onClick={() => void run(true)}>Load sample</button>
       <details>
         <summary>Use your own structured bids</summary>
         <label className="field">Bid request JSON
@@ -250,6 +251,50 @@ function BidDesk() {
       </details>
       {err && <p className="warn" role="alert">{err}</p>}
     </div>
+    {result?.award && <div className="card">
+      <h3>
+        Award recommendation:{" "}
+        <span className="chip">{result.award.decision === "award" ? "Award" : "No award until resolved"}</span>
+      </h3>
+      <p><strong>{result.award.headline}</strong></p>
+      <p className="muted">
+        {result.award.recommended_vendor ? <>Recommended: <strong>{result.award.recommended_vendor}</strong> · </> : null}
+        {result.award.runner_up ? <>Runner-up: <strong>{result.award.runner_up}</strong>{result.award.runner_up_reason ? ` (${result.award.runner_up_reason})` : ""} · </> : null}
+        Confidence: {Math.round(result.award.confidence * 100)}% ({result.award.comparison_basis})
+      </p>
+      {result.award.no_award_conditions.length > 0 && (
+        <div>
+          <h4>Conditions before award</h4>
+          <ul>{result.award.no_award_conditions.map((cond, i) => <li key={i}>{cond}</li>)}</ul>
+        </div>
+      )}
+      {result.award.reasons.length > 0 && (
+        <div>
+          <h4>Numbered reasons</h4>
+          <ol>
+            {result.award.reasons.map(reason => (
+              <li key={reason.rank}>
+                <strong>{reason.summary}</strong>
+                {reason.evidence.map((ev, idx) => <div key={idx}>{citation(ev)}</div>)}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+      {result.award.findings.length > 0 && (
+        <div>
+          <h4>Hidden clauses, scope plugs &amp; FX findings ({result.award.findings.length})</h4>
+          <ul>
+            {result.award.findings.map((finding, idx) => (
+              <li key={idx}>
+                <strong>{finding.vendor}</strong> [{finding.kind} / {finding.severity}]: {finding.summary}
+                {finding.evidence.map((ev, eIdx) => <div key={eIdx}>{citation(ev)}</div>)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>}
     {result && <div className="card table-scroll">
       <h3>Compare required scope</h3>
       <table className="data-table">
@@ -1043,9 +1088,14 @@ function downloadBrief(decision: Decision) {
 
 const WORKFLOWS = [
   { id: "recovery", label: "Recovery brief", Icon: CalendarDays },
-  { id: "bids", label: "Bid leveling", Icon: ClipboardList },
+  { id: "pipeline", label: "Procurement pipeline", Icon: GitBranch },
+  { id: "bids", label: "Bid award", Icon: ClipboardList },
   { id: "vendor", label: "Vendor desk", Icon: UsersRound },
+  { id: "public-vendors", label: "Public vendor discovery", Icon: Globe },
   { id: "media", label: "Jobsite media", Icon: Video },
+  { id: "site-video", label: "Site video", Icon: Video },
+  { id: "lead-time", label: "Lead-time", Icon: TrendingUp },
+  { id: "trust", label: "Trust", Icon: ShieldCheck },
 ] as const;
 
 type Workflow = typeof WORKFLOWS[number]["id"];
@@ -1208,8 +1258,13 @@ export default function App() {
         </header>
         <main id="workspace-content" className="workspace-main" tabIndex={-1}>
           {mode !== "media" && err && <div className="error" role="alert">{err}</div>}
+          {mode === "pipeline" && <ProcurementPipelineView />}
           {mode === "vendor" && <VendorDesk />}
+          {mode === "public-vendors" && <PublicVendorDiscoveryView />}
           {mode === "media" && <JobsiteMedia />}
+          {mode === "site-video" && <SiteVideoView />}
+          {mode === "lead-time" && <LeadTimeView />}
+          {mode === "trust" && <TrustView />}
           {mode === "bids" && <BidDesk />}
           {mode === "recovery" && !d && <>
             <div className="page-heading"><h1>Recovery brief</h1>
