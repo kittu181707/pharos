@@ -274,10 +274,43 @@ def _globs(patterns: Sequence[str]) -> list[str]:
     return [_relative(pattern) for pattern in result]
 
 
+_HAS_DIR_FD = hasattr(os, "O_DIRECTORY") and hasattr(os, "O_NOFOLLOW") and os.open in os.supports_dir_fd
+
+
+def _measure_file_portable(root: Path, parts: tuple[str, ...]) -> tuple[str, int]:
+    """Fallback for platforms without directory descriptors (Windows): refuse links, then hash."""
+    current = root
+    for index, part in enumerate(parts):
+        current = current / part
+        info = current.lstat()  # raises FileNotFoundError for a missing component
+        is_link = stat.S_ISLNK(info.st_mode) or bool(
+            getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+        )
+        if is_link:
+            raise ValueError("Offline bundles may not contain links.")
+        if index < len(parts) - 1 and not stat.S_ISDIR(info.st_mode):
+            raise ValueError("Bundle path component is not a directory.")
+    with current.open("rb") as fh:
+        before = os.fstat(fh.fileno())
+        if not stat.S_ISREG(before.st_mode):
+            raise ValueError("Offline bundles may contain regular files only.")
+        digest = hashlib.sha256()
+        size = 0
+        while chunk := fh.read(65536):
+            digest.update(chunk)
+            size += len(chunk)
+        after = os.fstat(fh.fileno())
+        if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns) or after.st_size != size:
+            raise ValueError("Bundle changed during verification.")
+        return digest.hexdigest(), size
+
+
 def _measure_file(root: Path, relative_path: str) -> tuple[str, int]:
     # Walk using directory descriptors, never following a symlink or opening a
     # nonregular artifact. The expected deployment bundle is still immutable.
     parts = PurePosixPath(_relative(relative_path)).parts
+    if not _HAS_DIR_FD:
+        return _measure_file_portable(root, parts)
     parent = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         for path in parts[:-1]:
