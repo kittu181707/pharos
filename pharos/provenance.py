@@ -501,6 +501,9 @@ class DecisionClaimResult(BaseModel):
     location: str
     supported: bool
     citations: list[dict[str, Any]] = Field(default_factory=list)
+    derived: bool = False
+    derivation: str | None = None
+    inputs: list[str] = Field(default_factory=list)
 
 
 class FabricationAuditReport(BaseModel):
@@ -651,6 +654,85 @@ def _claim_in_quote(category: str, claim: str, quote: str) -> bool:
     return bool(re.search(rf"(?<!\w){re.escape(needle)}(?!\w|[.,]\d)", _norm(quote)))
 
 
+_PATH_TOKEN = re.compile(r"\.([^.\[\]]+)|\[(\d+)\]")
+_VERDICT_KEYS = {"answer", "action", "decision", "buyer_action"}
+_NARRATIVE_KEYS = {"headline", "recommendation", "buyer_action", "next_action", "summary"}
+_PLAN_WEEK_KEYS = {"handoff_week_best", "handoff_week_conservative"}
+_CALC_NUMERIC_KEYS = {"requested_recovery_weeks", "target_weeks", "recovery_weeks_best", "recovery_weeks_conservative",
+                      "substitute_recovery_weeks", "hard_deadline_week", "handoff_week_best",
+                      "handoff_week_conservative", "ready_week", "baseline_week"}
+_VERDICT_LABEL = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
+
+
+def _container(data: Any, location: str) -> tuple[Any, str]:
+    """Return (dict holding the field, field name) for a root.a.b[0].c location."""
+    node: Any = data
+    parent: Any = None
+    key = ""
+    for match in _PATH_TOKEN.finditer(location[len("root"):]):
+        parent = node
+        key = match.group(1) or ""
+        try:
+            node = node[match.group(1)] if match.group(1) is not None else node[int(match.group(2))]
+        except (KeyError, IndexError, TypeError):
+            return None, key
+    return parent, key
+
+
+def _num(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
+        return None
+    return float(value)
+
+
+def _claim_number(claim: str) -> float | None:
+    found = re.search(r"\d+(?:\.\d+)?", claim)
+    return float(found.group(0)) if found else None
+
+
+def _plan_derivation(plan: dict[str, Any], value: float) -> tuple[bool, str, list[str]]:
+    """Check a plan handoff week against the per-line ready weeks it is computed from."""
+    lines = [line for line in plan.get("line_actions") or [] if isinstance(line, dict)]
+    ready = [(line, _num(line.get("ready_week"))) for line in lines]
+    if not lines or any(week is None for _, week in ready):
+        return False, "The plan carries no complete per-line ready weeks to recompute this handoff week from.", []
+    inputs = [f"{line.get('line_id') or line.get('name') or 'line'}.ready_week={week:g}"
+              + (f" ({line['source']})" if line.get("source") else "") for line, week in ready]
+    expected = max(week for _, week in ready)
+    if abs(expected - value) > 1e-9:
+        return False, f"Recomputed handoff week is {expected:g} from the line ready weeks, not {value:g}.", inputs
+    return True, "handoff week = latest line ready_week in the plan line_actions", inputs
+
+
+def _derived_support(data: dict[str, Any], category: str, location: str, claim: str) -> tuple[str, list[str]] | None:
+    """Anchor a computed (non-verbatim) claim to the output's own calculation inputs; None if not derivable."""
+    holder, key = _container(data, location)
+    value = _claim_number(claim)
+    if isinstance(holder, dict) and key in _PLAN_WEEK_KEYS and value is not None and category == "milestone":
+        if "line_actions" in holder:
+            ok, how, inputs = _plan_derivation(holder, value)
+            return (how, inputs) if ok else None
+        for plan in (data.get("baseline_plan"), data.get("substitute_plan"), data.get("best_schedule_plan")):
+            if (isinstance(plan, dict) and holder.get("id") and plan.get("option_id") == holder.get("id")
+                    and _num(plan.get(key)) == value):
+                ok, how, inputs = _plan_derivation(plan, value)
+                if ok:
+                    return f"restates {plan.get('option_id')} plan {key}; {how}", inputs
+        return None
+    if (isinstance(holder, dict) and key in _VERDICT_KEYS and category == "action"
+            and isinstance(holder.get(key), str) and _VERDICT_LABEL.fullmatch(holder[key])):
+        return "enumerated verdict label produced by the decision rules; it carries no factual quantity", []
+    return None
+
+
+def _restated_calc_number(data: Any, number: float) -> list[str]:
+    found: list[str] = []
+    for loc, _key, val in _walk_field_values(data, _CALC_NUMERIC_KEYS):
+        if _num(val) == number:
+            found.append(loc)
+    return found[:4]
+
+
 def run_fabrication_audit(
     output: BaseModel | dict[str, Any],
     source_documents: list[Any] | None = None,
@@ -762,16 +844,51 @@ def run_fabrication_audit(
                         reason=f"Quantity '{num_str}' is not anchored in source documents.",
                     ))
 
-    claim_results = []
+    claim_results: list[DecisionClaimResult] = []
     for category, location, claim in _decision_claims(data) if decision_claims else []:
         supporting = [ev for ev in valid_citations if _claim_in_quote(category, claim, ev["quote"])]
-        claim_results.append(DecisionClaimResult(
+        result = DecisionClaimResult(
             category=category, location=location, claim=claim, supported=bool(supporting), citations=supporting,
-        ))
+        )
         if not supporting:
+            derived = _derived_support(data, category, location, claim)
+            if derived:
+                result.supported, result.derived, result.derivation, result.inputs = True, True, derived[0], derived[1]
+        claim_results.append(result)
+    # Narrative restatements: a number in a headline/recommendation that equals a calculated field of this output.
+    for result in claim_results:
+        if result.supported or result.category != "milestone":
+            continue
+        number = _claim_number(result.claim)
+        holder, key = _container(data, result.location)
+        if number is not None and isinstance(holder, dict) and key in _NARRATIVE_KEYS:
+            sources = [loc for loc in _restated_calc_number(data, number) if loc != result.location]
+            if any(r.supported for r in claim_results if r.location in sources) or any(
+                    "handoff" not in loc for loc in sources):
+                result.supported, result.derived = True, True
+                result.derivation = "number restates a calculated field of the same output"
+                result.inputs = sources
+    # Narrative sentences: derived only when everything quantitative in them is verified or derived.
+    calc = [name for name in ("requirement_checks", "findings", "baseline_plan", "substitute_plan", "options", "arrival")
+            if data.get(name)] if isinstance(data, dict) else []
+    for result in claim_results:
+        if result.supported or result.category != "action" or not calc:
+            continue
+        holder, key = _container(data, result.location)
+        if not (isinstance(holder, dict) and key in _NARRATIVE_KEYS):
+            continue
+        siblings = [r for r in claim_results if r.location == result.location and r.category != "action"]
+        if all(r.supported for r in siblings):
+            result.supported, result.derived = True, True
+            result.derivation = ("narrative composed from the output's own calculated fields; every number, cost "
+                                 "and vendor it states is separately verified or derived")
+            result.inputs = calc
+    for result in claim_results:
+        if not result.supported:
             flags.append(FabricationFlag(
-                category=category, claim=claim, location=location,
-                reason="No verified citation contains this decision claim.",
+                category=result.category, claim=result.claim, location=result.location,
+                reason="No verified citation contains this decision claim, and it is not derivable from the "
+                       "output's own calculation inputs.",
             ))
     checked = len(claim_results) if decision_claims else checked
     passed = checked > 0 and not flags

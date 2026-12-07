@@ -96,7 +96,8 @@ def test_prequalification_scores_each_criterion_with_evidence():
     result = prequalify_vendor(prequal_request())
     assert result.status == "pass_with_flags"
     assert result.counts == {"pass": 10, "flag": 1, "fail": 0, "needs_data": 0}
-    assert result.confidence == 1.0
+    # A flagged litigation item still needs a human, so confidence is capped below 1.0 (was 1.0: overconfident).
+    assert result.confidence == 0.95 and "Capped at 0.95" in result.confidence_basis
     statuses = {criterion.key: criterion.status for criterion in result.criteria}
     assert statuses["license:Texas"] == "pass"
     assert statuses["insurance:general_liability"] == "pass"
