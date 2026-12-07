@@ -3,13 +3,18 @@
 from __future__ import annotations
 
 import math
+from datetime import date, timedelta
 from statistics import median
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from . import lead_time_forecast as _release
 from .telemetry import ToolOutput, measured
 
+# Adapter epoch: week-indexed records are mapped onto dated release orders at fixed 7-day steps.
+_EPOCH = date(2020, 1, 6)
+_MAX_SOURCE_IDS = 200
 
 MarketRegime = Literal["normal", "tight", "disrupted"]
 
@@ -64,6 +69,15 @@ class LeadTimeForecast(ToolOutput):
     correlation_buffer_weeks: float
     observations_used: int
     supplier_observations: int
+    basis: str = ""
+    interval_status: Literal["in_sample_conformal", "insufficient_calibration"] = "in_sample_conformal"
+    source_record_ids: list[str] = Field(default_factory=list, description="Up to 200 most recent contributing records.")
+    sources: list[str] = Field(default_factory=list)
+    historical_baseline: dict[str, Any] | None = Field(
+        default=None,
+        description="Same history replayed through pharos.lead_time_forecast (the release's historical forecaster), in weeks.",
+    )
+    limitations: list[str] = Field(default_factory=list)
 
 
 class DriftReport(ToolOutput):
@@ -119,6 +133,37 @@ def _weighted_mean(values: list[float], weights: list[float]) -> float:
     if total_w <= 0 or not values:
         return sum(values) / len(values) if values else 1.0
     return sum(v * w for v, w in zip(values, weights)) / total_w
+
+
+def _release_baseline(records: list[DeliveryRecord], query: ForecastQuery, coverage: float) -> dict[str, Any]:
+    """Run the release historical forecaster on the same records; report its range in weeks (or why it has none)."""
+    try:
+        recent = sorted(records, key=lambda r: (r.order_week, r.record_id))[-3000:]
+        orders = []
+        for r in recent:
+            ordered = _EPOCH + timedelta(weeks=r.order_week)
+            delivered = ordered + timedelta(days=max(1, round(r.actual_weeks * 7)))
+            orders.append(_release.Order(
+                id=r.record_id, family="all", region="all", supplier=r.supplier_id, ordered=ordered,
+                delivered=delivered, observed_at=delivered, source=r.source,
+                quoted_days=max(0, round(r.quoted_weeks * 7)), quote_observed_at=ordered))
+        result = _release.forecast(_release.Request(
+            family="all", region="all", supplier=query.supplier_id,
+            as_of=_EPOCH + timedelta(weeks=query.current_week), history=orders,
+            coverage=min(0.98, max(0.51, coverage))))
+    except ValueError as exc:  # e.g. duplicate IDs or out-of-range dates: report, never guess
+        return {"status": "unavailable", "reason": str(exc)[:300], "implementation": "pharos.lead_time_forecast.forecast"}
+    interval = result.get("interval_days")
+    est = result.get("estimate_days")
+    return {
+        "implementation": "pharos.lead_time_forecast.forecast",
+        "status": result["status"],
+        "estimate_weeks": round(est / 7.0, 4) if est is not None else None,
+        "interval_weeks": [round(interval[0] / 7.0, 4), round(interval[1] / 7.0, 4)] if interval else None,
+        "interval_target_coverage": result.get("interval_target_coverage"),
+        "eligible_orders": result.get("eligible_orders"),
+        "reason": result.get("reason") or result.get("interval_reason"),
+    }
 
 
 def _estimate_adjustments(
@@ -236,7 +281,22 @@ def forecast_lead_time(
     lower = max(1.0, point - conformal_half_width)
     upper = max(point, point + conformal_half_width + corr_buffer)
 
+    enough = n >= _release.MIN_CALIBRATION_RESIDUALS
+    recent_records = sorted(records, key=lambda r: (r.order_week, r.record_id))[-_MAX_SOURCE_IDS:]
     return LeadTimeForecast(
+        basis=(f"Recency-weighted quote-slip ratio from {n} supplied delivery records ({n_sup} from this supplier, "
+               f"shrunk toward all-supplier history) times the quoted weeks, adjusted for regime, month and capacity; "
+               f"interval = finite-sample conformal half-width at {nominal_coverage:.0%} nominal coverage"
+               f"{' plus a correlated-delay buffer' if corr_buffer > 0 else ''}."),
+        interval_status="in_sample_conformal" if enough else "insufficient_calibration",
+        source_record_ids=[r.record_id for r in recent_records],
+        sources=sorted({r.source for r in records}),
+        historical_baseline=_release_baseline(records, query, nominal_coverage),
+        limitations=[
+            "Residuals are in-sample, so actual coverage under drift or regime change can fall below nominal.",
+            "Regime, seasonal and capacity effects are estimated from the supplied history, shrunk to stated priors when thin.",
+            "Completed deliveries only; unresolved orders may bias the result.",
+        ] + ([] if enough else [f"Fewer than {_release.MIN_CALIBRATION_RESIDUALS} records: the interval is not calibrated."]),
         supplier_id=query.supplier_id,
         quoted_weeks=round(query.quoted_weeks, 4),
         point_forecast_weeks=round(point, 4),

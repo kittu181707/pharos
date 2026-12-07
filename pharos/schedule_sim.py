@@ -7,11 +7,14 @@ import math
 import random
 from collections import defaultdict
 from time import perf_counter
-from typing import Annotated, Literal
+from typing import TYPE_CHECKING, Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from .telemetry import ReviewedOutput, ToolOutput, measured
+
+if TYPE_CHECKING:
+    from .schedule_import import NormalizedSchedule
 
 
 RelType = Literal["FS", "SS", "FF", "SF"]
@@ -655,3 +658,169 @@ def simulate_schedule_risk(request: ScheduleSimulationRequest) -> MonteCarloResu
     result.resource_sources = {r.resource_id: r.source for r in request.resources if r.source is not None}
     result.deadline_source = request.deadline_source
     return result
+
+
+# --- Event-triggered recalculation (additive layer over the engine above) ---
+
+class ScheduleEvent(_Input):
+    """Triggering event for schedule and recovery recalculation."""
+
+    event_type: Literal["supplier_delay", "expedite", "capacity_change", "lot_split", "date_update"]
+    target_id: Label
+    delta_weeks: float = Field(default=0.0, ge=-5200, le=5200)
+    new_duration_weeks: Weeks | None = None
+    new_earliest_start_week: Weeks | None = None
+    new_capacity: int | None = Field(default=None, ge=1, le=10_000, strict=True)
+    new_lots: list[ShipmentLot] | None = Field(default=None, max_length=32)
+    description: str = Field(default="", max_length=300)
+
+
+class RecoveryPlanComparison(BaseModel):
+    plan_id: str
+    description: str
+    completion_week: float
+    recovered_weeks: float
+    meets_deadline: bool | None = None
+
+
+class RecoveryRecalcResult(ReviewedOutput):
+    """Deterministic what-if recalculation; a scenario comparison, not a forecast."""
+
+    status: Literal["needs_human"] = "needs_human"
+    confidence_basis: str = ("Deterministic recalculation of caller-supplied durations and events; no independent "
+                             "outcomes establish that the events or recovery effects will occur as modeled.")
+    needs_human: list[str] = Field(default_factory=lambda: [
+        "Project scheduler: confirm the triggering events and each recovery option's effect against supplier records.",
+    ])
+    limitations: list[str] = Field(default_factory=lambda: [
+        "Single deterministic scenario per option; use run_monte_carlo on the adjusted tasks for a range of outcomes.",
+        "Event effects are caller-supplied; this tool does not verify them.",
+    ])
+    baseline_completion_week: float
+    impacted_completion_week: float
+    slip_weeks: float
+    events_applied: int
+    impacted_milestones: dict[str, float]
+    recovery_plans: list[RecoveryPlanComparison] = Field(default_factory=list)
+    best_recovery_plan_id: str | None = None
+    events_unmatched: list[str] = Field(default_factory=list)
+
+
+def apply_schedule_events(
+    tasks: list[SimTask],
+    events: list[ScheduleEvent],
+    resources: list[ResourceCapacity] | None = None,
+    unmatched: list[str] | None = None,
+) -> tuple[list[SimTask], list[ResourceCapacity]]:
+    """Return updated copies of tasks and resources after applying triggering events.
+
+    Events naming an unknown task are skipped and, when ``unmatched`` is given, recorded there.
+    """
+    task_map = {t.task_id: t.model_copy(deep=True) for t in tasks}
+    res_map = {r.resource_id: r.model_copy(deep=True) for r in (resources or [])}
+
+    for ev in events:
+        if ev.event_type == "capacity_change":
+            if ev.new_capacity is None:
+                continue
+            if ev.target_id in res_map:
+                res_map[ev.target_id].capacity = ev.new_capacity
+            else:
+                res_map[ev.target_id] = ResourceCapacity(resource_id=ev.target_id, capacity=ev.new_capacity)
+            continue
+        task = task_map.get(ev.target_id)
+        if task is None:
+            if unmatched is not None:
+                unmatched.append(f"{ev.event_type}:{ev.target_id}")
+            continue
+        if ev.event_type in {"supplier_delay", "expedite", "date_update"}:
+            if ev.new_duration_weeks is not None:
+                task.duration_weeks = ev.new_duration_weeks
+            elif ev.delta_weeks != 0.0 and task.duration_dist is None:
+                task.duration_weeks = max(0.0, task.duration_weeks + ev.delta_weeks)
+            if ev.new_earliest_start_week is not None:
+                task.earliest_start_week = ev.new_earliest_start_week
+            d = task.duration_dist
+            if d is not None and ev.delta_weeks != 0.0:
+                if d.kind == "fixed":
+                    d.mode = max(0.0, d.mode + ev.delta_weeks)
+                elif d.kind in {"pert", "triangular"}:
+                    d.optimistic = max(0.0, d.optimistic + ev.delta_weeks)
+                    d.mode = max(0.0, d.mode + ev.delta_weeks)
+                    d.pessimistic = max(0.0, d.pessimistic + ev.delta_weeks)
+                else:
+                    d.samples = [max(0.0, s + ev.delta_weeks) for s in d.samples]
+        elif ev.event_type == "lot_split" and ev.new_lots is not None:
+            task.split_lots = list(ev.new_lots)
+            task.duration_weeks = 0.0
+            task.duration_dist = None
+    return list(task_map.values()), list(res_map.values())
+
+
+@measured
+def recalculate_on_event(
+    tasks: list[SimTask],
+    events: list[ScheduleEvent],
+    resources: list[ResourceCapacity] | None = None,
+    deadline_week: float | None = None,
+    recovery_options: dict[str, list[ScheduleEvent]] | None = None,
+) -> RecoveryRecalcResult:
+    """Event-triggered schedule recalculation and recovery option ranking."""
+    base = schedule_deterministic(tasks, resources)
+    unmatched: list[str] = []
+    impacted_tasks, impacted_resources = apply_schedule_events(tasks, events, resources, unmatched)
+    events_applied = len(events) - len(unmatched)
+    impacted = schedule_deterministic(impacted_tasks, impacted_resources)
+
+    plans: list[RecoveryPlanComparison] = []
+    for plan_id, plan_events in (recovery_options or {}).items():
+        rec_tasks, rec_resources = apply_schedule_events(impacted_tasks, plan_events, impacted_resources, unmatched)
+        rec = schedule_deterministic(rec_tasks, rec_resources)
+        plans.append(RecoveryPlanComparison(
+            plan_id=plan_id,
+            description="; ".join(e.description or f"{e.event_type}:{e.target_id}" for e in plan_events),
+            completion_week=rec.completion_week,
+            recovered_weeks=round(impacted.completion_week - rec.completion_week, 4),
+            meets_deadline=(rec.completion_week <= deadline_week) if deadline_week is not None else None,
+        ))
+    plans.sort(key=lambda p: (-p.recovered_weeks, p.completion_week, p.plan_id))
+    return RecoveryRecalcResult(
+        baseline_completion_week=base.completion_week,
+        impacted_completion_week=impacted.completion_week,
+        slip_weeks=round(impacted.completion_week - base.completion_week, 4),
+        events_applied=events_applied,
+        impacted_milestones=impacted.milestone_weeks,
+        recovery_plans=plans,
+        best_recovery_plan_id=plans[0].plan_id if plans and plans[0].recovered_weeks > 0 else None,
+        events_unmatched=sorted(set(unmatched)),
+    )
+
+
+def sim_tasks_from_normalized(schedule: "NormalizedSchedule") -> list[SimTask]:
+    """Convert an imported NormalizedSchedule into SimTask objects.
+
+    Continuous weeks only: calendar holidays and resource assignments are not carried over
+    (declare sourced ResourceCapacity pools explicitly before adding requirements).
+    """
+    known = {i.item_id for i in schedule.items if not i.is_summary}
+    deps_by_succ: dict[str, list[TaskDependency]] = defaultdict(list)
+    for dep in schedule.dependencies:
+        if dep.predecessor_id not in known or dep.successor_id not in known:
+            continue
+        deps_by_succ[dep.successor_id].append(TaskDependency(
+            predecessor_id=dep.predecessor_id, rel_type=dep.rel_type, lag_weeks=round(dep.lag_days / 5.0, 4)))
+    tasks: list[SimTask] = []
+    for item in schedule.items:
+        if item.is_summary:
+            continue
+        cal = schedule.calendars.get(item.calendar_id or "")
+        days_per_week = len(cal.working_days) if cal and cal.working_days else 5
+        tasks.append(SimTask(
+            task_id=item.item_id, name=item.name[:200],
+            source=f"{schedule.source_format}:{schedule.project_id}:{item.item_id}"[:600],
+            duration_weeks=round(item.duration_days / max(1, days_per_week), 4),
+            earliest_start_week=float(max(0, item.early_start_week or 0)),
+            dependencies=deps_by_succ.get(item.item_id, []),
+            is_milestone=item.is_milestone,
+        ))
+    return tasks
