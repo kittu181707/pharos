@@ -1076,6 +1076,17 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
             recommendation = delay_hold
             next_call = {"party": "Procurement team", "why": delay_hold}
 
+    # A dated, commercially selectable substitution plan is not permission
+    # to release a unit against a documented cooling limit with no usable
+    # rated-load losses. Keep the schedule math and option comparison intact.
+    cooling_hold = next((f for f in verification_findings if f.key == "heat:cooling"
+                         and f.constraint and f.requirement_evidence), None)
+    if cooling_hold and buyer_action in {"switch", "switch_and_expedite"}:
+        buyer_action, recommended_plan_id = "ask", None
+        recommendation = "Hold substitution release pending rated-load heat-loss verification against the documented cooling allowance."
+        next_call = {"party": alternate_supplier, "why": cooling_hold.follow_up.question or recommendation}
+        headline = "Hold substitution release pending cooling verification. Schedule only: " + headline
+
     ranking = []
     for row in baseline_risk.baseline.lines_by_urgency:
         action = row.action

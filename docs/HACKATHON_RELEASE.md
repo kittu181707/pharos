@@ -47,7 +47,7 @@ benchmark as a new result or let sample fixture identifiers influence decisions.
 Use the [existing walkthrough and run steps](../README.md#demo-video) and
 the [demo packets](../demo/) as the starting point. The storyboard is a
 recording plan, not a newly recorded video or a verified new test result.
-Separately verify a fresh, explicitly labeled fixture before recording.
+The [fresh Harbor acceptance fixture](HARBOR_TRANSFORMER_ACCEPTANCE.md) verifies a revision and a mandatory cooling hold; the [commercial proof](KAYA_COMMERCIAL_PROOF.md) explicitly uses two separate examples. The [timing note](KAYA_DEMO_TIMING.md) states what was measured and what the result is not.
 
 ## Nine-slide pitch outline
 

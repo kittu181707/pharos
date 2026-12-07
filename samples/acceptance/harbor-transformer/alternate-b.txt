@@ -1,0 +1,11 @@
+SYNTHETIC ACCEPTANCE FIXTURE: SUBSTITUTE TRANSFORMER SUBMITTAL
+Manufacturer: Fictional Quayside Electrical
+Model: QE-1600
+Proposal revision: B
+Rated capacity: 1600 kVA
+Primary voltage: 12470 V
+Secondary voltage: 480 V
+Impedance: 5.75 %
+Winding connection: Dyn11
+Heaviest shipping section: 2750 kg
+Delivery: 27 weeks from receipt of purchase order

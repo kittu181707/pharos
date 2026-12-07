@@ -420,8 +420,9 @@ def _heat(ctx: CaseContext, missing: list[str]) -> Optional[Finding]:
         return None
     cdict = _constraint_dict("cooling_capacity_kw", cap)
     if heat.status != "documented":
-        return _gap_finding(ctx, "heat:cooling", "physical", heat, "Heat loss",
-                            f"Please state the total heat loss / heat rejection at rated load. The documented cooling allowance is {U.fmt(float(cap.value))} kW.")
+        gap = _gap_finding(ctx, "heat:cooling", "physical", heat, "Heat loss",
+                           f"Please state the total heat loss / heat rejection at rated load. The documented cooling allowance is {U.fmt(float(cap.value))} kW.")
+        return gap.model_copy(update={"constraint": cdict, "requirement_evidence": cap.evidence})
     h, c = float(heat.value), float(cap.value)
     conf = _min_conf(heat, cap)
     if h > c:
