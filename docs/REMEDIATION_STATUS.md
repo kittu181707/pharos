@@ -224,13 +224,13 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 2. Public scenarios: **Partial**, more scoped source demonstrations without broad accuracy claim.
 3. Round 1 recorded failures: **Partial** known discrepancies documented; preserved results unchanged.
 4. Round 2 known failure: **Verified, regression only**: 11 scenarios/66 labels passed in the retained case set, not a fresh blind score.
-5. Sealed holdout: **External** fresh independent data/labels.
+5. Sealed holdout: **Partial**, artifact seal/verification and exact-byte overlap guard are implemented; fresh independent data and labels remain external. See [independent evaluation handoff](INDEPENDENT_EVALUATION.md).
 6. AI-authored labels: **External**, human domain validation.
 7. External benchmark: **External**, independent authorship and evaluation.
 8. Natural documents: **Partial**, scoped live and repository sources.
 9. Requirement and branch coverage: **Open** comprehensive audit.
 10. Mutation testing: **Open**.
-11. Calculation invariants: **Partial** focused properties and checks.
+11. Calculation invariants: **Partial**, generated networks exercise delay monotonicity, weighted percentile ordering and probability bounds; other calculators need broader property coverage.
 12. Fuzzing: **Open** comprehensive defensive coverage.
 13. Negative/adversarial cases: **Partial**, expansion and independent review pending.
 14. Per-tool accuracy: **Open** for all tools.
