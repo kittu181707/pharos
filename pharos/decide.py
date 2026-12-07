@@ -179,10 +179,10 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
     timing_question = None
     if lt.status != "documented":
         if lt.status == "could_not_read":
-            copy_q.append(f"The quoted lead time could not be read (page(s) {lt.unreadable_pages}). Please send a text-based copy or state the lead time and its start condition.")
+            copy_q.append(f"The quoted delivery lead time could not be read (page(s) {lt.unreadable_pages}). Please send a text-based copy or state the delivery lead time and its start condition.")
             why = "The alternate's quoted lead time could not be read."
         elif lt.status == "conflicting":
-            vendor_q.append("The submittal gives conflicting lead times. Please confirm one lead time and whether it counts from order placement or from approved drawings.")
+            vendor_q.append("The submittal gives conflicting delivery lead times. Please confirm one delivery lead time and whether it counts from order placement or from approved drawings.")
             why = "The alternate's submittal gives conflicting lead times."
         else:
             vendor_q.append("Please confirm the earliest committed on-site delivery date, or state the quoted delivery lead time and whether it counts from order placement or from approved drawings.")

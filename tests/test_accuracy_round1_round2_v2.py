@@ -35,8 +35,9 @@ def _datasheet(model: str, impedance: str, losses: str = "Total losses: 12.0 kW\
 
 def test_find_alternatives_tolerance_boundary_respects_stated_precision():
     # 5.75 +/- 7.5% -> [5.31875, 6.18125].
-    # 6.2 % (1 decimal, +/-0.05 -> [6.15, 6.25]) and 5.3 % ([5.25, 5.35]) overlap the band -> needs_confirmation.
-    # 6.20 % (2 decimals, +/-0.005 -> [6.195, 6.205]) and 6.8 % ([6.75, 6.85]) are strictly outside -> falls_short.
+    # A quoted nominal outside the band stays a deviation (never cleared by rounding). When the stated
+    # precision (half-ulp) overlaps a limit, the row carries a review note so the buyer confirms the exact value:
+    # 6.2 % ([6.15, 6.25]) and 5.3 % ([5.25, 5.35]) overlap; 6.20 % ([6.195, 6.205]) and 6.8 % do not.
     docs = [
         DocumentInput(role="spec", name="spec.txt", text=SPEC_IMPEDANCE),
         DocumentInput(role="library", name="m_1dec_hi.txt", text=_datasheet("M-1DEC-HI", "6.2 %", losses="")),
@@ -49,10 +50,12 @@ def test_find_alternatives_tolerance_boundary_respects_stated_precision():
     by_model = {c.model: c for c in res.candidates}
 
     assert by_model["M-OK"].verdict == "supported"
-    assert by_model["M-1DEC-HI"].verdict == "needs_confirmation"
-    assert by_model["M-1DEC-LO"].verdict == "needs_confirmation"
-    assert by_model["M-2DEC-HI"].verdict == "falls_short"
-    assert by_model["M-FAR-HI"].verdict == "falls_short"
+    for model in ("M-1DEC-HI", "M-1DEC-LO", "M-2DEC-HI", "M-FAR-HI"):
+        assert by_model[model].verdict == "falls_short"
+        row = next(r for r in by_model[model].requirements if r.field == "impedance_pct")
+        assert row.verdict == "deviates"
+        flagged = any("rounding may overlap" in n for n in row.notes)
+        assert flagged == (model in {"M-1DEC-HI", "M-1DEC-LO"})
 
 
 def test_decide_missing_lead_time_next_call_mentions_delivery():
