@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import json
 
+import pytest
 from mcp.server.fastmcp import FastMCP
 
 from pharos.specialists_extended import register_extended_mcp_tools, verify_track03_contracts
@@ -108,6 +109,37 @@ def test_standards_matching_editions_pass_without_handoff():
     assert res["data"]["findings"] == []
 
 
+@pytest.mark.parametrize(("clause", "statement"), [
+    ("Offered unit does not comply with IEEE C57.12.00-2015.", "negated"),
+    ("Offered unit is not in accordance with IEEE C57.12.00-2015.", "negated"),
+    ("Exception taken to IEEE C57.12.00-2015.", "negated"),
+    ("Deviation from IEEE C57.12.00-2015 is declared.", "negated"),
+    ("Offered unit complies with IEEE C57.12.00-2015, except as noted.", "qualified"),
+])
+def test_standards_matching_edition_with_supplier_deviation(clause, statement):
+    res = call("check_standards_and_multilingual", {"documents": [
+        {"name": "spec.txt", "role": "spec", "text": "Equipment shall comply with IEEE C57.12.00-2015."},
+        {"name": "sub.txt", "role": "submittal", "text": f"Supplier statement. {clause} See attached schedule."},
+    ]})
+    assert res["status"] == "needs_human" and res["needs_human"] is True
+    finding, = res["data"]["findings"]
+    assert finding["kind"] == "deviation"
+    assert finding["submittal_standard"]["statement"] == statement
+    assert finding["submittal_standard"]["quote"] == clause
+    assert any(s["quote"] == clause and s["document"] == "sub.txt" for s in res["sources"])
+
+
+@pytest.mark.parametrize("supplier_text", [None, "Transformer data sheet. Reference: IEEE C57.12.00-2015."])
+def test_standards_missing_supplier_statement_is_held(supplier_text):
+    docs = [{"name": "spec.txt", "role": "spec", "text": "Equipment shall comply with IEEE C57.12.00-2015."}]
+    if supplier_text is not None:
+        docs.append({"name": "sub.txt", "role": "submittal", "text": supplier_text})
+    res = call("check_standards_and_multilingual", {"documents": docs})
+    assert res["status"] == "needs_data" and res["needs_human"] is True
+    assert "no supplier statement" in res["human_handoff_reason"].lower()
+    assert res["data"]["findings"]
+
+
 def test_standards_invalid_input_is_structured():
     for payload, code in (({}, "MISSING_DOCUMENT"),
                           ({"documents": [{"name": "a.txt"}]}, "MISSING_DOCUMENT"),
@@ -128,6 +160,7 @@ DECISION = {
     "case_id": "CASE-7",
     "recommendation": "Award to Alpha Power",
     "vendor": "Alpha Power",
+    "evidence": [{"document": "approval.txt", "page": 1, "quote": "Award to Alpha Power"}],
     "requirement_checks": [{"label": "lead_time", "submittal_evidence": [
         {"document": "alpha_quote.txt", "page": 1, "quote": QUOTE}]}],
 }
@@ -136,7 +169,8 @@ DECISION = {
 def test_provenance_graph_and_clean_audit():
     res = call("trace_decision_provenance", {
         "decision": DECISION,
-        "source_texts": {"alpha_quote.txt": f"Alpha Power quotation\n{QUOTE}\n"},
+        "source_texts": {"alpha_quote.txt": f"Alpha Power quotation\n{QUOTE}\n",
+                         "approval.txt": "Award to Alpha Power"},
     })
     assert res["status"] == "ok" and res["needs_human"] is False
     assert res["data"]["acyclic"] is True and res["data"]["fabrication_audit"]["passed"] is True
@@ -148,7 +182,8 @@ def test_provenance_graph_and_clean_audit():
 def test_provenance_flags_quote_missing_from_source():
     res = call("trace_decision_provenance", {
         "decision": DECISION,
-        "source_texts": {"alpha_quote.txt": "Alpha Power quotation. Lead time 10 weeks."},
+        "source_texts": {"alpha_quote.txt": "Alpha Power quotation. Lead time 10 weeks.",
+                         "approval.txt": "Award to Alpha Power"},
     })
     audit = res["data"]["fabrication_audit"]
     assert audit["passed"] is False and audit["unanchored_count"] >= 1
@@ -159,6 +194,41 @@ def test_provenance_invalid_input():
     for payload in ({}, {"decision": "x"}, {"decision": {"a": 1}, "source_texts": {"a": 5}}):
         res = call("trace_decision_provenance", payload)
         assert res["status"] == "error" and res["data"]["error"] == "INVALID_INPUT"
+
+
+@pytest.mark.parametrize("support", ["unrelated", "wrong_document", "supported"])
+def test_provenance_switch_needs_evidence_for_every_claim(support):
+    switch = "Switch to Alpha Power in week 12 at USD 15,000"
+    lift = "Lift log: elevator inspection completed."
+    locator = {"document": "lift-log.txt", "page": 1, "quote": lift}
+    texts = {"lift-log.txt": lift, "approval.txt": switch}
+    if support == "supported":
+        locator = {"document": "approval.txt", "page": 1, "quote": switch}
+    elif support == "wrong_document":
+        locator["quote"] = switch
+    res = call("trace_decision_provenance", {
+        "decision": {"case_id": "switch", "recommendation": switch},
+        "source_texts": texts,
+    }, sources=[locator])
+    audit = res["data"]["fabrication_audit"]
+    supported = support == "supported"
+    assert res["status"] == ("ok" if supported else "needs_human")
+    assert res["needs_human"] is not supported
+    assert res["confidence"] == (0.9 if supported else 0.3)
+    assert audit["passed"] is supported
+    assert audit["checked_claims"] == len(audit["claim_results"]) == 4
+    assert {row["category"] for row in audit["claim_results"]} == {"action", "vendor", "milestone", "cost"}
+    assert all(row["supported"] is supported for row in audit["claim_results"])
+    assert all(bool(row["citations"]) is supported for row in audit["claim_results"])
+
+
+def test_provenance_locator_without_material_claims_is_held():
+    locator = {"document": "lift-log.txt", "page": 1, "quote": "Elevator inspection completed."}
+    res = call("trace_decision_provenance", {
+        "decision": {"case_id": "empty"}, "source_texts": {"lift-log.txt": locator["quote"]},
+    }, sources=[locator])
+    assert res["status"] != "ok" and res["needs_human"] and res["confidence"] <= 0.3
+    assert res["data"]["fabrication_audit"]["checked_claims"] == 0
 
 
 def test_adjudication_packet_is_bound_to_payload_and_blocks_auto_approval():
