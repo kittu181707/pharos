@@ -19,14 +19,16 @@ Results reuse the suite's ``ReviewedOutput`` handoff block and emit
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from pathlib import Path, PureWindowsPath
 from typing import Annotated, Any, Callable, Literal
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 from pydantic import BaseModel, Field, model_validator
@@ -40,6 +42,7 @@ ENTITY_URL = "https://www.wikidata.org/wiki/{qid}"
 USER_AGENT = "PharosPublicVendorDiscovery/1.0 (procurement research; non-commercial)"
 MAX_RESPONSE_BYTES = 4_000_000
 OFFLINE_MESSAGE = "Public lookup unavailable offline: no companies were searched and none are suggested."
+SNAPSHOT_MAX_AGE = timedelta(days=30)
 
 # Wikidata product-class items, each confirmed by a Wikidata entity search
 # (label and description checked) before inclusion. Unknown categories are
@@ -87,6 +90,14 @@ def _now() -> str:
 
 
 # ----------------------------------------------------------------- models --
+class RecordedVendorResponse(BaseModel, extra="forbid"):
+    source_url: str = Field(pattern=r"^https://[^\s]+$", max_length=2000)
+    retrieved_at: str
+    response: dict[str, Any]
+    sha256: str | None = Field(default=None, pattern=r"^[0-9a-fA-F]{64}$",
+                               description="SHA-256 of response JSON encoded as UTF-8 with sorted keys and compact separators.")
+
+
 class PublicVendorRequest(BaseModel, extra="forbid"):
     """A structured need: equipment category, ratings and region."""
 
@@ -103,11 +114,17 @@ class PublicVendorRequest(BaseModel, extra="forbid"):
     include_products: bool = True
     use_manufacturer_catalogue: bool = True
     offline: bool = Field(default=False, description="Refuse network use. PHAROS_OFFLINE=1 has the same effect.")
+    snapshot_path: Text | None = Field(default=None, description="Offline recording JSON path relative to PHAROS_MCP_FILE_ROOT (defaults to samples).")
+    snapshot: RecordedVendorResponse | None = Field(default=None, description="Offline recording with source URL, retrieval timestamp, response and SHA-256.")
 
     @model_validator(mode="after")
     def _limits(self):
         if len(self.ratings) > 30:
             raise ValueError("Provide at most 30 rating requirements.")
+        if self.snapshot_path and self.snapshot:
+            raise ValueError("Supply one of snapshot_path or snapshot.")
+        if self.snapshot and not self.snapshot.sha256:
+            raise ValueError("An inline snapshot requires sha256.")
         return self
 
 
@@ -179,7 +196,8 @@ class SourceStatus(BaseModel):
 
 
 class PublicVendorDiscoveryResult(ReviewedOutput):
-    status: Literal["candidates_found", "none_found", "unavailable_offline", "source_unavailable", "unsupported_category"]
+    status: Literal["candidates_found", "none_found", "unavailable_offline", "source_unavailable",
+                    "unsupported_category", "invalid_snapshot"]
     message: str
     category: str
     resolved_category: str | None = None
@@ -190,11 +208,77 @@ class PublicVendorDiscoveryResult(ReviewedOutput):
     dropped: list[DroppedRecord] = Field(default_factory=list)
     sources: list[SourceStatus] = Field(default_factory=list)
     registry_entries: list[VendorRegistryEntry] = Field(default_factory=list)
+    snapshot_retrieved_at: str | None = None
+    snapshot_expires_at: str | None = None
+    snapshot_expired: bool | None = None
+    snapshot_sha256: str | None = None
     notice: str = ("Public records name real companies and listed products to contact and verify. They are not an "
                    "approval, an offer, stock, a rating or a certification, and not an engineering equivalence decision.")
 
 
 # ------------------------------------------------------------------ fetch --
+def _load_snapshot(request: PublicVendorRequest) -> tuple[RecordedVendorResponse, bytes, dict]:
+    snapshot = request.snapshot
+    file_hash = None
+    if request.snapshot_path:
+        relative = PureWindowsPath(request.snapshot_path)
+        if (relative.anchor or any(part.endswith((".", " ")) for part in relative.parts) or ":" in request.snapshot_path
+                or relative.suffix.lower() != ".json"):
+            raise ValueError("Snapshot path must name a relative JSON file within the MCP file root.")
+        root = Path(os.environ.get("PHAROS_MCP_FILE_ROOT") or Path(__file__).resolve().parent.parent / "samples").resolve()
+        path = root.joinpath(*relative.parts).resolve()
+        if not path.is_relative_to(root) or not path.is_file():
+            raise ValueError("Snapshot file must exist within the MCP file root.")
+        with path.open("rb") as recording:
+            raw = recording.read(MAX_RESPONSE_BYTES + 1)
+        if len(raw) > MAX_RESPONSE_BYTES:
+            raise ValueError("Snapshot exceeds the response size limit.")
+        file_hash = hashlib.sha256(raw).hexdigest()
+        snapshot = RecordedVendorResponse.model_validate_json(raw)
+    assert snapshot is not None
+    body = json.dumps(snapshot.response, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    if len(body) > MAX_RESPONSE_BYTES:
+        raise ValueError("Snapshot exceeds the response size limit.")
+    response_hash = hashlib.sha256(body).hexdigest()
+    if snapshot.sha256 and snapshot.sha256.lower() != response_hash:
+        raise ValueError("Snapshot SHA-256 does not match the recorded response.")
+    try:
+        retrieved = datetime.fromisoformat(snapshot.retrieved_at)
+        if retrieved.utcoffset() is None:
+            raise ValueError
+        expiry = retrieved + SNAPSHOT_MAX_AGE
+    except (ValueError, OverflowError):
+        raise ValueError("Snapshot retrieved_at must be a timezone-aware ISO timestamp.") from None
+    now = datetime.now(timezone.utc)
+    if retrieved > now:
+        raise ValueError("Snapshot retrieved_at is in the future.")
+    return snapshot, body, {
+        "snapshot_retrieved_at": snapshot.retrieved_at, "snapshot_expires_at": expiry.isoformat(),
+        "snapshot_expired": now >= expiry, "snapshot_sha256": response_hash if snapshot.sha256 else file_hash,
+    }
+
+
+def _matches_catalogue_snapshot(snapshot: RecordedVendorResponse, category: str) -> bool:
+    publisher, host = {
+        "transformer": ("Schneider Electric", "productinfo.se.com"),
+        "generator": ("Generac", "www.generac.com"),
+    }.get(category, (None, None))
+    report = snapshot.response
+    products = report.get("products")
+    if (host is None or urlsplit(snapshot.source_url).netloc != host
+            or report.get("category") != category or report.get("publisher") != publisher
+            or not isinstance(products, list)):
+        return False
+    return all(
+        isinstance(product, dict)
+        and all(isinstance(product.get(key), str) and product[key].strip()
+                for key in ("model", "title", "source_url", "retrieved_at"))
+        and re.fullmatch(r"https://[^\s]{1,1992}", product["source_url"])
+        and urlsplit(product["source_url"]).netloc in {host, "www.se.com"}  # Schneider's product pages
+        for product in products
+    )
+
+
 def _http_get(url: str) -> tuple[bytes, str]:
     """Bounded GET with a short Retry-After-aware retry for public rate limits."""
     request = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/sparql-results+json"})
@@ -455,7 +539,33 @@ def discover_public_vendors(request: PublicVendorRequest, *, fetch: Fetch | None
     base = dict(category=request.category, region=request.region)
     offline = request.offline or os.environ.get("PHAROS_OFFLINE", "").strip().lower() in {"1", "true", "yes", "on"}
     resolved, subtypes = _resolve_category(request.category)
-    if offline and fetch is None and catalogue is None:
+    snapshot_info = {}
+    has_snapshot = bool(request.snapshot or request.snapshot_path)
+    offline = offline or has_snapshot
+    if has_snapshot and resolved:
+        try:
+            snapshot, body, snapshot_info = _load_snapshot(request)
+            if snapshot.source_url == sparql_url(PRODUCT_CLASSES[resolved]["qids"]):
+                if not isinstance(snapshot.response.get("results"), dict) or not isinstance(
+                        snapshot.response["results"].get("bindings"), list):
+                    raise ValueError("Snapshot lacks Wikidata result bindings.")
+                fetch = lambda url: (body, snapshot.retrieved_at)
+                catalogue = None
+            elif request.use_manufacturer_catalogue and _matches_catalogue_snapshot(snapshot, resolved):
+                fetch = None
+                catalogue = lambda category, publisher: {
+                    **snapshot.response,
+                    "manufacturer_index": {"source_url": snapshot.source_url, "retrieved_at": snapshot.retrieved_at},
+                }
+            else:
+                raise ValueError("Snapshot source does not match a reviewed source for this category.")
+        except (OSError, ValueError, RuntimeError) as exc:
+            detail = str(exc) if type(exc) is ValueError else "Snapshot could not be read as a recorded response."
+            return PublicVendorDiscoveryResult(
+                status="invalid_snapshot", message=detail, resolved_category=resolved,
+                confidence_basis="Snapshot validation failed.", needs_human=["Check the supplied recording."],
+                **snapshot_info, **base)
+    if offline and not has_snapshot and fetch is None and catalogue is None:
         return PublicVendorDiscoveryResult(
             status="unavailable_offline", message=OFFLINE_MESSAGE, resolved_category=resolved,
             confidence_basis="No public source was queried.", needs_human=["Run the public lookup while online, or supply a buyer registry."],
@@ -505,7 +615,8 @@ def discover_public_vendors(request: PublicVendorRequest, *, fetch: Fetch | None
         return PublicVendorDiscoveryResult(
             status="source_unavailable", resolved_category=resolved, sources=statuses, dropped=dropped,
             message="Every public source was unreachable; no companies are suggested.",
-            confidence_basis="No source responded.", needs_human=["Retry later or supply a buyer registry."], **base)
+            confidence_basis="No source responded.", needs_human=["Retry later or supply a buyer registry."],
+            **snapshot_info, **base)
 
     built: dict[str, dict] = {}
     for qid, c in companies.items():
@@ -588,6 +699,14 @@ def discover_public_vendors(request: PublicVendorRequest, *, fetch: Fetch | None
     ]
     if request.specified_manufacturer is None and request.include_products:
         limitations.append("No specified manufacturer was given, so no manufacturer was excluded from product alternatives.")
+    if snapshot_info:
+        limitations.append(
+            f"Buyer-supplied recording retrieved {snapshot_info['snapshot_retrieved_at']}. "
+            f"Expires {snapshot_info['snapshot_expires_at']} under the 30-day freshness policy."
+        )
+    needs_human = sorted({n for c in candidates for n in c.needs_human[:1]}) or ["No candidates: supply a registry or widen the category."]
+    if snapshot_info.get("snapshot_expired"):
+        needs_human.append("The snapshot has expired. Refresh its source records before relying on the leads.")
     top = max((c.confidence for c in candidates), default=0.0)
     return PublicVendorDiscoveryResult(
         status="candidates_found" if candidates else "none_found",
@@ -597,8 +716,7 @@ def discover_public_vendors(request: PublicVendorRequest, *, fetch: Fetch | None
         excluded_same_manufacturer=excluded, dropped=dropped, sources=statuses,
         registry_entries=[c.registry_entry for c in candidates],
         confidence=top, confidence_basis=("Highest candidate confidence; see each candidate's basis." if candidates else "No candidate."),
-        needs_human=sorted({n for c in candidates for n in c.needs_human[:1]}) or ["No candidates: supply a registry or widen the category."],
-        limitations=limitations, **base)
+        needs_human=needs_human, limitations=limitations, **snapshot_info, **base)
 
 
 if __name__ == "__main__":  # pragma: no cover - manual live check

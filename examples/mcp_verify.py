@@ -13,6 +13,7 @@ from jsonschema import Draft202012Validator
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
+from pharos.eval_suite import _tool_samples
 from pharos.mcp_source_claim_audit import audit_source_claims
 
 ROOT = Path.cwd()
@@ -33,6 +34,67 @@ def has_source_reference(value):
     if isinstance(value, list):
         return any(has_source_reference(item) for item in value)
     return False
+
+
+def extended_cases():
+    samples = _tool_samples()
+    name = "evaluate_bid_tco_npv"
+    tco = samples[name]
+    tco["payload"].update({
+        "annual_wacc": 0.08, "cashflow_bids": [{
+            "vendor": "Sample supplier", "total_price": "900000", "currency": "USD",
+            "milestones": [{"label": "Delivery", "percentage": 100, "month_offset": 12}],
+        }],
+    })
+    name = "check_standards_and_multilingual"
+    standards = samples[name]
+    standards["payload"]["documents"].append({
+        "role": "submittal", "name": "submittal.txt", "text": "Offered unit complies with IEEE C57.12.00-2015.",
+    })
+    name = "trace_decision_provenance"
+    trace = samples[name]
+    statement = "Switch to Sample supplier in week 12 at USD 900,000"
+    trace["payload"]["decision"].update({
+        "recommendation": statement,
+        "evidence": [{"document": "buyer-decision.txt", "page": 1, "quote": statement}],
+    })
+    trace["payload"]["source_texts"] = {"buyer-decision.txt": statement}
+    trace["sources"] = [{"document": "buyer-decision.txt", "page": 1, "quote": statement}]
+    name = "create_adjudication_packet"
+    adjudication = samples[name]
+    adjudication["payload"]["decision_payload"]["needs_human"] = ["Confirm delivery date"]
+    return {
+        "evaluate_bid_tco_npv": tco,
+        "check_standards_and_multilingual": standards,
+        "trace_decision_provenance": trace,
+        "create_adjudication_packet": adjudication,
+    }
+
+
+def extended_business_outcome(name, body):
+    assert body["status"] == "ok" and body["sources"], (name, body)
+    data = body["data"]
+    if name == "evaluate_bid_tco_npv":
+        tco, = data["tco"]["results"]
+        npv, = data["cashflow_npv"]["results"]
+        assert float(tco["total_tco"]) == 900000 and not body["needs_human"]
+        assert abs(float(npv["npv_total"]) - 900000 / 1.08) < 0.02
+        return {"vendor": tco["vendor"], "tco_usd": tco["total_tco"], "npv_usd": npv["npv_total"]}
+    if name == "check_standards_and_multilingual":
+        assert not data["findings"] and not body["needs_human"]
+        supplier, = data["documents"][1]["standards"]
+        assert supplier["year"] == "2015" and supplier["statement"] == "affirmative"
+        return {"matched_standard": supplier["raw"]}
+    if name == "trace_decision_provenance":
+        audit = data["fabrication_audit"]
+        assert data["acyclic"] and audit["passed"] and not body["needs_human"]
+        assert audit["checked_claims"] == 4 and all(row["supported"] for row in audit["claim_results"])
+        return {"supported_claims": audit["checked_claims"]}
+    packet = data["packet"]
+    assert packet["status"] == "pending" and packet["target_role"] == "planner"
+    assert data["auto_approval_blocked"] and body["needs_human"] and packet["items"]
+    return {"packet_status": packet["status"], "reviewer": packet["target_role"],
+            "open_items": len(packet["items"]), "auto_approval_blocked": data["auto_approval_blocked"]}
 
 
 async def verify(report_path: Path | None = None):
@@ -117,23 +179,33 @@ async def verify(report_path: Path | None = None):
     }
     audit_rows = []
     source_rows = {}
+    extended_rows = {}
+    business_cases = extended_cases()
     async with stdio_client(server) as (read, write):
         async with ClientSession(read, write) as client:
             await client.initialize()
             registry = {tool.name: tool for tool in (await client.list_tools()).tools}
-            extended = {"evaluate_bid_tco_npv", "check_standards_and_multilingual",
-                        "trace_decision_provenance", "create_adjudication_packet"}
+            extended = business_cases.keys()
             assert set(registry) - extended == fixtures.keys() | additional.keys(), set(registry)
             assert extended <= set(registry), extended - set(registry)
             print("Extended Track 03 tools listed:", ", ".join(sorted(extended)))
-            for name in sorted(extended):
-                response = await client.call_tool(name, {"payload": {}, "sources": [
-                    {"document": "mcp_verify", "quote": "bundled call"}]})
-                assert not response.isError, (name, response.content)
-                body = response.structuredContent
-                assert isinstance(body["confidence"], (int, float)) and isinstance(body["needs_human"], bool), name
-                assert body["telemetry"]["model_calls"] == 0, name
             schemas = {name: spec.outputSchema for name, spec in registry.items()}
+            for name in sorted(extended):
+                for scenario, args in (("business", business_cases[name]), ("empty_payload", {"payload": {}})):
+                    response = await client.call_tool(name, args)
+                    assert not response.isError, (name, response.content)
+                    body = response.structuredContent
+                    Draft202012Validator(schemas[name]).validate(body)
+                    assert body["telemetry"]["model_calls"] == 0, name
+                    if scenario == "business":
+                        outcome = extended_business_outcome(name, body)
+                    else:
+                        assert body["status"] == "error" and body["needs_human"], (name, body)
+                        outcome = {"error": body["data"]["error"]}
+                    extended_rows.setdefault(name, {})[scenario] = {
+                        "status": body["status"], "needs_human": body["needs_human"], **outcome,
+                    }
+                print(f"{name}: {json.dumps(extended_rows[name])}")
             for name, args in fixtures.items():
                 response = await client.call_tool(name, args)
                 assert not response.isError, (name, response.content)
@@ -213,12 +285,14 @@ async def verify(report_path: Path | None = None):
     }
     print("Selected source-claim audit:", json.dumps(source_summary))
     if report_path is not None:
-        fixture_hash = hashlib.sha256(json.dumps(fixtures, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        fixture_inputs = fixtures | business_cases
+        fixture_hash = hashlib.sha256(json.dumps(fixture_inputs, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
         report = {
             "evaluation": "bundled MCP contract regression",
             "fixture_arguments_sha256": fixture_hash,
             "tools_checked": len(audit_rows),
             "tools": audit_rows,
+            "extended_business_outcomes": extended_rows,
             "source_claim_audit": source_rows,
             "source_claim_summary": source_summary,
             "extra_checks": [
