@@ -85,3 +85,35 @@ def test_redirects_are_rejected_before_contact_and_failures_stay_visible():
     report = discover("transformer", start_model="TRANS-1", fetch=unreachable)
     assert not report["products"]
     assert report["skipped"] == [{"source_url": _url("TRANS-1"), "reason": "TimeoutError"}]
+
+
+def test_public_catalogue_index_finds_models_not_present_in_any_seed():
+    from pharos.public_catalog import INDEXES
+
+    index = INDEXES["transformer"]
+    index_html = (
+        f'<a href="{_url("BRAND-123").rstrip("/")}">BRAND-123</a>'
+        f'<a href="{_url("BRAND-456")}"><b>BRAND-456</b></a>'
+        f'<a href="{_url("DESC-1")}">Accessories</a>'
+        '<a href="https://other.example/us/en/product/WRONG-9/">WRONG-9</a>'
+    ).encode()
+    pages = {index: index_html, _url("BRAND-123"): page("BRAND-123", "Transformer")}
+
+    report = discover("transformer", max_pages=1, fetch=lambda url: (url, pages[url]))
+    assert report["pages_attempted"] == 2
+    assert report["manufacturer_index"]["discovered_model_ids"] == ["BRAND-123", "BRAND-456"]
+    assert [p["model"] for p in report["products"]] == ["BRAND-123"]
+
+
+def test_index_failure_uses_reported_fallback():
+    from pharos.public_catalog import INDEXES, SEEDS
+
+    def fetch(url):
+        if url == INDEXES["transformer"]:
+            raise TimeoutError
+        return url, page(_model(url), "Transformer")
+
+    report = discover("transformer", max_pages=1, fetch=fetch)
+    assert report["manufacturer_index"] is None
+    assert report["products"][0]["model"] == SEEDS["transformer"][0]
+    assert "TimeoutError" in report["skipped"][0]["reason"]

@@ -265,10 +265,12 @@ def model_tables(page: Page) -> list[MultiTable]:
 def choose_column(models: list[str], offered: Optional[str]) -> Optional[int]:
     if not offered:
         return None
-    o = _norm(offered)
-    for idx, m in enumerate(models):
-        if _norm(m) == o:
-            return idx
+    exact = [i for i, model in enumerate(models) if model.casefold() == offered.strip().casefold()]
+    if exact:
+        return exact[0] if len(exact) == 1 else None
+    same = [i for i, model in enumerate(models) if _norm(model) == _norm(offered)]
+    if same:
+        return same[0] if len(same) == 1 else None
     nums = re.findall(r"\d+", offered)
     if nums and all(re.fullmatch(r"\d{3,5}", m) for m in models):
         hits = [idx for idx, m in enumerate(models) if m == nums[0]]

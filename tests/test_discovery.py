@@ -75,3 +75,35 @@ def test_nonfinite_csv_rating_does_not_become_documented():
     candidate = next(c for c in result.candidates if c.model == "AF-2500")
     assert candidate.verdict == "needs_confirmation"
     assert any("Rated" in v for v in candidate.open_points)
+
+
+def test_multiline_csv_quote_matches_the_whole_source_record():
+    sheet = 'manufacturer,model,rated_kva\n"An\nElectrical Maker",AM-01,2500\nSecond Maker,AM-02,2500\n'
+    r = run("Transformer\nRated power: 2500 kVA", ("variants.csv", sheet))
+    cites = {c.model: next(rq for rq in c.requirements if rq.field == "rated_kva").submittal_evidence[0].quote
+             for c in r.candidates}
+    assert cites == {"AM-01": '"An\nElectrical Maker",AM-01,2500', "AM-02": "Second Maker,AM-02,2500"}
+
+
+def test_catalogue_finds_exact_variants_from_later_pages():
+    sheet = """Maker: Fixture
+Model        XX-100 XX-200 XX-300
+Rated power  100 200 300 kVA
+Primary voltage    480 480 480 V
+\fModel        XX-400 XX-500 XX-600
+Rated power  400 500 600 kVA
+Primary voltage    480 480 480 V
+"""
+    r = run("Transformer\nRated power: 500 kVA (exact)", ("variants.txt", sheet))
+    models = {c.model: c for c in r.candidates}
+    assert set(models) == {"XX-100", "XX-200", "XX-300", "XX-400", "XX-500", "XX-600"}
+    assert models["XX-500"].verdict == "supported"
+    assert models["XX-500"].library_ref.startswith("p.2")
+
+
+def test_similar_model_identifiers_require_unique_literal_or_normalized_match():
+    from pharos.tables import choose_column
+
+    assert choose_column(["XY-10A", "XY10A"], "xy10a") == 1
+    assert choose_column(["XY-10A", "XY10A"], "XY-10-A") is None
+    assert choose_column(["XY-10B", "XY10A"], "XY-10-A") == 1

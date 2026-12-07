@@ -29,17 +29,19 @@ CSV_TEXT = {"manufacturer", "model", "winding_config", "nema_type"}
 
 def _csv_candidates(doc: ParsedDocument) -> list[tuple[str, dict[str, FieldValue], str]]:
     text = doc.pages[0].text if doc.pages else ""
-    rows = list(csv.reader(io.StringIO(text)))
-    if len(rows) < 2:
+    rows = csv.reader(io.StringIO(text, newline=""))
+    header = [h.strip() for h in next(rows, [])]
+    if not header or len(set(header)) != len(header):
         return []
-    header = [h.strip() for h in rows[0]]
-    raw_lines = text.splitlines()
+    raw_lines = text.splitlines(keepends=True)
     out = []
-    for i, row in enumerate(rows[1:], start=1):
-        if not any(c.strip() for c in row):
+    end = rows.line_num
+    for i, row in enumerate(rows, start=1):
+        line = "".join(raw_lines[end:rows.line_num])
+        end = rows.line_num
+        if not any(c.strip() for c in row) or len(row) != len(header):
             continue
         rec = dict(zip(header, row))
-        line = raw_lines[i] if i < len(raw_lines) else ",".join(row)
         ev = Evidence(document=doc.name, role="library", revision=doc.effective_revision, sha256=doc.sha256, page=i, quote=line.strip(), verified=True)
         fields: dict[str, FieldValue] = {}
         for name in CSV_NUMERIC | CSV_TEXT:
@@ -74,10 +76,18 @@ def _doc_candidates(doc: ParsedDocument) -> list[tuple[str, dict[str, FieldValue
             models.extend((t.page, t.models) for t in model_tables(p) if t.models)
     out: list[tuple[str, dict[str, FieldValue], Optional[str]]] = []
     if models:
-        page, names = models[0]
-        for m in names:
-            out.append((f"p.{page}, column '{m}'", extract_document(doc, m), m))
-        return out
+        first_seen: dict[str, tuple[int, str]] = {}
+        for page, names in models:
+            for model in names:
+                # A numerical rating column, by itself, is not an orderable model number.
+                if model.isdecimal():
+                    continue
+                first_seen.setdefault(model.casefold(), (page, model))
+        for page, model in first_seen.values():
+            out.append((f"p.{page}, model '{model}'", extract_document(doc, model), model))
+        if out:
+            return out
+        return [("model unspecified", extract_document(doc, None), None)]
     _mans, mods = scan_identity(doc)
     values = {str(c.value) for c in mods}
     model = values.pop() if len(values) == 1 else None

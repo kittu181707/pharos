@@ -16,6 +16,12 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 HOST = "www.se.com"
 REGION = "US"
+INDEXES = {
+    "transformer": (
+        "https://productinfo.se.com/nadigest/5c51d645347bdf0001f1f280/Master/"
+        "17714_MAIN%20%28bookmap%29_0000061044.xml/%24/DOE-2016-EE-Three-Phase-Transformers-EXN-EX"
+    ),
+}
 SEEDS = {
     "transformer": ("EX75T3H", "EE75T3H"),
     "drive": ("ATV630D15N4",),
@@ -33,7 +39,7 @@ CATEGORY = {
     "drive": re.compile(r"\b(?:variable (?:speed|frequency) drive|vfd)\b", re.I),
     "circuit breaker": re.compile(r"\bcircuit breakers?\b", re.I),
 }
-PRODUCT_PATH = re.compile(r"/us/en/product/([A-Za-z0-9_-]{1,48})/(?:[A-Za-z0-9_-]{1,350}/)?")
+PRODUCT_PATH = re.compile(r"/us/en/product/([A-Za-z0-9_-]{1,48})(?:/[A-Za-z0-9_-]{1,350})?/?")
 SKU = re.compile(r"[A-Za-z0-9_-]{1,48}")
 MAX_BYTES = 4_000_000
 MAX_PAGES = 12
@@ -66,8 +72,8 @@ class _Redirects(HTTPRedirectHandler):
 
 
 def _fetch(url: str) -> tuple[str, bytes]:
-    if not _model(url):
-        raise ValueError("Only reviewed manufacturer product URLs are allowed.")
+    if not _model(url) and url not in INDEXES.values():
+        raise ValueError("Only reviewed manufacturer product and index URLs are allowed.")
     request = Request(url, headers={"User-Agent": "Pharos-Catalog/1.0", "Accept": "text/html"})
     with build_opener(_Redirects()).open(request, timeout=8) as response:
         if response.headers.get_content_type() != "text/html":
@@ -107,6 +113,31 @@ class _ProductPage(HTMLParser):
             records = root.get("@graph", [root]) if isinstance(root, dict) else root
             if isinstance(records, list):
                 self.records.extend(item for item in records if isinstance(item, dict))
+
+
+class _OrderableLinks(HTMLParser):
+    """Catalogues label links with the orderable model; descriptive links are not SKUs."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.models: dict[str, None] = {}
+        self._link: tuple[str, list[str]] | None = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            model = _model(dict(attrs).get("href") or "")
+            self._link = (model, []) if model and model.lower() != "download-pdf" else None
+
+    def handle_data(self, data):
+        if self._link is not None:
+            self._link[1].append(data)
+
+    def handle_endtag(self, tag):
+        if tag == "a" and self._link is not None:
+            model, label = self._link
+            if "".join(label).strip().upper() == model:
+                self.models[model] = None
+            self._link = None
 
 
 def _parse(url: str, body: bytes, category: str, retrieved_at: str) -> tuple[dict | None, list[str]]:
@@ -181,10 +212,32 @@ def discover(category: str, *, start_model: str | None = None, max_pages: int = 
         raise ValueError("Supported discovery categories: " + ", ".join(SEEDS) + ".")
     if not 1 <= max_pages <= MAX_PAGES:
         raise ValueError(f"max_pages must be in 1..{MAX_PAGES}.")
+    records, skipped = [], []
+    index = None
+    index_attempted = False
     initial = [_url(start_model)] if start_model else [_url(s) for s in SEEDS[category]]
+    if not start_model and (index_url := INDEXES.get(category)):
+        index_attempted = True
+        try:
+            final, body = fetch(index_url)
+            if final != index_url or len(body) > MAX_BYTES:
+                raise ValueError("Unexpected catalogue index response.")
+            index_parser = _OrderableLinks()
+            index_parser.feed(body.decode("utf-8", errors="replace"))
+            index_parser.close()
+            if not index_parser.models:
+                raise ValueError("No exact orderable model links were found.")
+            index = {
+                "source_url": final, "source_sha256": hashlib.sha256(body).hexdigest(),
+                "retrieved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "discovered_model_ids": list(index_parser.models),
+            }
+            initial = [_url(model) for model in list(index_parser.models)[:max_pages]]
+        except (OSError, ValueError) as exc:
+            reason = f"HTTP {exc.code}" if isinstance(exc, HTTPError) else type(exc).__name__
+            skipped.append({"source_url": index_url, "reason": f"Catalogue index unavailable: {reason}"})
     queue = deque(initial)
     scheduled = {_model(u) for u in initial}
-    records, skipped = [], []
     attempts = 0
     while queue and attempts < max_pages:
         url = queue.popleft()
@@ -208,7 +261,8 @@ def discover(category: str, *, start_model: str | None = None, max_pages: int = 
                 queue.append(_url(model))
     return {
         "category": category, "publisher": "Schneider Electric", "market": REGION,
-        "pages_attempted": attempts, "products": records, "skipped": skipped,
+        "pages_attempted": attempts + int(index_attempted), "products": records, "skipped": skipped,
+        "manufacturer_index": index,
         "limitations": [
             "Bounded manufacturer catalogue discovery, not exhaustive market coverage.",
             "Listed availability and price are source claims, not confirmed stock or binding offers.",
@@ -221,7 +275,7 @@ def discover(category: str, *, start_model: str | None = None, max_pages: int = 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("category")
-    parser.add_argument("--start-model", help="Optional exact model to start from instead of the built-in seeds.")
+    parser.add_argument("--start-model", help="Optional exact SKU to start from instead of the public index or fallback seeds.")
     parser.add_argument("--max-pages", type=int, default=5)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args(argv)
