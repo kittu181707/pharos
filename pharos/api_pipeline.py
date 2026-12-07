@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from . import core
-from .bids import BidRequirement, level_bids
+from .bids import BidRequirement, ScopeBasis, level_bids
 from .checks import WeekFact
 from .pipeline_contracts import (
     OfferRecord,
@@ -45,6 +45,7 @@ class PipelinePackageInput(BaseModel):
     qualification_policy: PrequalificationRequirements
     additional_packet: VendorPacket
     currency: str
+    required_basis: ScopeBasis | None = None
     bid_requirements: list[BidRequirement]
     spec: DocumentInput
     offers: list[OfferRecord]
@@ -181,7 +182,7 @@ def run_procurement_pipeline(req: PipelineRunRequest | None = None) -> dict[str,
         trace["hold"] = "Bid leveling requires two passing vendors."
         return trace
 
-    b_req = bid_input(qualifications, data.offers, data.bid_requirements, data.currency)
+    b_req = bid_input(qualifications, data.offers, data.bid_requirements, data.currency, data.required_basis)
     t0 = perf_counter()
     leveled_out = level_bids(b_req).model_dump(mode="json")
     _record_step(trace, "level_bids", ["prequalify_vendor.vendor/status/as_of"], leveled_out, (perf_counter() - t0) * 1000)
@@ -189,7 +190,7 @@ def run_procurement_pipeline(req: PipelineRunRequest | None = None) -> dict[str,
         trace["hold"] = "No comparable bid is available for technical review."
         return trace
 
-    lead, sub_in = submittal_input(leveled_out, data.offers, data.spec)
+    lead, sub_in = submittal_input(leveled_out, data.offers, data.spec, required_basis=data.required_basis)
     with closing(Store(":memory:")) as store, core.request_store(store):
         t0 = perf_counter()
         checked_out = core.check_submittal(
