@@ -1,0 +1,266 @@
+{
+  "requirements": [
+    {
+      "id": "SWGR-1",
+      "item": "15 kV metal-clad switchgear lineup",
+      "quantity": 1,
+      "unit": "lot",
+      "evidence": {
+        "document": "RFP_Scope.pdf",
+        "page": 1,
+        "quote": "SWGR-1: 1 lot 15 kV metal-clad switchgear lineup."
+      }
+    },
+    {
+      "id": "XFRM-1",
+      "item": "2500 kVA dry-type transformer",
+      "quantity": 1,
+      "unit": "ea",
+      "evidence": {
+        "document": "RFP_Scope.pdf",
+        "page": 1,
+        "quote": "XFRM-1: 1 ea 2500 kVA dry-type transformer."
+      }
+    },
+    {
+      "id": "FAT-1",
+      "item": "Factory witness test",
+      "quantity": 1,
+      "unit": "lot",
+      "evidence": {
+        "document": "RFP_Scope.pdf",
+        "page": 2,
+        "quote": "FAT-1: 1 lot witnessed factory acceptance test."
+      }
+    }
+  ],
+  "decision_as_of": "2026-12-01",
+  "currency": "USD",
+  "required_basis": {
+    "tax": "included",
+    "freight": "included",
+    "duties": "included"
+  },
+  "bids": [
+    {
+      "vendor": "Aurelia Electrical Co.",
+      "currency": "USD",
+      "quoted_subtotal": "255000",
+      "subtotal_evidence": {
+        "document": "Aurelia_Bid.pdf",
+        "page": 1,
+        "quote": "Total base bid: USD 255,000."
+      },
+      "valid_through": "2026-12-31",
+      "validity_evidence": {
+        "document": "Aurelia_Bid.pdf",
+        "page": 2,
+        "quote": "Valid through 2026-12-31."
+      },
+      "terms": {
+        "basis": {
+          "tax": "included",
+          "freight": "included",
+          "duties": "included"
+        },
+        "basis_evidence": {
+          "document": "Aurelia_Bid.pdf",
+          "page": 2,
+          "quote": "All taxes, freight to site, and duties included."
+        },
+        "pricing": "firm",
+        "pricing_evidence": {
+          "document": "Aurelia_Bid.pdf",
+          "page": 2,
+          "quote": "Firm lump-sum pricing."
+        }
+      },
+      "lines": [
+        {
+          "id": "SWGR-1",
+          "status": "included",
+          "quantity": 1,
+          "unit": "lot",
+          "extended_price": "145000",
+          "evidence": {
+            "document": "Aurelia_Bid.pdf",
+            "page": 1,
+            "quote": "SWGR-1: 1 lot @ USD 145,000."
+          }
+        },
+        {
+          "id": "XFRM-1",
+          "status": "included",
+          "quantity": 1,
+          "unit": "ea",
+          "extended_price": "98000",
+          "evidence": {
+            "document": "Aurelia_Bid.pdf",
+            "page": 1,
+            "quote": "XFRM-1: 1 ea @ USD 98,000."
+          }
+        },
+        {
+          "id": "FAT-1",
+          "status": "included",
+          "quantity": 1,
+          "unit": "lot",
+          "extended_price": "12000",
+          "evidence": {
+            "document": "Aurelia_Bid.pdf",
+            "page": 1,
+            "quote": "FAT-1: 1 lot @ USD 12,000."
+          }
+        }
+      ]
+    },
+    {
+      "vendor": "Borealis Grid Supply",
+      "currency": "USD",
+      "quoted_subtotal": "230000",
+      "subtotal_evidence": {
+        "document": "Borealis_Bid.pdf",
+        "page": 1,
+        "quote": "Quoted subtotal: USD 230,000."
+      },
+      "valid_through": "2026-12-31",
+      "validity_evidence": {
+        "document": "Borealis_Bid.pdf",
+        "page": 2,
+        "quote": "Offer valid until 2026-12-31."
+      },
+      "terms": {
+        "basis": {
+          "tax": "included",
+          "freight": "included",
+          "duties": "included"
+        },
+        "basis_evidence": {
+          "document": "Borealis_Bid.pdf",
+          "page": 2,
+          "quote": "All taxes, freight to site, and duties included."
+        },
+        "pricing": "firm",
+        "pricing_evidence": {
+          "document": "Borealis_Bid.pdf",
+          "page": 2,
+          "quote": "Firm lump-sum pricing."
+        },
+        "exclusions": [
+          {
+            "document": "Borealis_Bid.pdf",
+            "page": 2,
+            "quote": "Excludes witnessed factory acceptance testing."
+          }
+        ]
+      },
+      "lines": [
+        {
+          "id": "SWGR-1",
+          "status": "included",
+          "quantity": 1,
+          "unit": "lot",
+          "extended_price": "140000",
+          "evidence": {
+            "document": "Borealis_Bid.pdf",
+            "page": 1,
+            "quote": "SWGR-1: 1 lot @ USD 140,000."
+          }
+        },
+        {
+          "id": "XFRM-1",
+          "status": "included",
+          "quantity": 1,
+          "unit": "ea",
+          "extended_price": "95000",
+          "evidence": {
+            "document": "Borealis_Bid.pdf",
+            "page": 1,
+            "quote": "XFRM-1: 1 ea @ USD 95,000."
+          }
+        },
+        {
+          "id": "FAT-1",
+          "status": "excluded",
+          "evidence": {
+            "document": "Borealis_Bid.pdf",
+            "page": 1,
+            "quote": "FAT-1: Excluded from base bid."
+          }
+        }
+      ]
+    },
+    {
+      "vendor": "Caldera Power Corp.",
+      "currency": "USD",
+      "quoted_subtotal": "267000",
+      "subtotal_evidence": {
+        "document": "Caldera_Bid.pdf",
+        "page": 1,
+        "quote": "Total lump sum: USD 267,000."
+      },
+      "valid_through": "2026-12-31",
+      "validity_evidence": {
+        "document": "Caldera_Bid.pdf",
+        "page": 2,
+        "quote": "Valid through 2026-12-31."
+      },
+      "terms": {
+        "basis": {
+          "tax": "included",
+          "freight": "included",
+          "duties": "included"
+        },
+        "basis_evidence": {
+          "document": "Caldera_Bid.pdf",
+          "page": 2,
+          "quote": "All taxes, freight to site, and duties included."
+        },
+        "pricing": "firm",
+        "pricing_evidence": {
+          "document": "Caldera_Bid.pdf",
+          "page": 2,
+          "quote": "Firm lump-sum pricing."
+        }
+      },
+      "lines": [
+        {
+          "id": "SWGR-1",
+          "status": "included",
+          "quantity": 1,
+          "unit": "lot",
+          "extended_price": "152000",
+          "evidence": {
+            "document": "Caldera_Bid.pdf",
+            "page": 1,
+            "quote": "SWGR-1: 1 lot @ USD 152,000."
+          }
+        },
+        {
+          "id": "XFRM-1",
+          "status": "included",
+          "quantity": 1,
+          "unit": "ea",
+          "extended_price": "101000",
+          "evidence": {
+            "document": "Caldera_Bid.pdf",
+            "page": 1,
+            "quote": "XFRM-1: 1 ea @ USD 101,000."
+          }
+        },
+        {
+          "id": "FAT-1",
+          "status": "included",
+          "quantity": 1,
+          "unit": "lot",
+          "extended_price": "14000",
+          "evidence": {
+            "document": "Caldera_Bid.pdf",
+            "page": 1,
+            "quote": "FAT-1: 1 lot @ USD 14,000."
+          }
+        }
+      ]
+    }
+  ]
+}

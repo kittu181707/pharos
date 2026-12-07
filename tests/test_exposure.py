@@ -55,3 +55,23 @@ def test_late_option_increases_exposure_and_range_is_preserved():
              schedule=sched(delay_cost_per_week=TERM, substitution_cost=PREMIUM))
     e = opt(res, 'substitute')['delay_exposure']
     assert e['best']['gross_avoided'] == 25000 and e['conservative']['gross_avoided'] == -50000
+
+
+def test_cap_applies_to_total_penalty_before_subtracting_cost():
+    e = exposure({**TERM, "basis": "flat_capped_per_late_week", "due_week": 88, "cap": 60000})
+    assert e["baseline_exposure"] == 60000
+    assert e["best"]["option_exposure"] == 50000
+    assert e["best"]["gross_avoided"] == 10000 and e["best"]["net_benefit"] == -20000
+
+
+def test_tiered_costs_are_marginal_and_lateness_may_cross_tiers():
+    terms = {k: v for k, v in TERM.items() if k != "amount"} | {
+        "basis": "tiered_per_late_week", "due_week": 88,
+        "tiers": [{"through_late_week": 2, "amount_per_week": 1000},
+                  {"through_late_week": None, "amount_per_week": 5000}],
+    }
+    e = exposure(terms)
+    assert e["baseline_exposure"] == 12000
+    assert e["best"]["option_exposure"] == 2000
+    assert e["best"]["gross_avoided"] == 10000
+    assert exposure({**terms, "tiers": list(reversed(terms["tiers"]))})["status"] == "needs_data"

@@ -1,64 +1,71 @@
 # Pharos
 
-**The procurement specialists Amber can trust.** Bids, submittals, vendors and lead times. Every answer sourced. Every week counted.
+**Evidence-linked procurement specialists for Amber: project documents and job-site media to cited facts to deterministic recovery decisions.**
 
 **Kaya AI Grand Challenge · Track 03: Vertical Agents · Students division**
 
-**[Live workbench](https://pharos-five-delta.vercel.app)** · **[Demo video (4:57)](https://www.youtube.com/watch?v=V7tdCIW-b28)** · **[Evaluation](docs/EVALUATION.md)** · **[Tool contracts](docs/SPECIALISTS.md)**
-
 [![Verify Pharos](https://github.com/kittu181707/pharos/actions/workflows/verify.yml/badge.svg)](https://github.com/kittu181707/pharos/actions/workflows/verify.yml)
-![Tests](https://img.shields.io/badge/tests-344%20passed-brightgreen)
-![MCP tools](https://img.shields.io/badge/MCP%20tools-14-1f4fd8)
+![MCP tools](https://img.shields.io/badge/MCP%20tools-21%20stdio%20%7C%2025%20HTTP-1f4fd8)
+![Tests](https://img.shields.io/badge/tests-1956%20collected-brightgreen)
 ![Model cost](https://img.shields.io/badge/model%20cost-%240%20per%20run-success)
 ![Python](https://img.shields.io/badge/python-3.12%2B-3776ab)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
+Pharos is a suite of deterministic procurement specialists exposed as **21 MCP tools on the default stdio profile, 25 over HTTP and 18 on authenticated HTTP** (`pharos.server`, per-profile lists in [`docs/TOOL_REGISTRY.json`](docs/TOOL_REGISTRY.json)) and **60 `/api` FastAPI routes** (`pharos.api`). Every number carries a verified document, page, and verbatim quote; every answer carries a confidence score and explicit `needs_human` handoff; and the default path runs offline at **$0** in model fees.
+
 ![Pharos recovery brief: the answer, the controlling equipment, the recovery options and the next call, from five uploaded project documents](docs/images/recovery-brief.jpg)
 
-## The problem
+---
 
-Data centers wait on electrical equipment. Transformers and switchgear can take 52 to 160 weeks to arrive, so vendors offer faster alternates every week. A document check flags the deviation. It does not tell the buyer what the swap breaks on site, what it costs, or whether it moves the energization date.
+## Judge in 5 minutes
 
-An alternate can ship 52 weeks early and recover only 2, because a different order controls the milestone. A unit can weigh 4,100 kg when the freight elevator takes 3,600 kg. Procurement teams find this out days later, in spreadsheets and email threads.
-
-## What Pharos does
-
-Pharos is a suite of seven specialist jobs, exposed as 14 MCP tools that Amber can call one at a time or together. Every tool takes structured input, returns structured JSON, and shows the document, revision, page and verbatim quote behind each value.
-
-| Job | Tools | The question it answers |
+| Check | Command or Link | What It Shows |
 | --- | --- | --- |
-| Compliance | `check_submittal`, `compare_substitution` | Does the submittal meet the specification, and what changed? |
-| Discovery | `find_alternatives`, `discover_vendors` | Which supplied products or vendors can meet the requirement? |
-| Change impact | `screen_consequences`, `check_elevator_load` | Does the change fit the route, floor, door, clearance and cooling? |
-| Delivery risk | `assess_delivery_risk`, `estimate_arrival`, `assess_stage_path` | Which order controls the date, and when will it arrive? |
-| Commercial | `level_bids`, `level_recovery_quote`, `preview_expedite` | What is the delivered cost and the exact premium? |
-| Vendor qualification | `prequalify_vendor` | Does the vendor evidence meet the buyer's criteria? |
-| Recovery decision | `recovery_brief` | Which plan meets the target, and who is called next? |
+| **Live workbench** | https://pharos-five-delta.vercel.app/ | Upload project packages, inspect page-highlighted citations, apply revisions, level bids, and vet vendors |
+| **Demo video (4:57)** | https://www.youtube.com/watch?v=V7tdCIW-b28 | End-to-end walkthrough across compliance, revisions, bid leveling, vendor vetting, and MCP tool calls |
+| **Run all evaluations** | `uv run --locked python scripts/run_all_evals.py` | Reproduces the frozen scoreboard ([`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md)) |
+| **End-to-end pipeline** | `uv run --locked python examples/amber_procurement_pipeline.py` | Chains discovery, compliance, bid award, schedule risk, and recovery brief using shared contracts |
+| **Private offline stack** | `make private` | Launches FastAPI (`:8000`) + authenticated Streamable HTTP MCP (`:8808/mcp`) + local Ollama via Docker Compose |
 
-The outputs share one data format, so one specialist's result feeds the next.
+---
 
-### A worked decision
+## Capabilities & Documentation
 
-The buyer uploads the specification, the original submittal, the vendor's alternate, the site logistics plan and the schedule, and asks for 4 weeks back.
+| Feature | Summary | Documentation |
+| --- | --- | --- |
+| **Specialists & tool contracts** | 21 default-stdio MCP tools (25 over HTTP) and 31 exported JSON Schemas across compliance, discovery, schedule, bids, vendors, and recovery | [`docs/SPECIALISTS.md`](docs/SPECIALISTS.md) · [`docs/TOOL_REGISTRY.json`](docs/TOOL_REGISTRY.json) |
+| **End-to-end pipeline** | Chained specialist handoff from raw documents to `recovery_brief` | [`docs/HANDOFF_PIPELINE.md`](docs/HANDOFF_PIPELINE.md) |
+| **MCP server & compliance** | `stdio` and Streamable HTTP (`0.3.0`) with bearer auth, idempotency keys, and structured errors | [`docs/TRACK03_COMPLIANCE.md`](docs/TRACK03_COMPLIANCE.md) · [`docs/TRACK03_JD_MATRIX.md`](docs/TRACK03_JD_MATRIX.md) |
+| **Local model extraction** | Optional offline open-weight review (`qwen2.5:0.5b` / `ministral-3b` / `qwen2.5:7b`) with deterministic quote verification | [`docs/HYBRID_EXTRACTION.md`](docs/HYBRID_EXTRACTION.md) · [`docs/HYBRID_STAGE_PROFILE.md`](docs/HYBRID_STAGE_PROFILE.md) |
+| **Video tracking (real footage)** | Offline `cv2` + MediaPipe `efficientdet_lite0` / `pose_landmarker_lite` tracking on 3 Wikimedia Commons clips (`1.58–1.99 fps`) | [`docs/VIDEO_TRACKING.md`](docs/VIDEO_TRACKING.md) |
+| **Audio & job-site media** | Local speech (`pocketsphinx` / `whisper.cpp`, 0.16–0.34× real time on 4 public-domain recordings) and timestamped photo/audio/video intake | [`docs/NATIVE_JOB_SITE_MEDIA.md`](docs/NATIVE_JOB_SITE_MEDIA.md) |
+| **Public vendor discovery** | Key-less public registry discovery and country/entity/signature prequalification | [`docs/PUBLIC_VENDOR_DISCOVERY.md`](docs/PUBLIC_VENDOR_DISCOVERY.md) · [`docs/VENDOR_EVIDENCE.md`](docs/VENDOR_EVIDENCE.md) |
+| **Bid leveling & commercial award** | Scope alignment, hidden exclusion detection, cash-flow NPV, loss-capitalized TCO, and warranty comparison | [`docs/BID_LEVELING.md`](docs/BID_LEVELING.md) · [`docs/COMMERCIAL_REVIEW.md`](docs/COMMERCIAL_REVIEW.md) |
+| **Lead-time calibration (1,642 real shipments)** | Walk-forward USAID SCMS interval calibration: P10–P90 empirical coverage **0.71 → 0.82** (`0.7083` → `0.8246`) | [`docs/LEAD_TIME_PREDICTION.md`](docs/LEAD_TIME_PREDICTION.md) |
+| **Cross-system record linking** | Deterministic matching across Specs, Submittals, ERP POs, P6 Schedules, Bids, and Job-Site Media | [`docs/RECORD_LINKING.md`](docs/RECORD_LINKING.md) |
+| **Private / offline deployment** | Air-gapped Docker Compose, SQLite/PostgreSQL persistence, RBAC, and SHA-256 bundle governance | [`docs/PRIVATE_DEPLOYMENT.md`](docs/PRIVATE_DEPLOYMENT.md) · [`docs/SQLITE_OPERATIONS.md`](docs/SQLITE_OPERATIONS.md) |
+| **Adversarial trust & safety** | Prompt-injection neutralization, fabrication audits, and mutation/fuzzing checks | [`docs/ADVERSARIAL_TESTING.md`](docs/ADVERSARIAL_TESTING.md) |
+| **Latency & performance** | Per-tool latency budgets, p50/p95/p99 measurements, and 5,000-line schedule benchmarks | [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) · [`docs/EVALUATION.md`](docs/EVALUATION.md) |
 
-- **Answer:** *No, not from this swap alone.* The alternate ships 52 weeks earlier, but the main switchgear is due in week 80 and controls energization. The swap recovers at most 2 weeks.
-- **Next call:** the switchgear vendor. Switchgear must be ready by week 78 for the 4-week target.
-- **Findings:** the heaviest section is 4,100 kg plus 300 kg of rigging against a 3,600 kg freight elevator. The impedance change goes to the engineer of record with a drafted question. The missing heat loss becomes a vendor request.
-- **Revision:** the vendor sends revision B with the load split in two. Pharos updates the same case and shows the elevator finding moving from *conclusive* to *cleared*.
+---
 
-| Source evidence | Vendor revision |
-| --- | --- |
-| ![Every value opens its source page with the line highlighted](docs/images/source-evidence.jpg) | ![Revision B updates the same decision and shows what changed](docs/images/vendor-revision.jpg) |
-| **Bid leveling** | **Vendor desk** |
-| ![Five bids leveled on one scope, with exclusions and arithmetic caught](docs/images/bid-leveling.jpg) | ![Vendors ranked from a sourced registry and pre-qualified](docs/images/vendor-desk.jpg) |
+## Measured Results (`eval/results/SCOREBOARD.md`)
 
-## Trust by design
+| Evaluation | Result | Reference |
+| --- | --- | --- |
+| **Track 03 public-record set** (Newark, Greenville, Landis, Dothan) | **9 / 9** scenarios (**100.00%**) | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |
+| **Public-record Round 2 suite** | **11 / 11** scenarios (**100.00%**) | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |
+| **Sealed independent Round 3** (blind, authored without access to the code) | First run **3 / 12**; after fixes **11 / 12** scenarios, **27 / 30** checks, **0** false approvals | [`eval/results/ROUND3_NOTES.md`](eval/results/ROUND3_NOTES.md) |
+| **Independently authored Round 1 suite** | **28 / 29** scenarios (**204 / 205** labeled checks, **99.51%**, **0** false approvals) | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |
+| **Citation audit** | **269 / 269** (**100.00%** citation coverage) | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |
+| **Submittal stress & false-approval checks** | **300 / 300** stress (**0** false approvals); **131 / 132** labeled checks (**99.24%**, **0** false approvals) | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |
+| **MCP stdio contract replay** | **41 / 41** (**100.00%**) | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |
+| **Extended benchmark & tool latency** | **8 / 8** extended (**100.00%**); **520 / 520** latency calls across **26** tools (extended and media profile) | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |
+| **USAID SCMS walk-forward calibration (`n = 1,642`)** | Interval coverage **0.71 → 0.82** (`0.7083` → `0.8246`); band width 0.34 → 0.70 wks. The interval is the product: on this data the scheduled date alone is a better point estimate (MAE `0.0754` vs `0.1706` wks) | [`eval/results/lead_time_scms_backtest.json`](eval/results/lead_time_scms_backtest.json) |
+| **Real Wikimedia job-site video (`2.0 fps`, i7-1355U)** | **1.58–1.99 fps**. Loading-bay clip: `10` tracks (truck held for the full 13.4 s). The other 2 clips: `0` tracks, reported as "cannot confirm" with no invented labels | [`eval/results/video_tracking_real.json`](eval/results/video_tracking_real.json) |
+| **Automated test suite (`pytest --collect-only -q`)** | **1,956** tests collected; full run **1,861 passed, 0 failed** (Windows, 95 platform skips) | [`tests/`](tests/) |
 
-- **A source behind every number.** Each value carries document, revision, page and verbatim quote. A quote that is not found on its page is dropped.
-- **Five labels, never "approved".** *Conclusive*, *cleared*, *needs engineer*, *not stated* and *could not read*. Electrical judgement stays with the engineer of record.
-- **Requests, not guesses.** A missing or unreadable value becomes a drafted request to the vendor. A cost appears only when a quote states it.
-- **Confidence with its basis.** Every result states its confidence, what it rests on, and which decisions still belong to a person.
-- **Memory.** Every document revision and every decision version is kept, with a diff between versions.
+---
 
 ## How it works
 
@@ -68,42 +75,17 @@ flowchart LR
   MCP[Amber or any MCP client] --> MCPT[stdio / Streamable HTTP]
   API --> ENGINE[Python decision engine]
   MCPT --> ENGINE
-  ENGINE --> DOC[Document evidence]
-  ENGINE --> SCHED[Schedule and recovery]
-  ENGINE --> BID[Commercial leveling]
-  ENGINE --> VENDOR[Vendor screening]
-  DOC --> DB[(SQLite case store)]
+  ENGINE --> DOC[Documents, tables & media]
+  ENGINE --> SCHED[P6/MSP schedule & Monte Carlo]
+  ENGINE --> BID[Bid leveling, TCO & NPV]
+  ENGINE --> VENDOR[Vendor discovery & prequal]
+  DOC --> DB[(SQLite / PostgreSQL)]
   SCHED --> DB
   BID --> DB
   VENDOR --> DB
 ```
 
-One deterministic Python engine serves the workbench, the REST API and the MCP server. Documents become typed facts with their sources. The schedule model places every required purchase order line on the project calendar and finds the controlling handoff. The recovery planner compares keep, substitute, expedite and combined options at the same milestone. Twenty JSON Schemas define the tool contracts. More detail: [Architecture](ARCHITECTURE.md).
-
-**Models, cost and speed.** The default path makes zero model calls and needs no network or API key: **$0 per run** and a median of **15.6 ms** per tool call. An optional local Qwen2.5 0.5B review runs fully offline for private deployments, also at $0 in model fees. Every response reports its own latency, model calls, tokens and fees.
-
-## Results
-
-| Evaluation | Result |
-| --- | --- |
-| Track 03 public-record set (Newark, Greenville Utilities, Landis, Dothan) | **9 / 9 scenarios, 50 / 50 checks** |
-| Source citations verified by hash, page and quote | **268 / 268** |
-| Labeled submittal checks | **132, with 0 false approvals and 0 false rejections** |
-| Manufacturer and publisher PDFs | **32 / 32** field and page checks |
-| MCP tools, offline client with networking disabled | **14 / 14** |
-| Automated tests in CI | **344 passed** |
-
-Method, every report and the commands to reproduce them: [docs/EVALUATION.md](docs/EVALUATION.md).
-
-## Demo video
-
-[![Watch the 4:57 Pharos demo on YouTube](https://img.youtube.com/vi/V7tdCIW-b28/maxresdefault.jpg)](https://www.youtube.com/watch?v=V7tdCIW-b28)
-
-The 4:57 walkthrough uploads a real project package, reads the answer and its sources, applies a vendor revision, levels five bids, vets vendors, and calls the same tools over MCP.
-
-## Run it
-
-Requirements: Python 3.12+ and [uv](https://docs.astral.sh/uv/). No API key or model is needed.
+**Quick start (Python 3.12+ and [uv](https://docs.astral.sh/uv/)):**
 
 ```sh
 git clone https://github.com/kittu181707/pharos.git
@@ -111,42 +93,9 @@ cd pharos
 uv run --locked pharos-api
 ```
 
-Open http://127.0.0.1:8000 and choose **Try a sample case**, or upload your own documents. Ready-to-upload packages are in [`demo/`](demo/).
-
-Connect Amber or any MCP client:
-
-```sh
-uv run --locked python -m pharos.server          # stdio
-docker compose up --build                         # Streamable HTTP at http://127.0.0.1:8808/mcp
-```
-
-Verify:
-
-```sh
-uv run --locked python -m pytest -q
-uv run --locked python examples/mcp_verify.py
-```
-
-## Repository
-
-| Path | Contents |
-| --- | --- |
-| `pharos/` | Decision engine, REST API, MCP server and case store |
-| `ui/` | React workbench (prebuilt into `ui/dist`) |
-| `samples/` | Ready-to-run project packages with labels |
-| `demo/` | The documents used in the demo video, ready to upload |
-| `eval/` | Evaluation sets, sources and every recorded report |
-| `schemas/` | Twenty JSON Schemas for the tool contracts |
-| `docs/` | Tool contracts, input formats, evaluation, data, deployment |
-| `tests/` | 344 automated tests |
-
-## Built with
-
-Python · FastAPI · Pydantic · pdfplumber · Model Context Protocol · React · TypeScript · Vite · SQLite · uv · Docker · Vercel · Qwen2.5 (optional, local)
+Open http://127.0.0.1:8000, or connect Amber over MCP (`uv run --locked python -m pharos.server` for `stdio`, or `make private` for Streamable HTTP).
 
 ## Team
 
-- **Yarra Vivek**, Vignan's LARA Institute of Technology & Science
-- **Sontineni Sai Krishna Chowdary**, Vignan's LARA Institute of Technology & Science
-
-[MIT License](LICENSE)
+- **Yarra Vivek** — Vignan's LARA Institute of Technology & Science (*Students division*)
+- **Sontineni Sai Krishna Chowdary** — Vignan's LARA Institute of Technology & Science (*Students division*)

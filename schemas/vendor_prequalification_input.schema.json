@@ -529,6 +529,16 @@
           "default": true,
           "title": "Require Litigation Disclosure",
           "type": "boolean"
+        },
+        "missing_mandatory_item_policy": {
+          "default": "needs_data",
+          "description": "How a mandatory item with no supplied record (license, insurance certificate, certification, capacity, litigation disclosure) is scored. 'needs_data' asks the vendor for it; 'fail' applies a buyer policy that an omitted mandatory item disqualifies the packet.",
+          "enum": [
+            "needs_data",
+            "fail"
+          ],
+          "title": "Missing Mandatory Item Policy",
+          "type": "string"
         }
       },
       "title": "PrequalificationRequirements",
@@ -584,6 +594,61 @@
         "evidence"
       ],
       "title": "SafetyRecord",
+      "type": "object"
+    },
+    "VendorDetachedSignature": {
+      "additionalProperties": false,
+      "properties": {
+        "key_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+          "title": "Key Id",
+          "type": "string"
+        },
+        "signature_base64": {
+          "maxLength": 88,
+          "minLength": 88,
+          "title": "Signature Base64",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key_id",
+        "signature_base64"
+      ],
+      "title": "VendorDetachedSignature",
+      "type": "object"
+    },
+    "VendorOriginalDocument": {
+      "additionalProperties": false,
+      "properties": {
+        "document": {
+          "minLength": 1,
+          "title": "Document",
+          "type": "string"
+        },
+        "content_base64": {
+          "maxLength": 22369624,
+          "minLength": 4,
+          "title": "Content Base64",
+          "type": "string"
+        },
+        "detached_signature": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VendorDetachedSignature"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "document",
+        "content_base64"
+      ],
+      "title": "VendorOriginalDocument",
       "type": "object"
     },
     "VendorPacket": {
@@ -694,6 +759,29 @@
     },
     "requirements": {
       "$ref": "#/$defs/PrequalificationRequirements"
+    },
+    "require_original_documents": {
+      "default": false,
+      "title": "Require Original Documents",
+      "type": "boolean"
+    },
+    "original_documents": {
+      "items": {
+        "$ref": "#/$defs/VendorOriginalDocument"
+      },
+      "maxItems": 12,
+      "title": "Original Documents",
+      "type": "array"
+    },
+    "check_uk_sanctions": {
+      "default": false,
+      "title": "Check Uk Sanctions",
+      "type": "boolean"
+    },
+    "require_trusted_document_signatures": {
+      "default": false,
+      "title": "Require Trusted Document Signatures",
+      "type": "boolean"
     }
   },
   "required": [

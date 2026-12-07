@@ -48,6 +48,16 @@
           "default": "pdf",
           "title": "Kind",
           "type": "string"
+        },
+        "drawing_detected": {
+          "default": false,
+          "title": "Drawing Detected",
+          "type": "boolean"
+        },
+        "needs_engineering_drawing_review": {
+          "default": false,
+          "title": "Needs Engineering Drawing Review",
+          "type": "boolean"
         }
       },
       "required": [
@@ -96,8 +106,20 @@
         },
         "verified": {
           "default": true,
+          "description": "Exact local document quote verification, not source or issuer authentication.",
           "title": "Verified",
           "type": "boolean"
+        },
+        "provenance_kind": {
+          "default": "local_document_quote",
+          "description": "Derived evidence provenance; hashing a caller assertion does not independently validate it.",
+          "enum": [
+            "caller_assertion",
+            "local_document_quote",
+            "unverified_document_quote"
+          ],
+          "title": "Provenance Kind",
+          "type": "string"
         }
       },
       "required": [
@@ -272,6 +294,19 @@
         }
       ],
       "default": null
+    },
+    "confidence_semantics": {
+      "const": "evidence_heuristic",
+      "default": "evidence_heuristic",
+      "description": "If a confidence score is present, it summarizes evidence, not the likelihood of a correct decision.",
+      "title": "Confidence Semantics",
+      "type": "string"
+    },
+    "decision_confidence": {
+      "default": null,
+      "description": "Decision reliability has not been calibrated against independent outcomes.",
+      "title": "Decision Confidence",
+      "type": "null"
     },
     "confidence": {
       "default": 0.0,

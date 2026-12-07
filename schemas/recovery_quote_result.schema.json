@@ -227,6 +227,19 @@
       ],
       "default": null
     },
+    "confidence_semantics": {
+      "const": "evidence_heuristic",
+      "default": "evidence_heuristic",
+      "description": "If a confidence score is present, it summarizes evidence, not the likelihood of a correct decision.",
+      "title": "Confidence Semantics",
+      "type": "string"
+    },
+    "decision_confidence": {
+      "default": null,
+      "description": "Decision reliability has not been calibrated against independent outcomes.",
+      "title": "Decision Confidence",
+      "type": "null"
+    },
     "base_price": {
       "anyOf": [
         {
@@ -273,6 +286,14 @@
         "$ref": "#/$defs/ScopeFinding"
       },
       "title": "Findings",
+      "type": "array"
+    },
+    "unmatched_offers": {
+      "description": "Supplier scope rows whose IDs do not match the buyer list; they require review and are not priced.",
+      "items": {
+        "$ref": "#/$defs/OfferedScope"
+      },
+      "title": "Unmatched Offers",
       "type": "array"
     },
     "coverage": {

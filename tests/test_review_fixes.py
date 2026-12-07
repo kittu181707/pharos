@@ -101,7 +101,7 @@ def test_an_alternate_route_only_resolves_the_blockers_it_covers():
     s["alternate_routes"] = [{"description": "crane through hatch", "ready_week": 40, "resolves": ["weight:elevator"]}]
     res, _ = run(original=ORIG, logistics=log, schedule=s, target=12)
     assert labels(res)["weight:elevator"] == "conclusive" and labels(res)["dims:door"] == "conclusive"
-    assert res.answer == "only_if" and any("unresolved" in c and "door" in c.lower() for c in res.conditions)
+    assert res.answer == "no" and any("unresolved" in c and "door" in c.lower() for c in res.conditions)
     s["alternate_routes"][0].pop("resolves")  # no restriction: documented to cover the physical route
     res, _ = run(original=ORIG, logistics=log, schedule=s, target=12)
     assert not any(c.startswith("unresolved") for c in res.conditions)

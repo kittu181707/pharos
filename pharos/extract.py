@@ -7,12 +7,13 @@ with a clear unit, the field stays not_stated.
 """
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Optional
 
 from . import units as U
-from .ingest import ParsedDocument
+from .ingest import PRODUCT_DIMENSION_AXES, ParsedDocument
 from .schemas import Evidence, FieldValue
 
 NUM = U.NUM
@@ -40,6 +41,16 @@ EQUIPMENT_FIELDS = [
     "bil_kv",
     "nema_type",
     "frequency_hz",
+    "overall_width_mm",
+    "overall_length_mm",
+    "overall_depth_mm",
+    "overall_height_mm",
+    "fuel_tank_l",
+    "sound_level_dba",
+    "efficiency_pct",
+    "thd_pct",
+    "autonomy_min",
+    "winding_material",
 ]
 CONSTRAINT_FIELDS = [
     "elevator_capacity_kg",
@@ -74,6 +85,25 @@ FIELD_LABELS = {
     "bil_kv": "Basic impulse level, BIL (kV)",
     "nema_type": "Enclosure type (NEMA)",
     "frequency_hz": "Frequency (Hz)",
+    "overall_width_mm": "Overall width (mm)",
+    "overall_length_mm": "Overall length (mm)",
+    "overall_depth_mm": "Overall depth (mm)",
+    "overall_height_mm": "Overall height (mm)",
+    "fuel_tank_l": "Fuel tank capacity (L)",
+    "sound_level_dba": "Sound level (dBA)",
+    "efficiency_pct": "Efficiency (%)",
+    "thd_pct": "Total harmonic distortion (%)",
+    "autonomy_min": "Battery autonomy / run time (min)",
+    "winding_material": "Winding material",
+    "standby_kw": "Standby rating (kW)",
+    "prime_kw": "Prime rating (kW)",
+    "continuous_kw": "Continuous rating (kW)",
+    "rated_kw": "Rated power (kW)",
+    "system_voltage": "System voltage (V)",
+    "doe_efficiency_compliance": "DOE 2016 efficiency compliance",
+    "seismic_qualification": "Seismic qualification",
+    "seismic_sds": "Seismic design Sds (g)",
+    "seismic_ip": "Seismic importance factor Ip",
     "elevator_capacity_kg": "Freight elevator capacity (kg)",
     "slab_limit_kg_m2": "Floor loading limit (kg/m²)",
     "door_width_mm": "Door clear width (mm)",
@@ -101,6 +131,21 @@ FIELD_UNITS = {
     "short_circuit_ka": "kA",
     "bil_kv": "kV",
     "frequency_hz": "Hz",
+    "overall_width_mm": "mm",
+    "overall_length_mm": "mm",
+    "overall_depth_mm": "mm",
+    "overall_height_mm": "mm",
+    "fuel_tank_l": "L",
+    "sound_level_dba": "dBA",
+    "efficiency_pct": "%",
+    "thd_pct": "%",
+    "autonomy_min": "min",
+    "standby_kw": "kW",
+    "prime_kw": "kW",
+    "continuous_kw": "kW",
+    "rated_kw": "kW",
+    "system_voltage": "V",
+    "seismic_sds": "g",
     "elevator_capacity_kg": "kg",
     "slab_limit_kg_m2": "kg/m²",
     "door_width_mm": "mm",
@@ -369,7 +414,13 @@ def scan_voltages(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
                 segs = [s[: labels[0][0]]]
                 for i, (_, e, _k) in enumerate(labels):
                     segs.append(s[e: labels[i + 1][0] if i + 1 < len(labels) else len(s)])
-                before_style = (not _volt_tokens(segs[-1])) and bool(_volt_tokens(segs[0]))
+                # A wrapped title may start with the trailing label of the previous line:
+                # "primary, 208Y/120V secondary". The comma ends the primary phrase.
+                trailing_first_label = (
+                    len(labels) > 1 and s[labels[0][1]:].lstrip().startswith(",")
+                    and any(_volt_tokens(seg) for seg in segs[1:-1])
+                )
+                before_style = not _volt_tokens(segs[-1]) and (bool(_volt_tokens(segs[0])) or trailing_first_label)
                 assigned = False
                 for i, (_, _e, kind) in enumerate(labels):
                     seg = segs[i] if before_style else segs[i + 1]
@@ -610,38 +661,144 @@ def scan_winding(doc: ParsedDocument) -> list[Cand]:
 
 _UNIT_RE = r"(mm|cm|m|inches|inch|in|feet|ft|\")"
 _ITEM = rf"(?:([LWDH])\s*[=:]?\s*)?({NUM})\s*{_UNIT_RE}?(?:\s*\(([LWDH])\))?"
-_TRIPLE = re.compile(rf"{_ITEM}\s*[x×X*]\s*{_ITEM}\s*[x×X*]\s*{_ITEM}(?![\w/])")
+_TRIPLE = re.compile(rf"{_ITEM}\s*[x×X*]\s*{_ITEM}\s*[x×X*]\s*{_ITEM}(?![\w/])", re.I)
 _ORDER = re.compile(r"\b([LWDH])\s*[x×X*]\s*([LWDH])\s*[x×X*]\s*([LWDH])\b")
 _ORDER_WORDS = re.compile(r"\b(length|width|depth|height)\s*[x×X*]\s*(length|width|depth|height)\s*[x×X*]\s*(length|width|depth|height)\b", re.I)
 _DIM_LABEL = re.compile(r"(dimension|footprint|overall\s+size|\bsize\b|\bL\s*[x×]\s*W|\bW\s*[x×]\s*D)", re.I)
+_SINGLE_DIM_LABEL = re.compile(r"^\s*(?:overall\s+)?(?:length|width|depth|height)\b", re.I)
 _SINGLE_DIM = re.compile(rf"^\s*(?:overall\s+)?(length|width|depth|height)\b[^\d\n]{{0,25}}?({NUM})\s*{_UNIT_RE}", re.I)
+_DIM_HEADER_UNITS = re.compile(rf"\(\s*{_UNIT_RE}\s*\)", re.I)
+_DIM_SUFFIX_UNIT = re.compile(rf"^\s*\(\s*{_UNIT_RE}\s*\)", re.I)
+_LABELLED_DIM_ITEM = re.compile(rf"(?<![A-Za-z])([LWDH])\s*[=:]?\s*({NUM})(?:\s*{_UNIT_RE})?(?![\w/])", re.I)
+_DIM_GROUPED_NUMBER = re.compile(
+    rf"(?<![\d.,])\d{{1,3}}(?:(?:[ \u00a0\u202f]+|['’]|[.,][ \u00a0\u202f]+)\d{{3}})+"
+    rf"(?:[.,]\d+)?(?![\d.,])(?=\s*(?:{_UNIT_RE}(?![\w/])|[x×X*]|[LWDH]\s|$))",
+    re.I,
+)
+_DIM_COMPOUND_LENGTH = re.compile(
+    rf"""{NUM}\s*(?:f(?:oo|ee)t\b|ft\b|['′])\s*(?:and\s+)?{NUM}\s*(?:inch(?:es)?\b|in\b|["″])""",
+    re.I,
+)
+_DIM_NEGATIVE_LENGTH = re.compile(
+    rf"(?<![\w.])[-−]\s*\d+(?:[.,]\d+)?(?![\d.,])(?=\s*(?:{_UNIT_RE}(?![\w/])|[x×X*]|[LWDH]\s|$))",
+    re.I,
+)
 _DIM_KEY = {"l": "length", "w": "width", "d": "length", "h": "height", "length": "length", "width": "width", "depth": "length", "height": "height"}
 
 
-def scan_dimensions(doc: ParsedDocument) -> list[Cand]:
+def _convert_dimension_axes(
+    items: list[tuple[str, str | None]], prefix: str, suffix: str,
+) -> list[float] | None:
+    """Convert explicit axis units; only fill omitted units from a clear shared default."""
+    explicit = [U.length_to_mm(1, unit) if unit else None for _, unit in items]
+    if any(unit is not None and factor is None for (_, unit), factor in zip(items, explicit, strict=True)):
+        return None
+    if None in explicit:
+        headers = _DIM_HEADER_UNITS.findall(prefix)
+        suffix_unit = _DIM_SUFFIX_UNIT.match(suffix)
+        if suffix_unit is not None:
+            headers.append(suffix_unit[1])
+        defaults = {U.length_to_mm(1, unit) for unit in headers}
+        if not defaults and explicit[-1] is not None:
+            # A trailing unit describes the whole group only if no other
+            # printed per-axis unit contradicts that convention.
+            defaults = {factor for factor in explicit if factor is not None}
+        if len(defaults) != 1 or None in defaults:
+            return None
+        (default,) = defaults
+    else:
+        default = None
+    mm_values = []
+    for (text, _), factor in zip(items, explicit, strict=True):
+        number = U.parse_number(text)
+        use = factor if factor is not None else default
+        if number is None or use is None:
+            return None
+        mm = number * use
+        if not math.isfinite(mm) or mm <= 0:
+            return None
+        mm_values.append(mm)
+    return mm_values
+
+
+def _unresolved_dimensions(page: int, line: str, reason: str) -> Cand:
+    return Cand(None, page, line, "mm", kind="unresolved_dimension", note=reason)
+
+
+_ALIGNED_DIM_VALUE = re.compile(rf"({NUM})\s*{_UNIT_RE}", re.I)
+
+
+def _aligned_product_dimensions(doc: ParsedDocument, offered_model: Optional[str]) -> list[Cand]:
+    """Read an intact, same-page native PDF axes strip with independent citations."""
+    if doc.kind != "pdf" or doc.role == "spec" or doc.table_notes:
+        return []
+    _, identities = scan_identity(doc)
+    models = {str(identity.value).casefold() for identity in identities}
+    if len(models) != 1 or (offered_model and offered_model.strip().casefold() not in models):
+        return []
+    by_page = {identity.page: identity.quote for identity in identities}
+    candidates = []
+    for page in doc.pages:
+        if page.status != "ok" or page.number not in by_page:
+            continue
+        native = page.raw_text or page.text
+        identity_quote = by_page[page.number]
+        if not verify_quote(native, identity_quote):
+            continue
+        values: dict[str, float] = {}
+        quotes: list[str] = []
+        for label, axis in PRODUCT_DIMENSION_AXES.items():
+            cell = page.aligned_cells.get(label, "")
+            match = _ALIGNED_DIM_VALUE.fullmatch(cell)
+            if not match:
+                continue
+            amount = U.parse_number(match[1])
+            mm = U.length_to_mm(amount, match[2]) if amount is not None else None
+            labels = list(re.finditer(rf"(?<![\w/]){re.escape(label)}(?![\w/])", native, re.I))
+            if mm is None or not math.isfinite(mm) or mm <= 0 or len(labels) != 1:
+                continue
+            quote = f"{labels[0].group()} | {cell}"
+            if not verify_quote(native, quote) or axis in values:
+                break
+            values[axis] = mm
+            quotes.append(quote)
+        else:
+            if set(values) == {"length", "width", "height"}:
+                candidate = Cand(values, page.number, quotes[0], "mm", detail={"ordered": True})
+                candidate.extra_quotes = [(page.number, quote) for quote in [*quotes[1:], identity_quote]]
+                candidates.append(candidate)
+    return candidates
+
+
+def scan_dimensions(doc: ParsedDocument, offered_model: Optional[str] = None) -> list[Cand]:
     out: list[Cand] = []
     singles: dict[int, dict[str, tuple[float, str]]] = {}
     for page, line in _lines(doc):
         s = line.translate(_QUOTE_FIX)
-        if _DIM_LABEL.search(s) or _TRIPLE.search(s):
+        labelled = bool(_DIM_LABEL.search(s))
+        single_label = bool(_SINGLE_DIM_LABEL.match(s))
+        m = _TRIPLE.search(s)
+        if labelled or single_label or m:
             if re.search(r"\b(door|opening|corridor|elevator|room|clearance)\b", s, re.I):
                 continue
-            m = _TRIPLE.search(s)
-            if m and _DIM_LABEL.search(s):
+            if (labelled or single_label) and (_DIM_GROUPED_NUMBER.search(s) or _DIM_COMPOUND_LENGTH.search(s)):
+                out.append(_unresolved_dimensions(
+                    page, line, "Dimension number grouping or compound length units require confirmation.",
+                ))
+                continue
+            if (labelled or single_label) and _DIM_NEGATIVE_LENGTH.search(s):
+                out.append(_unresolved_dimensions(
+                    page, line, "A dimension is negative; confirm a positive length and unit for each axis.",
+                ))
+                continue
+            if m and labelled:
                 g = m.groups()
                 items = [(g[0], g[1], g[2], g[3]), (g[4], g[5], g[6], g[7]), (g[8], g[9], g[10], g[11])]
-                unit = next((it[2] for it in items if it[2]), None)
-                if unit is None:
-                    um = re.search(r"\b(mm|cm|in|inches|inch)\b|\(\s*(m)\s*\)", s, re.I)
-                    unit = (um.group(1) or um.group(2)) if um else None
-                if unit is None:
-                    continue
-                vals = []
-                for it in items:
-                    n = U.parse_number(it[1])
-                    mm = U.length_to_mm(n, unit) if n is not None else None
-                    vals.append(mm)
-                if None in vals:
+                vals = _convert_dimension_axes([(it[1], it[2]) for it in items], s[:m.start()], s[m.end():])
+                if vals is None:
+                    out.append(_unresolved_dimensions(
+                        page, line, "Dimension units or values are ambiguous; confirm a positive length and unit for each axis.",
+                    ))
                     continue
                 letters = [(it[0] or it[3] or "").lower() for it in items]
                 keys = None
@@ -660,25 +817,26 @@ def scan_dimensions(doc: ParsedDocument) -> list[Cand]:
                 else:
                     out.append(Cand({"unordered": sorted(vals)}, page, line, "mm", detail={"ordered": False}))
                 continue
-        if _DIM_LABEL.search(s) and not _TRIPLE.search(s):
-            items = re.findall(rf"(?<![A-Za-z])([LWDH])\s*[=:]?\s*({NUM})(?:\s*{_UNIT_RE})?(?![\w/])", s)
-            keys = {_DIM_KEY[i[0].lower()] for i in items}
-            if len(items) == 3 and keys == {"length", "width", "height"}:
-                unit = next((i[2] for i in items if i[2]), None)
-                if unit is None:
-                    um = re.search(r"\(\s*(mm|cm|m|in|inches|ft)\s*\)", s, re.I)
-                    unit = um.group(1) if um else None
-                if unit:
-                    vals = {_DIM_KEY[i[0].lower()]: U.length_to_mm(U.parse_number(i[1]) or 0.0, unit) for i in items}
-                    if all(v for v in vals.values()):
-                        out.append(Cand(vals, page, line, "mm", detail={"ordered": True}))
-                        continue
+        if labelled and not m:
+            items = list(_LABELLED_DIM_ITEM.finditer(s))
+            keys = [_DIM_KEY[item[1].lower()] for item in items]
+            if len(items) == 3 and set(keys) == {"length", "width", "height"}:
+                vals = _convert_dimension_axes(
+                    [(it[2], it[3]) for it in items], s[:items[0].start()], s[items[-1].end():],
+                )
+                if vals is None:
+                    out.append(_unresolved_dimensions(
+                        page, line, "Dimension units or values are ambiguous; confirm a positive length and unit for each axis.",
+                    ))
+                else:
+                    out.append(Cand(dict(zip(keys, vals)), page, line, "mm", detail={"ordered": True}))
+                continue
         sm = _SINGLE_DIM.match(s)
         if sm:
-            n = U.parse_number(sm.group(2))
-            mm = U.length_to_mm(n, sm.group(3)) if n is not None else None
-            if mm is not None:
-                key = _DIM_KEY[sm.group(1).lower()]
+            n = U.parse_number(sm[2])
+            mm = U.length_to_mm(n, sm[3]) if n is not None else None
+            if mm is not None and math.isfinite(mm) and mm > 0:
+                key = _DIM_KEY[sm[1].lower()]
                 singles.setdefault(page, {}).setdefault(key, (mm, line))
     if not out:
         for page, d in singles.items():
@@ -687,6 +845,7 @@ def scan_dimensions(doc: ParsedDocument) -> list[Cand]:
                 c = Cand({k: d[k][0] for k in ("length", "width", "height")}, page, lines[0], "mm", detail={"ordered": True})
                 c.extra_quotes = [(page, x) for x in lines[1:]]
                 out.append(c)
+    out.extend(_aligned_product_dimensions(doc, offered_model))
     return out
 
 
@@ -697,6 +856,7 @@ _SECTION_WORDS = re.compile(r"\b(section|piece|split|segment|lift|lifting|shippi
 _SHIP_WORDS = re.compile(r"\b(shipping|shipped|ships?|shipment|transport(?:ation|ed)?)\b", re.I)
 _COMPONENT_WORDS = re.compile(r"\b(core|coil|tank|radiator|conservator|bushing|skid|assembly|cabinet|enclosure|module|cubicle|vessel|crate|housing)\b", re.I)
 _TOTAL_WORDS = re.compile(r"\b(total|net|gross|operating|in[- ]service|complete(?:d)?|installed|filled)\b", re.I)
+_UNIT_SUBJECT = re.compile(r"\b(transformer|unit|equipment|assembly|switchgear|lineup)\b", re.I)
 _OIL = re.compile(r"\b(oil|coolant|fluid|liquid)\b", re.I)
 
 
@@ -770,6 +930,11 @@ def scan_weights(doc: ParsedDocument) -> dict[str, list[Cand]]:
             res["ship_total"].append(Cand(kg, page, quote, "kg", qualifier=_qualifier(s)))
         elif is_total:
             res["total"].append(Cand(kg, page, quote, "kg", qualifier=_qualifier(s)))
+        elif ((has_weight_word or (doc.role == "spec" and _UNIT_SUBJECT.search(s)))
+              and (_qualifier(s) == "max" or _HEAVIEST.search(s)) and not _COMPONENT_WORDS.search(s)):
+            # "Maximum weight", "weight shall not exceed N", "The transformer shall not exceed N kg": a limit on the unit.
+            res["total"].append(Cand(kg, page, quote, "kg", explicit_unit=True, qualifier=_qualifier(s) or "max",
+                                     note="limit on weight read as total weight"))
         elif has_weight_word and re.match(r"^\s*(?:approx\.?\s*)?(?:unit\s+)?(?:weight|mass)\b", low):
             res["total"].append(Cand(kg, page, quote, "kg", explicit_unit=True,
                                      note="unqualified 'weight' read as total weight"))
@@ -926,21 +1091,56 @@ def scan_identity(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
 _LISTISH = re.compile(rf"{NUM}\s*(?:kV|V|A|kA)?\s*(?:,|/|\band\b|\bor\b)\s*{NUM}", re.I)
 
 
+_RATED_VOLTAGE_LABEL = re.compile(
+    r"\b(?:rated|maximum|max\.?|nominal|system)\s+(?:maximum\s+)?(?:design\s+)?voltage|voltage\s+(?:class|rating)\b",
+    re.I,
+)
+_GUIDE_OPTION_RUN = re.compile(r"\[[^\[\]\n]{1,56}\](?:[ \t]*\[[^\[\]\n]{1,56}\])+")
+_GUIDE_VOLTAGE_OPTION = re.compile(r"\d[\d., \u00a0\u202f]*(?P<unit>kV|V)?", re.I)
+_GUIDE_EXTERNAL_OPTION = re.compile(r"(?:_{2,}|as (?:indicated|specified|shown|scheduled)(?:\b.*)?|not applicable)", re.I)
+
+
+def _has_unselected_voltage_options(line: str) -> bool:
+    """Identify unissued adjacent voltage choices, never assigning a value."""
+    label = _RATED_VOLTAGE_LABEL.search(line)
+    if label is None:
+        return False
+    run = _GUIDE_OPTION_RUN.search(line, pos=label.end())
+    if run is None or not re.fullmatch(r"[A-Za-z \t:=,-]{0,72}", line[label.end():run.start()]):
+        return False
+    options = [option.strip() for option in re.findall(r"\[([^\[\]]+)\]", run.group())]
+    numbers = [match for option in options if (match := _GUIDE_VOLTAGE_OPTION.fullmatch(option))]
+    shared_unit = re.match(r"\s*(?:kV|V)\b", line[run.end():], re.I)
+    has_unit = bool(shared_unit) or any(match["unit"] for match in numbers)
+    return has_unit and (
+        len(numbers) >= 2 or (bool(numbers) and any(_GUIDE_EXTERNAL_OPTION.fullmatch(option) for option in options))
+    )
+
+
 def scan_rated_voltage(doc: ParsedDocument) -> list[Cand]:
     out: list[Cand] = []
     for page, line in _lines(doc):
         s = clean_line(line)
-        if not re.search(r"\b(?:rated|maximum|max\.?|nominal|system)\s+(?:maximum\s+)?(?:design\s+)?voltage|voltage\s+(?:class|rating)\b", s, re.I):
+        if not _RATED_VOLTAGE_LABEL.search(s) or (doc.role == "spec" and _has_unselected_voltage_options(line)):
             continue
         if re.search(r"\b(primary|secondary|hv|lv|bil|impulse|withstand|test|up\s+to|not\s+exceeding)\b", s, re.I) or _LISTISH.search(s):
             continue
-        m = re.search(rf"({NUM})\s*(kV|V)\b", s)
+        # 480Y/277 V is a 480 V system: the line-to-line value is the rated voltage
+        m = (re.search(rf"({NUM})\s*(?:Y|WYE|Δ|D|DELTA)\s*/\s*{NUM}\s*(kV|V)\b", s, re.I)
+             or re.search(rf"({NUM})\s*(kV|V)\b", s))
         if m:
             n = U.parse_number(m.group(1))
-            v = U.volts_from(n, m.group(2)) if n is not None else None
+            v = U.volts_from(n, m.group(m.lastindex)) if n is not None else None
             if v:
                 out.append(Cand(v / 1000.0, page, line, "kV", qualifier=_qualifier(line)))
     return out
+
+
+_OTHER_BUS_CURRENT = re.compile(
+    r"\b(?:DC|control|ground|earth|neutral|auxiliary)\s+bus(?:es)?\b|"
+    r"\bbus\b[^\n]{0,100}\d\s*V\s*D\.?C\b",
+    re.I,
+)
 
 
 def scan_currents(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
@@ -948,6 +1148,8 @@ def scan_currents(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
     bus: list[Cand] = []
     for page, line in _lines(doc):
         s = clean_line(line)
+        if _OTHER_BUS_CURRENT.search(s):
+            continue
         if not re.search(r"\b(continuous\s+current|rated\s+current|ampacity|bus(?:\s+(?:rating|current|ampacity))?|main\s+breaker)\b", s, re.I):
             continue
         if _LISTISH.search(s) or re.search(r"\bup\s+to\b|\bnot\s+exceeding\b|\bavailable\b", s, re.I):
@@ -1132,9 +1334,313 @@ def scan_cooling(doc: ParsedDocument) -> list[Cand]:
 
 
 # --------------------------------------------------------------------------- resolution
+# --------------------------------------------------------------------------- unit-aware limit quantities
+# Single-valued labelled limits (an overall width, a tank volume, a sound level, an efficiency, a run-time).
+# Each value is converted to one canonical unit before any comparison, so "225 cm" is never compared with
+# "2200 mm" as bare numbers.
+QUANTITY_FIELDS = [
+    "overall_width_mm", "overall_length_mm", "overall_depth_mm", "overall_height_mm",
+    "fuel_tank_l", "sound_level_dba", "efficiency_pct", "thd_pct", "autonomy_min", "winding_material",
+    "standby_kw", "prime_kw", "continuous_kw", "rated_kw", "system_voltage",
+    "doe_efficiency_compliance", "seismic_qualification", "seismic_sds", "seismic_ip",
+]
+STRING_QUANTITY_FIELDS = {"winding_material", "system_voltage", "doe_efficiency_compliance", "seismic_qualification"}
+AXIS_QUANTITY_FIELDS = {"overall_width_mm", "overall_length_mm", "overall_depth_mm", "overall_height_mm"}
+MIN_DEFAULT_QUANTITY_FIELDS = {"fuel_tank_l", "efficiency_pct", "autonomy_min", "standby_kw", "prime_kw", "continuous_kw",
+                               "rated_kw", "seismic_sds", "seismic_ip"}  # a capability: unqualified means "at least"
+MAX_DEFAULT_QUANTITY_FIELDS = {"sound_level_dba", "thd_pct"}  # an emission: unqualified means "at most"
+
+_AXIS_LINE = re.compile(
+    rf"^\s*(?:(?:maximum|minimum|max\.?|min\.?)\s+)?(?:(?:overall|unit|package|assembly|enclosure|installed|transformer|equipment|switchgear|cabinet)\s+)*"
+    rf"(width|length|depth|height)\b[^\d\n]{{0,30}}?({NUM})\s*(mm|cm|m|inches|inch|in|feet|ft|\"|')(?![\w²³/])",
+    re.I,
+)
+_AXIS_EXCLUDE = re.compile(r"\b(door|doorway|opening|corridor|elevator|room|clearance|tank|cable|bushing|radiator)\b", re.I)
+_VOLUME = re.compile(
+    rf"({NUM})\s*(US\s+gal(?:lons?)?|imp(?:erial)?\.?\s+gal(?:lons?)?|gal(?:lons?)?|litres?|liters?|L|m3|m³|"
+    rf"cubic\s+(?:metres?|meters?))(?![\w²³/])",
+    re.I,
+)
+_FUEL_TANK_LABEL = re.compile(r"\bfuel\b[^\n:]{0,30}\b(?:tank|capacity|storage)\b|\b(?:tank|storage)\b[^\n:]{0,20}\bfuel\b", re.I)
+_SOUND_LABEL = re.compile(r"\b(?:sound|noise|acoustic)", re.I)
+_DBA = re.compile(rf"({NUM})\s*(?:dB\s*\(\s*A\s*\)|dBA)(?![\w])", re.I)
+_SOUND_DISTANCE = re.compile(rf"\b(?:at|@)\s*({NUM})\s*(m|metres?|meters?|ft|feet)\b", re.I)
+_PCT = re.compile(rf"({NUM})\s*%")
+_EFF_LABEL = re.compile(r"\befficien", re.I)
+_THD_LABEL = re.compile(r"\bTHD[iv]?\b|harmonic\s+distortion", re.I)
+_RUNTIME_LABEL = re.compile(r"\b(?:autonomy|run[- ]?time|backup\s+time|battery\s+(?:life|time)|ride[- ]?through)\b", re.I)
+_DURATION = re.compile(rf"({NUM})\s*(minutes?|mins?|hours?|hrs?|h|seconds?|secs?)(?![\w])", re.I)
+_MATERIAL = re.compile(r"\b(copper|alumin(?:i)?um)\b", re.I)
+_NEGATED_PAREN = re.compile(r"\([^)]*\b(?:not|no|n't|without|unavailable|cannot)\b[^)]*\)", re.I)
+
+
+def _after_label(s: str) -> str:
+    """The value part of 'label: value', without percentages quoted for a load condition."""
+    body = s.split(":", 1)[1] if ":" in s else s
+    return _LOADPCT_RE.sub(" ", body)
+
+
+def _distance_m(match: Optional[re.Match]) -> Optional[float]:
+    if match is None:
+        return None
+    n = U.parse_number(match[1])
+    unit = "ft" if match[2].lower() in {"ft", "feet"} else "m"
+    mm = U.length_to_mm(n, unit) if n is not None else None
+    return None if mm is None else round(mm / 1000.0, 4)
+
+
+# --------------------------------------------------------------------------- power, system voltage, DOE and seismic statements
+_KW_VALUE = re.compile(rf"({NUM})\s*(kWe?|MWe?)(?![\w/])", re.I)
+_KW_CLASSES = (
+    ("standby_kw", re.compile(r"\b(?:standby|stand-by|emergency)\b", re.I)),
+    ("prime_kw", re.compile(r"\bprime\b", re.I)),
+    ("continuous_kw", re.compile(r"\b(?:continuous|base[- ]?load)\b", re.I)),
+)
+_KW_LABEL = re.compile(r"\b(?:standby|stand-by|prime|continuous|emergency|rating|rated|output|capacity|power|ups)\b", re.I)
+_KW_EXCLUDE = re.compile(
+    r"\b(?:heat|loss(?:es)?|rejection|dissipat\w*|cooling|radiat\w*|consumption|fuel|load\s*bank|motor|starting|step\s+load|block\s+load|"
+    r"cooling|auxiliary|aux\.?|parasitic)\b", re.I,
+)
+_SYSV = re.compile(
+    rf"(?<![\w.])({NUM})\s*(?:(?:Y|WYE|Δ|D|DELTA)\s*)?(?:/\s*({NUM})\s*)?(kV|V|volts?)(?:\s*(?:ac|AC|dc|DC))?(?![\w])", re.I,
+)
+_SYSV_LABEL = re.compile(r"\b(?:volt(?:age)?|system|service|supply|output|distribution)\b", re.I)
+_SYSV_EXCLUDE = re.compile(
+    r"\b(?:primary|secondary|winding|HV|LV|bil|withstand|impulse|control|battery|starting|tap|taps|heater|insulation|test|"
+    r"short[- ]circuit|fault|drop|dip|dc|aux(?:iliary)?|ct|pt|coil|trip)\b", re.I,
+)
+_NEGATION = re.compile(r"\b(?:not|no|non|without|n/a|none|cannot|unavailable|excluded|nor)\b|n/a", re.I)
+_SEISMIC_WORD = re.compile(r"\bseismic(?:ally)?\b", re.I)
+_SEISMIC_CODE = re.compile(r"\b(?:IBC|ASCE\s*7(?:-\d+)?|OSHPD|IEEE\s*(?:Std\.?\s*)?693)\b", re.I)
+_SDS = re.compile(rf"\bS[dD][sS]\b\s*(?:=|:|≥|>=|of)?\s*({NUM})", re.I)
+_IP_FACTOR = re.compile(rf"(?:\bIp\b|\bimportance\s+factor(?:\s*\(?Ip\)?)?)\s*(?:=|:|≥|>=|of)?\s*({NUM})")
+_DOE_WORD = re.compile(r"\bDOE\b|10\s*CFR\s*(?:part\s*)?431|department\s+of\s+energy", re.I)
+_DOE_YEAR = re.compile(r"\b(20[012]\d)\b")
+
+
+def _voltage_class(match: re.Match) -> Optional[str]:
+    ll = U.parse_number(match[1])
+    if ll is None or ll <= 0:
+        return None
+    scale = 1000.0 if match[3].lower() == "kv" else 1.0
+    ln = U.parse_number(match[2]) if match[2] else None
+    if match[2] and ln is None:
+        return None
+    text = f"{ll * scale:g}"
+    return text if ln is None else f"{text}Y/{ln * scale:g}"
+
+
+def scan_ratings_and_statements(doc: ParsedDocument) -> dict[str, list[Cand]]:
+    out: dict[str, list[Cand]] = {n: [] for n in (
+        "standby_kw", "prime_kw", "continuous_kw", "rated_kw", "system_voltage",
+        "doe_efficiency_compliance", "seismic_qualification", "seismic_sds", "seismic_ip")}
+    for page, line in _lines(doc):
+        s = clean_line(line)
+        qual = _qualifier(line)
+        if _KW_LABEL.search(s) and not _KW_EXCLUDE.search(s):
+            previous_end = 0
+            for m in _KW_VALUE.finditer(s):
+                n = U.parse_number(m[1])
+                kw = U.power_to_kw(n, m[2].rstrip("eE")) if n is not None else None
+                before, after = s[previous_end:m.start()], s[m.end():m.end() + 14]
+                previous_end = m.end()
+                if kw is None or kw <= 0:
+                    continue
+                field_name = "rated_kw"
+                for name, pattern in _KW_CLASSES:
+                    if pattern.search(before) or pattern.search(after):
+                        field_name = name
+                        break
+                out[field_name].append(Cand(kw, page, line, "kW", qualifier=qual))
+        if _SYSV_LABEL.search(s) and not _SYSV_EXCLUDE.search(s):
+            classes = []
+            for m in _SYSV.finditer(s):
+                if re.search(r"dc$", m[0], re.I):
+                    continue
+                value = _voltage_class(m)
+                if value is not None and value not in classes:
+                    classes.append(value)
+            # Several classes on one line ("13,800 V - 480Y/277 V") are a voltage ratio, not one system voltage; the line stays
+            # with the primary/secondary checks, or is held for review when those cannot read it.
+            if len(classes) == 1:
+                out["system_voltage"].append(Cand(classes[0], page, line, "V"))
+        low_has_seismic = bool(_SEISMIC_WORD.search(s))
+        if low_has_seismic or (_SEISMIC_CODE.search(s) and re.search(r"\b(?:qualif\w*|certif\w*|complian\w*|comply|complies)\b", s, re.I)):
+            negated = bool(_NEGATION.search(_SEISMIC_WORD.sub(" ", s))) and not re.search(r"\b(?:no|not)\s+(?:less|lower|below)\b", s, re.I)
+            if not (negated and doc.role == "spec"):
+                out["seismic_qualification"].append(Cand("not qualified" if negated else "qualified", page, line))
+        if (low_has_seismic or _SEISMIC_CODE.search(s) or _SDS.search(s)) and (m := _SDS.search(s)):
+            n = U.parse_number(m[1])
+            if n is not None and 0 < n <= 5:
+                out["seismic_sds"].append(Cand(n, page, line, "g", qualifier=qual))
+        if (low_has_seismic or _SEISMIC_CODE.search(s) or _SDS.search(s)) and (m := _IP_FACTOR.search(s)):
+            n = U.parse_number(m[1])
+            if n is not None and 0 < n <= 2:
+                out["seismic_ip"].append(Cand(n, page, line, None, qualifier=qual))
+        if _DOE_WORD.search(s) and re.search(r"\b(?:efficien\w*|compl\w*|meets?|conforms?)\b", s, re.I):
+            negated = bool(_NEGATION.search(_DOE_WORD.sub(" ", s)))
+            if not (negated and doc.role == "spec"):
+                year = _DOE_YEAR.search(s)
+                value = "non-compliant" if negated else ("compliant" + (f" (DOE {year[1]})" if year else ""))
+                out["doe_efficiency_compliance"].append(Cand(value, page, line))
+    return out
+
+
+def scan_quantities(doc: ParsedDocument) -> dict[str, list[Cand]]:
+    out: dict[str, list[Cand]] = {name: [] for name in QUANTITY_FIELDS}
+    out.update(scan_ratings_and_statements(doc))
+    for page, line in _lines(doc):
+        s = line.translate(_QUOTE_FIX)
+        qual = _qualifier(s)
+        m = _AXIS_LINE.match(s)
+        if m and not _AXIS_EXCLUDE.search(s) and not _DIM_COMPOUND_LENGTH.search(s) and not _DIM_GROUPED_NUMBER.search(s):
+            n = U.parse_number(m[2])
+            mm = U.length_to_mm(n, m[3]) if n is not None else None
+            if mm is not None and math.isfinite(mm) and mm > 0:
+                out[f"overall_{m[1].lower()}_mm"].append(Cand(mm, page, line, "mm", qualifier=qual))
+        if _FUEL_TANK_LABEL.search(s):
+            for vm in _VOLUME.finditer(s):
+                n = U.parse_number(vm[1])
+                litres = U.volume_to_l(n, vm[2].replace(".", "")) if n is not None else None
+                if litres is not None and litres > 0:
+                    out["fuel_tank_l"].append(Cand(litres, page, line, "L", qualifier=qual))
+        if _SOUND_LABEL.search(s) and (dm := _DBA.search(s)):
+            n = U.parse_number(dm[1])
+            if n is not None:
+                basis = "power" if re.search(r"\bpower\b", s, re.I) else ("pressure" if re.search(r"\bpressure\b", s, re.I) else None)
+                detail = {"basis": basis, "distance_m": _distance_m(_SOUND_DISTANCE.search(s))}
+                out["sound_level_dba"].append(Cand(n, page, line, "dBA", qualifier=qual, detail=detail))
+        body = _after_label(s)
+        if _EFF_LABEL.search(s) and (pm := _PCT.search(body)):
+            n = U.parse_number(pm[1])
+            if n is not None and 0 < n <= 100:
+                out["efficiency_pct"].append(Cand(n, page, line, "%", qualifier=qual))
+        if _THD_LABEL.search(s) and (pm := _PCT.search(body)):
+            n = U.parse_number(pm[1])
+            if n is not None and 0 <= n <= 100:
+                out["thd_pct"].append(Cand(n, page, line, "%", qualifier=qual))
+        if _RUNTIME_LABEL.search(s) and (tm := _DURATION.search(body)):
+            n = U.parse_number(tm[1])
+            minutes = U.time_to_minutes(n, tm[2]) if n is not None else None
+            if minutes is not None and minutes > 0:
+                out["autonomy_min"].append(Cand(minutes, page, line, "min", qualifier=qual))
+        if re.search(r"\bwindings?\b|\bconductor\s+material\b", s, re.I) and not _WIND_LABEL.search(re.sub(r"\bwindings?\b", "", s, flags=re.I)):
+            kept = _NEGATED_PAREN.sub(" ", s)
+            for material in dict.fromkeys(("aluminum" if x.lower().startswith("alumin") else "copper") for x in _MATERIAL.findall(kept)):
+                out["winding_material"].append(Cand(material, page, line))
+    return out
+
+
+_SUPERSEDES = re.compile(
+    r"\brev(?:ision)?\.?\s*([A-Z0-9]+)\s+(?:supersedes|replaces)\s+(?:all\s+)?(?:data\s+in\s+)?rev(?:ision)?\.?\s*([A-Z0-9]+)\b|"
+    r"\brev(?:ision)?\.?\s*([A-Z0-9]+)\s+is\s+superseded\s+by\s+rev(?:ision)?\.?\s*([A-Z0-9]+)\b",
+    re.I,
+)
+
+
+def _supersession_pairs(doc: ParsedDocument) -> dict[tuple[str, str], tuple[int, str]]:
+    pairs: dict[tuple[str, str], tuple[int, str]] = {}
+    for page, line in _lines(doc):
+        for m in _SUPERSEDES.finditer(line):
+            newer, older = (m[1], m[2]) if m[1] else (m[4], m[3])
+            pairs[(newer.upper(), older.upper())] = (page, line)
+    return pairs
+
+
+_REV_MARK = re.compile(r"\brev(?:ision)?(?:\.\s*|\s+|:\s*)([A-Z]\d?|\d{1,2})\b", re.I)
+_LATER_WORDS = re.compile(r"\b(?:revised|now|updated\s+to|changed\s+to|increased\s+to|decreased\s+to|reduced\s+to|supersedes|replaces|latest\s+revision)\b", re.I)
+_REVISION_WORD = r"(?:rev(?:ision)?(?:\.\s*|\s+)(?:[A-Z]\d?|\d{1,2})|revised|updated|latest(?:\s+revision)?)"
+_LEADING_REVISION = re.compile(
+    r"^\s*(?:(?:note|notes|addendum|change|update)\s*[\(\[:]?\s*)?"
+    rf"(?:[\(\[]?\s*{_REVISION_WORD}\b\s*[\)\]]?\s*)+"
+    r"(?:note|notes|update|change|changes)?\s*[:\-–—]\s*(?=\S)",
+    re.I,
+)
+
+
+def revision_marker_view(doc: ParsedDocument) -> ParsedDocument:
+    """A line that opens with a revision marker ("Rev B: overall width now 2250 mm") is read as the statement after it.
+    The marker stays in the cited native text, where revision resolution finds it."""
+    quote_map = dict(doc.quote_map)
+    pages = []
+    for page in doc.pages:
+        if page.status != "ok":
+            pages.append(page)
+            continue
+        lines, changed = [], False
+        for raw in page.text.splitlines():
+            m = _LEADING_REVISION.match(raw)
+            rest = raw[m.end():].strip() if m else ""
+            if m and re.search(r"\d", rest) and rest[:1].isalpha():
+                quote_map.setdefault(rest, quote_map.get(raw.strip(), raw.strip()))
+                lines.append(rest)
+                changed = True
+            else:
+                lines.append(raw)
+        pages.append(page.model_copy(update={"text": "\n".join(lines), "raw_text": page.raw_text or page.text}) if changed else page)
+    if all(a is b for a, b in zip(pages, doc.pages)):
+        return doc
+    return doc.model_copy(update={"pages": pages, "quote_map": quote_map})
+
+
+def _rev_earlier(x: tuple, y: tuple) -> bool:
+    """True when candidate x (tag, later_words) is clearly an earlier statement than candidate y."""
+    (tx, wx), (ty, wy) = x, y
+    if tx and ty:
+        if tx.isdigit() != ty.isdigit():
+            return False
+        # revision letters alone only label columns; the later statement must also read as a change or a revision note
+        return wy and ((int(tx) < int(ty)) if tx.isdigit() else (tx < ty))
+    return bool(wy and not wx)
+
+
+def _apply_revisions(fv: FieldValue, doc: ParsedDocument, cands: list[Cand], resolve: Callable[[list[Cand]], FieldValue]) -> FieldValue:
+    """One document that states a field twice with different values: the later revision wins when the document says so
+    (higher revision letter, or 'revised' / 'now' / 'updated to' / 'supersedes'), and both statements are cited.
+    Without a clear ordering the field stays conflicting."""
+    if fv.status != "conflicting" or len(cands) < 2:
+        return fv
+    info = []
+    for c in cands:
+        native = doc.quote_map.get(c.quote, c.quote)
+        m = _REV_MARK.search(native)
+        info.append(((m[1].upper() if m else None), bool(_LATER_WORDS.search(native) or _LEADING_REVISION.match(native)), c, native))
+    pairs = _supersession_pairs(doc)
+    for tag, _later, cand, _native in info:
+        others = [i for i in info if i[2].value != cand.value]
+        if tag and others and all(o[0] and (tag, o[0]) in pairs for o in others):
+            page, line = pairs[(tag, others[0][0])]
+            keep = resolve([i[2] for i in info if i[0] == tag])
+            if keep.status == "documented":
+                keep.evidence = [*keep.evidence, _evidence(doc, page, line)]
+                keep.notes = [*keep.notes, f"Revision {tag} states that it supersedes the other revision; its value is used."]
+                return keep
+    winners = []
+    for tag, later, cand, native in info:
+        rivals = [i for i in info if i[2].value != cand.value]
+        if rivals and all(_rev_earlier((o[0], o[1]), (tag, later)) for o in rivals):
+            winners.append((tag, later, cand, native))
+    if winners and len({str(w[2].value) for w in winners}) == 1:
+        winner_cands = [w[2] for w in winners]
+        keep = resolve(winner_cands)
+        if keep.status == "documented":
+            older = [i for i in info if str(i[2].value) != str(winner_cands[0].value)]
+            keep.evidence = [*keep.evidence, *_evidence_for(doc, [i[2] for i in older])]
+            keep.notes = [*keep.notes, "The document restates this field; the later revision is used (" + "; ".join(
+                f"\"{i[3]}\" superseded by \"{winners[0][3]}\"" for i in older) + ")."]
+            return keep
+    fv.notes = [*fv.notes, "The document states different values and does not make clear which revision supersedes the other; a human must decide."]
+    return fv
+
+
+def _resolve_quantity(field_name: str, doc: ParsedDocument, cands: list[Cand]) -> FieldValue:
+    """Resolve a limit quantity; conflicting values are settled only by the document's own revision statements."""
+    return (_resolve_string if field_name in STRING_QUANTITY_FIELDS else _resolve_numeric)(field_name, doc, cands)
+
+
 def _evidence(doc: ParsedDocument, page: int, quote: str) -> Evidence:
     raw = next((p.raw_text or p.text for p in doc.pages if p.number == page), "")
-    original = doc.quote_map.get(quote, quote)  # a table-column view cites the original table row
+    original = doc.quote_map.get(f"page:{page}:{quote}", doc.quote_map.get(quote, quote))
     return Evidence(
         document=doc.name,
         role=doc.role,
@@ -1191,6 +1697,15 @@ _MENTION = {
     "door_height_mm": re.compile(r"\bdoor", re.I),
     "ceiling_clearance_mm": re.compile(r"(ceiling|overhead|headroom|clear\s+height)", re.I),
     "cooling_capacity_kw": re.compile(r"(cooling|heat\s+(?:removal|gain)|hvac|crah)", re.I),
+    "overall_width_mm": re.compile(r"^\s*(?:(?:overall|transformer|unit|equipment|switchgear)\s+)?width\b", re.I),
+    "overall_length_mm": re.compile(r"^\s*(?:(?:overall|transformer|unit|equipment|switchgear)\s+)?length\b", re.I),
+    "overall_depth_mm": re.compile(r"^\s*(?:(?:overall|transformer|unit|equipment|switchgear)\s+)?depth\b", re.I),
+    "overall_height_mm": re.compile(r"^\s*(?:(?:overall|transformer|unit|equipment|switchgear)\s+)?height\b", re.I),
+    "fuel_tank_l": re.compile(r"\bfuel\b", re.I),
+    "sound_level_dba": re.compile(r"\b(?:sound|noise|acoustic)", re.I),
+    "efficiency_pct": re.compile(r"\befficien", re.I),
+    "thd_pct": re.compile(r"\bTHD|harmonic\s+distortion", re.I),
+    "autonomy_min": re.compile(r"\b(?:autonomy|run[- ]?time|backup\s+time|ride[- ]?through)\b", re.I),
 }
 
 
@@ -1259,22 +1774,49 @@ def _mention_other(doc: ParsedDocument, field_name: str, used: set[str]) -> Opti
     return None
 
 
-def _resolve_numeric(field_name: str, doc: ParsedDocument, cands: list[Cand], key: Callable[[Cand], Any] = lambda c: c.value) -> FieldValue:
+_HARD_LOGISTICS_LIMIT_FIELDS = frozenset({
+    "elevator_capacity_kg",
+    "slab_limit_kg_m2",
+    "door_width_mm",
+    "door_height_mm",
+    "ceiling_clearance_mm",
+    "cooling_capacity_kw",
+})
+
+
+def _resolve_numeric_plain(field_name: str, doc: ParsedDocument, cands: list[Cand], key: Callable[[Cand], Any] = lambda c: c.value) -> FieldValue:
     if not cands:
         return _absent(field_name, doc)
     values = [key(c) for c in cands]
     base = values[0]
     bands = {tuple((c.detail or {}).get("range", [])) for c in cands if isinstance(c.detail, dict) or c.detail is None}
-    agree = len(bands) <= 1 and all(U.same_number(base, v, rel=2e-3) for v in values)
-    if not agree:
+    tolerances = (
+        {c.detail["tolerance_pct"] for c in cands if c.detail and c.detail.get("tolerance_pct") is not None}
+        if field_name == "impedance_pct" and doc.role == "spec" else set()
+    )
+    tolerance_conflict = len(tolerances) > 1
+    if field_name in _HARD_LOGISTICS_LIMIT_FIELDS:
+        # These values are decision boundaries, not nominal ratings. Allow only
+        # floating-point conversion roundoff, not a tolerance on the limit.
+        values_agree = all(math.isclose(base, v, rel_tol=1e-15, abs_tol=0.0) for v in values)
+    else:
+        values_agree = all(U.same_number(base, v, rel=2e-3) for v in values)
+    agree = len(bands) <= 1 and values_agree
+    if not agree or tolerance_conflict:
         return FieldValue(
             field=field_name,
             status="conflicting",
             unit=FIELD_UNITS.get(field_name),
-            detail={"candidates": [{"value": key(c), "page": c.page, "quote": c.quote} for c in cands]},
+            detail={"candidates": [
+                {"value": key(c), "page": c.page, "quote": c.quote, **(c.detail if tolerance_conflict and c.detail else {})}
+                for c in cands
+            ]},
             evidence=_evidence_for(doc, cands),
             confidence=0.0,
-            notes=["the document states different values for this field"],
+            notes=[
+                "the specification states different impedance tolerances; do not select a band without clarification"
+                if tolerance_conflict else "the document states different values for this field"
+            ],
         )
     notes = sorted({c.note for c in cands if c.note})
     qual = next((c.qualifier for c in cands if c.qualifier), None)
@@ -1288,8 +1830,11 @@ def _resolve_numeric(field_name: str, doc: ParsedDocument, cands: list[Cand], ke
     tol = next((c.detail.get("tolerance_pct") for c in cands if isinstance(c.detail, dict) and c.detail.get("tolerance_pct") is not None), None)
     rng = next((c.detail.get("range") for c in cands if isinstance(c.detail, dict) and c.detail.get("range")), None)
     detail: Any = None
+    cand_detail = next((c.detail for c in cands if isinstance(c.detail, dict) and field_name == "sound_level_dba"), None)
+    if cand_detail:
+        detail = dict(cand_detail)  # measurement basis and distance travel with the value
     if tol is not None or rng is not None:
-        detail = {}
+        detail = detail or {}
         if tol is not None:
             detail["tolerance_pct"] = tol
         if rng is not None:
@@ -1308,7 +1853,17 @@ def _resolve_numeric(field_name: str, doc: ParsedDocument, cands: list[Cand], ke
     )
 
 
+def _resolve_numeric(field_name: str, doc: ParsedDocument, cands: list[Cand], key: Callable[[Cand], Any] = lambda c: c.value) -> FieldValue:
+    fv = _resolve_numeric_plain(field_name, doc, cands, key)
+    return _apply_revisions(fv, doc, cands, lambda kept: _resolve_numeric_plain(field_name, doc, kept, key))
+
+
 def _resolve_string(field_name: str, doc: ParsedDocument, cands: list[Cand]) -> FieldValue:
+    fv = _resolve_string_plain(field_name, doc, cands)
+    return _apply_revisions(fv, doc, cands, lambda kept: _resolve_string_plain(field_name, doc, kept))
+
+
+def _resolve_string_plain(field_name: str, doc: ParsedDocument, cands: list[Cand]) -> FieldValue:
     if not cands:
         return _absent(field_name, doc)
     vals = {str(c.value).lower() for c in cands}
@@ -1338,6 +1893,13 @@ def _dim_values(c: Cand) -> list[float]:
 def _resolve_dims(doc: ParsedDocument, cands: list[Cand]) -> FieldValue:
     if not cands:
         return _absent("dimensions_mm", doc)
+    unresolved = [candidate for candidate in cands if candidate.kind == "unresolved_dimension"]
+    if unresolved:
+        return FieldValue(
+            field="dimensions_mm", status="conflicting", unit="mm", confidence=0,
+            detail={"unresolved_dimension_input": True}, evidence=_evidence_for(doc, cands),
+            notes=sorted({candidate.note for candidate in unresolved if candidate.note}),
+        )
     first = cands[0]
     for c in cands[1:]:
         first_values, next_values = _dim_values(first), _dim_values(c)
@@ -1454,7 +2016,7 @@ def _resolve_lead(doc: ParsedDocument, lts: list[Cand], starts: list[Cand]) -> t
     return fv, sv
 
 
-def extract_equipment(doc: ParsedDocument) -> dict[str, FieldValue]:
+def extract_equipment(doc: ParsedDocument, *, offered_model: Optional[str] = None) -> dict[str, FieldValue]:
     out: dict[str, FieldValue] = {}
     mans, models = scan_identity(doc)
     out["manufacturer"] = _resolve_string("manufacturer", doc, mans)
@@ -1466,7 +2028,7 @@ def extract_equipment(doc: ParsedDocument) -> dict[str, FieldValue]:
     out["impedance_pct"] = _resolve_numeric("impedance_pct", doc, scan_impedance(doc))
     out["xd_subtransient_pct"] = _resolve_numeric("xd_subtransient_pct", doc, scan_xd(doc))
     out["winding_config"] = _resolve_string("winding_config", doc, scan_winding(doc))
-    out["dimensions_mm"] = _resolve_dims(doc, scan_dimensions(doc))
+    out["dimensions_mm"] = _resolve_dims(doc, scan_dimensions(doc, offered_model))
     out.update(_resolve_weights(doc, scan_weights(doc)))
     out["heat_loss_kw"] = _resolve_heat(doc, scan_heat(doc))
     lts, starts = scan_lead_time(doc)
@@ -1479,6 +2041,13 @@ def extract_equipment(doc: ParsedDocument) -> dict[str, FieldValue]:
     out["bil_kv"] = _resolve_numeric("bil_kv", doc, scan_bil(doc))
     out["nema_type"] = _resolve_string("nema_type", doc, scan_nema(doc))
     out["frequency_hz"] = _resolve_numeric("frequency_hz", doc, scan_frequency(doc))
+    quantities = scan_quantities(doc)
+    dims = out["dimensions_mm"]
+    full_dims = dims.status == "documented" and isinstance(dims.value, dict) and {"length", "width", "height"} <= set(dims.value)
+    for name in QUANTITY_FIELDS:
+        if name in AXIS_QUANTITY_FIELDS and full_dims and not (doc.role != "spec" and quantities[name]):
+            continue  # the complete L x W x H check already covers these axes
+        out[name] = _resolve_quantity(name, doc, quantities[name])
     return out
 
 
@@ -1539,7 +2108,20 @@ def _flag_ambiguous(view: ParsedDocument, fields: dict[str, FieldValue]) -> None
     """Fields a withheld multi-model table would have supplied become 'conflicting', never a guess."""
     from .tables import _synthetic
 
-    for amb in view.ambiguous_rows:
+    for amb in sorted(view.ambiguous_rows, key=lambda row: bool(row.get("unbound_continuation"))):
+        if continuation_reason := amb.get("unbound_continuation"):
+            for name, _, raw, _ in amb["rows"]:
+                current = fields[name]
+                evidence = _evidence(view, amb["page"], raw)
+                # An unresolved continuation for this field can contradict
+                # an earlier valid row. Keep both quotes without choosing.
+                all_evidence = current.evidence if evidence in current.evidence else [evidence, *current.evidence]
+                fields[name] = FieldValue(
+                    field=name, status="conflicting", unit=FIELD_UNITS.get(name),
+                    evidence=all_evidence, confidence=0.0,
+                    notes=list(dict.fromkeys([continuation_reason, *current.notes])),
+                )
+            continue
         sample_rows = [(label, [value], raw, unit) for label, cells, raw, unit in amb["rows"]
                        if (value := next((cell for cell in cells if cell), None)) is not None]
         lines = [_synthetic(label, cells[0], unit) for label, cells, _raw, unit in sample_rows]
@@ -1575,9 +2157,80 @@ _BLANK_SPEC_RATINGS = (
 )
 
 
+_MAIN_BUS_LABEL = r"(?:(?:main|phase)\s+bus(?:es|\s+bars?)?|bus\s+bars?)"
+_BLANK_BUS_AMPS = r"\[\s*_{2,}\s*\]\s*(?:amperes?\b|amps?\b|A\b)"
+_BUS_RATING_VERB = r"(?:must\s+be\s+rated|shall\s+be\s+rated|(?:current\s+)?rating\s*[:=]?|ampacity\s*[:=]?)"
+_BLANK_BUS_RATING = re.compile(rf"\b{_MAIN_BUS_LABEL}\s*(?:{_BUS_RATING_VERB}\s*|:\s*){_BLANK_BUS_AMPS}", re.I)
+_BUS_WRAP = re.compile(rf"\b{_MAIN_BUS_LABEL}\s*:?\s*$", re.I)
+_BLANK_BUS_CONTINUATION = re.compile(rf"^\s*{_BUS_RATING_VERB}\s*{_BLANK_BUS_AMPS}", re.I)
+
+
+_FREQ_UNIT = r"(?:Hz|hertz)"
+_FREQ_LABEL = r"(?:system\s+|rated\s+|nominal\s+|operating\s+)?frequency"
+_BLANK_FREQ = re.compile(
+    rf"^(?:(?:[a-z]|\d+)\.\s+)?{_FREQ_LABEL}\s*[:=]?\s*\[\s*_{{2,}}\s*\]"
+    rf"\s*(?:{_FREQ_UNIT}\b)?\s*\.?\s*$",
+    re.I,
+)
+_FREQ_CHOICES = re.compile(
+    rf"\[\s*(50|60)\s*{_FREQ_UNIT}\s*\]\s*\[\s*(50|60)\s*{_FREQ_UNIT}\s*\]",
+    re.I,
+)
+_FREQ_SYSTEM_VOLTAGE = re.compile(r"\bsystem\s+voltage\s*[:=]", re.I)
+_FREQ_CHOICE_PREFIX = re.compile(rf"^\s*(?:(?:[a-z]|\d+)\.\s+)?{_FREQ_LABEL}\s*[:=]?\s*$", re.I)
+_FREQ_SYSTEM_WRAP = re.compile(r"\[\s*(?:un)?grounded\s*\]\s*,?\s*", re.I)
+
+
+def _unfilled_frequency_evidence(doc: ParsedDocument) -> list[Evidence]:
+    """Only explicit system-frequency blanks or bracketed 50/60 selections are a hold."""
+    evidence = []
+    previous = None
+    for page, line in _lines(doc):
+        choice = _FREQ_CHOICES.search(line)
+        quotes = []
+        if _BLANK_FREQ.fullmatch(line.strip()):
+            quotes = [line]
+        elif choice and choice[1] != choice[2]:
+            prefix = line[:choice.start()]
+            if _FREQ_CHOICE_PREFIX.search(prefix) or _FREQ_SYSTEM_VOLTAGE.search(prefix):
+                quotes = [line]
+            elif (previous is not None and previous[0] == page
+                  and _FREQ_SYSTEM_VOLTAGE.search(previous[1])
+                  and _FREQ_SYSTEM_WRAP.fullmatch(prefix.strip())
+                  and _evidence(doc, page, previous[1] + " " + line).verified):
+                quotes = [previous[1], line]
+        for quote in quotes:
+            item = _evidence(doc, page, quote)
+            if item.verified and item not in evidence:
+                evidence.append(item)
+        previous = (page, line)
+    return evidence
+
+
 def _flag_unfilled_spec_ratings(doc: ParsedDocument, fields: dict[str, FieldValue]) -> None:
     """An explicit blank selection outweighs incidental numeric references."""
+    if frequency_evidence := _unfilled_frequency_evidence(doc):
+        fields["frequency_hz"] = FieldValue(
+            field="frequency_hz", status="could_not_read", unit=FIELD_UNITS["frequency_hz"],
+            evidence=frequency_evidence, confidence=0, detail={"unfilled_requirement": True},
+            notes=["The system frequency is blank or unselected. Request the issued project frequency; "
+                   "instrument or auxiliary-power ratings do not fill that selection."],
+        )
+    voltage_choices = []
+    blank_bus = []
+    previous = None
     for page, line in _lines(doc):
+        if not _OTHER_BUS_CURRENT.search(line):
+            if _BLANK_BUS_RATING.search(line):
+                blank_bus.append(_evidence(doc, page, line))
+            elif (previous is not None and previous[0] == page
+                  and not _OTHER_BUS_CURRENT.search(previous[1])
+                  and _BUS_WRAP.search(previous[1]) and _BLANK_BUS_CONTINUATION.match(line)
+                  and _evidence(doc, page, previous[1] + " " + line).verified):
+                blank_bus.extend((_evidence(doc, page, previous[1]), _evidence(doc, page, line)))
+        previous = (page, line)
+        if _has_unselected_voltage_options(line):
+            voltage_choices.append(_evidence(doc, page, line))
         for pattern, names in _BLANK_SPEC_RATINGS:
             if not pattern.search(line):
                 continue
@@ -1590,12 +2243,27 @@ def _flag_unfilled_spec_ratings(doc: ParsedDocument, fields: dict[str, FieldValu
                     detail={"unfilled_requirement": True},
                     notes=["The guide specification leaves this project rating blank. Request the issued project specification."],
                 )
+    if blank_bus:
+        fields["main_bus_a"] = FieldValue(
+            field="main_bus_a", status="could_not_read", unit=FIELD_UNITS["main_bus_a"],
+            evidence=blank_bus, confidence=0, detail={"unfilled_requirement": True},
+            notes=["The guide leaves main/phase bus current blank. Request the issued bus ampere rating."],
+        )
+    if voltage_choices:
+        fields["rated_voltage_kv"] = FieldValue(
+            field="rated_voltage_kv", status="could_not_read", unit=FIELD_UNITS["rated_voltage_kv"],
+            evidence=voltage_choices, confidence=0, detail={"unfilled_requirement": True},
+            notes=["The guide lists unselected voltage options. Request the issued project rating before evaluating the offer."],
+        )
 
 
 _UNSUPPORTED_ASSERTION = re.compile(
-    r"\b(?:not (?:offered|available|guaranteed|confirmed|supplied)|"
+    r"\b(?:not (?:yet )?(?:offered|available|guaranteed|confirmed|supplied)|"
     r"(?:superseded|withdrawn|reference only|illustrative) (?:rating|data|value|option)|"
-    r"for (?:reference|illustration) only|prior revision only)\b",
+    r"for (?:reference|illustration) only|prior revision only|"
+    r"(?:subject to|pending) (?:(?:final|manufacturer|supplier|engineering|written) ){0,3}"
+    r"(?:confirmation|verification)|"
+    r"provisional\s*[,;–—-]\s*not (?:a )?final (?:submittal|rating|value|figure))\b",
     re.I,
 )
 
@@ -1608,11 +2276,28 @@ def _hold_qualified_supplier_values(fields: dict[str, FieldValue]) -> None:
         if any(not evidence.verified or _UNSUPPORTED_ASSERTION.search(evidence.quote) for evidence in field.evidence):
             fields[name] = FieldValue(
                 field=name, status="conflicting", unit=field.unit, evidence=field.evidence,
-                notes=[*field.notes, "A source line is qualified, superseded or could not be verified. Request the confirmed value."],
+                notes=[*field.notes, "A source line is conditional, qualified, superseded or could not be verified. Request the confirmed value."],
             )
 
 
+
+def _hold_unreviewed_language(fields: dict[str, FieldValue]) -> None:
+    """Unit recognition is not proof that the source language asserts the value."""
+    from .multilingual import needs_language_review
+
+    for name, field in fields.items():
+        if field.status != "documented" or name in {"model", "manufacturer"}:
+            continue
+        if any(needs_language_review(ev.quote) for ev in field.evidence):
+            fields[name] = FieldValue(
+                field=name, status="conflicting", unit=field.unit, evidence=field.evidence,
+                notes=[*field.notes, "Source language or qualifiers need review before relying on this value."],
+            )
+
 def extract_document(doc: ParsedDocument, offered_model: Optional[str] = None) -> dict[str, FieldValue]:
+    from .multilingual import normalize_multilingual_doc
+
+    doc = normalize_multilingual_doc(doc)  # review-held by _hold_unreviewed_language unless a plain label: value line
     if doc.role == "logistics":
         return extract_constraints(doc)
     if doc.role in {"spec", "original", "alternate", "library"}:
@@ -1620,9 +2305,9 @@ def extract_document(doc: ParsedDocument, offered_model: Optional[str] = None) -
 
         if doc.role == "spec":
             doc = spec_clause_view(doc)
-        doc = apply_unit_columns(doc)
+        doc = revision_marker_view(apply_unit_columns(doc))
         view = apply_model_view(doc, offered_model or _own_model(doc))
-        fields = extract_equipment(view)
+        fields = extract_equipment(view, offered_model=offered_model)
         if view.role == "alternate" and not view.ambiguous_rows:
             fields["gross_lift_kg"] = _resolve_numeric("gross_lift_kg", view, scan_gross_lift(view))
         col_note = next((n for n in view.table_notes if "read column" in n), None)
@@ -1636,8 +2321,58 @@ def extract_document(doc: ParsedDocument, offered_model: Optional[str] = None) -
             _flag_unfilled_spec_ratings(view, fields)
         elif view.role in {"alternate", "library"}:
             _hold_qualified_supplier_values(fields)
+        _hold_unreviewed_language(fields)
         return fields
     return {}
+
+
+_CONDITIONAL_MARKER = re.compile(
+    r"\b(?:if|when|where|unless|whenever|provided\s+that|subject\s+to|in\s+the\s+event(?:\s+that)?|"
+    r"if\s+applicable|when\s+specified|where\s+required)\b",
+    re.I,
+)
+_OPTIONAL_MARKER = re.compile(
+    r"\b(?:may|optional(?:ly)?|preferred|recommended|should|desirable|alternatively|at\s+(?:the\s+)?(?:buyer|vendor|supplier)'?s?\s+option)\b",
+    re.I,
+)
+
+
+def classify_obligation(text: str) -> str:
+    """Classify a specification clause as 'mandatory', 'conditional', 'optional', or 'informative'."""
+    s = text.strip()
+    if not s:
+        return "informative"
+    has_mandatory = bool(SPEC_OBLIGATION.search(s) or SPEC_DIRECTIVE.match(s))
+    has_conditional = bool(_CONDITIONAL_MARKER.search(s))
+    has_optional = bool(_OPTIONAL_MARKER.search(s))
+    if has_conditional and (has_mandatory or has_optional):
+        return "conditional"
+    if has_mandatory:
+        return "mandatory"
+    if has_optional:
+        return "optional"
+    return "informative"
+
+
+def classify_obligations(doc: ParsedDocument) -> list[dict[str, Any]]:
+    """Return classified obligation clauses across readable pages of `doc`."""
+    out: list[dict[str, Any]] = []
+    for page, line in _lines(doc):
+        for raw in re.split(r";|(?<=[.!?])\s+", line):
+            clause = raw.strip()
+            if not clause:
+                continue
+            level = classify_obligation(clause)
+            if level != "informative":
+                out.append({"page": page, "quote": clause, "obligation_level": level})
+    return out
+
+
+def extract_standards_and_sections(doc: ParsedDocument) -> dict[str, Any]:
+    """Extract referenced standards and specification sections from `doc`."""
+    from .standards import analyze_document_standards
+
+    return analyze_document_standards(doc)
 
 
 def ocr_review_candidates(doc: ParsedDocument, page_number: int) -> list[dict[str, Any]]:

@@ -1,4 +1,4 @@
-.PHONY: setup run mcp test eval-dev eval-milestone ui samples schemas
+.PHONY: private private-rules-only private-down verify-offline setup run mcp test eval-dev eval-milestone ui samples schemas
 setup:
 	uv sync --locked
 run:
@@ -17,3 +17,11 @@ schemas:
 	uv run --locked python scripts/export_schemas.py
 samples:
 	uv run --locked python scripts/make_samples.py && uv run --locked python scripts/make_samples_milestone.py
+private:
+	bash scripts/deploy_private.sh
+private-rules-only:
+	bash scripts/deploy_private.sh --rules-only
+private-down:
+	bash scripts/deploy_private.sh --down
+verify-offline:
+	uv run --locked python scripts/verify_offline.py

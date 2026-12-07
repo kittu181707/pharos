@@ -1,0 +1,244 @@
+{
+  "hardware": "Intel Core i7-1355U, 16 GB RAM, CPU-only",
+  "engine": "whisper.cpp (pywhispercpp 1.5.1)",
+  "model": "ggml-base.en (a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002)",
+  "clips": [
+    {
+      "id": "miller_park_crane",
+      "filename": "miller_park_crane.wav",
+      "page_url": "https://commons.wikimedia.org/wiki/File%3ABig_Blue_crane_collapse_at_Miller_Park.webm",
+      "direct_url": "https://upload.wikimedia.org/wikipedia/commons/0/0f/Big_Blue_crane_collapse_at_Miller_Park.webm",
+      "license_name": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "author": "Unnamed OSHA employee",
+      "sha256": "5283c0d8765011b5dc55102b5b1091d9b52c7be39307646e75579900646b26f5",
+      "duration_seconds": 30.0,
+      "whisper_status": "review_only",
+      "model_version": "ggml-base.en@5359861c739e955e79d9a303bcbc70fb988958b1",
+      "elapsed_seconds": 8.476,
+      "real_time_factor": 0.2825,
+      "segment_count": 2,
+      "transcript_excerpt": "Coming down now. We have to train our engines.",
+      "extracted_facts": [],
+      "findings": [],
+      "needs_human": [
+        {
+          "observation_id": "audio-5283c0d8-01",
+          "timestamp_start": "00:14",
+          "timestamp_end": "00:15",
+          "reason": "Segment could not be classified into a site constraint, delay, rigging issue, or action item."
+        },
+        {
+          "observation_id": "audio-5283c0d8-02",
+          "timestamp_start": "00:22",
+          "timestamp_end": "00:23",
+          "reason": "Segment could not be classified into a site constraint, delay, rigging issue, or action item."
+        }
+      ]
+    },
+    {
+      "id": "hurricane_electrical_safety",
+      "filename": "hurricane_electrical_safety.wav",
+      "page_url": "https://commons.wikimedia.org/wiki/File%3AElectrical_Safety_During_a_Hurricane.webm",
+      "direct_url": "https://upload.wikimedia.org/wikipedia/commons/c/c9/Electrical_Safety_During_a_Hurricane.webm",
+      "license_name": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "author": "Centers for Disease Control and Prevention",
+      "sha256": "bf6f0f506ae53f379337409528806892650ffab498440317d386224db92e76eb",
+      "duration_seconds": 30.0,
+      "whisper_status": "review_only",
+      "model_version": "ggml-base.en@5359861c739e955e79d9a303bcbc70fb988958b1",
+      "elapsed_seconds": 5.889,
+      "real_time_factor": 0.1963,
+      "segment_count": 6,
+      "transcript_excerpt": "This is an important message from the U.S. Department of Health and Human Services. Power outages and flooding can cause electrical hazards. Never touch a down power line or anything in contact with one. If a power line falls on...",
+      "extracted_facts": [],
+      "findings": [
+        {
+          "observation_id": "audio-bf6f0f50-02",
+          "category": "site_constraint",
+          "timestamp_start": "00:04",
+          "timestamp_end": "00:09",
+          "quote": "Power outages and flooding can cause electrical hazards. Never touch a down",
+          "confidence": 0.88
+        }
+      ],
+      "needs_human": [
+        {
+          "observation_id": "audio-bf6f0f50-01",
+          "timestamp_start": "00:00",
+          "timestamp_end": "00:04",
+          "reason": "Segment could not be classified into a site constraint, delay, rigging issue, or action item."
+        },
+        {
+          "observation_id": "audio-bf6f0f50-03",
+          "timestamp_start": "00:09",
+          "timestamp_end": "00:13",
+          "reason": "Segment could not be classified into a site constraint, delay, rigging issue, or action item."
+        },
+        {
+          "observation_id": "audio-bf6f0f50-04",
+          "timestamp_start": "00:13",
+          "timestamp_end": "00:19",
+          "reason": "Segment could not be classified into a site constraint, delay, rigging issue, or action item."
+        },
+        {
+          "observation_id": "audio-bf6f0f50-05",
+          "timestamp_start": "00:19",
+          "timestamp_end": "00:22",
+          "reason": "Segment could not be classified into a site constraint, delay, rigging issue, or action item."
+        },
+        {
+          "observation_id": "audio-bf6f0f50-06",
+          "timestamp_start": "00:22",
+          "timestamp_end": "00:29",
+          "reason": "Segment could not be classified into a site constraint, delay, rigging issue, or action item."
+        }
+      ]
+    },
+    {
+      "id": "smart_grid_doe",
+      "filename": "smart_grid_doe.wav",
+      "page_url": "https://commons.wikimedia.org/wiki/File%3AWhat_Is_the_Smart_Grid-.webm",
+      "direct_url": "https://upload.wikimedia.org/wikipedia/commons/6/6a/What_Is_the_Smart_Grid-.webm",
+      "license_name": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "author": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.youtube.com/user/USdepartmentofenergy\">U.S. Department of Energy</a>",
+      "sha256": "bc69006fa7b521b9e9f79a4f495fdd2a6757b1fa52b8232050fce08347901c1b",
+      "duration_seconds": 30.0,
+      "whisper_status": "review_only",
+      "model_version": "ggml-base.en@5359861c739e955e79d9a303bcbc70fb988958b1",
+      "elapsed_seconds": 4.75,
+      "real_time_factor": 0.1583,
+      "segment_count": 5,
+      "transcript_excerpt": "Our current electric grid was conceived more than 100 years ago when electricity needs were simple. Power generation was localized and built around communities. Most homes had only small energy demands such as a few light bulbs in a radio....",
+      "extracted_facts": [],
+      "findings": [],
+      "needs_human": [
+        {
+          "observation_id": "audio-bc69006f-01",
+          "timestamp_start": "00:02",
+          "timestamp_end": "00:07",
+          "reason": "Segment could not be classified into a site constraint, delay, rigging issue, or action item."
+        },
+        {
+          "observation_id": "audio-bc69006f-02",
+          "timestamp_start": "00:08",
+          "timestamp_end": "00:13",
+          "reason": "Segment could not be classified into a site constraint, delay, rigging issue, or action item."
+        },
+        {
+          "observation_id": "audio-bc69006f-03",
+          "timestamp_start": "00:13",
+          "timestamp_end": "00:19",
+          "reason": "Segment could not be classified into a site constraint, delay, rigging issue, or action item."
+        },
+        {
+          "observation_id": "audio-bc69006f-04",
+          "timestamp_start": "00:19",
+          "timestamp_end": "00:25",
+          "reason": "Segment could not be classified into a site constraint, delay, rigging issue, or action item."
+        },
+        {
+          "observation_id": "audio-bc69006f-05",
+          "timestamp_start": "00:25",
+          "timestamp_end": "00:29",
+          "reason": "Segment could not be classified into a site constraint, delay, rigging issue, or action item."
+        }
+      ]
+    },
+    {
+      "id": "usace_lock_dam",
+      "filename": "usace_lock_dam.wav",
+      "page_url": "https://commons.wikimedia.org/wiki/File%3ACorps_of_Engineers_Wraps_Up_Dredging_Contract_Near_Lock_and_Dam_xlbvQ-hK_TE.webm",
+      "direct_url": "https://upload.wikimedia.org/wikipedia/commons/a/a9/Corps_of_Engineers_Wraps_Up_Dredging_Contract_Near_Lock_and_Dam_xlbvQ-hK_TE.webm",
+      "license_name": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "author": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.youtube.com/channel/UCs6bj7e__tT_m3s8xxhazhA\">The U.S. Army</a>",
+      "sha256": "563778f4f7d55523d5174015f86d30e552c15252d550b5462132617fb8eac110",
+      "duration_seconds": 30.0,
+      "whisper_status": "review_only",
+      "model_version": "ggml-base.en@5359861c739e955e79d9a303bcbc70fb988958b1",
+      "elapsed_seconds": 10.07,
+      "real_time_factor": 0.3357,
+      "segment_count": 12,
+      "transcript_excerpt": "- My name is Paul Muyetsky. I'm the dredge material manager, St. Paul District. I record of engineers standing here in Buck Creek, dredge material placesite, about two miles north of Guttenberg, Iowa, and pool 10 of the Upper Mississippi...",
+      "extracted_facts": [],
+      "findings": [],
+      "needs_human": [
+        {
+          "observation_id": "audio-563778f4-01",
+          "timestamp_start": "00:06",
+          "timestamp_end": "00:07",
+          "reason": "Segment could not be classified into a site constraint, delay, rigging issue, or action item."
+        },
+        {
+          "observation_id": "audio-563778f4-02",
+          "timestamp_start": "00:07",
+          "timestamp_end": "00:08",
+          "reason": "Segment could not be classified into a site constraint, delay, rigging issue, or action item."
+        },
+        {
+          "observation_id": "audio-563778f4-03",
+          "timestamp_start": "00:08",
+          "timestamp_end": "00:09",
+          "reason": "Segment could not be classified into a site constraint, delay, rigging issue, or action item."
+        },
+        {
+          "observation_id": "audio-563778f4-04",
+          "timestamp_start": "00:09",
+          "timestamp_end": "00:12",
+          "reason": "Segment could not be classified into a site constraint, delay, rigging issue, or action item."
+        },
+        {
+          "observation_id": "audio-563778f4-05",
+          "timestamp_start": "00:12",
+          "timestamp_end": "00:15",
+          "reason": "Segment could not be classified into a site constraint, delay, rigging issue, or action item."
+        },
+        {
+          "observation_id": "audio-563778f4-06",
+          "timestamp_start": "00:15",
+          "timestamp_end": "00:17",
+          "reason": "Segment could not be classified into a site constraint, delay, rigging issue, or action item."
+        },
+        {
+          "observation_id": "audio-563778f4-07",
+          "timestamp_start": "00:17",
+          "timestamp_end": "00:19",
+          "reason": "Segment could not be classified into a site constraint, delay, rigging issue, or action item."
+        },
+        {
+          "observation_id": "audio-563778f4-08",
+          "timestamp_start": "00:19",
+          "timestamp_end": "00:21",
+          "reason": "Segment could not be classified into a site constraint, delay, rigging issue, or action item."
+        },
+        {
+          "observation_id": "audio-563778f4-09",
+          "timestamp_start": "00:21",
+          "timestamp_end": "00:23",
+          "reason": "Segment could not be classified into a site constraint, delay, rigging issue, or action item."
+        },
+        {
+          "observation_id": "audio-563778f4-10",
+          "timestamp_start": "00:23",
+          "timestamp_end": "00:26",
+          "reason": "Segment could not be classified into a site constraint, delay, rigging issue, or action item."
+        },
+        {
+          "observation_id": "audio-563778f4-11",
+          "timestamp_start": "00:26",
+          "timestamp_end": "00:29",
+          "reason": "Segment could not be classified into a site constraint, delay, rigging issue, or action item."
+        },
+        {
+          "observation_id": "audio-563778f4-12",
+          "timestamp_start": "00:29",
+          "timestamp_end": "00:30",
+          "reason": "Segment could not be classified into a site constraint, delay, rigging issue, or action item."
+        }
+      ]
+    }
+  ]
+}

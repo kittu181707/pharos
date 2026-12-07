@@ -24,7 +24,20 @@ class Evidence(BaseModel):
     sha256: str
     page: int
     quote: str
-    verified: bool = True
+    verified: bool = Field(default=True, description="Exact local document quote verification, not source or issuer authentication.")
+    provenance_kind: Literal["caller_assertion", "local_document_quote", "unverified_document_quote"] = Field(
+        default="local_document_quote",
+        description="Derived evidence provenance; hashing a caller assertion does not independently validate it.",
+    )
+
+    @model_validator(mode="after")
+    def classify_provenance(self):
+        if self.role == "facts":
+            self.verified = False
+            self.provenance_kind = "caller_assertion"
+        else:
+            self.provenance_kind = "local_document_quote" if self.verified else "unverified_document_quote"
+        return self
 
 
 class FieldValue(BaseModel):
@@ -49,6 +62,8 @@ class DocumentRef(BaseModel):
     unreadable_pages: list[int] = Field(default_factory=list)
     ocr_review_pages: list[int] = Field(default_factory=list)
     kind: str = "pdf"
+    drawing_detected: bool = False
+    needs_engineering_drawing_review: bool = False
 
 
 class DocumentInput(BaseModel):
@@ -83,6 +98,13 @@ class CaseInput(BaseModel):
     library_dir: Optional[str] = None  # folder of datasheets (PDF/txt) and CSV catalogues searched by find_alternatives
     offered_model: Optional[str] = None  # selects the offered model's column in multi-model tables
     equipment_type: Optional[Literal["transformer", "generator", "switchgear"]] = None
+    site_media: Optional[dict[str, Any]] = None  # opt-in job-site photos/transcripts; see pharos.site_media_bridge
+
+    @model_validator(mode="after")
+    def _carry_site_media(self):
+        if self.site_media:
+            self.project_facts = {**(self.project_facts or {}), "site_media": self.site_media}
+        return self
 
 
 class FieldComparison(BaseModel):

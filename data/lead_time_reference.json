@@ -1,0 +1,810 @@
+{
+ "version": "2026.12.1",
+ "generated_on": "2026-12-08",
+ "description": "Published lead-time observations (weeks, order to equipment delivery unless noted). Every row carries its source URL and access date. Aggregator rows name the underlying primary source in source_name. Figures are quoted or surveyed lead times, not realised deliveries. No number here is estimated by Pharos.",
+ "policy": {
+  "note": "Review thresholds are Pharos policy parameters, not forecasts.",
+  "wide_range_ratio": 1.5,
+  "wide_range_definition": "(P90 - P10) / P50 above this value means the range is too wide to act on without a supplier commitment",
+  "min_rows_for_reference_range": 3,
+  "stale_quote_days": 90,
+  "min_history_records": 8
+ },
+ "current_era_from": "2023-01-01",
+ "rows": [
+  {
+   "id": "wm-2024-large",
+   "categories": [
+    "power_transformer",
+    "gsu_transformer"
+   ],
+   "descriptor": "Large substation power and GSU transformers, all sizes",
+   "rating_mva": null,
+   "voltage_kv": null,
+   "kind": "market_report_range",
+   "low_weeks": 80,
+   "high_weeks": 210,
+   "typical_weeks": 120,
+   "era": "current",
+   "observed_on": "2024-04-02",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "Wood Mackenzie (April 2024 article; 120 weeks stated as the 2024 average)",
+   "source_url": "https://www.woodmac.com/news/opinion/supply-shortages-and-an-inflexible-market-give-rise-to-high-power-transformer-lead-times/",
+   "access_date": "2026-12-08",
+   "note": "Average 120 weeks; range 80-210. Survey quarter not stated on the page."
+  },
+  {
+   "id": "wm-2021-power",
+   "categories": [
+    "power_transformer"
+   ],
+   "descriptor": "Power transformers, 2021 average",
+   "rating_mva": null,
+   "voltage_kv": null,
+   "kind": "market_report_range",
+   "low_weeks": null,
+   "high_weeks": null,
+   "typical_weeks": 50,
+   "era": "pre_pandemic",
+   "observed_on": "2021-12-31",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "Wood Mackenzie (same article: around 50 weeks in 2021)",
+   "source_url": "https://www.woodmac.com/news/opinion/supply-shortages-and-an-inflexible-market-give-rise-to-high-power-transformer-lead-times/",
+   "access_date": "2026-12-08",
+   "note": "Observation year is 2021; day set to year end."
+  },
+  {
+   "id": "tlt-wm-2019-large",
+   "categories": [
+    "power_transformer",
+    "gsu_transformer"
+   ],
+   "descriptor": "Large power and GSU, pre-pandemic (2019)",
+   "rating_mva": null,
+   "voltage_kv": null,
+   "kind": "market_report_range",
+   "low_weeks": 30,
+   "high_weeks": 60,
+   "typical_weeks": null,
+   "era": "pre_pandemic",
+   "observed_on": "2019-12-31",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "Wood Mackenzie via POWER, as tabulated by transformerleadtimes.com",
+   "source_url": "https://transformerleadtimes.com/",
+   "access_date": "2026-12-08",
+   "note": "Secondary aggregator; primary is a Wood Mackenzie figure republished by POWER."
+  },
+  {
+   "id": "tlt-wm-2025q2-power",
+   "categories": [
+    "power_transformer"
+   ],
+   "descriptor": "Power transformers, Q2 2025 average",
+   "rating_mva": null,
+   "voltage_kv": null,
+   "kind": "survey_average",
+   "low_weeks": null,
+   "high_weeks": null,
+   "typical_weeks": 128,
+   "era": "current",
+   "observed_on": "2025-06-30",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "Wood Mackenzie Q2 2025 survey via transformerleadtimes.com",
+   "source_url": "https://transformerleadtimes.com/",
+   "access_date": "2026-12-08",
+   "note": "Secondary aggregator; also reported at 128 by industrialsage.com."
+  },
+  {
+   "id": "tlt-wm-2025q2-gsu",
+   "categories": [
+    "gsu_transformer"
+   ],
+   "descriptor": "GSU transformers, Q2 2025 average",
+   "rating_mva": [
+    50,
+    null
+   ],
+   "voltage_kv": null,
+   "kind": "survey_average",
+   "low_weeks": null,
+   "high_weeks": null,
+   "typical_weeks": 143.4,
+   "era": "current",
+   "observed_on": "2025-06-30",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "Wood Mackenzie Q2 2025 survey via transformerleadtimes.com",
+   "source_url": "https://transformerleadtimes.com/",
+   "access_date": "2026-12-08",
+   "note": "Secondary aggregator; GSU class taken as above 50 MVA per the industrialsage.com table."
+  },
+  {
+   "id": "tlt-wm-2025q2-padmount3",
+   "categories": [
+    "distribution_transformer"
+   ],
+   "descriptor": "Pad-mount three-phase, Q2 2025 average",
+   "rating_mva": [
+    0,
+    5
+   ],
+   "voltage_kv": null,
+   "kind": "survey_average",
+   "low_weeks": null,
+   "high_weeks": null,
+   "typical_weeks": 46.4,
+   "era": "current",
+   "observed_on": "2025-06-30",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "Wood Mackenzie Q2 2025 survey via transformerleadtimes.com",
+   "source_url": "https://transformerleadtimes.com/",
+   "access_date": "2026-12-08",
+   "note": ""
+  },
+  {
+   "id": "tlt-wm-2025q1-padmount3",
+   "categories": [
+    "distribution_transformer"
+   ],
+   "descriptor": "Pad-mount three-phase, Q1 2025 average",
+   "rating_mva": [
+    0,
+    5
+   ],
+   "voltage_kv": null,
+   "kind": "survey_average",
+   "low_weeks": null,
+   "high_weeks": null,
+   "typical_weeks": 30.0,
+   "era": "current",
+   "observed_on": "2025-03-31",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "Wood Mackenzie Q1 2025 survey via transformerleadtimes.com",
+   "source_url": "https://transformerleadtimes.com/",
+   "access_date": "2026-12-08",
+   "note": ""
+  },
+  {
+   "id": "tlt-wm-2025q2-padmount1",
+   "categories": [
+    "distribution_transformer"
+   ],
+   "descriptor": "Pad-mount single-phase, Q2 2025 average",
+   "rating_mva": [
+    0,
+    5
+   ],
+   "voltage_kv": null,
+   "kind": "survey_average",
+   "low_weeks": null,
+   "high_weeks": null,
+   "typical_weeks": 24.0,
+   "era": "current",
+   "observed_on": "2025-06-30",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "Wood Mackenzie Q2 2025 survey via transformerleadtimes.com",
+   "source_url": "https://transformerleadtimes.com/",
+   "access_date": "2026-12-08",
+   "note": ""
+  },
+  {
+   "id": "tlt-wm-2025q1-padmount1",
+   "categories": [
+    "distribution_transformer"
+   ],
+   "descriptor": "Pad-mount single-phase, Q1 2025 average",
+   "rating_mva": [
+    0,
+    5
+   ],
+   "voltage_kv": null,
+   "kind": "survey_average",
+   "low_weeks": null,
+   "high_weeks": null,
+   "typical_weeks": 19.9,
+   "era": "current",
+   "observed_on": "2025-03-31",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "Wood Mackenzie Q1 2025 survey via transformerleadtimes.com",
+   "source_url": "https://transformerleadtimes.com/",
+   "access_date": "2026-12-08",
+   "note": ""
+  },
+  {
+   "id": "is-2026-mv15",
+   "categories": [
+    "mv_switchgear"
+   ],
+   "descriptor": "Medium-voltage switchgear, 15 kV class",
+   "rating_mva": null,
+   "voltage_kv": [
+    5,
+    15
+   ],
+   "kind": "market_report_range",
+   "low_weeks": 52,
+   "high_weeks": 80,
+   "typical_weeks": null,
+   "era": "current",
+   "observed_on": "2026-06-30",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "IndustrialSage 2026-09-01, citing Terrapin Construction Group procurement data (June 2026)",
+   "source_url": "https://www.industrialsage.com/switchgear-lead-times-2026/",
+   "access_date": "2026-12-08",
+   "note": ""
+  },
+  {
+   "id": "is-2026-mv38",
+   "categories": [
+    "mv_switchgear"
+   ],
+   "descriptor": "Medium-voltage switchgear, 38 kV",
+   "rating_mva": null,
+   "voltage_kv": [
+    15.01,
+    38
+   ],
+   "kind": "market_report_range",
+   "low_weeks": 78,
+   "high_weeks": 104,
+   "typical_weeks": null,
+   "era": "current",
+   "observed_on": "2026-06-30",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "IndustrialSage 2026-09-01, citing Terrapin Construction Group procurement data (June 2026)",
+   "source_url": "https://www.industrialsage.com/switchgear-lead-times-2026/",
+   "access_date": "2026-12-08",
+   "note": ""
+  },
+  {
+   "id": "is-2026-mv-pre",
+   "categories": [
+    "mv_switchgear"
+   ],
+   "descriptor": "Medium-voltage switchgear, pre-pandemic baseline",
+   "rating_mva": null,
+   "voltage_kv": [
+    5,
+    38
+   ],
+   "kind": "market_report_range",
+   "low_weeks": null,
+   "high_weeks": null,
+   "typical_weeks": 24,
+   "era": "pre_pandemic",
+   "observed_on": "2019-12-31",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "IndustrialSage 2026-09-01 (about 24 weeks pre-pandemic)",
+   "source_url": "https://www.industrialsage.com/switchgear-lead-times-2026/",
+   "access_date": "2026-12-08",
+   "note": ""
+  },
+  {
+   "id": "is-2026-padmount",
+   "categories": [
+    "distribution_transformer"
+   ],
+   "descriptor": "Pad-mount transformers 0-5 MVA",
+   "rating_mva": [
+    0,
+    5
+   ],
+   "voltage_kv": null,
+   "kind": "market_report_range",
+   "low_weeks": 40,
+   "high_weeks": 65,
+   "typical_weeks": null,
+   "era": "current",
+   "observed_on": "2026-09-01",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "IndustrialSage 2026-09-01 table (underlying source not named)",
+   "source_url": "https://www.industrialsage.com/switchgear-lead-times-2026/",
+   "access_date": "2026-12-08",
+   "note": ""
+  },
+  {
+   "id": "is-2026-padmount-pre",
+   "categories": [
+    "distribution_transformer"
+   ],
+   "descriptor": "Pad-mount transformers, pre-pandemic baseline",
+   "rating_mva": [
+    0,
+    5
+   ],
+   "voltage_kv": null,
+   "kind": "market_report_range",
+   "low_weeks": null,
+   "high_weeks": null,
+   "typical_weeks": 8,
+   "era": "pre_pandemic",
+   "observed_on": "2019-12-31",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "IndustrialSage 2026-09-01 (about 8 weeks pre-pandemic)",
+   "source_url": "https://www.industrialsage.com/switchgear-lead-times-2026/",
+   "access_date": "2026-12-08",
+   "note": ""
+  },
+  {
+   "id": "is-2026-substation",
+   "categories": [
+    "power_transformer"
+   ],
+   "descriptor": "Substation transformers 5-50 MVA",
+   "rating_mva": [
+    5,
+    50
+   ],
+   "voltage_kv": null,
+   "kind": "market_report_range",
+   "low_weeks": 75,
+   "high_weeks": 110,
+   "typical_weeks": null,
+   "era": "current",
+   "observed_on": "2026-09-01",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "IndustrialSage 2026-09-01 table (underlying source not named)",
+   "source_url": "https://www.industrialsage.com/switchgear-lead-times-2026/",
+   "access_date": "2026-12-08",
+   "note": ""
+  },
+  {
+   "id": "is-2026-gsu",
+   "categories": [
+    "gsu_transformer"
+   ],
+   "descriptor": "GSU transformers above 50 MVA",
+   "rating_mva": [
+    50,
+    null
+   ],
+   "voltage_kv": null,
+   "kind": "market_report_range",
+   "low_weeks": 100,
+   "high_weeks": 150,
+   "typical_weeks": null,
+   "era": "current",
+   "observed_on": "2026-09-01",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "IndustrialSage 2026-09-01 table (100 to 150+; upper end open)",
+   "source_url": "https://www.industrialsage.com/switchgear-lead-times-2026/",
+   "access_date": "2026-12-08",
+   "note": ""
+  },
+  {
+   "id": "concord-2024-12-bid1",
+   "categories": [
+    "power_transformer"
+   ],
+   "descriptor": "City of Concord bid tab, 20/27 MVA transformers, one of four bids",
+   "rating_mva": [
+    20,
+    27
+   ],
+   "voltage_kv": null,
+   "kind": "bid",
+   "low_weeks": null,
+   "high_weeks": null,
+   "typical_weeks": 156,
+   "era": "current",
+   "observed_on": "2024-12-31",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "City of Concord bid tab via transformerleadtimes.com",
+   "source_url": "https://transformerleadtimes.com/",
+   "access_date": "2026-12-08",
+   "note": "Secondary aggregator of a public bid tab. Quoted weeks, not realised delivery."
+  },
+  {
+   "id": "concord-2024-12-bid2",
+   "categories": [
+    "power_transformer"
+   ],
+   "descriptor": "City of Concord bid tab, 20/27 MVA transformers, one of four bids",
+   "rating_mva": [
+    20,
+    27
+   ],
+   "voltage_kv": null,
+   "kind": "bid",
+   "low_weeks": null,
+   "high_weeks": null,
+   "typical_weeks": 94,
+   "era": "current",
+   "observed_on": "2024-12-31",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "City of Concord bid tab via transformerleadtimes.com",
+   "source_url": "https://transformerleadtimes.com/",
+   "access_date": "2026-12-08",
+   "note": "Secondary aggregator of a public bid tab. Quoted weeks, not realised delivery."
+  },
+  {
+   "id": "concord-2024-12-bid3",
+   "categories": [
+    "power_transformer"
+   ],
+   "descriptor": "City of Concord bid tab, 20/27 MVA transformers, one of four bids",
+   "rating_mva": [
+    20,
+    27
+   ],
+   "voltage_kv": null,
+   "kind": "bid",
+   "low_weeks": 50,
+   "high_weeks": 55,
+   "typical_weeks": null,
+   "era": "current",
+   "observed_on": "2024-12-31",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "City of Concord bid tab via transformerleadtimes.com",
+   "source_url": "https://transformerleadtimes.com/",
+   "access_date": "2026-12-08",
+   "note": "Secondary aggregator of a public bid tab. Quoted weeks, not realised delivery."
+  },
+  {
+   "id": "concord-2024-12-bid4",
+   "categories": [
+    "power_transformer"
+   ],
+   "descriptor": "City of Concord bid tab, 20/27 MVA transformers, one of four bids",
+   "rating_mva": [
+    20,
+    27
+   ],
+   "voltage_kv": null,
+   "kind": "bid",
+   "low_weeks": 120,
+   "high_weeks": 130,
+   "typical_weeks": null,
+   "era": "current",
+   "observed_on": "2024-12-31",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "City of Concord bid tab via transformerleadtimes.com",
+   "source_url": "https://transformerleadtimes.com/",
+   "access_date": "2026-12-08",
+   "note": "Secondary aggregator of a public bid tab. Quoted weeks, not realised delivery."
+  },
+  {
+   "id": "fayetteville-2025-06-bid1",
+   "categories": [
+    "power_transformer"
+   ],
+   "descriptor": "Fayetteville PWC bid tab, 24/35.8/44.8 MVA transformers, one of six bids",
+   "rating_mva": [
+    24,
+    44.8
+   ],
+   "voltage_kv": null,
+   "kind": "bid",
+   "low_weeks": 210,
+   "high_weeks": 220,
+   "typical_weeks": null,
+   "era": "current",
+   "observed_on": "2025-06-30",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "Fayetteville PWC bid tab via transformerleadtimes.com",
+   "source_url": "https://transformerleadtimes.com/",
+   "access_date": "2026-12-08",
+   "note": "Secondary aggregator; bid-to-size mapping not published."
+  },
+  {
+   "id": "fayetteville-2025-06-bid2",
+   "categories": [
+    "power_transformer"
+   ],
+   "descriptor": "Fayetteville PWC bid tab, 24/35.8/44.8 MVA transformers, one of six bids",
+   "rating_mva": [
+    24,
+    44.8
+   ],
+   "voltage_kv": null,
+   "kind": "bid",
+   "low_weeks": null,
+   "high_weeks": null,
+   "typical_weeks": 73.7,
+   "era": "current",
+   "observed_on": "2025-06-30",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "Fayetteville PWC bid tab via transformerleadtimes.com",
+   "source_url": "https://transformerleadtimes.com/",
+   "access_date": "2026-12-08",
+   "note": "Secondary aggregator; bid-to-size mapping not published. 17 months converted at 52/12 weeks per month."
+  },
+  {
+   "id": "fayetteville-2025-06-bid3",
+   "categories": [
+    "power_transformer"
+   ],
+   "descriptor": "Fayetteville PWC bid tab, 24/35.8/44.8 MVA transformers, one of six bids",
+   "rating_mva": [
+    24,
+    44.8
+   ],
+   "voltage_kv": null,
+   "kind": "bid",
+   "low_weeks": 30,
+   "high_weeks": 40,
+   "typical_weeks": null,
+   "era": "current",
+   "observed_on": "2025-06-30",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "Fayetteville PWC bid tab via transformerleadtimes.com",
+   "source_url": "https://transformerleadtimes.com/",
+   "access_date": "2026-12-08",
+   "note": "Secondary aggregator; bid-to-size mapping not published."
+  },
+  {
+   "id": "fayetteville-2025-06-bid4",
+   "categories": [
+    "power_transformer"
+   ],
+   "descriptor": "Fayetteville PWC bid tab, 24/35.8/44.8 MVA transformers, one of six bids",
+   "rating_mva": [
+    24,
+    44.8
+   ],
+   "voltage_kv": null,
+   "kind": "bid",
+   "low_weeks": 78,
+   "high_weeks": 82,
+   "typical_weeks": null,
+   "era": "current",
+   "observed_on": "2025-06-30",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "Fayetteville PWC bid tab via transformerleadtimes.com",
+   "source_url": "https://transformerleadtimes.com/",
+   "access_date": "2026-12-08",
+   "note": "Secondary aggregator; bid-to-size mapping not published."
+  },
+  {
+   "id": "fayetteville-2025-06-bid5",
+   "categories": [
+    "power_transformer"
+   ],
+   "descriptor": "Fayetteville PWC bid tab, 24/35.8/44.8 MVA transformers, one of six bids",
+   "rating_mva": [
+    24,
+    44.8
+   ],
+   "voltage_kv": null,
+   "kind": "bid",
+   "low_weeks": 40,
+   "high_weeks": 45,
+   "typical_weeks": null,
+   "era": "current",
+   "observed_on": "2025-06-30",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "Fayetteville PWC bid tab via transformerleadtimes.com",
+   "source_url": "https://transformerleadtimes.com/",
+   "access_date": "2026-12-08",
+   "note": "Secondary aggregator; bid-to-size mapping not published."
+  },
+  {
+   "id": "fayetteville-2025-06-bid6",
+   "categories": [
+    "power_transformer"
+   ],
+   "descriptor": "Fayetteville PWC bid tab, 24/35.8/44.8 MVA transformers, one of six bids",
+   "rating_mva": [
+    24,
+    44.8
+   ],
+   "voltage_kv": null,
+   "kind": "bid",
+   "low_weeks": 140,
+   "high_weeks": 145,
+   "typical_weeks": null,
+   "era": "current",
+   "observed_on": "2025-06-30",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "Fayetteville PWC bid tab via transformerleadtimes.com",
+   "source_url": "https://transformerleadtimes.com/",
+   "access_date": "2026-12-08",
+   "note": "Secondary aggregator; bid-to-size mapping not published."
+  },
+  {
+   "id": "baycity-2025-05-most",
+   "categories": [
+    "distribution_transformer"
+   ],
+   "descriptor": "City of Bay City bid 25-0522, 25 kVA to 3,000 kVA distribution, most bids",
+   "rating_mva": [
+    0.025,
+    3
+   ],
+   "voltage_kv": null,
+   "kind": "bid",
+   "low_weeks": 10,
+   "high_weeks": 26,
+   "typical_weeks": null,
+   "era": "current",
+   "observed_on": "2025-05-31",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "City of Bay City bid 25-0522 via transformerleadtimes.com",
+   "source_url": "https://transformerleadtimes.com/",
+   "access_date": "2026-12-08",
+   "note": "Secondary aggregator; one 3,000 kVA bid was 119 weeks (next row)."
+  },
+  {
+   "id": "baycity-2025-05-3000kva",
+   "categories": [
+    "distribution_transformer"
+   ],
+   "descriptor": "City of Bay City bid 25-0522, 3,000 kVA distribution, highest bid",
+   "rating_mva": [
+    3,
+    3
+   ],
+   "voltage_kv": null,
+   "kind": "bid",
+   "low_weeks": null,
+   "high_weeks": null,
+   "typical_weeks": 119,
+   "era": "current",
+   "observed_on": "2025-05-31",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "City of Bay City bid 25-0522 via transformerleadtimes.com",
+   "source_url": "https://transformerleadtimes.com/",
+   "access_date": "2026-12-08",
+   "note": "Secondary aggregator."
+  },
+  {
+   "id": "fayetteville-2025-09-padmount",
+   "categories": [
+    "distribution_transformer"
+   ],
+   "descriptor": "Fayetteville PWC bid 2526016, pad-mount three-phase 150-2,500 kVA",
+   "rating_mva": [
+    0.15,
+    2.5
+   ],
+   "voltage_kv": null,
+   "kind": "bid",
+   "low_weeks": 10,
+   "high_weeks": 35,
+   "typical_weeks": null,
+   "era": "current",
+   "observed_on": "2025-09-30",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "Fayetteville PWC bid 2526016 via transformerleadtimes.com",
+   "source_url": "https://transformerleadtimes.com/",
+   "access_date": "2026-12-08",
+   "note": "Secondary aggregator."
+  },
+  {
+   "id": "baycity-2026-01-padmount",
+   "categories": [
+    "distribution_transformer"
+   ],
+   "descriptor": "City of Bay City bid 26-0115, pad-mount 75-750 kVA",
+   "rating_mva": [
+    0.075,
+    0.75
+   ],
+   "voltage_kv": null,
+   "kind": "bid",
+   "low_weeks": 10,
+   "high_weeks": 70,
+   "typical_weeks": null,
+   "era": "current",
+   "observed_on": "2026-01-31",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "City of Bay City bid 26-0115 via transformerleadtimes.com",
+   "source_url": "https://transformerleadtimes.com/",
+   "access_date": "2026-12-08",
+   "note": "Secondary aggregator."
+  },
+  {
+   "id": "harbor-springs-2024-virginia",
+   "categories": [
+    "power_transformer"
+   ],
+   "descriptor": "Harbor Springs substation transformer bid, Virginia Transformer",
+   "rating_mva": null,
+   "voltage_kv": null,
+   "kind": "procurement_record",
+   "low_weeks": 70,
+   "high_weeks": 75,
+   "typical_weeks": null,
+   "era": "current",
+   "observed_on": "2024-06-30",
+   "manufacturer": "Virginia Transformer",
+   "region": "US",
+   "source_name": "APPA, Harbor Springs city council transformer bid decision (June 2024)",
+   "source_url": "https://publicpower.org/periodical/article/shorter-lead-time-cited-harbor-springs-mich-city-councils-approval-transformer-bid",
+   "access_date": "2026-12-08",
+   "note": "Also transcribed in eval/public-procurement/harbor-springs-*."
+  },
+  {
+   "id": "harbor-springs-2024-niagara",
+   "categories": [
+    "power_transformer"
+   ],
+   "descriptor": "Harbor Springs substation transformer bid, Niagara Transformer",
+   "rating_mva": null,
+   "voltage_kv": null,
+   "kind": "procurement_record",
+   "low_weeks": 194,
+   "high_weeks": 246,
+   "typical_weeks": null,
+   "era": "current",
+   "observed_on": "2024-06-30",
+   "manufacturer": "Niagara Transformer",
+   "region": "US",
+   "source_name": "APPA, Harbor Springs city council transformer bid decision (June 2024)",
+   "source_url": "https://publicpower.org/periodical/article/shorter-lead-time-cited-harbor-springs-mich-city-councils-approval-transformer-bid",
+   "access_date": "2026-12-08",
+   "note": "Comparison bid, not a purchase order."
+  },
+  {
+   "id": "chelan-2026-11-breaker",
+   "categories": [
+    "hv_circuit_breaker"
+   ],
+   "descriptor": "Chelan PUD circuit breakers, manufacturer planning estimate",
+   "rating_mva": null,
+   "voltage_kv": null,
+   "kind": "procurement_record",
+   "low_weeks": null,
+   "high_weeks": null,
+   "typical_weeks": 88,
+   "era": "current",
+   "observed_on": "2026-11-19",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "Cashmere Valley Record, 19 Nov 2026",
+   "source_url": "https://cashmerevalleyrecord.com/stories/pud-faces-88-week-equipment-wait-as-sourcing-questions-complicate-projects,196472",
+   "access_date": "2026-12-08",
+   "note": "Planning estimate relative to a hypothetical new order; also in eval/public-procurement/chelan-pud."
+  },
+  {
+   "id": "austin-2005-pre",
+   "categories": [
+    "power_transformer"
+   ],
+   "descriptor": "Austin Energy transformer, normal procurement, Aug 2005",
+   "rating_mva": null,
+   "voltage_kv": null,
+   "kind": "procurement_record",
+   "low_weeks": null,
+   "high_weeks": null,
+   "typical_weeks": 13,
+   "era": "pre_pandemic",
+   "observed_on": "2005-08-18",
+   "manufacturer": null,
+   "region": "US",
+   "source_name": "City of Austin council backup, item 26, p. 1",
+   "source_url": "https://services.austintexas.gov/edims/document.cfm?id=77625",
+   "access_date": "2026-12-08",
+   "note": "Approximate (mid-Nov 2005 to mid-Feb 2006). Also in eval/public-procurement/austin-energy."
+  }
+ ]
+}

@@ -15,6 +15,12 @@ from typing import Optional
 from .ingest import ParsedDocument, Page
 
 _CELL = re.compile(r"^\d[\w,./\-]*$")
+_DITTO = re.compile(r'^(?:"|\'\'|ditto|do\.?)$', re.I)
+# A continuation is only trusted when the page announces it by an explicit table reference
+# ("Table 2 (continued)") or a bare "(continued)"; descriptive titles are not enough.
+_CONT_BANNER = re.compile(
+    r"^(?:table\s+[\w.\-]+\b.*?\(?\s*cont(?:inued|\.)\s*\)?|\(?\s*cont(?:inued|\.)\s*\)?)\s*:?$", re.I)
+_PAGE_FOOTER = re.compile(r"^(?:page\s+\d+(?:\s+of\s+\d+)?|[-\u2013\u2014]\s*\d+\s*[-\u2013\u2014]|\d+)$", re.I)
 _UNIT_LABEL = re.compile(r"^(.*?)\s*\(\s*(kVA|MVA|kV|V|%|kW|W|kg|lb|lbs|mm|cm|m|in|A|kA|Hz|weeks|days|t)\s*\)\s*:?$", re.I)
 _TRAIL_UNIT = re.compile(r"^[A-Za-z%/]{1,5}$")
 
@@ -27,6 +33,9 @@ class MultiTable:
     rows: list[tuple[str, list[str], str, str]]  # label, cells, raw line, trailing unit
     model_raws: Optional[list[str]] = None  # models-in-rows tables: the raw row of each model
     lines: Optional[list[str]] = None  # every raw line the table occupies
+    continued_from: Optional[int] = None  # page whose column binding this headerless continuation inherits
+    col_defs: Optional[list[list]] = None  # models-in-rows column definitions (for continuation)
+    cell_sources: Optional[dict] = None  # (row index, model index) -> raw row a merged cell was filled from
 
 
 def _norm(tok: str) -> str:
@@ -46,8 +55,16 @@ def _suffix(tokens: list[str], pred) -> tuple[list[str], list[str]]:
 
 def _header(line: str) -> Optional[list[str]]:
     toks = line.split()
-    _label, hdr = _suffix(toks, _is_header_token)
-    if len(hdr) < 3 or len(set(hdr)) != len(hdr):
+    label, hdr = _suffix(toks, _is_header_token)
+    # Two cities/dates or two lines of prose are not a header. Two positively
+    # identified model codes following an explicit header can be bound just as
+    # safely as three codes, provided measurement rows corroborate below.
+    explicit_two = (
+        len(hdr) == 2 and " ".join(label).casefold().rstrip(":") in
+        {"model", "models", "model no.", "model number", "catalogue model", "catalog model"}
+        and all(re.fullmatch(r"[A-Za-z][A-Za-z0-9-]*\d[A-Za-z0-9-]*", model) for model in hdr)
+    )
+    if (len(hdr) < 3 and not explicit_two) or len(set(hdr)) != len(hdr):
         return None
     ints = all(re.fullmatch(r"\d{3,5}", t) for t in hdr)
     if ints and [int(t) for t in hdr] != sorted(int(t) for t in hdr):
@@ -57,16 +74,60 @@ def _header(line: str) -> Optional[list[str]]:
     return hdr
 
 
-def _row(line: str, k: int) -> Optional[tuple[str, list[str], str]]:
+def _row_values(line: str) -> Optional[tuple[str, list[str], str]]:
     toks = line.split()
     unit = ""
     if toks and _TRAIL_UNIT.match(toks[-1]) and not _CELL.match(toks[-1]):
         unit = toks[-1]
         toks = toks[:-1]
     label, cells = _suffix(toks, lambda t: bool(_CELL.match(t)))
-    if len(cells) != k or not label:
+    if not cells or not label:
         return None
     return " ".join(label), cells, unit
+
+
+def _row(line: str, k: int) -> Optional[tuple[str, list[str], str]]:
+    parts = _row_values(line)
+    return parts if parts is not None and len(parts[1]) == k else None
+
+
+def _row_ditto(line: str, k: int, prev_cells: Optional[list[str]] = None) -> Optional[tuple[str, list[str], str]]:
+    """Like _row, but ditto marks repeat the cell to their left, else the cell above."""
+    toks = line.split()
+    unit = ""
+    if toks and _TRAIL_UNIT.match(toks[-1]) and not _CELL.match(toks[-1]) and not _DITTO.match(toks[-1]):
+        unit = toks[-1]
+        toks = toks[:-1]
+    label, cells = _suffix(toks, lambda t: bool(_CELL.match(t)) or bool(_DITTO.match(t)))
+    if len(cells) != k or not label or not any(_DITTO.match(c) for c in cells):
+        return None
+    resolved: list[str] = []
+    for idx, c in enumerate(cells):
+        if _DITTO.match(c):
+            if resolved:
+                resolved.append(resolved[-1])
+            elif prev_cells is not None:
+                resolved.append(prev_cells[idx])
+            else:
+                return None
+        else:
+            resolved.append(c)
+    return " ".join(label), resolved, unit
+
+
+def propagate_merged_cells(rows: list[list[str]], first_data_col: int = 0) -> tuple[list[list[str]], dict]:
+    """Fill vertically merged (empty or ditto) cells from the nearest non-empty cell above.
+    Returns the grid and {(row, col): source row index} so callers can cite the source row."""
+    out = [list(r) for r in rows]
+    sources: dict[tuple[int, int], int] = {}
+    for r_idx in range(1, len(out)):
+        for c_idx in range(first_data_col, len(out[r_idx])):
+            if out[r_idx][c_idx].strip() == "" or _DITTO.match(out[r_idx][c_idx].strip()):
+                above = out[r_idx - 1][c_idx].strip()
+                if above:
+                    out[r_idx][c_idx] = out[r_idx - 1][c_idx]
+                    sources[(r_idx, c_idx)] = sources.get((r_idx - 1, c_idx), r_idx - 1)
+    return out, sources
 
 
 def find_tables(page: Page) -> list[MultiTable]:
@@ -82,13 +143,15 @@ def find_tables(page: Page) -> list[MultiTable]:
                 if not lines[j]:
                     j += 1
                     continue
-                r = _row(lines[j], len(hdr))
+                r = _row(lines[j], len(hdr)) or _row_ditto(lines[j], len(hdr), rows[-1][1] if rows else None)
                 if r is None:
                     break
                 rows.append((r[0], r[1], lines[j], r[2]))
                 j += 1
-            if len(rows) >= 2:
-                out.append(MultiTable(page.number, lines[i], hdr, rows))
+            corroborated = len({re.sub(r"[^a-z]", "", row[0].casefold()) for row in rows
+                                 if _UNIT_LABEL.match(row[0]) or row[3]})
+            if len(rows) >= 2 and (len(hdr) >= 3 or corroborated >= 2):
+                out.append(MultiTable(page.number, lines[i], hdr, rows, lines=[lines[i], *(r[2] for r in rows)]))
                 i = j
                 continue
         i += 1
@@ -190,9 +253,14 @@ def _grid_row_tables(page: Page) -> list[MultiTable]:
         if (len(lines) <= len(body) or f"\n{block}\n" not in page_text
                 or raw_rows != [" ".join(line.split()) for line in lines[-len(body):]]):
             continue
+        propagated, sources = propagate_merged_cells(body, first_data_col)
+        cell_sources: dict[tuple[int, int], str] = {}
         rows = []
-        for i, (label, unit) in enumerate(cols, start=first_data_col):
-            values = [row[i] for row in body]
+        for ri, (i, (label, unit)) in enumerate(enumerate(cols, start=first_data_col)):
+            values = [row[i] for row in propagated]
+            for (r_idx, c_idx), src in sources.items():
+                if c_idx == i and values[r_idx]:
+                    cell_sources[(ri, r_idx)] = lines[-len(body):][src]
             if unit:
                 values = [value if re.fullmatch(r"\d+(?:[.,]\d+)*", value) else "" for value in values]
             rows.append((label, values, " | ".join(lines), unit))
@@ -203,6 +271,7 @@ def _grid_row_tables(page: Page) -> list[MultiTable]:
             rows,
             model_raws=lines[-len(body):],
             lines=lines,
+            cell_sources=cell_sources or None,
         ))
     return out
 
@@ -251,7 +320,8 @@ def find_row_tables(page: Page) -> list[MultiTable]:
             continue
         out.append(MultiTable(page.number, header_text, [r[0] for r in rows],
                               [(cols[k][0], [r[1][k] for r in rows], "", cols[k][1] or "") for k in kept],
-                              model_raws=[r[2] for r in rows], lines=lines[i:j]))
+                              model_raws=[r[2] for r in rows], lines=lines[i:j],
+                              col_defs=[cols[k] for k in kept]))
         i = j
     return out
 
@@ -262,13 +332,83 @@ def model_tables(page: Page) -> list[MultiTable]:
     return [table for table in find_tables(page) if table.header_line not in row_headers] + row_tables
 
 
+def _ends_at_page_bottom(page: Page, table: MultiTable) -> bool:
+    """True when the table reaches the end of the page text (ignoring blanks and page footers)."""
+    if not table.lines:
+        return False
+    lines = [ln.strip() for ln in page.text.splitlines()]
+    last = table.lines[-1].strip()
+    idx = max((i for i, ln in enumerate(lines) if ln == last), default=-1)
+    if idx < 0:
+        return False
+    return not [ln for ln in lines[idx + 1:] if ln and not _PAGE_FOOTER.match(ln)]
+
+
+def _continue_table_on_page(page: Page, prev: MultiTable) -> Optional[MultiTable]:
+    """Continue `prev` onto a page that opens with an explicit continuation banner and has no header of its own."""
+    lines = [ln.strip() for ln in page.text.splitlines()]
+    j = 0
+    while j < len(lines) and not lines[j]:
+        j += 1
+    if j >= len(lines) or not _CONT_BANNER.match(lines[j]):
+        return None
+    banner = lines[j]
+    j += 1
+    while j < len(lines) and not lines[j]:
+        j += 1
+    if j >= len(lines) or lines[j] == prev.header_line or _row_columns(lines[j]) or (
+            prev.model_raws is None and _header(lines[j]) and not _row(lines[j], len(prev.models))):
+        return None  # the page carries its own header
+    inherited = prev.continued_from or prev.page
+    if prev.model_raws is not None and prev.col_defs:
+        ncols = len(prev.col_defs)
+        rows: list[tuple[str, list[str], str]] = []
+        k = j
+        while k < len(lines):
+            if not lines[k]:
+                k += 1
+                continue
+            toks = lines[k].split()
+            if prev.col_defs[-1][0] == "Enclosure" and len(toks) > ncols + 1:
+                toks = toks[:ncols] + [" ".join(toks[ncols:])]
+            if len(toks) != ncols + 1 or not re.search(r"\d", toks[0]):
+                break
+            rows.append((toks[0], toks[1:], lines[k]))
+            k += 1
+        if not rows:
+            return None
+        return MultiTable(page.number, banner, [r[0] for r in rows],
+                          [(prev.col_defs[c][0], [r[1][c] for r in rows], "", prev.col_defs[c][1] or "") for c in range(ncols)],
+                          model_raws=[r[2] for r in rows], lines=[banner] + [r[2] for r in rows],
+                          continued_from=inherited, col_defs=prev.col_defs)
+    if prev.model_raws is not None:
+        return None
+    rows_col: list[tuple[str, list[str], str, str]] = []
+    k = j
+    while k < len(lines):
+        if not lines[k]:
+            k += 1
+            continue
+        r = _row(lines[k], len(prev.models)) or _row_ditto(lines[k], len(prev.models), rows_col[-1][1] if rows_col else None)
+        if r is None:
+            break
+        rows_col.append((r[0], r[1], lines[k], r[2]))
+        k += 1
+    if not rows_col:
+        return None
+    return MultiTable(page.number, banner, prev.models, rows_col,
+                      lines=[banner] + [r[2] for r in rows_col], continued_from=inherited)
+
+
 def choose_column(models: list[str], offered: Optional[str]) -> Optional[int]:
     if not offered:
         return None
-    o = _norm(offered)
-    for idx, m in enumerate(models):
-        if _norm(m) == o:
-            return idx
+    exact = [i for i, model in enumerate(models) if model.casefold() == offered.strip().casefold()]
+    if exact:
+        return exact[0] if len(exact) == 1 else None
+    same = [i for i, model in enumerate(models) if _norm(model) == _norm(offered)]
+    if same:
+        return same[0] if len(same) == 1 else None
     nums = re.findall(r"\d+", offered)
     if nums and all(re.fullmatch(r"\d{3,5}", m) for m in models):
         hits = [idx for idx, m in enumerate(models) if m == nums[0]]
@@ -284,6 +424,72 @@ def _synthetic(label: str, value: str, unit: str) -> str:
     return f"{label}: {value} {unit}".strip()
 
 
+_CONTINUED_SUFFIX = re.compile(r"\b(?:continued|cont\.)[).: –—-]*$", re.I)
+_TABLE_TITLE = re.compile(r"\b(?:table|ratings?|data|specifications?|characteristics)\b", re.I)
+_ORPHAN_LABEL_ALIASES = {
+    "heat loss": "Total losses",
+    "heat losses": "Total losses",
+    "rating": "Rated power",
+    "capacity": "Rated power",
+    "frequency rating": "Frequency",
+    "rated current": "Continuous current",
+    "product weight": "Total weight",
+}
+_CONTINUATION_FIELDS = {
+    "Rated power": "rated_kva",
+    "Rated voltage": "rated_voltage_kv",
+    "Continuous current": "continuous_current_a",
+    "Main bus": "main_bus_a",
+    "Short-circuit rating": "short_circuit_ka",
+    "BIL": "bil_kv",
+    "NEMA type": "nema_type",
+    "Primary voltage": "primary_voltage_v",
+    "Secondary voltage": "secondary_voltage_v",
+    "Impedance": "impedance_pct",
+    "Winding connection": "winding_config",
+    "Total losses": "heat_loss_kw",
+    "Total weight": "total_weight_kg",
+    "Heaviest transport weight": "heaviest_transport_weight_kg",
+    "Frequency": "frequency_hz",
+}
+
+
+def _orphan_continuation_rows(
+    page: Page, owned: set[str], quote_map: dict[str, str],
+) -> tuple[list[str], list[tuple[str, list[str], str, str]]]:
+    """Identify numeric rows on a declared continuation without a local column binding."""
+    lines = [line.strip() for line in page.text.splitlines() if line.strip()]
+    start = next((i for i, line in enumerate(lines[:10])
+                  if len(line) <= 120 and _CONTINUED_SUFFIX.search(line)
+                  and (_TABLE_TITLE.search(line) or line.strip("().: –—-").lower() in {"continued", "cont"})), None)
+    if start is None:
+        return [], []
+    heading = quote_map.get(lines[start], lines[start])
+    dropped: list[str] = []
+    rows: list[tuple[str, list[str], str, str]] = []
+    seen_fields: set[str] = set()
+    for index, raw in enumerate(lines[start + 1:]):
+        parts = _row_values(raw) if raw not in owned else None
+        if parts is None or len(parts[1]) < 2 or not all(re.fullmatch(r"\d+(?:[.,]\d+)*", cell) for cell in parts[1]):
+            if rows or index >= 3:
+                break
+            continue
+        label, cells, trailing_unit = parts
+        label_unit = _UNIT_LABEL.fullmatch(label)
+        name, unit = (label_unit[1], label_unit[2]) if label_unit else (label, trailing_unit)
+        name = name.rstrip(":").strip()
+        name = _ORPHAN_LABEL_ALIASES.get(name.lower(), name)
+        # Identifying a parameter to hold requires no guessed unit or sample value.
+        field = next((_CONTINUATION_FIELDS[canonical] for pattern, canonical, _ in _GRID_COLUMNS
+                      if re.fullmatch(pattern, name, re.I)), None)
+        if field is not None:
+            dropped.append(raw)
+            if field not in seen_fields:
+                seen_fields.add(field)
+                rows.append((field, cells, f"{heading} | {quote_map.get(raw, raw)}", unit))
+    return dropped, rows
+
+
 def apply_model_view(doc: ParsedDocument, offered: Optional[str]) -> ParsedDocument:
     """Return a copy of `doc` where multi-model tables are replaced by the offered model's lines (or withheld)."""
     if doc.role not in {"spec", "original", "alternate", "library"}:
@@ -293,16 +499,32 @@ def apply_model_view(doc: ParsedDocument, offered: Optional[str]) -> ParsedDocum
     notes: list[str] = list(doc.table_notes)
     ambiguous: list[dict] = []
     changed = False
+    table_on_previous_page = False
+    carry: Optional[MultiTable] = None
     for page in doc.pages:
         if page.status != "ok":
             pages.append(page)
+            table_on_previous_page = False
+            carry = None
             continue
         tables = model_tables(page)
-        if not tables:
+        cont = _continue_table_on_page(page, carry) if carry is not None else None
+        if cont is not None:
+            cont_lines = set(cont.lines or [])
+            tables = [cont] + [t for t in tables if not cont_lines.intersection(t.lines or [])]
+        carry = tables[-1] if tables and tables[-1].models and _ends_at_page_bottom(page, tables[-1]) else None
+        drop = {line for table in tables for line in (table.lines or [table.header_line, *(row[2] for row in table.rows)])}
+        orphan_lines, orphan_rows = _orphan_continuation_rows(page, drop, quote_map) if table_on_previous_page else ([], [])
+        table_on_previous_page = any(table.models for table in tables) or bool(orphan_rows)
+        if orphan_rows:
+            reason = f"p.{page.number}: a continued table lists numeric values without a same-page model binding; its rows were withheld"
+            notes.append(reason)
+            ambiguous.append({"page": page.number, "models": [], "rows": orphan_rows, "unbound_continuation": reason})
+            drop.update(orphan_lines)
+        if not tables and not orphan_rows:
             pages.append(page)
             continue
         changed = True
-        drop = {line for table in tables for line in (table.lines or [table.header_line, *(row[2] for row in table.rows)])}
         keep = [ln for ln in page.text.splitlines() if ln.strip() not in drop]
         extra: list[str] = []
         for t in tables:
@@ -312,16 +534,22 @@ def apply_model_view(doc: ParsedDocument, offered: Optional[str]) -> ParsedDocum
                 notes.append(f"p.{t.page}: a table lists models {', '.join(t.models)}; {why}, so its rows were not used")
                 ambiguous.append({"page": t.page, "models": t.models, "rows": [(r[0], r[1], r[2], r[3]) for r in t.rows]})
                 continue
-            if t.models:
+            if t.continued_from:
+                notes.append(f"p.{t.page}: continued table from p.{t.continued_from} (explicit continuation banner); "
+                             f"read column '{t.models[col]}'")
+            elif t.models:
                 notes.append(f"p.{t.page}: read column '{t.models[col]}' of a table listing {', '.join(t.models)}")
             else:
                 notes.append(f"p.{t.page}: read the single data row of a ruled table")
-            for label, cells, raw, unit in t.rows:
+            for ri, (label, cells, raw, unit) in enumerate(t.rows):
                 if not cells[col]:
                     continue
                 syn = _synthetic(label, cells[col], unit)
                 extra.append(syn)
                 quote_map[syn] = f"{t.header_line} | {t.model_raws[col] if t.model_raws else raw}"
+                if t.cell_sources and (ri, col) in t.cell_sources:
+                    quote_map[syn] += f" | {t.cell_sources[(ri, col)]}"
+                    notes.append(f"p.{t.page}: merged cell for {label} filled from the row above")
         pages.append(page.model_copy(update={"text": "\n".join(keep + extra), "raw_text": page.raw_text or page.text}))
     if not changed:
         return doc
@@ -343,18 +571,25 @@ def apply_unit_columns(doc: ParsedDocument) -> ParsedDocument:
     notes = list(doc.table_notes)
     pages = []
     changed = False
+    carried: Optional[tuple[str, int, int, int]] = None  # header, nvals, pick, page it was declared on
     for pg in doc.pages:
         if pg.status != "ok":
             pages.append(pg)
+            carried = None
             continue
         out: list[str] = []
         header: Optional[str] = None
         nvals, pick = 1, 0
+        header_page = pg.number
+        first_line = next((ln.strip() for ln in pg.text.split("\n") if ln.strip()), "")
+        if carried is not None and _CONT_BANNER.match(first_line):
+            header, nvals, pick, header_page = carried
         for line in pg.text.split("\n"):
             s = line.strip()
             h = _UNIT_HEAD.match(s)
             if h:
                 header = s
+                header_page = pg.number
                 tail = h.group("tail")
                 if _OFFERED.search(tail) and _BASELINE.search(tail):
                     nvals = 2
@@ -365,7 +600,7 @@ def apply_unit_columns(doc: ParsedDocument) -> ParsedDocument:
                 continue
             m = _UNIT_ROW.match(s) if header else None
             if not m:
-                if header and s and not re.search(r"\d", s):
+                if header and s and not re.search(r"\d", s) and not _CONT_BANNER.match(s):
                     header = None  # a new heading ends the table
                 out.append(line)
                 continue
@@ -389,9 +624,14 @@ def apply_unit_columns(doc: ParsedDocument) -> ParsedDocument:
             else:
                 value, tail_toks = rest[0], rest[1:]
             syn = f"{m.group('label')}: {value}" + ("" if text_unit else f" {unit}") + (f" {' '.join(tail_toks)}" if tail_toks else "")
-            qmap[syn.strip()] = f"{header} | {s}"
+            qmap[syn.strip()] = f"{header} | {s}" if header_page == pg.number else s
+            if header_page != pg.number:
+                note = f"p.{pg.number}: continued unit-column table from p.{header_page}"
+                if note not in notes:
+                    notes.append(note)
             out.append(syn.strip())
             changed = True
+        carried = (header, nvals, pick, header_page) if header else None
         pages.append(pg.model_copy(update={"text": "\n".join(out), "raw_text": pg.raw_text or pg.text}))
     if not changed:
         return doc

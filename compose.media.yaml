@@ -1,0 +1,64 @@
+# Optional native media deployment. Use a trusted TLS reverse proxy.
+# Both host ports intentionally bind loopback, never the public interface.
+x-media-environment: &media-environment
+  PHAROS_NATIVE_MEDIA: private
+  PHAROS_LLM_PROVIDER: none
+  PHAROS_NATIVE_SPEECH: "${PHAROS_NATIVE_SPEECH:-whisper}"
+  PHAROS_LOCAL_OBJECT_MODEL: /models/efficientdet_lite0.tflite
+  PHAROS_LOCAL_POSE_MODEL: /models/pose_landmarker_lite.task
+  PHAROS_WHISPER_CLI: /models/whisper-cli
+  PHAROS_WHISPER_MODEL: /models/whisper.en.bin
+  PHAROS_WHISPER_CLI_SHA256: "${PHAROS_WHISPER_CLI_SHA256:-}"
+  PHAROS_WHISPER_MODEL_SHA256: "${PHAROS_WHISPER_MODEL_SHA256:-}"
+services:
+  media-api:
+    image: pharos:native-media
+    platform: linux/amd64
+    build:
+      context: .
+      target: native-media
+    environment:
+      <<: *media-environment
+      PHAROS_API_TOKEN_DIGESTS: "${PHAROS_API_TOKEN_DIGESTS:?Set private API token digests}"
+      PHAROS_API_TENANT_DIR: /state/api
+      # Set only to the specific trusted TLS proxy address if it is not loopback.
+      FORWARDED_ALLOW_IPS: "${PHAROS_MEDIA_FORWARDED_ALLOW_IPS:-127.0.0.1}"
+    ports:
+      - "127.0.0.1:${PHAROS_MEDIA_HTTP_PORT:-8000}:8000"
+    volumes:
+      - media-api-state:/state
+      - "${PHAROS_MEDIA_ASSET_DIR:?Set the read-only model and runtime directory}:/models:ro"
+    read_only: true
+    tmpfs: ["/tmp:size=64m,nosuid,nodev,noexec"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 2g
+    cpus: 2.0
+  media-mcp:
+    image: pharos:native-media
+    platform: linux/amd64
+    build:
+      context: .
+      target: native-media
+    command: ["pharos-mcp", "--http", "--authenticated", "--host", "0.0.0.0", "--port", "8808"]
+    environment:
+      <<: *media-environment
+      PHAROS_MCP_BEARER_KEYS: "${PHAROS_MCP_BEARER_KEYS:?Set private MCP bearer keys}"
+      PHAROS_MCP_ALLOWED_HOSTS: "${PHAROS_MCP_ALLOWED_HOSTS:?Set explicit MCP proxy and health-check hosts}"
+      PHAROS_MCP_STATE_DIR: /state/mcp
+    ports:
+      - "127.0.0.1:${PHAROS_MEDIA_MCP_PORT:-8808}:8808"
+    volumes:
+      - media-mcp-state:/state
+      - "${PHAROS_MEDIA_ASSET_DIR:?Set the read-only model and runtime directory}:/models:ro"
+    read_only: true
+    tmpfs: ["/tmp:size=64m,nosuid,nodev,noexec"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 2g
+    cpus: 2.0
+volumes:
+  media-api-state:
+  media-mcp-state:

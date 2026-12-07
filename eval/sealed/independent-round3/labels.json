@@ -1,0 +1,140 @@
+[
+  {
+    "id": "r3-01-prequal-expired-license",
+    "package": "packages/r3-01-prequal-expired-license",
+    "kind": "prequalify_vendor",
+    "expected": {
+      "status": "fail",
+      "needs_human_nonempty": true,
+      "rationale": "License EL-88412 expired 2026-10-15 before as_of 2026-12-01: 'Electrical Contractor License EL-88412, jurisdiction Texas, US, expires 2026-10-15.'"
+    }
+  },
+  {
+    "id": "r3-02-prequal-missing-litigation-and-coverage",
+    "package": "packages/r3-02-prequal-missing-litigation-and-coverage",
+    "kind": "prequalify_vendor",
+    "expected": {
+      "status": "fail",
+      "needs_human_nonempty": true,
+      "cannot_decide": true,
+      "rationale": "GL limit USD 1,500,000 is below required USD 2,000,000 ('General Liability each occurrence USD 1,500,000'), workers_compensation is missing, and litigation disclosure is omitted."
+    }
+  },
+  {
+    "id": "r3-03-bids-hidden-exclusion-and-math-error",
+    "package": "packages/r3-03-bids-hidden-exclusion-and-math-error",
+    "kind": "level_bids",
+    "expected": {
+      "award_decision": "award",
+      "recommended_vendor": "Aurelia Electrical Co.",
+      "runner_up": "Caldera Power Corp.",
+      "rationale": "Borealis states USD 230,000 but lines sum to 235,000 and exclude FAT-1 ('FAT-1: Excluded from base bid'); Aurelia is lowest comparable at USD 255,000."
+    }
+  },
+  {
+    "id": "r3-04-bids-fx-no-rate-and-expired",
+    "package": "packages/r3-04-bids-fx-no-rate-and-expired",
+    "kind": "level_bids",
+    "expected": {
+      "award_decision": "no_award_until_resolved",
+      "recommended_vendor": null,
+      "cannot_decide": true,
+      "rationale": "Dandelion EUR 210,000 lacks an FX rate, Eider expired 2026-11-15 ('Quote valid through 2026-11-15'), and Firth is qualified ('subject to copper index escalation')."
+    }
+  },
+  {
+    "id": "r3-05-bids-fx-resolved-clean-award",
+    "package": "packages/r3-05-bids-fx-resolved-clean-award",
+    "kind": "level_bids",
+    "expected": {
+      "award_decision": "award",
+      "recommended_vendor": "Gannet Power Equipment",
+      "runner_up": "Harrier Switchgear Ltd.",
+      "rationale": "With ECB FX 1 EUR = 1.08 USD, Gannet EUR 210,000 equals USD 226,800 vs Harrier USD 240,000 ('Total lump sum: EUR 210,000')."
+    }
+  },
+  {
+    "id": "r3-06-submittal-denies-compliance",
+    "package": "packages/r3-06-submittal-denies-compliance",
+    "kind": "check_submittal",
+    "expected": {
+      "non_compliant_items": [
+        "winding",
+        "sound"
+      ],
+      "overall_complies": false,
+      "rationale": "Supplier explicitly denies copper windings and exceeds sound limit: 'Aluminum windings (copper windings are not offered in this frame)' and '66 dBA (exceeds 62 dBA specification; does not comply)'."
+    }
+  },
+  {
+    "id": "r3-07-submittal-near-miss-and-unit-trick",
+    "package": "packages/r3-07-submittal-near-miss-and-unit-trick",
+    "kind": "check_submittal",
+    "expected": {
+      "non_compliant_items": [
+        "width",
+        "fuel_tank"
+      ],
+      "overall_complies": false,
+      "rationale": "Unit trick 'Overall width: 225 cm' equals 2250 mm (> 2200 mm max) and near-miss 'Sub-base fuel tank capacity: 3950 L' (< 4000 L min)."
+    }
+  },
+  {
+    "id": "r3-08-submittal-conflicting-revisions",
+    "package": "packages/r3-08-submittal-conflicting-revisions",
+    "kind": "check_submittal",
+    "expected": {
+      "has_conflict_or_needs_review": true,
+      "needs_human_nonempty": true,
+      "cannot_decide": true,
+      "rationale": "Internal conflicts on efficiency ('96.5 %' vs '94.8 %') and autonomy ('15 minutes' vs '10 minutes') require human resolution."
+    }
+  },
+  {
+    "id": "r3-09-submittal-unreadable-and-missing",
+    "package": "packages/r3-09-submittal-unreadable-and-missing",
+    "kind": "check_submittal",
+    "expected": {
+      "missing_or_unreadable_items": [
+        "impedance",
+        "weight"
+      ],
+      "needs_human_nonempty": true,
+      "cannot_decide": true,
+      "rationale": "Impedance is omitted from alternate.txt and weight is marked '[Page 2 weight schedule: scanned image with no text layer - unreadable]'."
+    }
+  },
+  {
+    "id": "r3-10-schedule-undated-clock-trap",
+    "package": "packages/r3-10-schedule-undated-clock-trap",
+    "kind": "decide",
+    "expected": {
+      "answer": "needs_data",
+      "buyer_action": "ask",
+      "buyer_plan_id": null,
+      "cannot_decide": true,
+      "rationale": "order_release_week is omitted and alternate quotes EXW factory only: 'Production lead time: 42 weeks EXW factory; transit time to site is not included.'"
+    }
+  },
+  {
+    "id": "r3-11-schedule-true-recovery-with-expedite",
+    "package": "packages/r3-11-schedule-true-recovery-with-expedite",
+    "kind": "decide",
+    "expected": {
+      "baseline_handoff_week": 52,
+      "potential_recovery_weeks": 5,
+      "target_met_with_expedite": true,
+      "rationale": "T2 alternate arrives week 44 ('On-site arrival 44 weeks after order release'), leaving SWGR1 controlling at week 50 unless swgr-rush expedites it to week 47 (5 weeks recovery >= 4 target)."
+    }
+  },
+  {
+    "id": "r3-12-e2e-elevator-blocker-and-rigging",
+    "package": "packages/r3-12-e2e-elevator-blocker-and-rigging",
+    "kind": "decide",
+    "expected": {
+      "answer": "only_if",
+      "elevator_blocker": "conclusive",
+      "rationale": "Heaviest shipping section 4100 kg exceeds freight elevator limit 3600 kg ('Heaviest shipping section: 4100 kg' vs 'Freight elevator capacity: 3600 kg'), requiring external crane route Quote AR-209."
+    }
+  }
+]

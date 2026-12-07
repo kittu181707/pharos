@@ -54,3 +54,20 @@ def test_ocr_candidates_have_only_transcribed_quotes_and_review_status(monkeypat
     assert lead["status"] == "needs_review" and lead["source_type"] == "ocr"
     assert lead["value"] == 30 and lead["evidence_score"] <= 0.5
     assert lead["quotes"] == ["Lead time: 30 weeks ARO"] and page["status"] == "unreadable"
+
+
+@pytest.mark.skipif(shutil.which("tesseract") is None, reason="real Tesseract CLI unavailable")
+def test_rotated_raster_pdf_uses_review_only_ocr_with_process_limits(monkeypatch):
+    import os
+    if os.name != "posix":
+        pytest.skip("isolated PDF worker requires POSIX")
+    image = Image.new("RGB", (1300, 800), "white")
+    draw = ImageDraw.Draw(image)
+    font = ImageFont.truetype("DejaVuSans.ttf", 56)
+    draw.multiline_text((75, 110), "Supplier quotation\nLead time: 30 weeks ARO\nPrimary voltage: 480 V",
+                        font=font, fill="black", spacing=20)
+    raw = io.BytesIO()
+    image.rotate(90, expand=True).save(raw, "PDF")
+    monkeypatch.setenv("PHAROS_PDF_PROCESS_ISOLATION", "1")
+    monkeypatch.setenv("PHAROS_OCR_ROTATION_REVIEW", "1")
+    verify_review_only(monkeypatch, raw.getvalue(), shutil.which("tesseract"))

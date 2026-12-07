@@ -1,0 +1,259 @@
+{
+  "$defs": {
+    "PercentileSummary": {
+      "properties": {
+        "p10": {
+          "title": "P10",
+          "type": "number"
+        },
+        "p50": {
+          "title": "P50",
+          "type": "number"
+        },
+        "p80": {
+          "title": "P80",
+          "type": "number"
+        },
+        "p90": {
+          "title": "P90",
+          "type": "number"
+        },
+        "p95": {
+          "title": "P95",
+          "type": "number"
+        },
+        "mean": {
+          "title": "Mean",
+          "type": "number"
+        },
+        "min": {
+          "title": "Min",
+          "type": "number"
+        },
+        "max": {
+          "title": "Max",
+          "type": "number"
+        }
+      },
+      "required": [
+        "p10",
+        "p50",
+        "p80",
+        "p90",
+        "p95",
+        "mean",
+        "min",
+        "max"
+      ],
+      "title": "PercentileSummary",
+      "type": "object"
+    },
+    "RunMeta": {
+      "properties": {
+        "latency_ms": {
+          "default": 0.0,
+          "title": "Latency Ms",
+          "type": "number"
+        },
+        "models_used": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Models Used",
+          "type": "array"
+        },
+        "model_calls": {
+          "default": 0,
+          "title": "Model Calls",
+          "type": "integer"
+        },
+        "guardrail_log": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Guardrail Log",
+          "type": "object"
+        },
+        "tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0,
+          "title": "Tokens"
+        },
+        "cost_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0.0,
+          "title": "Cost Usd"
+        }
+      },
+      "title": "RunMeta",
+      "type": "object"
+    }
+  },
+  "description": "Result of dependency-aware Monte Carlo schedule simulation.",
+  "properties": {
+    "meta": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RunMeta"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "confidence_semantics": {
+      "const": "evidence_heuristic",
+      "default": "evidence_heuristic",
+      "description": "If a confidence score is present, it summarizes evidence, not the likelihood of a correct decision.",
+      "title": "Confidence Semantics",
+      "type": "string"
+    },
+    "decision_confidence": {
+      "default": null,
+      "description": "Decision reliability has not been calibrated against independent outcomes.",
+      "title": "Decision Confidence",
+      "type": "null"
+    },
+    "confidence": {
+      "default": 0.0,
+      "description": "Completeness of the supplied evidence for this calculation, not a probability of a business outcome.",
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "confidence_basis": {
+      "default": "Caller references establish the scenario inputs, but no independent project outcomes or calibrated duration forecasts establish decision confidence.",
+      "title": "Confidence Basis",
+      "type": "string"
+    },
+    "needs_human": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Needs Human",
+      "type": "array"
+    },
+    "limitations": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Limitations",
+      "type": "array"
+    },
+    "status": {
+      "const": "needs_human",
+      "default": "needs_human",
+      "title": "Status",
+      "type": "string"
+    },
+    "task_sources": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Task Sources",
+      "type": "object"
+    },
+    "resource_sources": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Resource Sources",
+      "type": "object"
+    },
+    "deadline_source": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Deadline Source"
+    },
+    "human_handoff_reason": {
+      "default": "Confirm durations, calendar assumptions and capacity against the project schedule. Probabilities are conditional on caller-supplied distributions, not calibrated forecasts.",
+      "title": "Human Handoff Reason",
+      "type": "string"
+    },
+    "n_simulations": {
+      "title": "N Simulations",
+      "type": "integer"
+    },
+    "seed": {
+      "title": "Seed",
+      "type": "integer"
+    },
+    "completion": {
+      "$ref": "#/$defs/PercentileSummary"
+    },
+    "milestones": {
+      "additionalProperties": {
+        "$ref": "#/$defs/PercentileSummary"
+      },
+      "title": "Milestones",
+      "type": "object"
+    },
+    "prob_on_time": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Prob On Time"
+    },
+    "deadline_week": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Deadline Week"
+    },
+    "criticality_index": {
+      "additionalProperties": {
+        "type": "number"
+      },
+      "title": "Criticality Index",
+      "type": "object"
+    },
+    "elapsed_ms": {
+      "default": 0.0,
+      "title": "Elapsed Ms",
+      "type": "number"
+    }
+  },
+  "required": [
+    "n_simulations",
+    "seed",
+    "completion",
+    "milestones"
+  ],
+  "title": "MonteCarloResult",
+  "type": "object"
+}

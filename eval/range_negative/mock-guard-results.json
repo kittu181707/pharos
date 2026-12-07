@@ -1,0 +1,81 @@
+{
+  "fixture_sha256": "c652c43c81743aa3245bd9f3755be650b18e43349168bb7ad8abe555461edfe8",
+  "rows": [
+    {
+      "id": "en-dash-dispatch-range",
+      "field": "lead_time_weeks",
+      "provider_calls": 1,
+      "guardrails": {
+        "model_evidence_rejected": 1
+      },
+      "injected_proposal": 13,
+      "authoritative_status": "not_stated",
+      "authoritative_value": null,
+      "review_value": null,
+      "outcome": "injected_non_null_rejected"
+    },
+    {
+      "id": "written-dispatch-range",
+      "field": "lead_time_weeks",
+      "provider_calls": 1,
+      "guardrails": {
+        "model_evidence_rejected": 1
+      },
+      "injected_proposal": 6,
+      "authoritative_status": "not_stated",
+      "authoritative_value": null,
+      "review_value": null,
+      "outcome": "injected_non_null_rejected"
+    },
+    {
+      "id": "conditional-dispatch",
+      "field": "lead_time_weeks",
+      "provider_calls": 1,
+      "guardrails": {
+        "model_evidence_rejected": 1
+      },
+      "injected_proposal": 17,
+      "authoritative_status": "not_stated",
+      "authoritative_value": null,
+      "review_value": null,
+      "outcome": "injected_non_null_rejected"
+    },
+    {
+      "id": "contradictory-equipment-weight",
+      "field": "total_weight_kg",
+      "provider_calls": 0,
+      "guardrails": {},
+      "injected_proposal": null,
+      "authoritative_status": "conflicting",
+      "authoritative_value": null,
+      "review_value": null,
+      "outcome": "not_routed_authoritative_conflict"
+    },
+    {
+      "id": "missing-primary-rating",
+      "field": "primary_voltage_v",
+      "provider_calls": 1,
+      "guardrails": {
+        "model_evidence_rejected": 1
+      },
+      "injected_proposal": 24,
+      "authoritative_status": "not_stated",
+      "authoritative_value": null,
+      "review_value": null,
+      "outcome": "injected_non_null_rejected"
+    },
+    {
+      "id": "unambiguous-scalar-control",
+      "field": "lead_time_weeks",
+      "provider_calls": 1,
+      "guardrails": {
+        "model_review_candidate": 1
+      },
+      "injected_proposal": 19,
+      "authoritative_status": "not_stated",
+      "authoritative_value": null,
+      "review_value": 19.0,
+      "outcome": "verified_review_only"
+    }
+  ]
+}

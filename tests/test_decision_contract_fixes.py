@@ -83,3 +83,12 @@ def test_compliance_held_substitute_is_reported_for_schedule_only():
     assert result.next_call is not None
     assert "requirements" in result.next_call["why"].lower()
     assert "lead time" not in result.next_call["why"].lower()
+
+
+def test_unscheduled_in_stock_offer_asks_for_committed_on_site_delivery():
+    result, _ = run(alt="Vendor: Ridgeway Supply\nStatus: in stock.\nRated capacity: 150 kVA.",
+                    spec=TX_SPEC, original=TX_ORIGINAL,
+                    schedule=_schedule("TX-9", "150 kVA transformer lot", 28, 20, 850), target=9)
+    assert result.buyer_action == "ask"
+    assert result.next_call and "committed on-site delivery date" in result.next_call["why"]
+    assert "order placement or from approved drawings" in result.next_call["why"]
