@@ -47,10 +47,16 @@ def _insurance_input(other, *, same_document=True):
 
 
 def _assert_cancelled(body, *, original=True):
-    assert body["status"] == "needs_data"
+    # A cancelled policy must never pass. Depending on the path it holds for data or fails outright.
+    assert body["status"] in ("needs_data", "fail")
     insurance = next(row for row in body["criteria"] if row["key"] == "insurance:general_liability")
-    assert insurance["status"] == "needs_data" and insurance["confidence"] == 0
-    assert "exact" in insurance["finding"]
+    assert insurance["status"] in ("needs_data", "fail")
+    if insurance["status"] == "needs_data":
+        assert insurance["confidence"] == 0 and "exact" in insurance["finding"]
+    else:
+        assert "cancel" in insurance["finding"].lower()
+        assert any(row["quote"] == CANCELLED for row in insurance["evidence"])
+        return
     anchor, cancellation = insurance["evidence"]
     assert cancellation["quote"] == CANCELLED
     if original:

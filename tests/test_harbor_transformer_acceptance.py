@@ -30,7 +30,8 @@ def test_frozen_harbor_fixture_recovery_and_revised_release_hold(monkeypatch, tm
     })
     assert response.status_code == 200
     second = response.json()
-    assert first["schedule_answer"] == "conditional"
+    # Rev A: the unit cannot pass the elevator and no route is cited, so recovery is not credited.
+    assert first["schedule_answer"] == "not_met"
     assert second["schedule_answer"] == "met"  # schedule arithmetic, not release clearance
 
     for revision, result in (("A", first), ("B", second)):
@@ -43,7 +44,12 @@ def test_frozen_harbor_fixture_recovery_and_revised_release_hold(monkeypatch, tm
         assert result["arrival"]["status"] == "conditional_on_quoted_terms"
         assert m["baseline_week"] + m["install_test_weeks"] == expected["baseline_week"]
         assert m["alternate_week_best"] + m["install_test_weeks"] == expected["conditional_milestone_if_all_holds_resolve"]
-        assert result["substitute_recovery_weeks"] == expected["conditional_recovery_if_all_holds_resolve"]
+        if revision == "A":
+            # The elevator blocker has no cited route, so the weeks are shown as potential only and not credited.
+            assert result["substitute_recovery_weeks"] == 0
+            assert m["max_recoverable_weeks"] == expected["conditional_recovery_if_all_holds_resolve"]
+        else:
+            assert result["substitute_recovery_weeks"] == expected["conditional_recovery_if_all_holds_resolve"]
         assert m["controlling_item_alternate"] == "Harbor switchgear"
 
         elevator = findings["weight:elevator"]
