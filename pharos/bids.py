@@ -463,23 +463,46 @@ def _source_values(quote: str, field: str, unit: str | None = None) -> set[Decim
     return money or amounts
 
 
-def _expiry_values(quote: str) -> set[date]:
-    values = set()
-    for token in _DATE_TOKEN.finditer(quote):
-        raw = token.group().replace(",", "")
-        parsed = _parse_date_flexible(token.group())
-        # An ambiguous numeric date can use either common ordering.
-        if parsed:
-            values.add(parsed)
-        for fmt in ("%d/%m/%Y", "%b %d %Y", "%B %d %Y", "%d %b %Y", "%d %B %Y"):
+def _date_candidates(token: str) -> tuple[date | None, set[date]]:
+    """(preferred reading, every plausible reading) of one date token.
+
+    Numeric dates with both parts <= 12 are ambiguous: the US month-first reading is preferred; a part > 12 settles it.
+    """
+    raw = re.sub(r"(?<=\d)(?:st|nd|rd|th)\b", "", token.replace(",", " ")).strip()
+    raw = re.sub(r"\bSept\b", "Sep", " ".join(raw.split()), flags=re.I)
+    m = re.fullmatch(r"(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})", raw)
+    if m:
+        a, b, year = (int(x) for x in m.groups())
+        readings = {}
+        for key, (month, day) in {"us": (a, b), "eu": (b, a)}.items():
             try:
-                values.add(datetime.strptime(raw, fmt).date())
+                readings[key] = date(year, month, day)
             except ValueError:
                 continue
+        options = set(readings.values())
+        preferred = readings.get("us") or readings.get("eu")
+        return preferred, options
+    options = set()
+    parsed = _parse_date_flexible(raw)
+    if parsed:
+        options.add(parsed)
+    for fmt in ("%b %d %Y", "%B %d %Y", "%d %b %Y", "%d %B %Y", "%d-%b-%Y"):
+        try:
+            options.add(datetime.strptime(raw, fmt).date())
+        except ValueError:
+            continue
+    return (min(options) if options else None), options
+
+
+def _expiry_values(quote: str) -> set[date]:
+    values: set[date] = set()
+    for token in _DATE_TOKEN.finditer(quote):
+        values |= _date_candidates(token.group())[1]
     return values
 
 
-def _transcription_findings(bid: CommercialBid, requirements: dict[str, BidRequirement]) -> list[AwardFinding]:
+def _transcription_findings(bid: CommercialBid, requirements: dict[str, BidRequirement],
+                            as_of: date | None = None) -> list[AwardFinding]:
     findings = []
 
     def check(field, structured, observed, evidence, item_id=None):
@@ -503,6 +526,13 @@ def _transcription_findings(bid: CommercialBid, requirements: dict[str, BidRequi
 
     number("subtotal", bid.quoted_subtotal, bid.subtotal_evidence)
     check("expiry", bid.valid_through, _expiry_values(bid.validity_evidence.quote), bid.validity_evidence)
+    for clause_date, options, evidence in _clause_conflicts(bid, as_of):
+        stated = ", ".join(str(value) for value in sorted(options))
+        findings.append(_finding(
+            bid.vendor, "evidence_conflict", "high",
+            f"Structured expiry {bid.valid_through} contradicts cited {stated} in \"{evidence.quote}\"",
+            [evidence], blocking=True,
+        ))
     for evidence in _evidence_pool(bid):
         currency(evidence)
     for requirement in requirements.values():
@@ -718,8 +748,10 @@ def _discounted_planning(
 
 _GROUPS = {
     "freight": ("freight", "delivery", "shipping", "transport", "collection", "carriage", "haulage"),
-    "startup": ("startup", "start-up", "start up", "commissioning", "acceptance test", "testing", "site test"),
-    "installation": ("installation", "erection", "unloading", "offloading", "rigging", "set in place"),
+    "startup": ("startup", "start-up", "start up", "commissioning", "acceptance test", "testing", "site test",
+                "energization", "energisation", "energizing", "energising", "energize", "energise"),
+    "installation": ("installation", "erection", "unloading", "offloading", "rigging", "set in place", "termination",
+                     "terminating", "installing", "mounting", "hook-up", "hookup"),
     "training": ("training",),
     "spares": ("spare",),
     "tax": ("tax", "vat", "gst"),
@@ -761,6 +793,53 @@ _TEXT_RULES: list[tuple[str, str, re.Pattern, str, bool, bool]] = [
      "Liquidated-damages position differs from a full buyer remedy", False, False),
 ]
 _EXCLUSION = re.compile(r"\b(?:excludes?|excluding|excluded|not included|not in (?:our|the) scope|by others|by (?:owner|buyer))\b", re.I)
+_DEFERRAL = re.compile(
+    r"\b(?:quoted|priced|charged|billed|invoiced|offered|supplied|provided|handled)\s+separately\b"
+    r"|\bseparate(?:ly)?\s+(?:quote|quotation|price|pricing|charge|fee|proposal)\b"
+    r"|\b(?:at|for|with|subject to)\s+(?:an?\s+)?(?:additional|extra|added)\s+(?:cost|charge|fee|price|expense)s?\b"
+    r"|\b(?:additional|extra)\s+(?:cost|charge|fee)s?\b"
+    r"|\bnot\s+(?:a\s+)?part\s+of\s+(?:this|the|our|my)\s+(?:proposal|offer|quote|quotation|bid|scope|price|base)\b"
+    r"|\b(?:is|are|as an?|being|remains?)\s+optional\b|\boptional\s+(?:item|scope|extra|add[- ]?on)s?\b"
+    r"|\bby\s+(?:the\s+)?(?:buyer|owner|purchaser|customer|client|others|third\s+part(?:y|ies))\b"
+    r"|\bby\s+(?:the\s+)?(?:(?:buyer|owner|purchaser|customer|client)(?:'s|s'|’s)?\s+)?"
+    r"(?:(?:electrical|mechanical|installation|civil|site|commissioning)\s+)?(?:contractors?|subcontractors?|electricians?)\b"
+    r"|\b(?:buyer|owner|purchaser|customer|client)(?:'s|s'|’s)?\s+(?:responsibility|scope|account)\b"
+    r"|\b(?:to be|will be)\s+(?:quoted|priced|advised|determined|agreed)\s+(?:later|separately|at a later)\b", re.I)
+_NEGATED_DEFERRAL = re.compile(
+    r"\b(?:no|without|free of|zero|nil)\s+(?:any\s+)?(?:additional|extra|separate)\b"
+    r"|\bnot\s+(?:be\s+)?(?:quoted|priced|charged|billed)\s+separately\b|\bno\s+separate\b", re.I)
+_BASIS_DIMS = {"tax": r"(?:(?:sales|use|value[- ]added|goods and services|consumption)\s+)?tax(?:es)?|vat|gst|sales\s+tax",
+               "duties": r"(?:import\s+|customs\s+)?dut(?:y|ies)|customs(?:\s+charges)?|tariffs?|levies",
+               "freight": r"freight|shipping|carriage"}
+_BASIS_EXCL_LEAD = r"(?:exclusive\s+of|excluding|excludes?|net\s+of|before|plus|ex)"
+_BASIS_EXCL_TAIL = (r"(?:are\s+|is\s+|will\s+be\s+|to\s+be\s+|shall\s+be\s+)?(?:not\s+(?:included|incl\.?|part\s+of|covered|in(?:cluded)?\s+(?:the|this|our|above))|"
+                    r"excluded|exclusive|extra|additional|(?:added|charged|invoiced|billed)\s+(?:separately|extra|on\s+top|at\s+cost)|"
+                    r"payable\s+by\s+(?:the\s+)?(?:buyer|purchaser|customer|client|owner)|for\s+(?:the\s+)?(?:buyer|purchaser|customer|client|owner)'?s?\s+account|"
+                    r"on\s+top|at\s+extra\s+cost|to\s+be\s+added)")
+_GAP = r"(?:(?!\b(?:included|includes|including|incl)\b)[^.;:{}'" + '"' + r"])"  # a gap that never crosses "included" or structured-looking punctuation
+_GAP30, _GAP45 = _GAP + "{0,30}?", _GAP + "{0,45}?"
+_BASIS_NEGATION = re.compile(r"\b(?:no|not|nothing|none|without)\s+(?:any\s+)?(?:additional|extra|exclusions?|excluded)\b", re.I)
+_EXW = re.compile(r"\bex[- ]?works\b|\bexw\b|\bfob\b|\bfca\b|\bex[- ]?factory\b", re.I)
+
+
+def _basis_claims(clause: str) -> list[tuple[str, str]]:
+    """(dimension, state) pairs a clause asserts about tax, duties or freight; empty when it only restates inclusion."""
+    claims: list[tuple[str, str]] = []
+    pass_excl = not re.search(
+        r"\bnot\s+(?:be\s+)?(?:excluded|additional|extra)\b|\bno\s+(?:additional|extra)\s+(?:tax|dut|freight|charge)", clause, re.I)
+    low = " ".join(clause.split())
+    for dim, words in _BASIS_DIMS.items():
+        word = rf"\b(?:{words})\b"
+        if pass_excl and (
+                re.search(rf"\b{_BASIS_EXCL_LEAD}\b{_GAP30}{word}", low, re.I)
+                or re.search(rf"{word}{_GAP45}\b{_BASIS_EXCL_TAIL}\b", low, re.I)):
+            if not (_BASIS_NEGATION.search(low) and not re.search(rf"{word}{_GAP45}\bnot\s+included", low, re.I)):
+                claims.append((dim, "excluded"))
+    if pass_excl and _EXW.search(clause):
+        claims.append(("freight", "excluded"))
+    return list(dict.fromkeys(claims))
+
+
 _SHORT_VALIDITY = re.compile(r"\b(?:valid|validity|firm|open)\b[^.;]{0,25}?\b(\d{1,3})\s*(?:calendar |working |business )?days\b", re.I)
 _WARRANTY = re.compile(r"\bwarrant\w*\b[^.;]{0,60}?(\d{1,3})\s*months?\b", re.I)
 _WARRANTY_START = re.compile(r"\bfrom\s+(shipment|delivery|commissioning|energi[sz]ation|start-?up|installation)\b", re.I)
@@ -769,40 +848,52 @@ _PCT = re.compile(r"(\d+(?:\.\d+)?)\s*%")
 
 _NEGATED_EXCLUSION = re.compile(
     r"\b(?:no|nothing|none|not)\b[^.;]{0,30}\b(?:excluded|exclusions?|excepted)\b|\bwithout (?:any )?exclusions?\b", re.I)
-_DATE_PAT = (r"(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4}|\d{1,2}-[A-Za-z]{3}-\d{4}"
+_DATE_PAT = (r"(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4}|\d{1,2}-[A-Za-z]{3}-\d{4}"
              r"|[A-Za-z]{3,9} \d{1,2},? \d{4}|\d{1,2} [A-Za-z]{3,9},? \d{4})")
+_LAPSE_VERB = r"(?:expires?|expired|expiry|expiration|lapses?|lapsed|voids?|void)"
 _EXPIRY_CUES = [
-    re.compile(r"\b(?:expires?|expiry|expiration|expired)\b(?:\s+date)?\s*(?:on|at|by|is|:|-)?\s*(" + _DATE_PAT + ")", re.I),
-    re.compile(r"\b(?:valid|validity|open|firm|held)\b[^.;]{0,25}?\b(?:until|till|through|thru|to|up to|by)\s+(" + _DATE_PAT + ")", re.I),
+    re.compile(r"\b" + _LAPSE_VERB + r"\b(?:\s+date)?\s*(?:on|at|by|is|after|:|-)?\s*(" + _DATE_PAT + ")", re.I),
+    re.compile(r"\b(?:valid|validity|open|firm|held|holds?|good|honou?red|effective)\b[^.;]{0,25}?\b(?:until|till|through|thru|to|up to|by)\s+(" + _DATE_PAT + ")", re.I),
     re.compile(r"\bvalidity\s*(?:date)?\s*[:=-]\s*(" + _DATE_PAT + ")", re.I),
 ]
 _EXPIRY_DAYS = re.compile(
-    r"\b(?:valid|validity|open|firm|held)\b[^.;]{0,40}?\b(\d{1,3})\s*(?:calendar |working |business )?days?\s+(?:from|after|of)\s+"
+    r"\b(?:valid|validity|open|firm|held|holds?|good|honou?red)\b[^.;]{0,40}?\b(\d{1,3})\s*(?:calendar |working |business )?days?\s+(?:from|after|of)\s+"
     r"(?:the\s+)?(?:[A-Za-z]+\s+){0,2}?(" + _DATE_PAT + ")", re.I)
 
 
-def _clause_expiries(clause: str) -> list[date]:
-    """Dates on which a clause says the offer lapses (explicit expiry date, or N days from a date)."""
-    found: list[date] = []
-    if re.search(r"warrant", clause, re.I):
-        return found
+def _clause_expiry_items(clause: str) -> list[tuple[date, frozenset[date]]]:
+    """(preferred date, every plausible reading) the clause says the offer lapses (explicit date, or N days from a date)."""
+    if re.search(r"warrant", clause, re.I):
+        return []
+    clause = re.sub(r"(?<=\d)(?:st|nd|rd|th)\b", "", clause)
+    found: list[tuple[date, frozenset[date]]] = []
     for m in _EXPIRY_DAYS.finditer(clause):
-        for d in _expiry_values(m.group(2)):
-            found.append(d + timedelta(days=int(m.group(1))))
+        preferred, options = _date_candidates(m.group(2))
+        if preferred:
+            days = timedelta(days=int(m.group(1)))
+            found.append((preferred + days, frozenset(d + days for d in options)))
     for pattern in _EXPIRY_CUES:
         for m in pattern.finditer(clause):
-            options = _expiry_values(m.group(1))
-            if options:
-                found.append(max(options))
+            preferred, options = _date_candidates(m.group(1))
+            if preferred:
+                found.append((preferred, frozenset(options)))
     return found
 
 
+def _clause_expiries(clause: str) -> list[date]:
+    return [d for d, _ in _clause_expiry_items(clause)]
+
+
 def _clause_expiry_evidence(bid: CommercialBid) -> list[tuple[date, BidEvidence]]:
+    return [(d, ev) for d, _, ev in _clause_expiry_detail(bid)]
+
+
+def _clause_expiry_detail(bid: CommercialBid) -> list[tuple[date, frozenset[date], BidEvidence]]:
     out = []
     for source in _evidence_pool(bid):
         for ev in _clause_evidence(source):
-            for d in _clause_expiries(ev.quote):
-                out.append((d, ev))
+            for d, options in _clause_expiry_items(ev.quote):
+                out.append((d, options, ev))
     return out
 
 
@@ -914,17 +1005,37 @@ def _scan_bid_text(bid: CommercialBid, requirements: dict[str, BidRequirement],
                     elif not covered:
                         emit("hidden_exclusion", "high", "Exclusion of scope outside the buyer's list: cost is unpriced",
                              ev, estimate=True)
+            if (_DEFERRAL.search(clause) and not _NEGATED_DEFERRAL.search(clause) and not _NEGATED_EXCLUSION.search(clause)
+                    and "warrant" not in low and not handled_freight):
+                # Whole-item deferral ("quoted separately", "at additional cost", "by the buyer's electrical contractor")
+                # leaves a required item unpriced even when its line carries a price.
+                deferred = [k for k, g in req_groups.items()
+                            if g & _groups(clause) and cell_status.get(k) not in {"excluded", "silent"}]
+                if deferred:
+                    names = ", ".join(f"'{k}'" for k in deferred)
+                    emit("hidden_exclusion", "high",
+                         f"Bid text defers required item(s) {names} (separately priced, optional or by others): cost is unpriced",
+                         ev, mapped=deferred[0], also=deferred[1:], blocking=True, estimate=True)
+            if bid.terms is not None:
+                for dim, state in _basis_claims(clause):
+                    if getattr(bid.terms.basis, dim) != state:
+                        emit("basis_mismatch", "high",
+                             f"Bid text says {dim} is {state} but the structured basis records {dim} "
+                             f"{getattr(bid.terms.basis, dim)}: delivered cost is unpriced or contradictory",
+                             ev, blocking=True, estimate=True)
             if as_of is not None:
-                for lapse in _clause_expiries(clause):
-                    if lapse == bid.valid_through:
+                for lapse, options in _clause_expiry_items(clause):
+                    if bid.valid_through in options:
                         continue
+                    note = (f" (ambiguous numeric date, read month-first; the other reading is "
+                            f"{', '.join(str(d) for d in sorted(options - {lapse}))})") if len(options) > 1 else ""
                     if lapse < as_of:
                         emit("price_expired", "high",
-                             f"Offer lapsed on {lapse}, {(as_of - lapse).days} day(s) before the decision date: the price is not firm",
+                             f"Offer lapsed on {lapse}{note}, {(as_of - lapse).days} day(s) before the decision date: the price is not firm",
                              ev, blocking=True)
-                    elif (lapse - as_of).days <= 14:
+                    elif (lapse - as_of).days <= 14 or min(options) < as_of:
                         emit("price_expiring", "medium",
-                             f"Offer lapses on {lapse}, {(lapse - as_of).days} day(s) after the decision date; award in time or extend", ev)
+                             f"Offer lapses on {lapse}{note}, {(lapse - as_of).days} day(s) after the decision date; award in time or extend", ev)
             v = _SHORT_VALIDITY.search(clause)
             if v and int(v.group(1)) <= 30:
                 emit("short_validity", "medium", f"Price valid only {v.group(1)} days: confirm issue date and extension to award", ev)
@@ -949,8 +1060,24 @@ def _dedupe(evidence) -> list[BidEvidence]:
     return list({(x.document, x.page, x.line, x.quote): x for x in evidence}.values())
 
 
+def _basis_contradictions(bid: CommercialBid) -> list[tuple[str, str, BidEvidence]]:
+    """Clauses asserting a tax, duties or freight basis that the structured basis does not record."""
+    if bid.terms is None:
+        return []
+    return [(dim, state, ev) for source in _evidence_pool(bid) for ev in _clause_evidence(source)
+            for dim, state in _basis_claims(ev.quote) if getattr(bid.terms.basis, dim) != state]
+
+
 def _lapsed_clause(bid: CommercialBid, as_of: date) -> list[tuple[date, BidEvidence]]:
-    return [(d, e) for d, e in _clause_expiry_evidence(bid) if d < as_of and d != bid.valid_through]
+    return [(d, e) for d, options, e in _clause_expiry_detail(bid)
+            if d < as_of and bid.valid_through not in options]
+
+
+def _clause_conflicts(bid: CommercialBid, as_of: date | None) -> list[tuple[date, frozenset[date], BidEvidence]]:
+    """Clause dates that cannot be the structured valid_through (lapsed ones are reported as expiries)."""
+    return [(d, options, e) for d, options, e in _clause_expiry_detail(bid)
+            if bid.valid_through not in options and (as_of is None or d >= as_of)
+            and e.quote != bid.validity_evidence.quote]
 
 
 def _award(request: BidLevelRequest, reviews: list[BidReview],
@@ -961,7 +1088,8 @@ def _award(request: BidLevelRequest, reviews: list[BidReview],
     # Peer prices (request currency) for plugs: any bid's included, matched, non-mismatched line.
     peers: dict[str, list[tuple[Decimal, BidEvidence, str]]] = {k: [] for k in requirements}
     for rv in reviews:
-        if conflicts[rv.bid.vendor] or qualifications[rv.bid.vendor] or _lapsed_clause(rv.bid, request.decision_as_of):
+        if (conflicts[rv.bid.vendor] or qualifications[rv.bid.vendor] or _lapsed_clause(rv.bid, request.decision_as_of)
+                or _basis_contradictions(rv.bid)):
             continue
         for key, row in rv.rows.items():
             ln = row.line
@@ -1240,6 +1368,10 @@ def _award(request: BidLevelRequest, reviews: list[BidReview],
     nh: list[str] = []
     if within:
         nh.append(f"Gap to {runner.vendor} ({cost_gap} {cur}) is within the uncertainty band ({b} {cur}); decide on risk and commercial terms.")
+    carve_outs = [f for f in lf if f.category == "hidden_exclusion" and f.item_id]
+    if carve_outs:
+        nh.append(f"{leader.vendor}'s priced text carves out required scope ({'; '.join(f.item_id for f in carve_outs)}): "
+                  "confirm the item is fully included before award.")
     if leader.needs_estimate:
         nh.append(f"{leader.vendor} has unpriced items needing estimate: {'; '.join(leader.needs_estimate)}.")
     if leader.plug_total:
@@ -1357,7 +1489,7 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
         included = [line.extended_price for line in bid.lines if line.status == "included"]
         calculated = sum(included, Decimal(0)) if all(price is not None for price in included) else None
         difference = calculated - bid.quoted_subtotal if calculated is not None else None
-        conflicts = conflicts_by_vendor[bid.vendor] = _transcription_findings(bid, requirements)
+        conflicts = conflicts_by_vendor[bid.vendor] = _transcription_findings(bid, requirements, request.decision_as_of)
         holds = [finding.message for finding in conflicts]
         if difference is None:
             holds.append("Resolve missing extended prices before checking the subtotal.")
@@ -1387,6 +1519,8 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
                 holds.append("Confirm an unconditional quote price for the requested scope.")
             if bid.terms is not None and bid.terms.exclusions:
                 holds.append("Review the sourced commercial exclusions before comparing award prices.")
+        for dim, state, source in _basis_contradictions(bid):
+            holds.append(f"Bid text says {dim} is {state} but the structured basis differs ({source.document}, p. {source.page}): {source.quote}")
         qualifications = qualifications_by_vendor[bid.vendor] = _pricing_qualifications(bid)
         if qualifications:
             holds.extend(
@@ -1427,7 +1561,8 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
                 or review.subtotal_difference != 0
                 or review.bid.currency != request.currency
                 or review.bid.valid_through < request.decision_as_of
-                or _lapsed_clause(review.bid, request.decision_as_of)):
+                or _lapsed_clause(review.bid, request.decision_as_of)
+                or _basis_contradictions(review.bid)):
             continue
         if any(row.status in {"qualified", "alternate"} or (row.status == "included" and not row.matches_quantity_and_unit)
                for row in review.rows.values()):
