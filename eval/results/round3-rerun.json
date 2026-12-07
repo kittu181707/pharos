@@ -31,15 +31,14 @@
           "Legal registration: needs_data \u2014 Confirm one registration record citing the exact legal name, identifier, jurisdiction and explicit status together.",
           "License \u00b7 Texas, US: fail \u2014 License EL-88412 expired on 2026-10-15.",
           "Insurance \u00b7 general liability: needs_data \u2014 Confirm the named insured, coverage, limit basis, currency and expiry on the certificate.",
-          "Financial \u00b7 annual revenue: needs_data \u2014 No sourced financial figure was supplied.",
           "Legal \u00b7 litigation disclosure: needs_data \u2014 Confirm the absence of disclosures in a cited statement.",
           "Certification \u00b7 ISO 9001: needs_data \u2014 Resolve certificate holder, affirmative status and expiry against the issuer."
         ],
         "counts": {
-          "pass": 3,
+          "pass": 4,
           "flag": 0,
           "fail": 1,
-          "needs_data": 5
+          "needs_data": 4
         }
       }
     },
@@ -231,7 +230,9 @@
           "frequency_hz: Frequency (Hz)": "complies",
           "overall_width_mm: Overall width (mm)": "deviates",
           "fuel_tank_l: Fuel tank capacity (L)": "deviates",
-          "sound_level_dba: Sound level (dBA)": "complies"
+          "sound_level_dba: Sound level (dBA)": "complies",
+          "standby_kw: Standby rating (kW)": "complies",
+          "system_voltage: System voltage (V)": "complies"
         },
         "needs_human": [
           "Overall width (mm): deviates (at most 2,200 mm)",
@@ -263,7 +264,8 @@
           "secondary_voltage_v: Secondary voltage (V)": "missing",
           "efficiency_pct: Efficiency (%)": "conflicting",
           "thd_pct: Total harmonic distortion (%)": "complies",
-          "autonomy_min: Battery autonomy / run time (min)": "conflicting"
+          "autonomy_min: Battery autonomy / run time (min)": "conflicting",
+          "system_voltage: System voltage (V)": "complies"
         },
         "needs_human": [
           "Secondary voltage (V): missing (480 V (exact))",

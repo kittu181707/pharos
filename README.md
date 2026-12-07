@@ -6,7 +6,7 @@
 
 [![Verify Pharos](https://github.com/kittu181707/pharos/actions/workflows/verify.yml/badge.svg)](https://github.com/kittu181707/pharos/actions/workflows/verify.yml)
 ![MCP tools](https://img.shields.io/badge/MCP%20tools-21%20stdio%20%7C%2025%20HTTP-1f4fd8)
-![Tests](https://img.shields.io/badge/tests-1645%20collected-brightgreen)
+![Tests](https://img.shields.io/badge/tests-1818%20collected-brightgreen)
 ![Model cost](https://img.shields.io/badge/model%20cost-%240%20per%20run-success)
 ![Python](https://img.shields.io/badge/python-3.12%2B-3776ab)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
@@ -63,7 +63,7 @@ Pharos is a suite of deterministic procurement specialists exposed as **21 MCP t
 | **Extended benchmark & tool latency** | **8 / 8** extended (**100.00%**); **520 / 520** latency calls across **26** tools (extended and media profile) | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |
 | **USAID SCMS walk-forward calibration (`n = 1,642`)** | Interval coverage **0.71 → 0.82** (`0.7083` → `0.8246`, P50 MAE `0.1706` wks) | [`eval/results/lead_time_scms_backtest.json`](eval/results/lead_time_scms_backtest.json) |
 | **Real Wikimedia job-site video (`2.0 fps`, i7-1355U)** | **1.58–1.99 fps**, `10` tracks on loading bay clip (`0` fabricated labels) | [`eval/results/video_tracking_real.json`](eval/results/video_tracking_real.json) |
-| **Automated test suite (`pytest --collect-only -q`)** | **1,645** tests collected | [`tests/`](tests/) |
+| **Automated test suite (`pytest --collect-only -q`)** | **1,818** tests collected; full run **1,723 passed, 0 failed** (Windows, 95 platform skips) | [`tests/`](tests/) |
 
 ---
 
