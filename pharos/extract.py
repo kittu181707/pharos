@@ -1910,6 +1910,9 @@ def _hold_unreviewed_language(fields: dict[str, FieldValue]) -> None:
             )
 
 def extract_document(doc: ParsedDocument, offered_model: Optional[str] = None) -> dict[str, FieldValue]:
+    from .multilingual import normalize_multilingual_doc
+
+    doc = normalize_multilingual_doc(doc)  # review-held by _hold_unreviewed_language unless a plain label: value line
     if doc.role == "logistics":
         return extract_constraints(doc)
     if doc.role in {"spec", "original", "alternate", "library"}:

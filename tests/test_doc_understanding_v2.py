@@ -215,7 +215,9 @@ def test_standards_extraction_version_mismatch_and_ieee_iec_cross_reference():
         )
     )
     by_field = {r.field: r for r in res.requirements}
-    assert by_field["standard:IEEE C57.12.00"].verdict == "deviates"
+    # Release line: an edition mismatch is a human-review item, never an automatic deviation (test_rc_document_evidence).
+    assert by_field["standard:IEEE C57.12.00"].verdict == "needs_review"
+    assert "2021" in by_field["standard:IEEE C57.12.00"].basis and "2015" in by_field["standard:IEEE C57.12.00"].basis
     assert by_field["standard:NEMA 250"].verdict == "needs_review"
 
 
