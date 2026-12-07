@@ -32,6 +32,7 @@ jobs:
       - run: uv run --locked python scripts/fetch_public_docs.py --allow-blocked schneider-470r480.pdf
       - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-eng fonts-dejavu-core
       - run: uv run --locked pytest -q
+      - run: uv run --locked python -m eval.mutation_smoke
       - run: uv run --locked python eval/audit_blind.py
       - run: uv run --locked python eval/prepare_round2.py .cache/round2-ci
       - run: uv run --locked python eval/audit_procurement.py

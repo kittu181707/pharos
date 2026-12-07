@@ -76,7 +76,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 3. Crew/equipment capacity: **Partial**, sourced overload intervals and a separate bounded, capacity-aware resource-leveling heuristic. It is not a global optimum, split-task or multi-calendar planner.
 4. Shared manufacturing/logistics dependencies: **Partial**, explicit shared events/dependencies only.
 5. Continuous supplier commitment monitoring: **Partial**, [reviewed atomic batches and historical snapshots](COMMITMENT_CONTINUITY.md); automatic monitoring is not wired.
-6. Automatic schedule synchronization: **Open**.
+6. Automatic schedule synchronization: **Partial**, [read-only P6 XER revision diff](SCHEDULE_REVISION.md) flags unresolved mappings; not live synchronization or automatic edits.
 7. Holidays, shutdowns and work calendars: **Partial**, tested scoped calendars.
 8. Correlated risk: **Partial**, shared events are not independently calibrated distributions.
 9. Split shipments and staged installs: **Partial**, [explicitly allocated, sourced quantities and staged readiness](SHIPMENT_STAGING.md) tested through local CLI; extraction, unit conversions, supplier verification and enterprise integration remain open.
@@ -108,7 +108,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 
 1. Arbitrary supplier PDFs: **Partial**, scoped extraction; unsupported conditions need review.
 2. Complex commercial terms: **Partial** deterministic coverage and tests only.
-3. Cash flows and staged payments: **Partial**, dated share/amount arithmetic; not independently validated on arbitrary offers.
+3. Cash flows and staged payments: **Partial**, sourced dated share/amount arithmetic and [ambiguous duplicate clauses held](BID_CASH_FLOW_UNCERTAINTY.md); cash status and arbitrary natural offers are unverified.
 4. Tax assumptions: **Partial** if supplied and sourced; no independent jurisdiction calculation.
 5. Dated sourced FX: **Partial**, dated planning references and ECB XML adapter; live ECB fetch was not verified in this environment.
 6. Exclusions and attachments/footnotes: **Partial**, [explicit PDF/text packet review](BID_PACKET_REVIEW.md) surfaces sourced qualifiers/exclusions and attachment references; arbitrary and automatically resolved annexes remain open.
@@ -189,7 +189,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 2. Authorized uploaded history: **Partial** durable file deployment; ephemeral hosts not made durable by code.
 3. Real uploads over restart: **Partial**, actual local MCP document uploads and authenticated restore of an isolated synthetic case; hosted verification open, no sample rehydration as persistence.
 4. Durable revisions: **Partial** local database/backup, not verified on serverless host.
-5. Multi-instance consistency: **External/Open** shared production database and tests.
+5. Multi-instance consistency: **Partial**, [two authenticated MCP workers on one local SQLite file](MCP_SHARED_SQLITE.md) agreed on saved history, stale writes and retry receipts; shared production database and distributed tests remain external.
 6. Concurrent updates: **Partial** local transaction tests; multi-host coordination open.
 7. Disaster recovery: **Partial**, a [local MCP recovery drill](SQLITE_OPERATIONS.md#local-restore-drill) verifies a live backup, process loss, restored evidence and an idempotent retry; off-host recovery open.
 8. Long-running checkpoints: **Partial**, local transactional leases, checkpoint/retry, fenced reclaim and a runnable CLI for deterministic planning jobs; hosted worker wiring is open.
@@ -229,7 +229,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 7. External benchmark: **External**, independent authorship and evaluation.
 8. Natural documents: **Partial**, scoped live and repository sources.
 9. Requirement and branch coverage: **Open** comprehensive audit.
-10. Mutation testing: **Open**.
+10. Mutation testing: **Partial**, [three selected arithmetic mutations](ARITHMETIC_MUTATION_SMOKE.md) were caught by a clean baseline test set; no broad mutation coverage score.
 11. Calculation invariants: **Partial**, generated networks exercise delay monotonicity, weighted percentile ordering and probability bounds; other calculators need broader property coverage.
 12. Fuzzing: **Open** comprehensive defensive coverage.
 13. Negative/adversarial cases: **Partial**, expansion and independent review pending.

@@ -271,20 +271,39 @@ def _line_pricing(line: BidLine, requirement: BidRequirement | None) -> LinePric
     )
 
 
-def _payment_schedule(bid: CommercialBid) -> tuple[list[DatedPayment], list[str]]:
+def _payment_source_identity(payment: PaymentMilestone) -> tuple:
+    """Use only the stated terms and literal source identity; don't infer equivalence."""
+    evidence = payment.evidence
+    return (payment.due_date, payment.percent, " ".join(evidence.document.split()), evidence.page,
+            " ".join(evidence.quote.split()))
+
+
+def _payment_schedule(bid: CommercialBid, as_of: date) -> tuple[list[DatedPayment], list[str]]:
     payments = bid.terms.payments if bid.terms else []
     if not payments:
         return [], []
+    identities = [_payment_source_identity(payment) for payment in payments]
+    if len(set(identities)) != len(identities):
+        return [], [(
+            "Cash-flow schedule withheld: a payment date and share repeat the same source excerpt. "
+            "Confirm whether this is a duplicate or a separately documented installment."
+        )]
     if sum((p.percent for p in payments), Decimal(0)) != 100:
         return [], ["Cash-flow schedule withheld: documented payment shares do not add to exactly 100%."]
-    payments = sorted(payments, key=lambda p: p.due_date)
+    # Sort ties by source so a residual cent doesn't move between tied invoices
+    # if the caller reorders their input. Keep due-date order even for final cents.
+    payments = sorted(payments, key=_payment_source_identity)
     raw = [bid.quoted_subtotal * p.percent / 100 for p in payments]
     amounts = [amount.quantize(_CENT, rounding=ROUND_DOWN) for amount in raw]
     pennies = int((bid.quoted_subtotal - sum(amounts)) / _CENT)
     for i in sorted(range(len(raw)), key=lambda i: raw[i] - amounts[i], reverse=True)[:pennies]:
         amounts[i] += _CENT
+    notes = []
+    if any(payment.due_date < as_of for payment in payments):
+        notes.append("At least one quoted payment date precedes the decision date. "
+                     "Payment status is unknown; do not treat this schedule as the outstanding balance.")
     return [DatedPayment(due_date=p.due_date, subtotal_share=amount, currency=bid.currency, evidence=p.evidence)
-            for p, amount in zip(payments, amounts)], []
+            for p, amount in zip(payments, amounts)], notes
 
 
 def _planning_fx(bid: CommercialBid, request: BidLevelRequest) -> tuple[ConvertedPlanningSubtotal | None, list[str]]:
@@ -383,7 +402,7 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
             elif offer.extended_price is not None and clean_terms:
                 peers[key].append((offer.extended_price, offer.evidence))
         converted, fx_notes = _planning_fx(bid, request)
-        flow, cash_notes = _payment_schedule(bid)
+        flow, cash_notes = _payment_schedule(bid, request.decision_as_of)
         lifecycle, lifecycle_notes = _lifecycle(bid, request, not holds)
         reviews.append(BidReview(bid=bid, rows=rows, repriced_subtotal=calculated,
                                  subtotal_difference=difference, comparable_subtotal=calculated if not holds else None,
