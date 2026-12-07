@@ -11,7 +11,7 @@ import subprocess
 import sys
 import wave
 from contextlib import contextmanager, nullcontext
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from importlib.util import find_spec
 from math import isfinite
 from pathlib import Path
@@ -33,6 +33,7 @@ _MAX_SEGMENTS = 30
 _MAX_SEGMENT_CHARS = 400
 _CONCURRENCY = BoundedSemaphore(1)
 SpeechStatus = Literal["review_only", "no_speech", "unavailable", "invalid_audio", "busy", "timeout", "failed"]
+_SPEECH_INSTALL_HINT = 'python -m pip install ".[speech]"'
 
 
 @dataclass(frozen=True)
@@ -53,6 +54,11 @@ class SpeechResult:
     engine: str = "pocketsphinx"
     language: str = "eng"
     independently_verified: bool = False
+    install_hint: str | None = field(default=None, kw_only=True)
+
+    def __post_init__(self):
+        if self.status == "unavailable":
+            object.__setattr__(self, "install_hint", _SPEECH_INSTALL_HINT)
 
 
 def _read_pcm(raw: bytes) -> tuple[bytes, int, int] | None:

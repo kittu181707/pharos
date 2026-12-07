@@ -253,8 +253,8 @@ def test_eval_suite_ablation_tools_mutation_invariants_fuzz():
     assert ablation.architectures["hybrid"].hallucination_rate <= ablation.architectures["local_model_only"].hallucination_rate
 
     tools = E.evaluate_all_tools()
-    assert tools.total_tools == 14
-    assert tools.passed_tools == 14, [r for r in tools.results if not r.passed]
+    assert tools.total_tools >= 22
+    assert tools.passed_tools == tools.total_tools, [r for r in tools.results if not r.passed]
 
     mut = E.run_mutation_suite()
     assert mut.total_mutants >= 6
