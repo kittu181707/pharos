@@ -39,7 +39,7 @@ Results: `eval/results/lead_time_driver_backtest_2026-12.json`.
 
 ## Calibration on real shipment history (USAID SCMS)
 
-This backtest validates the interval calibration. It does not measure point accuracy. On this dataset the scheduled date alone is a strong point estimate: its MAE is 0.075 weeks, against 0.171 weeks for the P50. Pharos therefore reports the P10–P90 band and its measured coverage, and keeps the scheduled or quoted date as the point reference.
+This backtest validates the interval calibration. It does not measure point accuracy. On this dataset the scheduled date alone is a strong point estimate: its MAE is 0.075 weeks, against 0.171 weeks for the P50. Pharos therefore reports the P10–P90 band and its measured coverage, and keeps the scheduled or quoted date as the point reference. Calibration widens the band: the mean P10–P90 width goes from 0.34 to 0.70 weeks to reach 0.82 coverage.
 
 
 - **Data source:** USAID *Supply Chain Shipment Pricing Data* (`SCMS_Delivery_History_Dataset.csv`, **US Government public domain**; pinned in [`eval/scms_source.json`](../eval/scms_source.json), reproducible via `scripts/fetch_scms.py`).

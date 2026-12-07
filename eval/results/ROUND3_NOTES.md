@@ -60,7 +60,6 @@ than necessary. Pharos returns `no_award_until_resolved`, names Aurelia as the f
 clarifications. The label (award Aurelia, runner-up Caldera) treats Borealis as simply out; that is not adopted.
 r3-03 remains a counted miss, and by the harness definition a false rejection.
 
-## Still open after this branch
+## Still open
 
-r3-06 (winding and sound deviations read as needs_review), r3-07 (false approval), r3-08 (conflicting revisions not
-flagged) are submittal extraction and comparison work, handled separately.
+Only r3-03 (3 checks), explained above. r3-06, r3-07 and r3-08 pass after the submittal fixes.
