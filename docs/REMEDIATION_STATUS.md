@@ -53,8 +53,8 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 3. Unseen categories: **External**, independently sourced and labeled holdout.
 4. Paraphrases, abbreviations and terminology: **Partial**, regression cases are not broad evaluation.
 5. Arbitrary manufacturer layouts: **External** evaluation still needed.
-6. Scans and OCR: **Partial**; OCR-derived evidence remains a review lead.
-7. Hosted OCR: **External**, deployment verification and resources needed.
+6. Scans and OCR: **Partial**; real upright and rotated scans were tested for local review only. OCR-derived evidence stays nonauthoritative.
+7. Hosted OCR: **Partial**, self-hosted Compose image includes English OCR and exposes rotation/process flags; the serverless demo does not. Hosted production rollout remains external.
 8. Drawings and diagrams: **Open**.
 9. Handwritten notes: **Open**, no affirmative support claim.
 10. Nested and multipage tables: **Partial** for deterministic supported layouts; broad test corpus open.
@@ -175,7 +175,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 1. Cloud/local accuracy parity: **External** comparative run.
 2. Broader local-PDF benchmark: **Partial** two real local runs on a small synthetic fixture; representative documents and independent outcomes remain external.
 3. Network-disabled model-assisted run: **Partial**, standalone provisioned CPU model ran in a network namespace with no external route; full isolated Pharos HTTP workflow remains unverified.
-4. Reproducible offline artifacts: **Open** distribution/licensing/installation.
+4. Reproducible offline artifacts: **Partial**, platform-specific deterministic wheel bundle and two clean no-index smoke installs verified. Cross-platform provisioning, model redistribution, and full air-gap deployment are not claimed.
 5. Hardware profiling: **External** representative CPU/RAM/GPU access.
 6. Concurrent workloads: **Open** full capacity benchmark.
 7. Private access: **Partial**, scoped HTTP/MCP tenant protections; full identity and browser flow open.
@@ -306,7 +306,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 ## Hybrid 6. Deployment
 
 1. One-command installation: **Partial** Compose workflow, target run not verified.
-2. Offline artifacts: **External** provisioning and redistribution review.
+2. Offline artifacts: **Partial**, deterministic runtime wheel bundle tested; larger model provisioning and redistribution still require separate license/runtime review.
 3. Network-disabled inference: **Partial**, standalone inference verified without an external route; full network-isolated HTTP workflow was not exercised.
 4. Availability/degradation: **Partial** bounded local path.
 5. CPU/GPU/RAM: **External**.

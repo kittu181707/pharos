@@ -7,12 +7,14 @@ from __future__ import annotations
 
 import base64
 import binascii
+import csv
 import hashlib
 import io
 import json
 import os
 import re
 import subprocess
+from time import monotonic
 from pathlib import Path
 from typing import Any, Optional
 
@@ -121,6 +123,8 @@ def _ocr_review_text(page: Any, executable: str) -> str | None:
     resolution = min(216, (72 * MAX_OCR_PIXELS) / largest_side)
     try:
         image = page.to_image(resolution=resolution).original
+        if os.environ.get("PHAROS_OCR_ROTATION_REVIEW") == "1":
+            return _ocr_orientations(image, executable)
         buffer = io.BytesIO()
         image.save(buffer, format="PNG")
         result = subprocess.run([executable, "stdin", "stdout", "-l", "eng", "--psm", "3"],
@@ -129,6 +133,47 @@ def _ocr_review_text(page: Any, executable: str) -> str | None:
         return text if _page_quality(text, True)[0] == "ok" else None
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
         return None
+
+
+def _ocr_orientations(image: Any, executable: str) -> str | None:
+    """Try cardinal orientations within a page budget; never promote OCR to authoritative text."""
+    deadline = monotonic() + 10
+    best: tuple[float, str] | None = None
+    for rotation in (0, 90, 270, 180):
+        available = deadline - monotonic()
+        if available < 0.2:
+            break
+        buffer = io.BytesIO()
+        (image.rotate(rotation, expand=True) if rotation else image).save(buffer, format="PNG")
+        try:
+            result = subprocess.run([executable, "stdin", "stdout", "-l", "eng", "--psm", "3", "tsv"],
+                                    input=buffer.getvalue(), capture_output=True, check=True,
+                                    timeout=min(3, available))
+        except (OSError, subprocess.SubprocessError):
+            continue
+        rows = csv.DictReader(io.StringIO(result.stdout.decode("utf-8", errors="replace")), delimiter="\t")
+        lines: dict[tuple, list[str]] = {}
+        scores: list[tuple[float, int]] = []
+        for row in rows:
+            word = (row.get("text") or "").strip()
+            if not word:
+                continue
+            try:
+                confidence = float(row.get("conf") or "-1")
+            except ValueError:
+                continue
+            if not 0 <= confidence <= 100:
+                continue
+            line = tuple(row.get(label) for label in ("block_num", "par_num", "line_num"))
+            lines.setdefault(line, []).append(word)
+            scores.append((confidence, len(word)))
+        if not scores:
+            continue
+        text = "\n".join(" ".join(words) for words in lines.values())[:12000]
+        score = sum(confidence * length for confidence, length in scores) / sum(length for _, length in scores)
+        if score >= 55 and _page_quality(text, True)[0] == "ok" and (best is None or score > best[0]):
+            best = (score, text)
+    return best[1] if best else None
 
 
 def _aligned_cells(page: Any) -> dict[str, str]:
