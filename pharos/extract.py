@@ -1873,9 +1873,12 @@ def _flag_unfilled_spec_ratings(doc: ParsedDocument, fields: dict[str, FieldValu
 
 
 _UNSUPPORTED_ASSERTION = re.compile(
-    r"\b(?:not (?:offered|available|guaranteed|confirmed|supplied)|"
+    r"\b(?:not (?:yet )?(?:offered|available|guaranteed|confirmed|supplied)|"
     r"(?:superseded|withdrawn|reference only|illustrative) (?:rating|data|value|option)|"
-    r"for (?:reference|illustration) only|prior revision only)\b",
+    r"for (?:reference|illustration) only|prior revision only|"
+    r"(?:subject to|pending) (?:(?:final|manufacturer|supplier|engineering|written) ){0,3}"
+    r"(?:confirmation|verification)|"
+    r"provisional\s*[,;–—-]\s*not (?:a )?final (?:submittal|rating|value|figure))\b",
     re.I,
 )
 
@@ -1888,7 +1891,7 @@ def _hold_qualified_supplier_values(fields: dict[str, FieldValue]) -> None:
         if any(not evidence.verified or _UNSUPPORTED_ASSERTION.search(evidence.quote) for evidence in field.evidence):
             fields[name] = FieldValue(
                 field=name, status="conflicting", unit=field.unit, evidence=field.evidence,
-                notes=[*field.notes, "A source line is qualified, superseded or could not be verified. Request the confirmed value."],
+                notes=[*field.notes, "A source line is conditional, qualified, superseded or could not be verified. Request the confirmed value."],
             )
 
 

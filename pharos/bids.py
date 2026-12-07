@@ -155,6 +155,38 @@ class CommercialBid(BaseModel, extra="forbid"):
     terms: CommercialTerms | None = None
 
 
+_PRICE_QUALIFIER = re.compile(
+    r"\bsubject to (?:change|prior sale|(?:final )?(?:factory |supplier |management |credit )?approval)\b"
+    r"|\b(?:price|pricing|rate|discount|commissioning charge) (?:is )?(?:conditional on|contingent on)\b"
+    r"|\b(?:discount|price|pricing|rate) (?:applies |valid )?only if\b"
+    r"|\bif (?:all |both )?(?:equipment )?(?:packages|lots|lines) (?:are )?(?:awarded|ordered|purchased) together\b"
+    r"|\bbudgetary (?:price|pricing|estimate|quote) only\b"
+    r"|\b(?:for )?budgetary (?:purposes|use) only\b",
+    re.IGNORECASE,
+)
+
+
+def _pricing_qualifications(bid: CommercialBid) -> list[BidEvidence]:
+    """Flag literal pricing qualifiers in supplied excerpts, not unprovided document text."""
+    evidence = [bid.subtotal_evidence, bid.validity_evidence]
+    if bid.terms:
+        evidence.extend((bid.terms.pricing_evidence, bid.terms.basis_evidence))
+    for line in bid.lines:
+        if line.status != "included":
+            continue
+        evidence.append(line.evidence)
+        if line.fixed_charge:
+            evidence.append(line.fixed_charge.evidence)
+        if line.volume_discount:
+            evidence.append(line.volume_discount.evidence)
+            evidence.extend(tier.evidence for tier in line.volume_discount.thresholds)
+    observed = {}
+    for source in evidence:
+        if _PRICE_QUALIFIER.search(" ".join(source.quote.split())):
+            observed.setdefault((source.document, source.page, source.quote), source)
+    return list(observed.values())
+
+
 class BidLevelRequest(BaseModel, extra="forbid"):
     requirements: Annotated[list[BidRequirement], Field(min_length=1, max_length=250)]
     bids: Annotated[list[CommercialBid], Field(min_length=2, max_length=50)]
@@ -369,6 +401,7 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
         for b in request.bids
     )
     peers: dict[str, list[tuple[Money, BidEvidence]]] = {item: [] for item in requirements}
+    qualified_sources: set[str] = set()
     for bid in request.bids:
         lines = {line.id: line for line in bid.lines}
         if len(lines) != len(bid.lines):
@@ -403,6 +436,13 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
                 holds.append("Confirm an unconditional quote price for the requested scope.")
             if bid.terms is not None and bid.terms.exclusions:
                 holds.append("Review the sourced commercial exclusions before comparing award prices.")
+        qualifications = _pricing_qualifications(bid)
+        if qualifications:
+            qualified_sources.add(bid.vendor)
+            holds.extend(
+                f"Resolve apparent price condition before comparison ({source.document}, p. {source.page}): {source.quote}"
+                for source in qualifications
+            )
         clean_terms = not holds
 
         rows = {}
@@ -428,7 +468,8 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
                                  lifecycle_planning_total=lifecycle))
 
     for review in reviews:
-        if (review.subtotal_difference != 0 or review.bid.currency != request.currency
+        if (review.bid.vendor in qualified_sources or review.subtotal_difference != 0
+                or review.bid.currency != request.currency
                 or review.bid.valid_through < request.decision_as_of):
             continue
         if any(row.status in {"qualified", "alternate"} or (row.status == "included" and not row.matches_quantity_and_unit)

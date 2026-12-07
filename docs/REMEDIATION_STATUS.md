@@ -65,7 +65,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 15. Tolerances: **Partial**, [contradictory buyer impedance bands](IMPEDANCE_TOLERANCE_CONFLICT.md) hold comparison instead of choosing the first; general contractual interpretation not established.
 16. Units/locales: **Partial**, [mixed-axis units convert independently](DIMENSION_UNIT_COVERAGE.md) and ambiguous, negative or compound input holds review; general locale and drawing formats remain open.
 17. Conflicting evidence: **Partial**; [explicit printed revision conflicts](DOCUMENT_REVISION_COVERAGE.md) hold comparison and recovery without guessing the authoritative version; arbitrary evidence conflicts remain open.
-18. Partial compliance: **Partial**; unresolved requirements remain not cleared.
+18. Partial compliance: **Partial**; unresolved requirements and [explicit same-line provisional supplier claims](PROVISIONAL_SUPPLIER_RATINGS.md) remain not cleared.
 19. Qualified engineering adjudication: **External**.
 20. Multilingual support: **External** corpus and validation.
 
@@ -114,7 +114,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 6. Exclusions and attachments/footnotes: **Partial**, [explicit packet review](BID_PACKET_REVIEW.md) surfaces sourced qualifiers; [unmatched supplier scope rows](RECOVERY_UNMATCHED_SCOPE.md) are carried into recovery questions rather than silently priced or discarded. Broader annex handling remains open.
 7. Volume discounts and options: **Partial**, sourced fixed-plus-variable and explicit all-units tiers with unit, extension and firm-term reconciliation; arbitrary/marginal packages remain open.
 8. Unit/lump/mixed pricing: **Partial**, fixed plus variable is supported under explicit sourced assumptions, not arbitrary commercial forms.
-9. Estimates vs executable offers: **Partial**, labels and documents do not make a binding quote.
+9. Estimates vs executable offers: **Partial**, [explicit conditional quote excerpts](BID_QUOTED_CONDITIONS.md) cannot rank as firm or contribute planning plugs; a label still does not make a binding quote.
 10. Lifecycle costs: **Partial**, compare documented common-usage cost inputs as planning values; no automatic award or independent cost validation.
 11. Warranties and exclusions: **Partial**, distinguish supplier declarations from validated terms.
 12. Quote validity and commercial uncertainty: **Partial**, test and expand.
@@ -238,9 +238,9 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 
 ## Hybrid 1. Local model integration
 
-1. Models stronger than Qwen2.5 0.5B: **Partial**, [publisher-pinned 3B CPU development run](MINISTRAL_3B_CPU_SMOKE.md); wider model coverage and independent labels remain open.
-2. 0.5B/3B/7B/8B/14B comparison: **Partial** real CPU smokes for 360M, 0.5B and 3B on a tiny synthetic corpus, not a controlled cross-run ranking. 7B/8B/14B remain untested.
-3. Accuracy/latency/memory/cost model selection: **Partial**, [3B synthetic wall time and runtime peak RSS](MINISTRAL_3B_CPU_SMOKE.md) recorded; neither improved verified extraction nor justified a model switch. Independent accuracy, energy and production costs remain unmeasured.
+1. Models stronger than Qwen2.5 0.5B: **Partial**, [publisher-pinned 3B](MINISTRAL_3B_CPU_SMOKE.md) and [7B CPU development runs](QWEN7B_CPU_SMOKE.md); wider model coverage and independent labels remain open.
+2. 0.5B/3B/7B/8B/14B comparison: **Partial** CPU smokes for 360M, 0.5B, 3B and 7B on tiny synthetic fixtures, not a controlled cross-run ranking. 8B/14B remain untested.
+3. Accuracy/latency/memory/cost model selection: **Partial**, [3B](MINISTRAL_3B_CPU_SMOKE.md) and [7B](QWEN7B_CPU_SMOKE.md) synthetic wall time and runtime peak RSS recorded; the 7B added a single review-only lead, not an authority or default change. Independent accuracy, energy and production costs remain unmeasured.
 4. Document reasoning beyond review leads: **Partial**, source-verified extraction; authoritative approval remains deterministic.
 5. Cross-specialist integration: **Open** evaluation and rollout.
 6. Automatic routing by model/hardware: **Open**.
@@ -277,7 +277,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 11. Multilingual: **External** corpus.
 12. Semantic revision comparison: **Open**.
 13. Coverage gaps: **Partial** explicit unevaluated fields.
-14. Mandatory/optional/conditional: **Partial** tests and classification are not exhaustive.
+14. Mandatory/optional/conditional: **Partial**; [explicit provisional source wording](PROVISIONAL_SUPPLIER_RATINGS.md) holds numeric comparisons; tests and classification are not exhaustive.
 
 ## Hybrid 4. Specialist intelligence
 
@@ -325,8 +325,8 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 3. Hardware amortization: **External** assumptions and costs.
 4. Selective inference: **Partial** policy and cache.
 5. Median/p95/p99: **Partial** local median and p95 from small inference smokes; reliable p99 and broader hardware measurement are external.
-6. Token throughput: **Partial**, [stage profiler](HYBRID_STAGE_PROFILE.md) and [3B smoke](MINISTRAL_3B_CPU_SMOKE.md) report wall time and model tokens on tiny synthetic cases; server CPU and representative throughput remain unmeasured.
-7. RAM/VRAM: **Partial** local CPU peak RSS observed for two small configurations; wider CPU/GPU measurement is external.
+6. Token throughput: **Partial**, [stage profiler](HYBRID_STAGE_PROFILE.md) and [3B](MINISTRAL_3B_CPU_SMOKE.md) and [7B](QWEN7B_CPU_SMOKE.md) smokes report wall time and model tokens on tiny synthetic cases; server CPU and representative throughput remain unmeasured.
+7. RAM/VRAM: **Partial** local CPU peak RSS observed on a few bounded configurations; wider CPU/GPU measurement is external.
 8. Cost/accuracy tradeoff: **External**.
 9. End-to-end latency: **External** workload benchmark.
 10. Fallback frequency: **Partial**, scoped replay/cache instrumentation; representative frequency remains unmeasured.
@@ -336,9 +336,9 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 ## Hybrid 8. Ablations and evaluation
 
 1. Representative local docs: **External** broader sample.
-2. Deterministic/model-only/hybrid comparison: **Partial**, two measured local models on a synthetic fixture. This is not an independent benchmark or a model ranking.
-3. Incremental gains by model: **External**.
-4. Identical model inputs: **Partial** harness supports matched data; execution pending.
+2. Deterministic/model-only/hybrid comparison: **Partial**, measured local arms on small synthetic fixtures. This is not an independent benchmark or a model ranking.
+3. Incremental gains by model: **Partial**, [7B hybrid 2/3 versus deterministic 1/3](QWEN7B_CPU_SMOKE.md) on three synthetic positives, with the added value only a review lead; domain holdout remains external.
+4. Identical model inputs: **Partial**, 3B and 7B ran the same five-file synthetic fixture and pre-V35 evaluator snapshot; full candidate matrix remains open.
 5. Sealed fresh data: **External**.
 6. Applicable tools: **Open** full matrix.
 7. Field precision/recall: **Partial** metrics instrumentation; external evidence pending.
@@ -378,8 +378,8 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 ## Hybrid 11. Final acceptance
 
 1. Deterministic fallback without LLM: **Verified, scoped**; retain tests in integrated CI.
-2. Strong model selection: **Partial**, a [3B local smoke](MINISTRAL_3B_CPU_SMOKE.md) did not improve the verified hybrid on five synthetic cases; not a reliable ranking or selection.
-3. Measured hybrid improvement: **External**.
+2. Strong model selection: **Partial**, [3B](MINISTRAL_3B_CPU_SMOKE.md) and [7B](QWEN7B_CPU_SMOKE.md) local smokes are not a reliable ranking or selection; no default change.
+3. Measured hybrid improvement: **Partial**, [one additional source-matched review lead for 7B](QWEN7B_CPU_SMOKE.md) on synthetic fixtures; no authority change or domain validation.
 4. Selective inference: **Partial** focused policy.
 5. Zero third-party model API fees offline: **Partial** local route prevents third-party forwarding; end-to-end offline run still needed.
 6. Actual compute costs: **External**.
