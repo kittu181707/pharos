@@ -529,6 +529,16 @@
           "default": true,
           "title": "Require Litigation Disclosure",
           "type": "boolean"
+        },
+        "missing_mandatory_item_policy": {
+          "default": "needs_data",
+          "description": "How a mandatory item with no supplied record (license, insurance certificate, certification, capacity, litigation disclosure) is scored. 'needs_data' asks the vendor for it; 'fail' applies a buyer policy that an omitted mandatory item disqualifies the packet.",
+          "enum": [
+            "needs_data",
+            "fail"
+          ],
+          "title": "Missing Mandatory Item Policy",
+          "type": "string"
         }
       },
       "title": "PrequalificationRequirements",

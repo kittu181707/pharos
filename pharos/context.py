@@ -9,10 +9,11 @@ from typing import Any, Optional
 from . import extract as X
 from . import llm_extract
 from .ingest import ParsedDocument
+from .lead_time_phrases import rescue_lead_time
 from .schemas import Evidence, FieldValue
 
 ROLES = ("spec", "original", "alternate", "logistics", "schedule")
-RECOVERY_POLICY_GENERATION = b"pharos-recovery-v40-cooling-release\0"
+RECOVERY_POLICY_GENERATION = b"pharos-recovery-v41-onsite-leadtime\0"
 
 
 @dataclass
@@ -209,6 +210,8 @@ def build_context(
     notes: list[str] = []
     for role, doc in docs.items():
         fields[role] = X.extract_document(doc, facts.get("offered_model") if role == "alternate" else None)
+        if role == "alternate":
+            rescue_lead_time(doc, fields[role])
         if llm is not None:
             notes += llm_extract.augment(doc, fields[role], llm)
     doc_constraints = fields.get("logistics", {})
