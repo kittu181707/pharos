@@ -866,12 +866,8 @@ def _pair(a: Any, b: Any, pa: dict, pb: dict):
     if not signals:
         return None
     strong = [s for s in signals if s["field"] in _STRONG]
-    conf_fields = {c["field"] for c in conflicts}
-    hard = [s for s in strong if s["field"] in ("serial_number", "purchase_order_line")]
     if conflicts and not strong:
         return None  # no identifying anchor in common: distinct items
-    if conf_fields & set(_STRONG) and not hard:
-        return None  # a differing tag/serial/PO line without a matching hard anchor: different item
     raw = _noisy_or(s["weight"] for s in signals)
     if conflicts:
         status, conf = "conflict", min(raw, 0.5)

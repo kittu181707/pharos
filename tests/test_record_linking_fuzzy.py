@@ -123,3 +123,10 @@ def test_explicit_po_line_and_serial_link_cleanly():
          "serial_number": "sn77"}
     g, = run([a, b]).groups
     assert g.match_status == "linked" and not g.needs_human and g.confidence >= 0.85
+
+
+def test_shared_tag_with_different_serial_is_conflict_not_dropped():
+    a = {"record_id": "1", "system": "erp", "source": "erp r1", "equipment_tag": "AHU-X94", "serial_number": "A122840"}
+    b = {"record_id": "2", "system": "submittal", "source": "sub p3", "equipment_tag": "AHU-X94", "serial_number": "A122841"}
+    g, = run([a, b]).groups
+    assert g.status == "conflict" and g.needs_human and g.conflicts
