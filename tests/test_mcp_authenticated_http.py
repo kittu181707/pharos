@@ -288,3 +288,28 @@ def test_contract_metadata_does_not_change_success_payload_schema(protected_endp
     structured = result["structuredContent"]
     Draft202012Validator(tool["outputSchema"]).validate(structured)
     assert structured["status"] == "needs_data" and structured["gross_kg"] is None
+
+
+def test_recovery_key_is_scoped_and_replay_returns_original_result(protected_endpoint):
+    args = {"case_id": "same-key", "idempotency_key": "recovery-key-001",
+            "expected_version": 0, "documents": DOCS}
+
+    def invoke(token, fields, rpc_id):
+        response = _post(protected_endpoint, headers=_headers(token), json=_rpc(
+            "tools/call", {"name": "recovery_brief", "arguments": fields}, id=rpc_id,
+        ))
+        assert response.status_code == 200
+        msg = response.json()
+        assert msg["id"] == rpc_id
+        return msg["result"]
+
+    first = invoke(KEY_A, args, 11)
+    assert not first.get("isError"), first
+    assert invoke(KEY_A, args, 12)["content"] == first["content"]
+    conflict = invoke(KEY_A, {**args, "recovery_target_weeks": 5}, 13)
+    assert conflict["isError"]
+    assert conflict["_meta"]["pharos/error"]["code"] == "IDEMPOTENCY_CONFLICT"
+    assert args["idempotency_key"] not in json.dumps(conflict)
+    second = invoke(KEY_B, {**args, "recovery_target_weeks": 5}, 14)
+    assert not second.get("isError"), second
+    assert second["content"] != first["content"]

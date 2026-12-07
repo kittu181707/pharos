@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import threading
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -29,7 +30,7 @@ from .schemas import (
 )
 from .screen import screen as _screen
 from .store import Store
-from .telemetry import measured
+from .telemetry import measured, measurement
 
 _DEFAULT_STORE: Optional[Store] = None
 _DEFAULT_STORE_LOCK = threading.Lock()
@@ -38,6 +39,24 @@ _REQUEST_STORE: ContextVar[Optional[Store]] = ContextVar("pharos_request_store",
 
 class CaseVersionConflict(ValueError):
     pass
+
+
+class RecoveryKeyConflict(ValueError):
+    pass
+
+
+class _ReplayRecovery(Exception):
+    def __init__(self, response: str) -> None:
+        self.response = response
+
+
+def _replay_recovery(store: Store, case_id: str, receipt: tuple[str, str]) -> None:
+    key_hash, request_hash = receipt
+    saved = store.recovery_receipt(case_id, key_hash)
+    if saved is not None:
+        if saved[0] != request_hash:
+            raise RecoveryKeyConflict("This recovery key was already used for a different request.")
+        raise _ReplayRecovery(saved[1])
 
 
 def get_store(store: Optional[Store] = None) -> Store:
@@ -124,7 +143,8 @@ def _auto_case_id(docs: list[ParsedDocument]) -> str:
 
 
 @contextmanager
-def prepare_case(inp: CaseInput, store: Store, *, save_brief: bool = False) -> Iterator[CaseContext]:
+def prepare_case(inp: CaseInput, store: Store, *, save_brief: bool = False,
+                 receipt: Optional[tuple[str, str]] = None) -> Iterator[CaseContext]:
     """Resolve inputs into a CaseContext, persisting immutable document revisions."""
     base: Optional[Path] = None
     root = inp._file_root
@@ -168,6 +188,8 @@ def prepare_case(inp: CaseInput, store: Store, *, save_brief: bool = False) -> I
         case_id = _auto_case_id(loaded)
     writes = bool(loaded or revised or facts or target is not None)
     with store.transaction(write=writes or save_brief):
+        if receipt is not None:
+            _replay_recovery(store, case_id, receipt)
         if inp.expected_version is not None:
             last = store.latest_decision(case_id)
             actual = last["version"] if last else 0
@@ -299,26 +321,50 @@ def _with_review(res: DecisionResult) -> DecisionResult:
     return res
 
 
-@measured
-def decide_and_ask(inp: CaseInput, store: Optional[Store] = None) -> DecisionResult:
-    st = get_store(store)
-    with prepare_case(inp, st, save_brief=True) as ctx:
-        prev = st.latest_decision(ctx.case_id)
-        if prev is not None and prev["inputs_hash"] == ctx.inputs_hash:
-            res = DecisionResult.model_validate(prev)
-            res.history = st.history(ctx.case_id)
-            return _with_review(res)
-        compliance = _check_submittal(ctx) if ctx.has("spec") else None
-        res = _with_review(_decide(ctx, _screen(ctx), compliance))
-        res.version = prev["version"] + 1 if prev else 1
-        if prev is not None:
-            res.diff = _diff(prev, res)
-        st.save_decision(
-            ctx.case_id, res.version, ctx.inputs_hash, res.answer,
-            res.milestone.max_recoverable_weeks if res.milestone else None, json.loads(res.model_dump_json(exclude={"history"})),
-        )
+def _decide_prepared(ctx: CaseContext, st: Store) -> DecisionResult:
+    prev = st.latest_decision(ctx.case_id)
+    if prev is not None and prev["inputs_hash"] == ctx.inputs_hash:
+        res = DecisionResult.model_validate(prev)
         res.history = st.history(ctx.case_id)
-        return res
+        return _with_review(res)
+    compliance = _check_submittal(ctx) if ctx.has("spec") else None
+    res = _with_review(_decide(ctx, _screen(ctx), compliance))
+    res.version = prev["version"] + 1 if prev else 1
+    if prev is not None:
+        res.diff = _diff(prev, res)
+    st.save_decision(
+        ctx.case_id, res.version, ctx.inputs_hash, res.answer,
+        res.milestone.max_recoverable_weeks if res.milestone else None, json.loads(res.model_dump_json(exclude={"history"})),
+    )
+    res.history = st.history(ctx.case_id)
+    return res
+
+
+def decide_and_ask(inp: CaseInput, store: Optional[Store] = None, *,
+                   idempotency_key: Optional[str] = None) -> DecisionResult:
+    st = get_store(store)
+    receipt = None
+    if idempotency_key is not None:
+        if not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", idempotency_key):
+            raise ValueError("Use an idempotency key of 16 to 128 ASCII letters, digits, dashes or underscores.")
+        if not inp.case_id or inp.expected_version is None:
+            raise ValueError("An idempotent recovery request requires case_id and expected_version.")
+        if inp.package_dir is not None or inp.library_dir is not None or any(
+            doc.path is not None for doc in inp.documents + inp.revised_documents
+        ):
+            raise ValueError("Idempotent recovery requires inline documents; file paths can change between calls.")
+        canonical = json.dumps(inp.model_dump(), sort_keys=True, separators=(",", ":"), allow_nan=False)
+        receipt = (hashlib.sha256(idempotency_key.encode()).hexdigest(), hashlib.sha256(canonical.encode()).hexdigest())
+    try:
+        if receipt is not None:
+            _replay_recovery(st, inp.case_id, receipt)
+        with measurement() as finish, prepare_case(inp, st, save_brief=True, receipt=receipt) as ctx:
+            result = finish(_decide_prepared(ctx, st))
+            if receipt is not None:
+                st.save_recovery_receipt(ctx.case_id, *receipt, result.model_dump_json())
+            return result
+    except _ReplayRecovery as replay:
+        return DecisionResult.model_validate_json(replay.response)
 
 
 def import_expedite(case_id: str, request: ExpediteImport, store: Optional[Store] = None) -> DecisionResult:

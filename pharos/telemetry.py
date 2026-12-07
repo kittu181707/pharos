@@ -1,4 +1,5 @@
 """Request-local measurements. Persisted decisions and nested calculations are not new runs."""
+from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import wraps
 from math import isfinite
@@ -50,21 +51,32 @@ class ReviewedOutput(ToolOutput):
 _run: ContextVar[RunMeta | None] = ContextVar("pharos_run", default=None)
 
 
+@contextmanager
+def measurement():
+    """Allow a caller to finalize telemetry before saving its response atomically."""
+    if _run.get() is not None:
+        yield lambda result: result
+        return
+    meta = RunMeta()
+    token = _run.set(meta)
+    started = perf_counter()
+
+    def finish(result):
+        meta.latency_ms = round(1000 * (perf_counter() - started), 3)
+        result.meta = meta
+        return result
+
+    try:
+        yield finish
+    finally:
+        _run.reset(token)
+
+
 def measured(fn):
     @wraps(fn)
     def call(*args, **kwargs):
-        if _run.get() is not None:
-            return fn(*args, **kwargs)
-        meta = RunMeta()
-        token = _run.set(meta)
-        started = perf_counter()
-        try:
-            result = fn(*args, **kwargs)
-            meta.latency_ms = round(1000 * (perf_counter() - started), 3)
-            result.meta = meta
-            return result
-        finally:
-            _run.reset(token)
+        with measurement() as finish:
+            return finish(fn(*args, **kwargs))
 
     return call
 

@@ -21,3 +21,26 @@ Ollama keeps the downloaded model in a second named volume and does not publish 
 HTTP package paths and library paths resolve within the bundled sample directory by default. For a private MCP deployment, `PHAROS_MCP_FILE_ROOT` can point to a dedicated read-only input directory. Stdio runs under the local caller’s file permissions. Documents are limited to 16 MiB, PDFs to 200 pages, and each case request to 64 documents.
 
 Reports use `null` for model fees when the provider omits a charge field. A local model run has no third-party model API fee. Use [the public PDF benchmark](BLIND_EVAL.md#publisher-documents) to decide whether the extra runtime merits enabling it.
+
+
+### Retrying a recovery brief
+
+For `recovery_brief`, send an explicit `case_id`, the last observed
+`expected_version` (0 for a new case), and a new opaque `idempotency_key`
+(16–128 ASCII letters, digits, dashes or underscores). Use inline documents,
+not local file paths. After a timeout or lost response, reuse the same
+arguments and key. The JSON-RPC request ID may change. A successful replay
+returns the original brief, version, history and run metadata, not the
+current state of that case. To obtain current state use a new read; never
+treat a replay as a fresh review. A different payload with the same key
+returns `IDEMPOTENCY_CONFLICT` without changing the case.
+
+The SQLite v3 transaction commits the receipt with the recovery changes, or
+rolls both back. Receipts are partitioned by principal's database and case
+and contain a hash of the key, a hash of the arguments, and the original
+response. Limits are 256 receipts per case and 1 MiB per receipt; the
+service rejects a new keyed request above these limits without committing
+it. Receipts are deleted with the case and are included in its protected
+backups. Do not retry an old key after intentional deletion or a restore
+that predates the original request. This mechanism does not cover other
+stateful tools, independently replicated databases, or external actions.

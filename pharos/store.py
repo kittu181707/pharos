@@ -14,7 +14,7 @@ from typing import Any, Iterator, Optional
 
 from .ingest import ParsedDocument, european_numbers
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS cases (
@@ -81,6 +81,24 @@ JOB_COLUMNS = {"id", "kind", "idempotency_key", "request_json", "state", "attemp
                "ready_at", "owner", "lease_until", "checkpoint_json", "result_json", "last_error"}
 
 
+RECOVERY_RECEIPT_SCHEMA = """
+CREATE TABLE IF NOT EXISTS recovery_receipts (
+  case_id TEXT NOT NULL,
+  key_hash TEXT NOT NULL,
+  request_hash TEXT NOT NULL,
+  response_json TEXT NOT NULL,
+  PRIMARY KEY (case_id, key_hash)
+)
+"""
+RECOVERY_RECEIPT_COLUMNS = {"case_id", "key_hash", "request_hash", "response_json"}
+MAX_RECOVERY_RECEIPTS = 256
+MAX_RECOVERY_RECEIPT_BYTES = 1_048_576
+
+
+class RecoveryReceiptLimit(ValueError):
+    pass
+
+
 SCHEMA_COLUMNS = {
     "cases": {"id", "created", "title", "facts_json", "target"},
     "documents": {"case_id", "seq", "role", "sha256", "revision", "name", "created", "doc_json", "raw_b64"},
@@ -91,6 +109,8 @@ SCHEMA_COLUMNS = {
 
 def verify_structure(conn: sqlite3.Connection, version: int = SCHEMA_VERSION) -> None:
     columns_by_table = {**SCHEMA_COLUMNS, "jobs": JOB_COLUMNS} if version >= 2 else SCHEMA_COLUMNS
+    if version >= 3:
+        columns_by_table["recovery_receipts"] = RECOVERY_RECEIPT_COLUMNS
     for table, required in columns_by_table.items():
         columns = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
         if not required <= columns:
@@ -125,10 +145,12 @@ class Store:
                     for statement in JOB_SCHEMA.split(";"):
                         if statement.strip():
                             c.execute(statement)
-                    verify_structure(c)
+                if version < 3:
+                    verify_structure(c, version=2)
+                    c.execute(RECOVERY_RECEIPT_SCHEMA)
+                verify_structure(c)
+                if version < SCHEMA_VERSION:
                     c.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
-                else:
-                    verify_structure(c)
 
     @contextmanager
     def _conn(self) -> Iterator[sqlite3.Connection]:
@@ -197,6 +219,7 @@ class Store:
             "SELECT seq, role, sha256, revision, name FROM documents WHERE case_id=? ORDER BY seq",
             "SELECT version, inputs_hash FROM decisions WHERE case_id=? ORDER BY version",
             "SELECT qkey, question, party, sent, updated FROM clarifications WHERE case_id=? ORDER BY qkey",
+            "SELECT key_hash, request_hash FROM recovery_receipts WHERE case_id=? ORDER BY key_hash",
         )
         snapshot = [list(row), *[[list(item) for item in c.execute(q, (case_id,))] for q in queries]]
         return hashlib.sha256(json.dumps(snapshot, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
@@ -214,6 +237,7 @@ class Store:
             if not hmac.compare_digest(current, expected_fingerprint):
                 return "stale"
             c.execute("PRAGMA secure_delete=ON")
+            c.execute("DELETE FROM recovery_receipts WHERE case_id=?", (case_id,))
             c.execute("DELETE FROM clarifications WHERE case_id=?", (case_id,))
             c.execute("DELETE FROM decisions WHERE case_id=?", (case_id,))
             c.execute("DELETE FROM documents WHERE case_id=?", (case_id,))
@@ -337,6 +361,23 @@ class Store:
         with self._conn() as c:
             rows = c.execute("SELECT qkey, sent FROM clarifications WHERE case_id=?", (case_id,)).fetchall()
         return {r["qkey"]: bool(r["sent"]) for r in rows}
+
+    def recovery_receipt(self, case_id: str, key_hash: str) -> Optional[tuple[str, str]]:
+        with self._conn() as c:
+            row = c.execute(
+                "SELECT request_hash, response_json FROM recovery_receipts WHERE case_id=? AND key_hash=?",
+                (case_id, key_hash),
+            ).fetchone()
+        return (row["request_hash"], row["response_json"]) if row else None
+
+    def save_recovery_receipt(self, case_id: str, key_hash: str, request_hash: str, response: str) -> None:
+        if len(response.encode()) > MAX_RECOVERY_RECEIPT_BYTES:
+            raise RecoveryReceiptLimit("This brief is too large for a recovery receipt.")
+        with self._write_conn() as c:
+            count = c.execute("SELECT count(*) FROM recovery_receipts WHERE case_id=?", (case_id,)).fetchone()[0]
+            if count >= MAX_RECOVERY_RECEIPTS:
+                raise RecoveryReceiptLimit("Recovery receipt limit reached for this case.")
+            c.execute("INSERT INTO recovery_receipts VALUES (?, ?, ?, ?)", (case_id, key_hash, request_hash, response))
 
     # -------------------------------------------------------------- decisions
     def latest_decision(self, case_id: str) -> Optional[dict[str, Any]]:

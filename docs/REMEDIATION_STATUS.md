@@ -165,7 +165,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 8. Timeout/recovery: **Open** end-to-end.
 9. Protocol/tool versioning: **Partial** baseline schemas, compatibility policy open.
 10. Tool selection and routing: **Partial**, evidence-driven local policy demo. Unfamiliar-task and real agent routing validation remain external.
-11. Idempotency: **Open** all stateful actions.
+11. Idempotency: **Partial**. Keyed MCP recovery briefs replay the originally committed result after a lost response, with one write across concurrent retries, tenant/case scoping, and rollback if the receipt cannot be persisted. Other stateful actions are not covered. See [private deployment](PRIVATE_DEPLOYMENT.md#retrying-a-recovery-brief).
 12. Independent clients: **Verified, scoped** local raw JSON-RPC and SDK clients exercised authenticated MCP; public Amber and deployment remain external.
 13. Negotiated authentication: **Open** for OAuth/discovery and issuer integration.
 14. Actionable errors: **Partial** across added paths, contract-wide audit open.

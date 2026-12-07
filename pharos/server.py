@@ -46,7 +46,7 @@ from .vendors import (PrequalificationRequest, PrequalificationRequirements, Pub
                       VendorPacket, VendorPrequalification, VendorRegistryEntry, discover_vendors,
                       prequalify_vendor)
 from .schemas import CaseInput, DocumentInput
-from .store import Store
+from .store import RecoveryReceiptLimit, Store
 
 INSTRUCTIONS = (
     "Pharos is a recovery-plan pre-screen for equipment substitutions (transformers and switchgear first), with 14 tools across seven specialist jobs. Callable specialists: "
@@ -123,6 +123,12 @@ class _ProtectedMCP(FastMCP):
                 return _protected_error("FILE_PATH_DISABLED",
                                         "Authenticated MCP accepts document text or base64 only; server file paths are disabled.",
                                         "Upload text or base64 instead of a server path.")
+            if isinstance(cause, core.RecoveryKeyConflict):
+                return _protected_error("IDEMPOTENCY_CONFLICT", "The recovery key belongs to a different request.",
+                                        "Replay the exact request or use a new key and review the current case version.")
+            if isinstance(cause, RecoveryReceiptLimit):
+                return _protected_error("IDEMPOTENCY_LIMIT", "A recovery receipt exceeded the size or count limit.",
+                                        "Contact your Pharos administrator before submitting another keyed recovery request.")
             if isinstance(cause, core.CaseVersionConflict):
                 return _protected_error("CASE_VERSION_CONFLICT", "The case changed after the supplied version.",
                                         "Read the current case and review its version before a new write.")
@@ -353,7 +359,7 @@ _SCREEN_CONSEQUENCES_DOC = (
 )
 
 _DECIDE_AND_ASK_DOC = (
-    "Assess the best schedule plan, substitute alone, and buying action separately. The baseline and proposed plan expose hard deadline and requested recovery status, per-line actions, and schedule follow-up. The legacy answer and milestone still describe substitution alone. Prepare the buyer's questions.\n\n    Compares baseline and alternate dates at the same project milestone, names the controlling item, states the\n    maximum recoverable weeks and the conditions behind it, says what else must be ready to hit the target\n    (answer: yes / only_if / no_not_alone / no / needs_data), reports costs only when a quote or documented\n    estimate backs them, and returns drafted vendor, engineer and readable-copy questions. Pass revised_documents\n    with the same case_id to update the same decision; the result includes a diff against the previous version.\n    The schedule comes from a 'schedule' JSON document or project_facts['schedule']."
+    "Assess the best schedule plan, substitute alone, and buying action separately. The baseline and proposed plan expose hard deadline and requested recovery status, per-line actions, and schedule follow-up. The legacy answer and milestone still describe substitution alone. Prepare the buyer's questions.\n\n    Compares baseline and alternate dates at the same project milestone, names the controlling item, states the\n    maximum recoverable weeks and the conditions behind it, says what else must be ready to hit the target\n    (answer: yes / only_if / no_not_alone / no / needs_data), reports costs only when a quote or documented\n    estimate backs them, and returns drafted vendor, engineer and readable-copy questions. Pass revised_documents\n    with the same case_id to update the same decision; the result includes a diff against the previous version.\n    Supply case_id, expected_version and a unique idempotency_key to safely replay an inline request. Replays return the original brief, not the latest case state. The schedule comes from a 'schedule' JSON document or project_facts['schedule']."
 )
 
 
@@ -389,10 +395,11 @@ def recovery_brief(
     project_facts: Optional[dict[str, Any]] = None,
     recovery_target_weeks: Optional[float] = None,
     expected_version: Optional[int] = None,
+    idempotency_key: Optional[str] = None,
 ) -> dict[str, Any]:
     inp = _input(case_id, package_dir, documents, revised_documents, project_facts, recovery_target_weeks,
                  expected_version=expected_version)
-    res = core.decide_and_ask(inp, store=_principal_store.get())
+    res = core.decide_and_ask(inp, store=_principal_store.get(), idempotency_key=idempotency_key)
     return res.model_dump(mode="json")
 
 
