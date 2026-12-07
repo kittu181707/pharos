@@ -369,7 +369,13 @@ def scan_voltages(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
                 segs = [s[: labels[0][0]]]
                 for i, (_, e, _k) in enumerate(labels):
                     segs.append(s[e: labels[i + 1][0] if i + 1 < len(labels) else len(s)])
-                before_style = (not _volt_tokens(segs[-1])) and bool(_volt_tokens(segs[0]))
+                # A wrapped title may start with the trailing label of the previous line:
+                # "primary, 208Y/120V secondary". The comma ends the primary phrase.
+                trailing_first_label = (
+                    len(labels) > 1 and s[labels[0][1]:].lstrip().startswith(",")
+                    and any(_volt_tokens(seg) for seg in segs[1:-1])
+                )
+                before_style = not _volt_tokens(segs[-1]) and (bool(_volt_tokens(segs[0])) or trailing_first_label)
                 assigned = False
                 for i, (_, _e, kind) in enumerate(labels):
                     seg = segs[i] if before_style else segs[i + 1]

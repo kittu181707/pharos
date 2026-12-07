@@ -424,6 +424,73 @@ def discover(category: str, *, publisher: str = "schneider", start_model: str | 
     }
 
 
+def screen_listings(report: dict, buyer_spec: Path, datasheets: list[Path]) -> dict:
+    """Check only locally supplied, exact-model datasheets against the buyer specification."""
+    from .core import find_alternatives
+    from .schemas import CaseInput, DocumentInput
+    from .store import Store
+
+    if len({path.name.casefold() for path in datasheets}) != len(datasheets):
+        raise ValueError("Use unique datasheet filenames so citations cannot be confused.")
+    documents = [DocumentInput(role="spec", path=str(buyer_spec.resolve()), name=buyer_spec.name)]
+    documents.extend(DocumentInput(role="library", path=str(path.resolve()), name=path.name) for path in datasheets)
+    from tempfile import TemporaryDirectory
+
+    max_candidates = 10_000
+    with TemporaryDirectory(prefix="pharos-catalogue-") as tmp:
+        store = Store(str(Path(tmp) / "case.db"))
+        assessed = find_alternatives(CaseInput(documents=documents), store, max_candidates=max_candidates)
+    if len(assessed.candidates) >= max_candidates:
+        raise ValueError("Too many local variants to rule out duplicate model records; narrow the library.")
+    by_model: dict[str, list] = {}
+    for assessment in assessed.candidates:
+        if assessment.model:
+            by_model.setdefault(assessment.model.strip().casefold(), []).append(assessment)
+    products = []
+    for product in report["products"]:
+        model = product.get("model")
+        candidates = by_model.get(model.strip().casefold(), []) if isinstance(model, str) else []
+        product = dict(product)
+        if len(candidates) == 1:
+            candidate = candidates[0]
+            product["engineering_status"] = candidate.verdict
+            product["engineering_evidence"] = {
+                "source_kind": "operator_supplied_model_datasheet",
+                "assessment": candidate.model_dump(mode="json"),
+                "qualification": "Not a supplier commitment, certified equivalence, or engineering sign-off.",
+            }
+        else:
+            product["engineering_status"] = "needs_confirmation"
+            product["engineering_reason"] = ("Multiple datasheet records match this model." if candidates
+                                             else "No exact model in the supplied datasheets.")
+        products.append(product)
+    return {**report, "products": products}
+
+
+def _archive_fetch(directory: Path, fetch=_fetch):
+    """Save exact public responses as inert, content-addressed replay artifacts."""
+    directory.mkdir(parents=True, exist_ok=True)
+
+    def fetch_and_archive(url):
+        final, body = fetch(url)
+        if len(body) > MAX_BYTES:
+            raise ValueError("Manufacturer page exceeds the byte limit.")
+        name = hashlib.sha256(body).hexdigest() + ".source"
+        target = directory / name
+        try:
+            with target.open("xb") as stream:
+                stream.write(body)
+        except FileExistsError:
+            if target.is_symlink() or not target.is_file():
+                raise ValueError("Existing source artifact is not a regular file.")
+            with target.open("rb") as stream:
+                if stream.read(MAX_BYTES + 1) != body:
+                    raise ValueError("Existing source artifact does not match its content hash.")
+        return final, body
+
+    return fetch_and_archive
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("category")
@@ -432,11 +499,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-pages", type=int, default=5)
     parser.add_argument("--index-offset", type=int, default=0, help="Skip this many entries in a public manufacturer index.")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--source-dir", type=Path, help="Keep exact public responses as inert files named by SHA-256.")
+    parser.add_argument("--buyer-spec", type=Path, help="Evaluate listings against this local spec without uploading it.")
+    parser.add_argument("--datasheet", type=Path, action="append", default=[], help="Local model datasheet; repeat as needed.")
     args = parser.parse_args(argv)
+    if bool(args.buyer_spec) != bool(args.datasheet):
+        parser.error("Provide both --buyer-spec and at least one --datasheet to evaluate local requirements.")
     try:
+        fetch = _archive_fetch(args.source_dir) if args.source_dir else _fetch
         report = discover(args.category, publisher=args.publisher, start_model=args.start_model,
-                          max_pages=args.max_pages, index_offset=args.index_offset)
-    except ValueError as exc:
+                          max_pages=args.max_pages, index_offset=args.index_offset, fetch=fetch)
+        if args.buyer_spec and report["products"]:
+            report = screen_listings(report, args.buyer_spec, args.datasheet)
+    except (OSError, ValueError) as exc:
         parser.error(str(exc))
     payload = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
     if args.output:

@@ -180,3 +180,52 @@ def test_only_labeled_manufacturer_replacement_section_provides_successor_lead()
     assert r["products"][0]["manufacturer_recommended_replacements"] == [
         {"model": "NEW-1", "source_url": "https://www.se.com/us/en/product/NEW-1/replacement/"}
     ]
+
+
+def test_source_archive_preserves_exact_bytes_and_detects_corruption(tmp_path):
+    from pharos.public_catalog import _archive_fetch
+
+    data = page("TEST-1", "Transformer")
+    fetch = _archive_fetch(tmp_path, lambda url: (url, data))
+    u = _url("TEST-1")
+    before = discover("transformer", start_model="TEST-1", fetch=fetch)
+    sha = before["products"][0]["source_sha256"]
+    stored = tmp_path / f"{sha}.source"
+    assert stored.read_bytes() == data
+    assert discover("transformer", start_model="TEST-1", fetch=fetch)["products"]
+    stored.write_bytes(b"modified")
+    after = discover("transformer", start_model="TEST-1", fetch=fetch)
+    assert after["products"] == [] and len(after["skipped"]) == 1
+    assert stored.read_bytes() == b"modified"
+
+
+def test_local_screening_preserves_source_claims_and_requires_exact_model(tmp_path):
+    from pharos.public_catalog import screen_listings
+
+    spec = tmp_path / "spec.txt"
+    spec.write_text("Transformer\nRated power: 75 kVA (exact)\n", encoding="utf-8")
+    sheet = tmp_path / "sheet.txt"
+    sheet.write_text("Transformer\nModel: TR-75\nRated power: 75 kVA\n", encoding="utf-8")
+    report = {"products": [
+        {"model": "TR-75", "availability": "unknown", "engineering_status": "not_evaluated"},
+        {"model": "TR75", "availability": "listed_in_stock", "engineering_status": "not_evaluated"},
+    ]}
+    a, b = screen_listings(report, spec, [sheet])["products"]
+    assert a["engineering_status"] == "supported"
+    assert a["engineering_evidence"]["source_kind"] == "operator_supplied_model_datasheet"
+    assert a["availability"] == "unknown"
+    assert b["engineering_status"] == "needs_confirmation"
+    assert "exact model" in b["engineering_reason"]
+
+
+def test_local_screening_does_not_choose_between_duplicate_exact_models(tmp_path):
+    from pharos.public_catalog import screen_listings
+
+    spec = tmp_path / "spec.txt"
+    spec.write_text("Transformer\nRated power: 75 kVA (exact)\n", encoding="utf-8")
+    sheets = [tmp_path / "one.txt", tmp_path / "two.txt"]
+    for p, value in zip(sheets, (75, 50)):
+        p.write_text(f"Transformer\nModel: TR-75\nRated power: {value} kVA\n", encoding="utf-8")
+    product, = screen_listings({"products": [{"model": "TR-75"}]}, spec, sheets)["products"]
+    assert product["engineering_status"] == "needs_confirmation"
+    assert "Multiple" in product["engineering_reason"]

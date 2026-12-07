@@ -107,3 +107,35 @@ def test_similar_model_identifiers_require_unique_literal_or_normalized_match():
     assert choose_column(["XY-10A", "XY10A"], "xy10a") == 1
     assert choose_column(["XY-10A", "XY10A"], "XY-10-A") is None
     assert choose_column(["XY-10B", "XY10A"], "XY-10-A") == 1
+
+
+def test_order_code_in_first_page_datasheet_heading_can_contain_interleaved_digits():
+    data = """Product data sheet
+Specifications
+Three phase transformer
+75kVA, 3 phase, 480V delta
+EXN75T3H
+Main
+Rated power: 75 kVA
+"""
+    result = run("Transformer\nRated power: 75 kVA (exact)", ("catalogue.txt", data))
+    assert result.candidates[0].model == "EXN75T3H"
+    assert result.candidates[0].verdict == "supported"
+
+
+def test_wrapped_datasheet_voltage_title_does_not_assign_secondary_to_primary():
+    pdf_layout_text = """Product data sheet
+Transformer, 75 kVA, 480V delta
+primary, 208Y/120V secondary,
+TR200AB
+Primary Voltage 480 V delta
+Secondary voltage 208Y/120 V
+Rated power: 75 kVA
+"""
+    spec = "Transformer\nRated power: 75 kVA (exact)\nPrimary voltage: 480 V\nSecondary voltage: 208 V"
+    candidate, = run(spec, ("catalogue.txt", pdf_layout_text)).candidates
+    assert candidate.model == "TR200AB"
+    assert candidate.verdict == "supported"
+    assert {r.field: r.submittal_value for r in candidate.requirements} == {
+        "rated_kva": 75, "primary_voltage_v": 480, "secondary_voltage_v": 208,
+    }

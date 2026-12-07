@@ -91,14 +91,22 @@ def _doc_candidates(doc: ParsedDocument) -> list[tuple[str, dict[str, FieldValue
     _mans, mods = scan_identity(doc)
     values = {str(c.value) for c in mods}
     model = values.pop() if len(values) == 1 else None
-    if not model:  # a datasheet title often carries the designation: 'DATASHEET - Maker IV-1000'
-        head = " ".join(ln for p in doc.pages[:1] if p.status == "ok" for ln in p.text.splitlines()[:3])
-        tok = _MODEL_TOKEN.findall(head)
-        model = tok[0] if len(set(tok)) == 1 else None
+    if not model:
+        first_page = [line.strip() for p in doc.pages[:1] if p.status == "ok"
+                      for line in p.text.splitlines() if line.strip()]
+        if any(re.search(r"\b(?:product data sheet|product datasheet|technical data sheet)\b", line, re.I)
+               for line in first_page[:4]):
+            standalone = {line for line in first_page[:12]
+                          if _STANDALONE_ORDER_CODE.fullmatch(line)}
+            model = next(iter(standalone)) if len(standalone) == 1 else None
+        if not model:  # a datasheet title often carries the designation: 'DATASHEET - Maker IV-1000'
+            tok = _MODEL_TOKEN.findall(" ".join(first_page[:3]))
+            model = tok[0] if len(set(tok)) == 1 else None
     return [("whole document", extract_document(doc, None), model)]
 
 
 _ORIG_LINE = re.compile(r"(?:original\s+model|basis\s+of\s+design|baseline\s+model|specified\s+model)[^:\n]*:\s*(?P<v>[^\n]+)", re.I)
+_STANDALONE_ORDER_CODE = re.compile(r"(?=[A-Z0-9/-]*\d)[A-Z]{2}[A-Z0-9/-]{4,39}")
 _MODEL_TOKEN = re.compile(r"\b[A-Z]{1,6}-?\d{2,5}[A-Z]{0,3}(?:[-/][A-Z0-9]+)*\b")
 
 

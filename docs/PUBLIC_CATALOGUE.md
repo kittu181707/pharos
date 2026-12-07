@@ -26,3 +26,14 @@ The preserved RV-1500-C datasheet states **6.2% impedance**. The spec requires *
 Use `python eval/catalogue_coverage.py catalogue.json reference.json` to compare a run against a separately compiled roster. The roster must include matching `publisher`, `market`, and `category`, a description or link in `provenance`, and an explicit `models` list. Report the roster size and scope alongside every score. An out-of-reference result is not necessarily fabricated if the roster is incomplete.
 
 Local datasheet checks also enumerate exact catalogue variants from later tables, not just the first page. They decline ambiguous normalized model IDs and do not treat a numeric capacity-table column as an orderable SKU. Catalogue search itself still does not approve variants or match configured order codes.
+
+Pass `--source-dir evidence` to keep exact public responses as inert `<sha256>.source` files. The report's source hash identifies the matching original bytes for reproducible review. The command refuses to silently replace a mismatched artifact. Treat saved source bytes as untrusted data, not executable pages.
+
+To screen a discovered listing against a private buyer specification, download the exact configured model's datasheet yourself and pass the local files:
+
+```sh
+uv run --locked python -m pharos.public_catalog transformer --start-model EXN75T3H \
+  --buyer-spec spec.txt --datasheet EXN75T3H.pdf --output options.json
+```
+
+Repeat `--datasheet` for multiple reviewed sheets. The spec and datasheets stay on your machine. The deterministic comparison accepts only a literal model-identifier match (ignoring letter case), cites the local document, and abstains when the SKU is absent or multiple document records match. It does not verify the origin of a supplied file or replace engineering sign-off. A live smoke check used Schneider's public EXN75T3H datasheet and a synthetic three-field specification. The extracted primary voltage, secondary voltage and capacity matched that specification; this is not a blind external benchmark.
