@@ -209,3 +209,40 @@ def test_handoff_payload_chaining_between_specialists(monkeypatch):
     verify_track03_contracts(step3)
     assert step3.specialist == "create_adjudication_packet"
     assert step3.sources == [{"document": "baseline.xer", "quote": "A10 14d"}]
+
+
+def test_extended_specialists_registered_on_real_server_without_shadowing_release_tools():
+    from pharos import server as S
+
+    async def _run():
+        tools = {t.name: t for t in await S.mcp.list_tools()}
+        assert EXPECTED_TOOL_NAMES - {"ingest_jobsite_media"} <= tools.keys()
+        # release implementations of the overlapping names are kept (typed output, release contract meta)
+        assert tools["forecast_lead_time"].meta == {"pharos/contractVersion": "1.0"}
+        assert "ingest_jobsite_media" not in tools  # still gated by the release media mode
+        _, structured = await S.mcp.call_tool("create_adjudication_packet", {"payload": {"case": "x"}})
+        verify_track03_contracts(structured)
+        assert structured["needs_human"] is True and structured["telemetry"]["model_calls"] == 0
+
+    asyncio.run(_run())
+
+
+def test_authenticated_server_keeps_vetted_tool_surface():
+    from pharos import server as S
+
+    protected = S._make_mcp(protected=True)
+    names = {t.name for t in asyncio.run(protected.list_tools())}
+    assert len(names) == 18 and "evaluate_bid_tco_npv" not in names
+
+
+def test_idempotency_header_bridges_into_recovery_brief_key():
+    import json
+    from pharos.server import _bridge_idempotency
+
+    rpc = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+        "name": "recovery_brief", "arguments": {"case_id": "c1", "expected_version": 1, "documents": [{"role": "spec", "text": "x"}]}}}
+    out = json.loads(_bridge_idempotency(json.dumps(rpc).encode(), "idem-001"))
+    key = out["params"]["arguments"]["idempotency_key"]
+    assert len(key) == 64
+    rpc["params"]["arguments"]["documents"] = [{"role": "spec", "path": "a.txt"}]  # file paths are not replay-safe
+    assert "idempotency_key" not in json.loads(_bridge_idempotency(json.dumps(rpc).encode(), "idem-001"))["params"]["arguments"]

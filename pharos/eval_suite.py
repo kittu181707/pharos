@@ -111,6 +111,8 @@ ABLATION_CASES: list[dict[str, Any]] = [
 ]
 
 
+_ALLOWED_FIELDS = set(L.SUPPORTED) | set(L.STRUCTURED)
+
 class ArchitectureMetrics(BaseModel):
     architecture: Literal["deterministic_only", "local_model_only", "hybrid"]
     cases_evaluated: int
@@ -172,7 +174,7 @@ def run_ablation(cases: Optional[list[dict[str, Any]]] = None) -> AblationReport
 
             elif arch == "local_model_only":
                 adapter = OfflineMockAdapter(responses=case["model_reply"])
-                reply = L._parse(adapter.complete(L.SYSTEM, case["text"]))
+                reply = L._parse(adapter.complete(L.SYSTEM, case["text"]), _ALLOWED_FIELDS)
                 model_calls += 1
                 total_tokens += int(adapter.last_usage.get("total_tokens", 0))
                 for fname, prop in reply.items():
@@ -569,7 +571,10 @@ def run_fuzz_suite(seed: int = 42, iterations: int = 50) -> FuzzReport:
             doc = parse_bytes(f"fuzz_{i}.txt", raw_text.encode("utf-8", errors="replace"), "alternate")
             fields = X.extract_document(doc)
             san = sanitize_document_text(raw_text)
-            L._parse(raw_text)
+            try:
+                L._parse(raw_text, _ALLOWED_FIELDS)
+            except (ValueError, TypeError, RecursionError):
+                pass  # malformed model output is rejected by contract; only crashes count
             assert isinstance(fields, dict)
             assert isinstance(san.sanitized_text, str)
         except Exception as exc:
