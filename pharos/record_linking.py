@@ -596,3 +596,410 @@ def link_records(records: list[ExternalRecord | dict[str, Any]]) -> RecordLinkin
         needs_human=human_items,
         summary=summary,
     )
+
+
+# ---------------------------------------------------------------------------
+# Fuzzy cross-system entity resolution (the single engine behind the
+# ``link_procurement_records`` MCP tool in ``pharos.rc_records``).
+#
+# Deterministic, no model calls. Each pair of rows from *different* systems is scored
+# from independent signals; the confidence is a noisy-OR of the signal reliabilities
+# below (1 - prod(1 - p)). Weights are engineering priors, not fitted probabilities;
+# the basis string on every result says so. Anything with a conflicting attribute, a
+# tie, or a same-system collision is routed to a person and never auto-linked.
+# ---------------------------------------------------------------------------
+from itertools import combinations as _combinations  # noqa: E402
+
+SIGNAL_WEIGHTS: dict[str, float] = {
+    "serial_number": 0.92, "purchase_order_line": 0.85, "equipment_tag": 0.65,
+    "model_number": 0.50, "model_base": 0.30, "vendor": 0.25,
+    "kva": 0.20, "primary_kv": 0.15, "impedance_pct": 0.15, "weight_kg": 0.10,
+    "description": 0.15,
+}
+LINKED_MIN = 0.85
+PROBABLE_MIN = 0.50
+_STRONG = ("serial_number", "purchase_order_line", "equipment_tag")
+_RATING_TOL = {"kva": 0.01, "primary_kv": 0.02, "impedance_pct": 0.05, "weight_kg": 0.15}
+_TAG_ALIAS = {"XFMR": "T", "XFRMR": "T", "XFORMER": "T", "TRANSFORMER": "T", "TRNSF": "T",
+              "TX": "T", "TR": "T", "T": "T"}
+_LEGAL = {"inc", "incorporated", "llc", "ltd", "limited", "corp", "corporation", "lp", "llp",
+          "gmbh", "plc", "sa", "ag", "bv", "pty"}
+_VENDOR_ABBR = {"mfg": "manufacturing", "mfr": "manufacturing", "mfrs": "manufacturing",
+                "intl": "international", "int": "international", "elec": "electric",
+                "electrical": "electric", "equip": "equipment", "company": "co",
+                "svcs": "services", "sys": "systems", "tech": "technologies"}
+_STOP = {"the", "a", "an", "of", "for", "and", "with", "to", "in", "per", "ea", "each", "new",
+         "supply", "furnish", "install", "item", "line"}
+_DESC_SYN = {"xfmr": "transformer", "xfrmr": "transformer", "tx": "transformer",
+             "trans": "transformer", "padmount": "pad", "padmounted": "pad", "pm": "pad",
+             "mounted": "mount", "dist": "distribution", "distr": "distribution"}
+
+
+_ALIAS_KEYS: dict[str, str] = {}
+
+
+def canonical_tag(tag: str | None) -> str | None:
+    """T1 / TX-1 / XFMR-01 -> T1. Unrelated prefixes (G-42) are only de-punctuated."""
+    t = normalize_tag(tag)
+    if not t:
+        return None
+    m = re.fullmatch(r"([A-Z]+?)0*(\d+)([A-Z]?)", t)
+    if not m:
+        return t
+    return f"{_TAG_ALIAS.get(m.group(1), m.group(1))}{int(m.group(2))}{m.group(3)}"
+
+
+def parse_model(model: str | None) -> tuple[str, str] | None:
+    """Return (full, base) compact model keys: case/space/dash-insensitive, revision removed,
+    trailing option codes (-C, -LF) stripped from ``base`` only."""
+    if not model or not model.strip():
+        return None
+    s = re.sub(r"[\(\[]?\bREV(?:ISION)?[\s.:_-]*[A-Z0-9]{1,2}\b[\)\]]?", " ", model.upper())
+    tokens = [t for t in re.split(r"[^A-Z0-9]+", s) if t]
+    if not tokens:
+        return None
+    base = list(tokens)
+    while len(base) > 1 and re.fullmatch(r"[A-Z]{1,3}", base[-1]):
+        base.pop()
+    return "".join(tokens), "".join(base)
+
+
+def _model_relation(a: str | None, b: str | None) -> str | None:
+    pa, pb = parse_model(a), parse_model(b)
+    if not pa or not pb:
+        return None
+    if pa[0] == pb[0]:
+        return "exact"
+    if pa[1] == pb[1]:
+        return "base"
+    short, long_ = sorted((pa[0], pb[0]), key=len)
+    rest = long_[len(short):]
+    if len(short) >= 4 and long_.startswith(short) and rest.isalpha() and len(rest) <= 3:
+        return "base"
+    return "different"
+
+
+def vendor_key(vendor: str | None) -> str | None:
+    """Strict vendor key: punctuation, legal-form suffixes and common abbreviations normalized.
+    'Co'/'Company' is kept (Acme Co and Acme are different companies until a person says otherwise)."""
+    if not vendor or not vendor.strip():
+        return None
+    s = re.sub(r"[^\w\s]", " ", vendor.casefold().replace("&", " and "))
+    toks = [_VENDOR_ABBR.get(t, t) for t in s.split()]
+    toks = [t for t in toks if t not in _LEGAL]
+    if toks and toks[0] == "the":
+        toks = toks[1:]
+    key = " ".join(toks)
+    return _ALIAS_KEYS.get(key, key) or None
+
+
+for _alias, _canon in VENDOR_ALIASES.items():
+    _ALIAS_KEYS[_alias] = _canon
+    _ALIAS_KEYS[" ".join(_VENDOR_ABBR.get(t, t) for t in _alias.split())] = _canon
+
+
+def _vendor_relation(a: str | None, b: str | None) -> str | None:
+    ka, kb = vendor_key(a), vendor_key(b)
+    if not ka or not kb:
+        return None
+    if ka == kb:
+        return "same"
+    ta, tb = set(ka.replace("_", " ").split()), set(kb.replace("_", " ").split())
+    if ta <= tb or tb <= ta or len(ta & tb) / len(ta | tb) >= 0.5:
+        return "ambiguous"
+    return "different"
+
+
+def po_key(po_number: str | None, line: str | None, text: str | None = None) -> str | None:
+    """'4500123456-0010', 'PO 4500123456 LN 10', '4500123456/10' -> '4500123456:10'."""
+    def chunks(s):
+        return re.findall(r"\d+", s or "")
+    if po_number and line:
+        p = [c for c in chunks(po_number) if len(c) >= 4]
+        ln = chunks(line)
+        if p and ln:
+            return f"{int(p[0])}:{int(ln[-1])}"
+    c = chunks(line or text)
+    if len(c) >= 2 and len(c[0]) >= 5:
+        return f"{int(c[0])}:{int(c[-1])}"
+    return None
+
+
+def _num(s: str) -> float:
+    return float(s.replace(",", ""))
+
+
+def extract_ratings(text: str | None) -> dict[str, float]:
+    """kVA / kV / %Z / kg fingerprints from free text (MVA and lb are converted)."""
+    out: dict[str, float] = {}
+    if not text:
+        return out
+    if m := re.search(r"(\d[\d,]*\.?\d*)\s*kva\b", text, re.I):
+        out["kva"] = _num(m.group(1))
+    elif m := re.search(r"(\d+\.?\d*)\s*mva\b", text, re.I):
+        out["kva"] = _num(m.group(1)) * 1000
+    if m := re.search(r"(\d+\.?\d*)\s*kv\b", text, re.I):
+        out["primary_kv"] = _num(m.group(1))
+    if m := (re.search(r"(\d+\.?\d*)\s*%\s*(?:i?z|imp)", text, re.I)
+             or re.search(r"\bz\s*=?\s*(\d+\.?\d*)\s*%", text, re.I)):
+        out["impedance_pct"] = _num(m.group(1))
+    if m := re.search(r"(\d[\d,]*\.?\d*)\s*kgs?\b", text, re.I):
+        out["weight_kg"] = _num(m.group(1))
+    elif m := re.search(r"(\d[\d,]*\.?\d*)\s*lbs?\b", text, re.I):
+        out["weight_kg"] = round(_num(m.group(1)) * 0.45359237, 1)
+    return out
+
+
+def _desc_tokens(text: str | None) -> set[str]:
+    toks = re.findall(r"[a-z0-9]+(?:\.[0-9]+)?", (text or "").casefold())
+    return {_DESC_SYN.get(t, t) for t in toks if t not in _STOP and len(t) > 1}
+
+
+def _profile(row: Any) -> dict[str, tuple[Any, Any, bool]]:
+    """field -> (raw value, comparison key, extracted_from_description)."""
+    p: dict[str, tuple[Any, Any, bool]] = {}
+    text = row.description or ""
+    if row.equipment_tag:
+        p["equipment_tag"] = (row.equipment_tag, canonical_tag(row.equipment_tag), False)
+    elif m := re.search(r"\b((?:T|TX|TR|XFMR)[-\s]?0*\d{1,3}[A-Z]?)\b", text, re.I):
+        p["equipment_tag"] = (m.group(1), canonical_tag(m.group(1)), True)
+    if row.serial_number:
+        p["serial_number"] = (row.serial_number, normalize_identifier(row.serial_number), False)
+    po = po_key(row.po_number, row.purchase_order_line)
+    if po:
+        p["purchase_order_line"] = (row.purchase_order_line or row.po_number, po, False)
+    elif m := re.search(r"\bP\.?O\.?\s*#?\s*(\d{5,})[\s\-/,:]*(?:L|LN|LINE|ITEM|#)?\s*0*(\d{1,4})\b", text, re.I):
+        p["purchase_order_line"] = (m.group(0), f"{int(m.group(1))}:{int(m.group(2))}", True)
+    if row.model_number and parse_model(row.model_number):
+        p["model_number"] = (row.model_number, parse_model(row.model_number), False)
+    if row.vendor and vendor_key(row.vendor):
+        p["vendor"] = (row.vendor, vendor_key(row.vendor), False)
+    rt = extract_ratings(text)
+    for f in _RATING_TOL:
+        v = getattr(row, f, None)
+        if v is not None:
+            p[f] = (v, float(v), False)
+        elif f in rt:
+            p[f] = (rt[f], rt[f], True)
+    if _desc_tokens(text):
+        p["description"] = (row.description, _desc_tokens(text), False)
+    return p
+
+
+def _close(a: float, b: float, tol: float) -> bool:
+    return abs(a - b) / max(abs(a), abs(b), 1e-9) <= tol
+
+
+def _score_rows(a: Any, b: Any, pa: dict, pb: dict):
+    """Return (signals, conflicts, vendor_ambiguous) for one cross-system pair."""
+    signals: list[dict] = []
+    conflicts: list[dict] = []
+
+    def add(field, kind, w, detail, norm=None):
+        ex = pa[field][2] or pb[field][2]
+        signals.append({"field": field, "kind": kind, "left_value": str(pa[field][0]),
+                        "right_value": str(pb[field][0]), "normalized": norm,
+                        "weight": round(w * (0.85 if ex else 1.0), 3),
+                        "detail": detail + (" (read from description text)" if ex else ""),
+                        "left_source": a.source, "right_source": b.source})
+
+    def conflict(field, reason):
+        conflicts.append({"field": field, "left_value": str(pa[field][0]), "right_value": str(pb[field][0]),
+                          "reason": reason, "left_record": a.record_id, "right_record": b.record_id,
+                          "left_source": a.source, "right_source": b.source})
+
+    for f in _STRONG:
+        if f in pa and f in pb:
+            if pa[f][1] == pb[f][1]:
+                same = str(pa[f][0]).strip() == str(pb[f][0]).strip()
+                add(f, "exact" if same else "normalized", SIGNAL_WEIGHTS[f],
+                    f"{f.replace('_', ' ')} matches" + ("" if same else f" after normalization to {pa[f][1]}"),
+                    str(pa[f][1]))
+            else:
+                conflict(f, f"{f.replace('_', ' ')} differs after normalization ({pa[f][1]} vs {pb[f][1]})")
+    if "model_number" in pa and "model_number" in pb:
+        rel = _model_relation(pa["model_number"][0], pb["model_number"][0])
+        if rel == "exact":
+            add("model_number", "normalized_exact", SIGNAL_WEIGHTS["model_number"],
+                "model matches ignoring case/spaces/dashes/revision", pa["model_number"][1][0])
+        elif rel == "base":
+            add("model_number", "base_model", SIGNAL_WEIGHTS["model_base"],
+                "base model matches; option/suffix code differs (needs spec check)", pa["model_number"][1][1])
+        elif rel == "different":
+            conflict("model_number", "base model numbers differ")
+    ambiguous = False
+    if "vendor" in pa and "vendor" in pb:
+        rel = _vendor_relation(pa["vendor"][0], pb["vendor"][0])
+        if rel == "same":
+            add("vendor", "normalized", SIGNAL_WEIGHTS["vendor"], "vendor names normalize to the same company",
+                vendor_key(pa["vendor"][0]))
+        elif rel == "ambiguous":
+            ambiguous = True
+            conflict("vendor", "vendor names are similar but not the same legal name; a person must confirm")
+        else:
+            conflict("vendor", "vendor names refer to different companies")
+    for f, tol in _RATING_TOL.items():
+        if f in pa and f in pb:
+            if _close(pa[f][1], pb[f][1], tol):
+                add(f, "within_tolerance", SIGNAL_WEIGHTS[f], f"{f} agrees within {tol:.0%}", str(pa[f][1]))
+            else:
+                conflict(f, f"{f} differs ({pa[f][1]:g} vs {pb[f][1]:g})")
+    if "description" in pa and "description" in pb:
+        ta, tb = pa["description"][1], pb["description"][1]
+        j = len(ta & tb) / len(ta | tb)
+        if j >= 0.3:
+            add("description", "token_similarity", SIGNAL_WEIGHTS["description"] * min(1.0, j / 0.6),
+                f"description token similarity {j:.2f} on {sorted(ta & tb)}", None)
+    return signals, conflicts, ambiguous
+
+
+def _noisy_or(weights) -> float:
+    p = 1.0
+    for w in weights:
+        p *= 1.0 - w
+    return round(1.0 - p, 3)
+
+
+def _pair(a: Any, b: Any, pa: dict, pb: dict):
+    """Return an evidence dict or None when the rows are not candidates for the same item."""
+    signals, conflicts, ambiguous = _score_rows(a, b, pa, pb)
+    if not signals:
+        return None
+    strong = [s for s in signals if s["field"] in _STRONG]
+    if conflicts and not strong:
+        return None  # no identifying anchor in common: distinct items
+    raw = _noisy_or(s["weight"] for s in signals)
+    if conflicts:
+        status, conf = "conflict", min(raw, 0.5)
+    else:
+        conf = min(raw, LINKED_MIN - 0.01) if ambiguous else raw
+        if conf < PROBABLE_MIN:
+            return None
+        if not strong and len([x for x in signals if x["field"] != "description"]) < 2:
+            return None  # a model/vendor/rating/description alone is never a join key
+        status = "linked" if conf >= LINKED_MIN and strong else "probable"
+    basis = ("noisy-OR of signal reliabilities " + ", ".join(f"{s['field']}={s['weight']}" for s in signals)
+             + f" = {raw}" + ("; capped at 0.5 because attributes conflict" if conflicts else "")
+             + "; priors, not fitted probabilities.")
+    return {"signals": signals, "conflicts": conflicts, "confidence": conf, "status": status, "basis": basis}
+
+
+def _same_key(field: str, a: Any, b: Any) -> bool:
+    if field == "model_number":
+        return a[0] == b[0] or a[1] == b[1] or _model_relation(a[0], b[0]) == "base"
+    if field in _RATING_TOL:
+        return _close(a, b, _RATING_TOL[field])
+    return a == b
+
+
+def resolve_procurement_records(request: Any):
+    """Entity-resolve caller-supplied rows (spec, submittal, ERP PO line, P6/XER activity, bid,
+    vendor registry, job-site media record) across systems. Returns an ``rc_records.LinkResult``.
+    Exact anchors still link (backward compatible), now with scored, source-cited evidence."""
+    from collections import defaultdict
+    from . import rc_records as rc
+
+    rows = sorted(request.records, key=lambda r: (r.system.casefold(), r.record_id.casefold()))
+    profiles = [_profile(r) for r in rows]
+    parent = list(range(len(rows)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    edges: list[tuple[int, int, dict]] = []
+    for i, j in _combinations(range(len(rows)), 2):
+        if rows[i].system.casefold() == rows[j].system.casefold():
+            continue
+        ev = _pair(rows[i], rows[j], profiles[i], profiles[j])
+        if ev:
+            edges.append((i, j, ev))
+            parent[find(j)] = find(i)
+
+    comps: dict[int, list[int]] = defaultdict(list)
+    for i in range(len(rows)):
+        comps[find(i)].append(i)
+    comp_edges: dict[int, list[tuple[int, int, dict]]] = defaultdict(list)
+    for e in edges:
+        comp_edges[find(e[0])].append(e)
+
+    groups, notes, confs = [], [], []
+    for root in sorted(comps, key=lambda r: min(comps[r])):
+        idxs = comps[root]
+        recs = [rows[i] for i in idxs]
+        if len(idxs) == 1:
+            groups.append(rc.RecordGroup(
+                records=recs, status="unlinked", match_status="no_match", confidence=0.0,
+                confidence_basis="No candidate in another system reached the probable threshold."))
+            notes.append("Supply a shared tag, serial, or fully qualified PO line for unlinked rows.")
+            continue
+        conflicts: list[str] = []
+        details: list[dict] = []
+        for field in ("equipment_tag", "serial_number", "purchase_order_line", "model_number", "vendor", *_RATING_TOL):
+            vals = [(rows[i], profiles[i][field]) for i in idxs if field in profiles[i]]
+            keys: list = []
+            for _, (_, key, _) in vals:
+                if not any(_same_key(field, key, k) for k in keys):
+                    keys.append(key)
+            if len(keys) > 1:
+                conflicts.append(f"Conflicting {field} values in the proposed component.")
+                details.append({"field": field, "values": [
+                    {"record_id": r.record_id, "system": r.system, "source": r.source, "value": str(v[0])}
+                    for r, v in vals]})
+        es = comp_edges[root]
+        for i, j, ev in es:
+            for c in ev["conflicts"]:
+                msg = f"Conflicting {c['field']} values in the proposed component."
+                if msg not in conflicts:
+                    conflicts.append(msg)
+                    details.append({"field": c["field"], "reason": c["reason"], "values": [
+                        {"record_id": c["left_record"], "system": rows[i].system, "source": c["left_source"], "value": c["left_value"]},
+                        {"record_id": c["right_record"], "system": rows[j].system, "source": c["right_source"], "value": c["right_value"]}]})
+        if len({r.system.casefold() for r in recs}) != len(recs):
+            conflicts.append("Multiple competing rows from the same system.")
+            details.append({"field": "same_system_candidates", "reason": "tie between candidates", "values": [
+                {"record_id": r.record_id, "system": r.system, "source": r.source, "value": r.record_id} for r in recs]})
+        gconf = min(e[2]["confidence"] for e in es)
+        if conflicts or any(e[2]["status"] == "conflict" for e in es):
+            gstatus, gconf = "conflict", min(gconf, 0.5)
+        elif all(e[2]["status"] == "linked" for e in es):
+            gstatus = "linked"
+        else:
+            gstatus = "probable"
+        evidence = []
+        for i, j, ev in es[:120]:
+            top = max(ev["signals"], key=lambda s: s["weight"])
+            f = top["field"]
+            anchor = f if f in ("equipment_tag", "serial_number", "purchase_order_line", "model_number",
+                                "vendor", "description") else "rating"
+            evidence.append(rc.LinkEvidence(
+                anchor=anchor, value=top["left_value"][:200],
+                left_record=rows[i].record_id, left_system=rows[i].system, left_source=rows[i].source,
+                right_record=rows[j].record_id, right_system=rows[j].system, right_source=rows[j].source,
+                signals=[rc.LinkSignal(**s) for s in ev["signals"]],
+                conflicting_fields=[rc.FieldConflict(**c) for c in ev["conflicts"]],
+                confidence=ev["confidence"], confidence_basis=ev["basis"], match_status=ev["status"]))
+        basis = (f"Weakest pair confidence {gconf} across {len(es)} pair(s); " +
+                 {"conflict": "conflicting attributes or competing rows force human review.",
+                  "linked": "every pair reaches the linked threshold with a hard anchor.",
+                  "probable": "below the linked threshold or no hard anchor; human confirmation needed."}[gstatus])
+        groups.append(rc.RecordGroup(
+            records=recs, status="conflict" if gstatus == "conflict" else "review_link", evidence=evidence,
+            evidence_matches_total=len(es), conflicts=conflicts, match_status=gstatus, confidence=gconf,
+            confidence_basis=basis, needs_human=gstatus != "linked", conflict_details=details))
+        confs.append(gconf)
+        if gstatus == "conflict":
+            notes.append("Resolve contradictory anchors before importing.")
+        else:
+            notes.append("Compare the linked records with their originals before merging.")
+    return rc.LinkResult(
+        scope=request.scope, groups=groups, confidence=min(confs) if confs else 0.0,
+        confidence_basis=("Top-level confidence is the weakest linked/probable/conflict group; per-link confidence is a "
+                          "noisy-OR of deterministic signal reliabilities (priors, not fitted). Source authenticity is unverified."),
+        needs_human=list(dict.fromkeys(notes)),
+        limitations=["One caller-declared project only.",
+                     "Ties, conflicting attributes and same-system collisions are never auto-linked.",
+                     "Vendor names are matched on legal-name normalization; 'Acme' and 'Acme Co' stay distinct.",
+                     "At most 120 matching source pairs per group are returned; the total is reported."])
