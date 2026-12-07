@@ -1613,6 +1613,9 @@ def _hold_qualified_supplier_values(fields: dict[str, FieldValue]) -> None:
 
 
 def extract_document(doc: ParsedDocument, offered_model: Optional[str] = None) -> dict[str, FieldValue]:
+    from .multilingual import normalize_multilingual_doc
+
+    doc = normalize_multilingual_doc(doc)
     if doc.role == "logistics":
         return extract_constraints(doc)
     if doc.role in {"spec", "original", "alternate", "library"}:
@@ -1638,6 +1641,55 @@ def extract_document(doc: ParsedDocument, offered_model: Optional[str] = None) -
             _hold_qualified_supplier_values(fields)
         return fields
     return {}
+
+
+_CONDITIONAL_MARKER = re.compile(
+    r"\b(?:if|when|where|unless|whenever|provided\s+that|subject\s+to|in\s+the\s+event(?:\s+that)?|"
+    r"if\s+applicable|when\s+specified|where\s+required)\b",
+    re.I,
+)
+_OPTIONAL_MARKER = re.compile(
+    r"\b(?:may|optional(?:ly)?|preferred|recommended|should|desirable|alternatively|at\s+(?:the\s+)?(?:buyer|vendor|supplier)'?s?\s+option)\b",
+    re.I,
+)
+
+
+def classify_obligation(text: str) -> str:
+    """Classify a specification clause as 'mandatory', 'conditional', 'optional', or 'informative'."""
+    s = text.strip()
+    if not s:
+        return "informative"
+    has_mandatory = bool(SPEC_OBLIGATION.search(s) or SPEC_DIRECTIVE.match(s))
+    has_conditional = bool(_CONDITIONAL_MARKER.search(s))
+    has_optional = bool(_OPTIONAL_MARKER.search(s))
+    if has_conditional and (has_mandatory or has_optional):
+        return "conditional"
+    if has_mandatory:
+        return "mandatory"
+    if has_optional:
+        return "optional"
+    return "informative"
+
+
+def classify_obligations(doc: ParsedDocument) -> list[dict[str, Any]]:
+    """Return classified obligation clauses across readable pages of `doc`."""
+    out: list[dict[str, Any]] = []
+    for page, line in _lines(doc):
+        for raw in re.split(r";|(?<=[.!?])\s+", line):
+            clause = raw.strip()
+            if not clause:
+                continue
+            level = classify_obligation(clause)
+            if level != "informative":
+                out.append({"page": page, "quote": clause, "obligation_level": level})
+    return out
+
+
+def extract_standards_and_sections(doc: ParsedDocument) -> dict[str, Any]:
+    """Extract referenced standards and specification sections from `doc`."""
+    from .standards import analyze_document_standards
+
+    return analyze_document_standards(doc)
 
 
 def ocr_review_candidates(doc: ParsedDocument, page_number: int) -> list[dict[str, Any]]:
