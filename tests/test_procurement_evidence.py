@@ -167,8 +167,9 @@ def test_labeled_nonmodal_requirements_and_bare_table_rows_hold_the_offer():
         DocumentInput(role="alternate", text="Transformer rated power: 1500 kVA."),
     ]), Store(":memory:"))
     held = [row for row in result.requirements if row.field.startswith("unassessed:")]
-    # Noise and winding material are typed requirements now: the offer states neither, so each is held as missing.
-    typed = {"Maximum noise level: 65 dBA": "sound_level_dba", "Coil conductor material: copper": "winding_material"}
+    # Noise, winding material and seismic qualification are typed requirements now: the offer states neither, so each is held as missing.
+    typed = {"Maximum noise level: 65 dBA": "sound_level_dba", "Coil conductor material: copper": "winding_material",
+             "Seismic qualification: IEEE 693": "seismic_qualification"}
     assert [row.requirement_evidence[0].quote for row in held] == [
         " ".join(line.split()) for line in requirements if line not in typed
     ]

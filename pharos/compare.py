@@ -8,6 +8,7 @@ from typing import Any, Optional
 from . import standards as STD
 from . import units as U
 from .context import CaseContext
+from .units import NUM
 from .extract import (
     AXIS_QUANTITY_FIELDS,
     FIELD_LABELS,
@@ -66,18 +67,32 @@ SWITCHGEAR_FIELDS = ["manufacturer", "model", "rated_voltage_kv", "continuous_cu
 OPTIONAL_FIELDS = ["rated_voltage_kv", "continuous_current_a", "main_bus_a", "short_circuit_ka", "bil_kv", "nema_type", "frequency_hz"]
 
 
+def _stated_quantities(ctx: CaseContext) -> list[str]:
+    """Quantity fields the buyer states. System voltage class is a transformer's primary/secondary check, not its own row."""
+    return [
+        f for f in QUANTITY_FIELDS
+        if ctx.fields.get("spec", {}).get(f) and ctx.fields["spec"][f].status in {"documented", "conflicting"}
+        and not (f == "system_voltage" and ctx.equipment_type in {"transformer", "switchgear"})
+    ]
+
+
 def applicable_fields(ctx: CaseContext) -> list[str]:
     if ctx.equipment_type == "switchgear":
-        return list(SWITCHGEAR_FIELDS)
+        return [*SWITCHGEAR_FIELDS, *_stated_quantities(ctx)]
     extra = [
         f for f in OPTIONAL_FIELDS
         if any(ctx.fields.get(r, {}).get(f) and ctx.fields[r][f].status == "documented" for r in ("spec", "original", "alternate"))
     ]
     # A limit the buyer states (width, tank volume, sound level, efficiency, run time...) is always evaluated.
-    extra += [
-        f for f in QUANTITY_FIELDS
-        if ctx.fields.get("spec", {}).get(f) and ctx.fields["spec"][f].status in {"documented", "conflicting"}
-    ]
+    stated = _stated_quantities(ctx)
+    spec_f = ctx.fields.get("spec", {})
+    if "system_voltage" in stated and "rated_voltage_kv" in extra and spec_f.get("rated_voltage_kv"):
+        # One 'Voltage: ...' line is one requirement, not a system-voltage row plus a rated-voltage row. A plain value is
+        # the rated voltage; a wye class ("480Y/277") keeps its own row so the line-to-neutral value is compared too.
+        if {e.quote for e in spec_f["rated_voltage_kv"].evidence} <= {e.quote for e in spec_f["system_voltage"].evidence}:
+            wye = "Y/" in str(spec_f["system_voltage"].value)
+            (extra if wye else stated).remove("rated_voltage_kv" if wye else "system_voltage")
+    extra += stated
     reactance = {
         "transformer": ["impedance_pct"],
         "generator": ["xd_subtransient_pct"],
@@ -108,6 +123,35 @@ def _same(a: FieldValue, b: FieldValue) -> Optional[bool]:
     return str(a.value).strip().lower() == str(b.value).strip().lower()
 
 
+def _voltage_class_deviation(required: str, offered: str) -> Optional[bool]:
+    """Compare system voltage classes such as '480Y/277' or '4160'. A different line-to-line or line-to-neutral value deviates."""
+    def parts(text: str) -> tuple[float, Optional[float]]:
+        ll, _, ln = text.partition("Y/")
+        return float(ll), (float(ln) if ln else None)
+    try:
+        (rl, rn), (ol, on) = parts(required), parts(offered)
+    except ValueError:
+        return None
+    if not U.same_number(rl, ol, rel=1e-3):
+        return True
+    if rn is None:
+        return False
+    if on is None:
+        return None  # a wye (four-wire) service was required and the offer names only the line-to-line value
+    return not U.same_number(rn, on, rel=1e-3)
+
+
+def _doe_deviation(required: str, offered: str) -> Optional[bool]:
+    if offered.startswith("non-"):
+        return True
+    if required.startswith("non-"):
+        return None
+    ry, oy = re.search(r"(\d{4})", required), re.search(r"(\d{4})", offered)
+    if ry is None or (oy and oy[1] == ry[1]):
+        return False
+    return True if oy and int(oy[1]) < int(ry[1]) else None  # an older rule year deviates; an unstated or newer year needs a person
+
+
 def spec_deviation(spec: FieldValue, alt: FieldValue) -> Optional[bool]:
     """True when the alternate breaks a documented spec requirement; None when it cannot be judged."""
     if spec.status != "documented" or alt.status != "documented":
@@ -128,6 +172,12 @@ def spec_deviation(spec: FieldValue, alt: FieldValue) -> Optional[bool]:
                 return True
         return False
     s, a = spec.value, alt.value
+    if spec.field == "system_voltage":
+        return _voltage_class_deviation(str(s), str(a))
+    if spec.field == "doe_efficiency_compliance":
+        return _doe_deviation(str(s), str(a))
+    if spec.field == "seismic_qualification":
+        return str(a).lower() != "qualified" if str(s).lower() == "qualified" else str(s).lower() != str(a).lower()
     if spec.field == "sound_level_dba":
         sd, ad = spec.detail or {}, alt.detail or {}
         for key in ("basis", "distance_m"):
@@ -359,6 +409,50 @@ _LIMIT_STATEMENT = re.compile(
 )
 
 
+# Rating units by the kind of quantity they state. A buyer line that states any of these is a requirement, and every
+# kind it states must be evaluated by a row that cites it, or the line is held for review (never silently dropped).
+_RATING_KINDS = (
+    ("power", re.compile(rf"(?<![\w.]){NUM}\s*(?:kW|MW|hp)e?\b(?!h)", re.I)),
+    ("apparent power", re.compile(rf"(?<![\w.]){NUM}\s*(?:kVA|MVA|VA)\b")),
+    ("voltage", re.compile(rf"(?<![\w.]){NUM}\s*(?:[YΔD]\s*/\s*{NUM}\s*)?(?:kV|V|volts?)(?:ac|dc|AC|DC)?\b(?!A)")),
+    ("current", re.compile(rf"(?<![\w.]){NUM}\s*(?:kA|A|amps?|amperes?)\b")),
+    ("frequency", re.compile(rf"(?<![\w.]){NUM}\s*Hz\b", re.I)),
+    ("percentage", re.compile(rf"(?<![\w.]){NUM}\s*%")),
+    ("dimension", re.compile(rf"(?<![\w.]){NUM}\s*(?:mm|cm|m|in|inch(?:es)?|ft|feet|[\"'])(?![\w²³/])", re.I)),
+    ("weight", re.compile(rf"(?<![\w.]){NUM}\s*(?:kg|kgs|lbs?|pounds?|tonnes?)\b", re.I)),
+    ("volume", re.compile(rf"(?<![\w.]){NUM}\s*(?:L|litres?|liters?|gal(?:lons?)?|m3|m³)\b", re.I)),
+    ("sound level", re.compile(rf"(?<![\w.]){NUM}\s*(?:dBA|dB\s*\(\s*A\s*\))", re.I)),
+    ("duration", re.compile(rf"(?<![\w.]){NUM}\s*(?:minutes?|mins?|hours?|hrs?)\b", re.I)),
+)
+_FIELD_KIND = {
+    "rated_kva": "apparent power", "primary_voltage_v": "voltage", "secondary_voltage_v": "voltage", "rated_voltage_kv": "voltage",
+    "system_voltage": "voltage", "bil_kv": "voltage", "continuous_current_a": "current", "main_bus_a": "current",
+    "short_circuit_ka": "current", "frequency_hz": "frequency", "impedance_pct": "percentage", "xd_subtransient_pct": "percentage",
+    "efficiency_pct": "percentage", "thd_pct": "percentage", "dimensions_mm": "dimension", "overall_width_mm": "dimension",
+    "overall_length_mm": "dimension", "overall_depth_mm": "dimension", "overall_height_mm": "dimension",
+    "total_weight_kg": "weight", "heaviest_transport_weight_kg": "weight", "shipping_total_weight_kg": "weight",
+    "heat_loss_kw": "power", "standby_kw": "power", "prime_kw": "power", "continuous_kw": "power", "rated_kw": "power",
+    "fuel_tank_l": "volume", "sound_level_dba": "sound level", "autonomy_min": "duration",
+}
+_NUMERIC_LABEL = re.compile(r"^\s*[A-Za-z][\w /()&,.'-]{1,60}?\s*(?::|=|≤|≥|\t|\s{2,})\s*\S")
+_TOLERANCE_OR_LOAD_POINT = re.compile(
+    r"(?:±|\+/-)\s*" + NUM + r"\s*%?|\b(?:at|@)\s*" + NUM + r"\s*(?:%|m|ft|feet|metres?|meters?)(?![\w²³/])", re.I)
+
+
+def _rating_kinds(clause: str) -> set[str]:
+    """Kinds of rated quantity a buyer clause states (a numeric requirement), ignoring tolerances and load points."""
+    def kinds_of(text: str) -> set[str]:
+        return {kind for kind, pattern in _RATING_KINDS if pattern.search(text)}
+
+    # A tolerance or load point is not itself a requirement, unless it is all the line states ("Voltage regulation: +/- 0.5 %").
+    return kinds_of(_TOLERANCE_OR_LOAD_POINT.sub(" ", clause)) or (kinds_of(clause) if re.search(r"±|\+/-", clause) else set())
+
+
+def _states_rating(clause: str) -> bool:
+    """A labelled line such as 'Standby rating: 1500 kW' sets a numeric requirement with or without 'shall'."""
+    return bool(_NUMERIC_LABEL.match(clause) and _rating_kinds(clause))
+
+
 def _states_limit(clause: str) -> bool:
     """A buyer clause that sets a numeric limit is a requirement, with or without 'shall'."""
     from .extract import _SPEC_QUANTITY
@@ -383,7 +477,9 @@ def _coverage_clauses(spec_doc):
                     or _states_limit(candidate)
                     or _BARE_INSULATION_CLASS.fullmatch(candidate)
                     or (requirement_section and _LABELLED_VALUE.search(candidate))):
-                yield page, raw.strip()
+                yield page, raw.strip(), False
+            elif _states_rating(candidate):
+                yield page, raw.strip(), True  # held only when a stated quantity is not evaluated
 
 
 _SUBSTITUTION_PROCEDURE = re.compile(
@@ -399,12 +495,22 @@ def unassessed_requirements(spec_doc, assessed: list) -> list:
 
     coverage: dict[int, set[str]] = {}
     evaluated_limits: list[tuple[int, str, set[float]]] = []
+    evaluated_kinds: list[tuple[int, str, str]] = []
     for result in assessed:
         figures = _numbers(str(result.requirement)) if result.requirement is not None else set()
         for ev in result.requirement_evidence:
             if ev.verified and ev.sha256 == spec_doc.sha256:
                 coverage.setdefault(ev.page, set()).update(norm_ws(part).casefold() for part in ev.quote.split(" | "))
                 evaluated_limits.extend((ev.page, norm_ws(part).casefold(), figures) for part in ev.quote.split(" | "))
+                if result.field in _FIELD_KIND:
+                    evaluated_kinds.extend((ev.page, norm_ws(part).casefold(), _FIELD_KIND[result.field]) for part in ev.quote.split(" | "))
+
+    def kinds_unevaluated(page: int, clause: str) -> set[str]:
+        """Rated quantities this clause states that no evaluated row citing it accounts for (a line that is only
+        partly evaluated, e.g. frequency read from 'Voltage: 480Y/277 V, 60 Hz', is not covered)."""
+        text = norm_ws(clause).casefold()
+        done = {kind for p, quote, kind in evaluated_kinds if p == page and (text in quote or quote in text)}
+        return _rating_kinds(clause) - done
 
     def limit_already_evaluated(page: int, clause: str) -> bool:
         """A bare numeric limit sharing a line with an evaluated requirement is covered when that requirement
@@ -416,10 +522,15 @@ def unassessed_requirements(spec_doc, assessed: list) -> list:
     unresolved = []
     seen = set()
     view = spec_clause_view(spec_doc)
-    for page, clause in _coverage_clauses(view):
+    for page, clause, rating_only in _coverage_clauses(view):
         native_quote = norm_ws(view.quote_map.get(clause, clause))
         key = (page, native_quote.casefold())
-        if key in seen or key[1] in coverage.get(page, set()) or limit_already_evaluated(page, native_quote):
+        if key in seen or limit_already_evaluated(page, native_quote):
+            continue
+        if rating_only:
+            if not kinds_unevaluated(page, native_quote):
+                continue
+        elif key[1] in coverage.get(page, set()) and not (_states_rating(native_quote) and kinds_unevaluated(page, native_quote)):
             continue
         seen.add(key)
         evidence = _evidence(view, page, clause)
