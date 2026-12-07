@@ -1000,6 +1000,28 @@ def _check_originals(criteria: list[CriterionResult], originals: list[VendorOrig
     return checks
 
 
+def _legal_excerpt_binds_record(legal: LegalRecord) -> bool:
+    """Screen one concise, self-contained legal record without borrowing fields."""
+    parts = [" ".join(part.split()).casefold() for part in re.split(r"[·;\n]", legal.evidence.quote)]
+    if len(parts) != 4 or parts[0] != " ".join(legal.legal_name.split()).casefold():
+        return False
+
+    jurisdiction = re.escape(" ".join(legal.jurisdiction.split()).casefold())
+    identifier = re.escape(" ".join(legal.registration_id.split()).casefold())
+    patterns = {
+        "jurisdiction": rf"(?:jurisdiction\s*[:=]\s*)?{jurisdiction}",
+        "identifier": rf"registration(?:\s+(?:number|no\.?|id))?(?:\s*[:=#]\s*|\s+){identifier}",
+        "status": rf"status\s*[:=]\s*{legal.status}",
+    }
+    covered = set()
+    for part in parts[1:]:
+        roles = [name for name, pattern in patterns.items() if re.fullmatch(pattern, part)]
+        if len(roles) != 1 or roles[0] in covered:
+            return False
+        covered.add(roles[0])
+    return covered == patterns.keys()
+
+
 @measured
 def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalification:
     """Score a supplied vendor packet against licensing, insurance, safety, financial, legal and capacity criteria."""
@@ -1009,16 +1031,10 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
 
     legal = packet.legal
     name_match = _same_entity(legal.legal_name, packet.legal_name)
-    legal_parts = re.split(r"[·;\n]", legal.evidence.quote)
-    legal_status = re.findall(r"\bstatus\s*[:=]\s*(active|inactive|unknown)\b", legal.evidence.quote, re.I)
-    quote_supports_legal = (
-        _same_entity(legal_parts[0], legal.legal_name) and _matches(legal.jurisdiction, legal.evidence.quote)
-        and legal.registration_id.casefold() in legal.evidence.quote.casefold()
-        and {status.casefold() for status in legal_status} == {legal.status}
-    )
-    if not name_match or not quote_supports_legal:
+    if not name_match or not _legal_excerpt_binds_record(legal):
         criteria.append(_criterion("legal", "Legal registration", "needs_data",
-                                   "Confirm the exact legal entity, jurisdiction and current status on the registration.", [legal.evidence]))
+                                   "Confirm one registration record citing the exact legal name, identifier, jurisdiction "
+                                   "and explicit status together.", [legal.evidence]))
     elif legal.status == "inactive":
         criteria.append(_criterion("legal", "Legal registration", "fail",
                                    f"The registration evidence marks {legal.legal_name} inactive.", [legal.evidence]))

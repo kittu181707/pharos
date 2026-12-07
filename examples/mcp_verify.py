@@ -10,6 +10,8 @@ from pathlib import Path
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
+from pharos.mcp_source_claim_audit import audit_source_claims
+
 ROOT = Path.cwd()
 
 
@@ -72,6 +74,7 @@ async def verify(report_path: Path | None = None):
     server = StdioServerParameters(command=sys.executable, args=["-m", "pharos.server"],
                                    cwd=str(ROOT), env={**env, "PHAROS_DB": ":memory:"})
     audit_rows = []
+    source_rows = {}
     async with stdio_client(server) as (read, write):
         async with ClientSession(read, write) as client:
             await client.initialize()
@@ -95,6 +98,7 @@ async def verify(report_path: Path | None = None):
                 meta = output["meta"]
                 assert meta["model_calls"] == 0 and meta["cost_usd"] == 0 and not meta["models_used"], (name, meta)
                 assert meta["latency_ms"] >= 0, (name, meta)
+                source_rows[name] = audit_source_claims(name, args, output, ROOT)
                 audit_rows.append({
                     "tool": name, "passed": True, "nonempty_evidence_reference": True,
                     "confidence": output["confidence"], "has_confidence_basis": bool(output["confidence_basis"]),
@@ -109,7 +113,16 @@ async def verify(report_path: Path | None = None):
             assert hold["status"] == "needs_data" and hold["gross_kg"] is None and hold["needs_human"], hold
             response = await client.call_tool("check_elevator_load", lift | {"limit_kg": {}})
             assert response.isError, "The service accepted an unsourced weight limit."
-    print(f"{len(fixtures)}/{len(fixtures)} MCP tools passed.")
+    print(f"{len(fixtures)}/{len(fixtures)} MCP tool contracts passed.")
+    source_summary = {
+        "tools_with_mapped_claims": sum(bool(row["claims"]) for row in source_rows.values()),
+        "tools_unavailable": sum(row["status"] == "unavailable" for row in source_rows.values()),
+        "claims_supported": sum(claim["status"] == "supported" for row in source_rows.values()
+                                for claim in row["claims"]),
+        "claims_mismatched": sum(claim["status"] == "mismatch" for row in source_rows.values()
+                                 for claim in row["claims"]),
+    }
+    print("Selected source-claim audit:", json.dumps(source_summary))
     if report_path is not None:
         fixture_hash = hashlib.sha256(json.dumps(fixtures, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
         report = {
@@ -117,14 +130,21 @@ async def verify(report_path: Path | None = None):
             "fixture_arguments_sha256": fixture_hash,
             "tools_checked": len(audit_rows),
             "tools": audit_rows,
+            "source_claim_audit": source_rows,
+            "source_claim_summary": source_summary,
             "extra_checks": ["elevator abstains on missing gross load", "unsourced elevator limit rejected"],
             "limitations": [
                 "One success sample per registered tool; not an independent accuracy benchmark.",
                 "A nonempty evidence reference does not establish semantic support or source authenticity.",
+                "Source-claim audit checks only named fixture claims against specific bundled source lines.",
+                "Unavailable tools lack reviewed mappings or original source documents; they do not count as supported.",
                 "Timing is descriptive for this runner only.",
             ],
         }
         report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    mismatches = {tool: row for tool, row in source_rows.items() if row["status"] in {"mismatch", "fixture_invalid"}}
+    if mismatches:
+        raise AssertionError(f"Fixture source claims mismatched: {json.dumps(mismatches)}")
 
 
 if __name__ == "__main__":

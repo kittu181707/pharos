@@ -1,0 +1,1310 @@
+{
+  "comparable_same_dataset": false,
+  "dataset_sha256": {
+    "first": "84c603a3a982581ab024aa8580c6559894d8b8f2d393b56ba5e2a0297eed3415",
+    "retained": "84c603a3a982581ab024aa8580c6559894d8b8f2d393b56ba5e2a0297eed3415",
+    "replay": "049bcf2ddc4a396483a5e0074ee51f1cbcf0c93343e7875a3c428127f717db38"
+  },
+  "totals": {
+    "first": {
+      "scenarios": 29,
+      "scenarios_ok": 16,
+      "items": 205,
+      "items_ok": 148
+    },
+    "retained": {
+      "scenarios": 29,
+      "scenarios_ok": 28,
+      "items": 205,
+      "items_ok": 203
+    },
+    "replay": {
+      "scenarios": 29,
+      "scenarios_ok": 26,
+      "items": 205,
+      "items_ok": 201
+    }
+  },
+  "checks": [
+    {
+      "scenario": "brindle-03",
+      "field": "heat_loss_kw",
+      "state": "mismatch_not_in_retained_regression",
+      "first": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      },
+      "retained": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      },
+      "replay": {
+        "expected": "complies",
+        "got": "needs_review",
+        "ok": false
+      }
+    },
+    {
+      "scenario": "cobalt-03",
+      "field": "bil_kv",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "complies",
+        "got": "missing",
+        "ok": false
+      },
+      "retained": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      },
+      "replay": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "cobalt-03",
+      "field": "continuous_current_a",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "complies",
+        "got": "missing",
+        "ok": false
+      },
+      "retained": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      },
+      "replay": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "cobalt-03",
+      "field": "heaviest_transport_weight_kg",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "complies",
+        "got": "missing",
+        "ok": false
+      },
+      "retained": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      },
+      "replay": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "cobalt-03",
+      "field": "main_bus_a",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "complies",
+        "got": "missing",
+        "ok": false
+      },
+      "retained": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      },
+      "replay": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "cobalt-03",
+      "field": "nema_type",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "complies",
+        "got": "conflicting",
+        "ok": false
+      },
+      "retained": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      },
+      "replay": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "cobalt-03",
+      "field": "rated_voltage_kv",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "complies",
+        "got": "missing",
+        "ok": false
+      },
+      "retained": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      },
+      "replay": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "cobalt-03",
+      "field": "short_circuit_ka",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "complies",
+        "got": "missing",
+        "ok": false
+      },
+      "retained": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      },
+      "replay": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "cobalt-03",
+      "field": "total_weight_kg",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "deviates",
+        "got": "missing",
+        "ok": false
+      },
+      "retained": {
+        "expected": "deviates",
+        "got": "deviates",
+        "ok": true
+      },
+      "replay": {
+        "expected": "deviates",
+        "got": "deviates",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "driftwood-01",
+      "field": "frequency_hz",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "complies",
+        "got": "missing",
+        "ok": false
+      },
+      "retained": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      },
+      "replay": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "driftwood-01",
+      "field": "heat_loss_kw",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "deviates",
+        "got": "missing",
+        "ok": false
+      },
+      "retained": {
+        "expected": "deviates",
+        "got": "deviates",
+        "ok": true
+      },
+      "replay": {
+        "expected": "deviates",
+        "got": "deviates",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "driftwood-01",
+      "field": "heaviest_transport_weight_kg",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "complies",
+        "got": "missing",
+        "ok": false
+      },
+      "retained": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      },
+      "replay": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "driftwood-01",
+      "field": "impedance_pct",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "complies",
+        "got": "missing",
+        "ok": false
+      },
+      "retained": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      },
+      "replay": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "driftwood-01",
+      "field": "primary_voltage_v",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "complies",
+        "got": "unreadable",
+        "ok": false
+      },
+      "retained": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      },
+      "replay": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "driftwood-01",
+      "field": "rated_kva",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "complies",
+        "got": "missing",
+        "ok": false
+      },
+      "retained": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      },
+      "replay": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "driftwood-01",
+      "field": "secondary_voltage_v",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "complies",
+        "got": "unreadable",
+        "ok": false
+      },
+      "retained": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      },
+      "replay": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "driftwood-01",
+      "field": "total_weight_kg",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "complies",
+        "got": "missing",
+        "ok": false
+      },
+      "retained": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      },
+      "replay": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "evercrest-02",
+      "field": "frequency_hz",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "complies",
+        "got": "missing",
+        "ok": false
+      },
+      "retained": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      },
+      "replay": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "evercrest-02",
+      "field": "heat_loss_kw",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "deviates",
+        "got": "missing",
+        "ok": false
+      },
+      "retained": {
+        "expected": "deviates",
+        "got": "deviates",
+        "ok": true
+      },
+      "replay": {
+        "expected": "deviates",
+        "got": "deviates",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "evercrest-02",
+      "field": "impedance_pct",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "complies",
+        "got": "missing",
+        "ok": false
+      },
+      "retained": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      },
+      "replay": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "evercrest-02",
+      "field": "primary_voltage_v",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "complies",
+        "got": null,
+        "ok": false
+      },
+      "retained": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      },
+      "replay": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "evercrest-02",
+      "field": "rated_kva",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "complies",
+        "got": "missing",
+        "ok": false
+      },
+      "retained": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      },
+      "replay": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "evercrest-02",
+      "field": "secondary_voltage_v",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "complies",
+        "got": "missing",
+        "ok": false
+      },
+      "retained": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      },
+      "replay": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "evercrest-02",
+      "field": "total_weight_kg",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "deviates",
+        "got": null,
+        "ok": false
+      },
+      "retained": {
+        "expected": "deviates",
+        "got": "deviates",
+        "ok": true
+      },
+      "replay": {
+        "expected": "deviates",
+        "got": "deviates",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "evercrest-03",
+      "field": "secondary_voltage_v",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "complies",
+        "got": "deviates",
+        "ok": false
+      },
+      "retained": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      },
+      "replay": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "flint-03",
+      "field": "continuous_current_a",
+      "state": "mismatch_not_in_retained_regression",
+      "first": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      },
+      "retained": {
+        "expected": "complies",
+        "got": "complies",
+        "ok": true
+      },
+      "replay": {
+        "expected": "complies",
+        "got": "needs_review",
+        "ok": false
+      }
+    },
+    {
+      "scenario": "granite-01",
+      "field": "action:T1",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "keep_order",
+        "got": "seek_earlier_date",
+        "ok": false
+      },
+      "retained": {
+        "expected": "keep_order",
+        "got": "keep_order",
+        "ok": true
+      },
+      "replay": {
+        "expected": "keep_order",
+        "got": "keep_order",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "granite-01",
+      "field": "answer",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "yes",
+        "got": "needs_data",
+        "ok": false
+      },
+      "retained": {
+        "expected": "yes",
+        "got": "yes",
+        "ok": true
+      },
+      "replay": {
+        "expected": "yes",
+        "got": "yes",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "granite-01",
+      "field": "buyer_action",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "keep",
+        "got": "ask",
+        "ok": false
+      },
+      "retained": {
+        "expected": "keep",
+        "got": "keep",
+        "ok": true
+      },
+      "replay": {
+        "expected": "keep",
+        "got": "keep",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "granite-01",
+      "field": "max_recoverable_weeks",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": 8,
+        "got": null,
+        "ok": false
+      },
+      "retained": {
+        "expected": 8,
+        "got": 8.0,
+        "ok": true
+      },
+      "replay": {
+        "expected": 8,
+        "got": 8.0,
+        "ok": true
+      }
+    },
+    {
+      "scenario": "granite-01",
+      "field": "next_call_party",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": null,
+        "got": "transformer vendor",
+        "ok": false
+      },
+      "retained": {
+        "expected": null,
+        "got": null,
+        "ok": true
+      },
+      "replay": {
+        "expected": null,
+        "got": null,
+        "ok": true
+      }
+    },
+    {
+      "scenario": "granite-02",
+      "field": "action:T1",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "keep_order",
+        "got": "seek_earlier_date",
+        "ok": false
+      },
+      "retained": {
+        "expected": "keep_order",
+        "got": "keep_order",
+        "ok": true
+      },
+      "replay": {
+        "expected": "keep_order",
+        "got": "keep_order",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "granite-02",
+      "field": "answer",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "no_not_alone",
+        "got": "needs_data",
+        "ok": false
+      },
+      "retained": {
+        "expected": "no_not_alone",
+        "got": "no_not_alone",
+        "ok": true
+      },
+      "replay": {
+        "expected": "no_not_alone",
+        "got": "no_not_alone",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "granite-02",
+      "field": "max_recoverable_weeks",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": 22,
+        "got": null,
+        "ok": false
+      },
+      "retained": {
+        "expected": 22,
+        "got": 22.0,
+        "ok": true
+      },
+      "replay": {
+        "expected": 22,
+        "got": 22.0,
+        "ok": true
+      }
+    },
+    {
+      "scenario": "granite-02",
+      "field": "next_call_party",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "Foxglove Switchgear",
+        "got": "transformer vendor",
+        "ok": false
+      },
+      "retained": {
+        "expected": "Foxglove Switchgear",
+        "got": "Foxglove Switchgear",
+        "ok": true
+      },
+      "replay": {
+        "expected": "Foxglove Switchgear",
+        "got": "Foxglove Switchgear",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "hollowbrook-01",
+      "field": "answer",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "yes",
+        "got": "needs_data",
+        "ok": false
+      },
+      "retained": {
+        "expected": "yes",
+        "got": "yes",
+        "ok": true
+      },
+      "replay": {
+        "expected": "yes",
+        "got": "yes",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "hollowbrook-01",
+      "field": "buyer_action",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "switch",
+        "got": "ask",
+        "ok": false
+      },
+      "retained": {
+        "expected": "switch",
+        "got": "switch",
+        "ok": true
+      },
+      "replay": {
+        "expected": "switch",
+        "got": "switch",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "hollowbrook-01",
+      "field": "max_recoverable_weeks",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": 48,
+        "got": null,
+        "ok": false
+      },
+      "retained": {
+        "expected": 48,
+        "got": 48.0,
+        "ok": true
+      },
+      "replay": {
+        "expected": 48,
+        "got": 48.0,
+        "ok": true
+      }
+    },
+    {
+      "scenario": "hollowbrook-01",
+      "field": "next_call_party",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "Alder Peak Electric",
+        "got": "transformer vendor",
+        "ok": false
+      },
+      "retained": {
+        "expected": "Alder Peak Electric",
+        "got": "Alder Peak Electric",
+        "ok": true
+      },
+      "replay": {
+        "expected": "Alder Peak Electric",
+        "got": "Alder Peak Electric",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "hollowbrook-02",
+      "field": "action:T1",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "resolve_condition",
+        "got": "seek_earlier_date",
+        "ok": false
+      },
+      "retained": {
+        "expected": "resolve_condition",
+        "got": "resolve_condition",
+        "ok": true
+      },
+      "replay": {
+        "expected": "resolve_condition",
+        "got": "resolve_condition",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "hollowbrook-02",
+      "field": "next_call_party",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "Alder Peak Electric",
+        "got": "transformer vendor",
+        "ok": false
+      },
+      "retained": {
+        "expected": "Alder Peak Electric",
+        "got": "Alder Peak Electric",
+        "ok": true
+      },
+      "replay": {
+        "expected": "Alder Peak Electric",
+        "got": "Alder Peak Electric",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "ironwood-01",
+      "field": "action:T1",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "resolve_condition",
+        "got": "seek_earlier_date",
+        "ok": false
+      },
+      "retained": {
+        "expected": "resolve_condition",
+        "got": "resolve_condition",
+        "ok": true
+      },
+      "replay": {
+        "expected": "resolve_condition",
+        "got": "resolve_condition",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "ironwood-01",
+      "field": "next_call_party",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "Cinder Ridge Magnetics",
+        "got": "transformer vendor",
+        "ok": false
+      },
+      "retained": {
+        "expected": "Cinder Ridge Magnetics",
+        "got": "Cinder Ridge Magnetics",
+        "ok": true
+      },
+      "replay": {
+        "expected": "Cinder Ridge Magnetics",
+        "got": "Cinder Ridge Magnetics",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "ironwood-02",
+      "field": "action:T1",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "keep_order",
+        "got": "seek_earlier_date",
+        "ok": false
+      },
+      "retained": {
+        "expected": "keep_order",
+        "got": "keep_order",
+        "ok": true
+      },
+      "replay": {
+        "expected": "keep_order",
+        "got": "keep_order",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "ironwood-02",
+      "field": "answer",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "yes",
+        "got": "needs_data",
+        "ok": false
+      },
+      "retained": {
+        "expected": "yes",
+        "got": "yes",
+        "ok": true
+      },
+      "replay": {
+        "expected": "yes",
+        "got": "yes",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "ironwood-02",
+      "field": "buyer_action",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "keep",
+        "got": "ask",
+        "ok": false
+      },
+      "retained": {
+        "expected": "keep",
+        "got": "keep",
+        "ok": true
+      },
+      "replay": {
+        "expected": "keep",
+        "got": "keep",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "ironwood-02",
+      "field": "max_recoverable_weeks",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": 12,
+        "got": null,
+        "ok": false
+      },
+      "retained": {
+        "expected": 12,
+        "got": 12.0,
+        "ok": true
+      },
+      "replay": {
+        "expected": 12,
+        "got": 12.0,
+        "ok": true
+      }
+    },
+    {
+      "scenario": "ironwood-02",
+      "field": "next_call_party",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": null,
+        "got": "Main transformer T1",
+        "ok": false
+      },
+      "retained": {
+        "expected": null,
+        "got": null,
+        "ok": true
+      },
+      "replay": {
+        "expected": null,
+        "got": null,
+        "ok": true
+      }
+    },
+    {
+      "scenario": "ironwood-02",
+      "field": "recommended_option_id",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": null,
+        "got": "t1-rush",
+        "ok": false
+      },
+      "retained": {
+        "expected": null,
+        "got": null,
+        "ok": true
+      },
+      "replay": {
+        "expected": null,
+        "got": null,
+        "ok": true
+      }
+    },
+    {
+      "scenario": "juniper-01",
+      "field": "action:T1",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "resolve_condition",
+        "got": "seek_earlier_date",
+        "ok": false
+      },
+      "retained": {
+        "expected": "resolve_condition",
+        "got": "resolve_condition",
+        "ok": true
+      },
+      "replay": {
+        "expected": "resolve_condition",
+        "got": "resolve_condition",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "juniper-01",
+      "field": "answer",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "only_if",
+        "got": "needs_data",
+        "ok": false
+      },
+      "retained": {
+        "expected": "only_if",
+        "got": "only_if",
+        "ok": true
+      },
+      "replay": {
+        "expected": "only_if",
+        "got": "only_if",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "juniper-01",
+      "field": "max_recoverable_weeks",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": 54,
+        "got": null,
+        "ok": false
+      },
+      "retained": {
+        "expected": 54,
+        "got": 54.0,
+        "ok": true
+      },
+      "replay": {
+        "expected": 54,
+        "got": 54.0,
+        "ok": true
+      }
+    },
+    {
+      "scenario": "juniper-01",
+      "field": "next_call_party",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": "Summit Rigging",
+        "got": "transformer vendor",
+        "ok": false
+      },
+      "retained": {
+        "expected": "Summit Rigging",
+        "got": "Summit Rigging",
+        "ok": true
+      },
+      "replay": {
+        "expected": "Summit Rigging",
+        "got": "Summit Rigging",
+        "ok": true
+      }
+    },
+    {
+      "scenario": "larkspur-02",
+      "field": "falls_short",
+      "state": "mismatch_also_in_retained_regression",
+      "first": {
+        "expected": [
+          "RV-1500-B",
+          "RV-2000"
+        ],
+        "got": [
+          "RV-1500-B",
+          "RV-1500-C",
+          "RV-2000"
+        ],
+        "ok": false
+      },
+      "retained": {
+        "expected": [
+          "RV-1500-B",
+          "RV-2000"
+        ],
+        "got": [
+          "RV-1500-B",
+          "RV-1500-C",
+          "RV-2000"
+        ],
+        "ok": false
+      },
+      "replay": {
+        "expected": [
+          "RV-1500-B",
+          "RV-2000"
+        ],
+        "got": [
+          "RV-1500-B",
+          "RV-1500-C",
+          "RV-2000"
+        ],
+        "ok": false
+      }
+    },
+    {
+      "scenario": "larkspur-02",
+      "field": "needs_confirmation",
+      "state": "mismatch_also_in_retained_regression",
+      "first": {
+        "expected": [
+          "RV-1500-C",
+          "RV-1500-D"
+        ],
+        "got": [
+          "RV-1500-D"
+        ],
+        "ok": false
+      },
+      "retained": {
+        "expected": [
+          "RV-1500-C",
+          "RV-1500-D"
+        ],
+        "got": [
+          "RV-1500-D"
+        ],
+        "ok": false
+      },
+      "replay": {
+        "expected": [
+          "RV-1500-C",
+          "RV-1500-D"
+        ],
+        "got": [
+          "RV-1500-D"
+        ],
+        "ok": false
+      }
+    },
+    {
+      "scenario": "larkspur-03",
+      "field": "falls_short",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": [
+          "SG-15-B",
+          "SG-15-C",
+          "SG-15-D",
+          "SG-15-E",
+          "SG-27-G"
+        ],
+        "got": [
+          "SG-15-A",
+          "SG-15-B",
+          "SG-15-C",
+          "SG-15-D",
+          "SG-15-E",
+          "SG-15-F",
+          "SG-15-H",
+          "SG-27-G"
+        ],
+        "ok": false
+      },
+      "retained": {
+        "expected": [
+          "SG-15-B",
+          "SG-15-C",
+          "SG-15-D",
+          "SG-15-E",
+          "SG-27-G"
+        ],
+        "got": [
+          "SG-15-B",
+          "SG-15-C",
+          "SG-15-D",
+          "SG-15-E",
+          "SG-27-G"
+        ],
+        "ok": true
+      },
+      "replay": {
+        "expected": [
+          "SG-15-B",
+          "SG-15-C",
+          "SG-15-D",
+          "SG-15-E",
+          "SG-27-G"
+        ],
+        "got": [
+          "SG-15-B",
+          "SG-15-C",
+          "SG-15-D",
+          "SG-15-E",
+          "SG-27-G"
+        ],
+        "ok": true
+      }
+    },
+    {
+      "scenario": "larkspur-03",
+      "field": "needs_confirmation",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": [
+          "SG-15-F",
+          "SG-15-H"
+        ],
+        "got": [],
+        "ok": false
+      },
+      "retained": {
+        "expected": [
+          "SG-15-F",
+          "SG-15-H"
+        ],
+        "got": [
+          "SG-15-F",
+          "SG-15-H"
+        ],
+        "ok": true
+      },
+      "replay": {
+        "expected": [
+          "SG-15-F",
+          "SG-15-H"
+        ],
+        "got": [
+          "SG-15-F",
+          "SG-15-H"
+        ],
+        "ok": true
+      }
+    },
+    {
+      "scenario": "larkspur-03",
+      "field": "none_supported",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": false,
+        "got": true,
+        "ok": false
+      },
+      "retained": {
+        "expected": false,
+        "got": false,
+        "ok": true
+      },
+      "replay": {
+        "expected": false,
+        "got": false,
+        "ok": true
+      }
+    },
+    {
+      "scenario": "larkspur-03",
+      "field": "supported",
+      "state": "passes_in_replay",
+      "first": {
+        "expected": [
+          "SG-15-A"
+        ],
+        "got": [],
+        "ok": false
+      },
+      "retained": {
+        "expected": [
+          "SG-15-A"
+        ],
+        "got": [
+          "SG-15-A"
+        ],
+        "ok": true
+      },
+      "replay": {
+        "expected": [
+          "SG-15-A"
+        ],
+        "got": [
+          "SG-15-A"
+        ],
+        "ok": true
+      }
+    }
+  ]
+}

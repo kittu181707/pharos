@@ -2,6 +2,12 @@
 
 This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified** describes a scoped implementation and observed checks, not complete market coverage or production readiness. **Partial** means implementation or a regression exists but the original acceptance condition is not yet met. **Open** means no sufficient evidence of completion. **External** identifies required access, data, hardware, or independent review. Counts in historical reports are unchanged; regressions are not fresh blind scores.
 
+## Current implementation scope
+
+The original checklist still contains 314 tracked entries. The current user-directed scope excludes 11 unresolved acceptance entries requiring actual construction delivery records, outside domain-expert adjudication, or live Kaya Amber access. The active denominator is 303. The exclusions remain visible with their original status; they are not verified, and the original judging criteria and historical scores are unchanged.
+
+Local forecasting and baseline mechanics, synthetic and existing public-source fixture tests, local MCP interoperability, and the in-product human-review boundary remain in scope. These do not substitute for observed delivery outcomes, independent expert approval, or live Amber integration.
+
 ## 1. Product discovery
 
 1. Catalogue-independent discovery: **Verified, scoped**. Schneider and Generac public indexes; Rockwell exact product lookup. See [public catalogue](PUBLIC_CATALOGUE.md).
@@ -44,7 +50,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 10. Evidence hashes: **Partial** for verified source-byte checks; source hashes do not authenticate the issuer.
 11. Digital signatures: **Partial**, offline detached Ed25519 signature checks against operator-provisioned keys. Embedded PDF signatures, authoritative issuer vetting, revocation and timestamps are not verified.
 12. Jurisdiction rules: **Open**, tailored legal requirements require review.
-13. Screening versus qualification: **Partial**; screening does not replace approval.
+13. Screening versus qualification: **Partial**; [exact legal-registration document binding](VENDOR_LEGAL_REGISTRATION.md) holds mixed or mismatched identity records; screening does not replace issuer verification or approval.
 
 ## 4. Specification and submittal compliance
 
@@ -66,7 +72,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 16. Units/locales: **Partial**, [mixed-axis units convert independently](DIMENSION_UNIT_COVERAGE.md) and ambiguous, negative or compound input holds review; general locale and drawing formats remain open.
 17. Conflicting evidence: **Partial**; [explicit printed revision conflicts](DOCUMENT_REVISION_COVERAGE.md) hold comparison and recovery without guessing the authoritative version; arbitrary evidence conflicts remain open.
 18. Partial compliance: **Partial**; unresolved requirements and [explicit same-line provisional supplier claims](PROVISIONAL_SUPPLIER_RATINGS.md) remain not cleared.
-19. Qualified engineering adjudication: **External**.
+19. Qualified engineering adjudication: **External**. *Out of current scope.*
 20. Multilingual support: **External** corpus and validation.
 
 ## 5. Schedule and delivery risk
@@ -83,15 +89,15 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 10. Transportation disruptions: **Partial**, require sourced inputs; external live feeds open.
 11. Interacting substitutions/expedites: **Partial**, modeled cases not a broad validation.
 12. Thousands of PO lines: **Verified, scoped**: [4,000 synthetic PO lines](SCHEDULE_SCALE.md), 16,202 activities and 24,100 dependencies evaluated against an independent constructed oracle. Production and real-project workload validation remain open.
-13. Planner validation: **External**.
+13. Planner validation: **External**. *Out of current scope.*
 14. Contract delay structures: **Partial**, [scoped tiered/capped and named-milestone terms](CONTRACT_EXPOSURE_BOUNDS.md) with independent boundary tests; shared caps, stacking, and expert validation remain open.
 15. Probabilistic critical path: **Partial**, weighted joint-case p50/p90 and path criticality; no calibrated Monte Carlo claim.
 
 ## 6. Lead-time prediction
 
 1. Empirical forecasting: **Partial**, historical/Evidence-based offline estimator only.
-2. Actual electrical equipment deliveries: **External**.
-3. Relevant target-industry data rather than USAID proxy: **External**.
+2. Actual electrical equipment deliveries: **External**. *Out of current scope.*
+3. Relevant target-industry data rather than USAID proxy: **External**. *Out of current scope.*
 4. Supplier quote/historical median comparison: **Partial**, comparison harness; no demonstrated superiority on target data.
 5. Comparable orders: **Partial**, explicit family/location/supplier filters.
 6. Market drift/correlated errors: **Partial**, chronological observed error cohorts; structural change and correlated-error calibration are not validated.
@@ -102,7 +108,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 11. Verified plant capacity: **External**.
 12. Drift monitoring: **Partial**, [descriptive backtest error and coverage changes](FORECAST_DRIFT.md) with same-row baselines; production alerting remains open.
 13. Production/approval/transit/install decomposition: **Partial**, no complete empirical calibration.
-14. Independently validated error and baselines: **External**. [Synthetic replay scale](FORECAST_REPLAY_SCALE.md) verifies matching output, not accuracy on independent delivery records.
+14. Independently validated error and baselines: **External**. *Out of current scope.* [Synthetic replay scale](FORECAST_REPLAY_SCALE.md) verifies matching output, not accuracy on independent delivery records.
 
 ## 7. Bid leveling and commercial analysis
 
@@ -118,7 +124,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 10. Lifecycle costs: **Partial**, compare documented common-usage cost inputs as planning values; no automatic award or independent cost validation.
 11. Warranties and exclusions: **Partial**, distinguish supplier declarations from validated terms.
 12. Quote validity and commercial uncertainty: **Partial**, test and expand.
-13. Estimator adjudication: **External**.
+13. Estimator adjudication: **External**. *Out of current scope.*
 14. Dozens of complex bids: **Verified, scoped**, [48- and 50-bid synthetic structured workloads](BID_LEVEL_SCALE.md) passed independent checks; natural commercial packets and production performance remain open.
 
 ## 8. Recovery decision engine
@@ -127,7 +133,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 2. Optimization of complex alternatives: **Partial**, deterministic evaluated plans.
 3. Contract cost structures: **Partial**, explicit labeled types; [conflicting delay terms](DELAY_TERM_PROVENANCE.md) withhold financial exposure without erasing schedule fit; unsupported contracts abstain.
 4. Sourced cost ranges: **Partial**, [exact low/high scenarios](RECOVERY_COST_RANGE.md) for a narrow sourced standalone expedite case; no firm price, improved ranking or general uncertain optimization.
-5. Procurement manager evaluation: **External**.
+5. Procurement manager evaluation: **External**. *Out of current scope.*
 6. Cost/time/compliance/risk: **Partial**, tradeoff boundaries and unverified outcomes.
 7. Long-running workflows: **Partial**, local sourced PO commitment revision ledger, explicit supplier reply comparison and durable local checkpoint primitive. Hosted/event orchestration remains open.
 8. Supplier replies: **Partial**, exact quote/line-linked replacement or withdrawal with source-line and byte-hash evidence. Broader prose recognition, sender authentication, and automatic mailbox intake remain open.
@@ -143,7 +149,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 4. Source authenticity grades: **Partial** for inspected manufacturer/public records; not issuer signatures.
 5. Caller vs independently sourced facts: **Verified, scoped** for common document evidence: caller assertions carry a separate provenance label and are not flagged as verified document quotes. Vendor evidence and external authority use distinct checks.
 6. Expiry and revalidation: **Partial**. [Catalogue observations](CATALOGUE_CLAIM_FRESHNESS.md), [dated FX](BID_FX_FRESHNESS.md), and [corporate contact observations](VENDOR_CONTACT_CHANNELS.md) have bounded freshness checks. A suite-wide policy, live revalidation and third-party confirmation remain open.
-7. All-tool citations audit: **Partial**, JSON contract report verifies a nonempty evidence reference across all 14 smoke samples; semantic support audit remains open.
+7. All-tool citations audit: **Partial**, [exact source-claim smoke audit](MCP_SOURCE_CLAIM_AUDIT.md) checks 13 claim bindings across six applicable tool fixtures and explains eight unavailable paths; semantic generalization and remaining fixtures are open.
 8. Conflicts: **Partial**, [native thresholds](NATIVE_LOGISTICS_THRESHOLDS.md) and [logistics claims](LOGISTICS_CONSTRAINT_PROVENANCE.md) withhold physical clearance, and [exact mass boundaries](NATIVE_LIFT_PRECISION.md) avoid clearance based on rounded display figures; [component and gross reconciliation](NATIVE_LIFT_RECONCILIATION.md) rejects conflicting loads without rounding exact sums into false conflicts; [conflicting controlling schedule inputs](SCHEDULE_INPUT_PROVENANCE.md) withhold recovery. Suite-wide tests remain open.
 9. Hallucination audit: **Open** suite-wide independent verification.
 10. Forged/adversarial inputs: **Partial**, test local defensive handling; independent assessment open.
@@ -157,7 +163,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 
 1. Authenticated remote MCP: **Partial**, local/server implementation distinct from public deployment.
 2. Independent external agent: **Verified, scoped**. A standalone policy agent used local MCP and dynamically stopped or handed off based on evidence and availability. No Amber or production supply verification.
-3. Real Kaya Amber: **External**, live access and verification needed.
+3. Real Kaya Amber: **External**, live access and verification needed. *Out of current scope.*
 4. Multi-specialist workflows: **Partial** existing/replayed paths not exhaustive.
 5. Malformed and missing handoffs: **Partial**, separate agent tests hold on mismatched evidence/model or malformed options; full specialist matrix is open.
 6. Handoff contracts: **Partial**, [authenticated MCP replay matrix](MCP_HANDOFF_MATRIX.md) covers selected scheduling, quotes/recovery, and supplier qualification paths and failure cases; full matrix remains open.
@@ -222,10 +228,10 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 
 1. All 14 tools: **Open** fully independent suite; the [coverage audit](TOOL_EVALUATION_COVERAGE.md) explicitly reports just four labeled tools across retained runs and ten without labels.
 2. Public scenarios: **Partial**, more scoped source demonstrations without broad accuracy claim.
-3. Round 1 recorded failures: **Partial** known discrepancies documented; preserved results unchanged.
+3. Round 1 recorded failures: **Partial**, [archived-tree failure disposition](ROUND1_FAILURE_DISPOSITION.md) accounts for the misses but the input digest differs from both reports. Preserved results unchanged.
 4. Round 2 known failure: **Verified, regression only**: 11 scenarios/66 labels passed in the retained case set, not a fresh blind score.
 5. Sealed holdout: **Partial**, artifact sealing and exact-byte plus opt-in [normalized text/JSON overlap](HOLDOUT_NORMALIZED_OVERLAP.md) guards are implemented; fresh independent data and labels remain external. See [independent evaluation handoff](INDEPENDENT_EVALUATION.md).
-6. AI-authored labels: **External**, human domain validation.
+6. AI-authored labels: **External**, human domain validation. *Out of current scope.*
 7. External benchmark: **External**, independent authorship and evaluation.
 8. Natural documents: **Partial**, scoped live and repository sources.
 9. Requirement and branch coverage: **Partial**, [conditional-edge footprint](DECISION_BRANCH_FOOTPRINT.md) measured for four modules and six selected test files; comprehensive source-level coverage and requirement auditing remain open.
@@ -347,7 +353,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 10. Abstentions: **Partial** counted normal paths; true error rates unverified.
 11. Resource tradeoff: **External** larger runs.
 12. Quantization: **External**.
-13. Expert labels: **External**.
+13. Expert labels: **External**. *Out of current scope.*
 14. Explanation factual consistency: **Open** separate evaluation.
 15. Out-of-distribution docs: **External** unseen sample.
 16. Cloud versus local: **External** nonconfidential baseline and evaluated deployment.
@@ -362,7 +368,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 5. Stable schemas: **Partial** scoped schema validation.
 6. Confidence terminology: **Partial**, not calibrated decision reliability.
 7. External MCP timing: **External** live client/model workload.
-8. Amber orchestration: **External** access and demo.
+8. Amber orchestration: **External** access and demo. *Out of current scope.*
 
 ## Hybrid 10. Stress test matrix
 
@@ -370,7 +376,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 - Scans and rotated PDFs, multipage tables, hidden exclusions: **Partial** focused repository fixtures, broader verification open.
 - Conflicting values and revisions, misleading genuine quotes, fabricated sources/models/vendors: **Partial** local safeguards, general rate unverified.
 - Embedded instructions, long inputs, missing and ambiguous facts: **Partial** bounded defensive tests and abstention.
-- Malformed responses, invalid JSON and hallucinated calculation values: **Partial** strict extraction tests with arithmetic kept outside model; [review-only range guard](MODEL_REVIEW_RANGE_GUARD.md) rejects an endpoint presented as a scalar.
+- Malformed responses, invalid JSON and hallucinated calculation values: **Partial** strict extraction tests with arithmetic kept outside model; [review-only range guard](MODEL_REVIEW_RANGE_GUARD.md) rejects an endpoint presented as a scalar. [Injected and live negative controls](../eval/range_negative/RANGE_NEGATIVE_DEVELOPMENT_CHECK.md) separate verifier rejection from model abstention.
 - Unavailable endpoint, timeouts and OOM: **Partial** failure handling; actual OOM tests open.
 - Concurrent requests, complete disconnection and cold start: **Partial**, standalone offline inference proved on a provisioned artifact; full HTTP isolation and deployment-load/cold-start results remain external.
 - Repeated consistency, deterministic-vs-model disagreement, incorrect confidence, human escalation: **Partial** focused tests; full comparative run open.
