@@ -5,6 +5,7 @@ Public demo mode remains available; it is not suitable for confidential records.
 from __future__ import annotations
 
 from collections import defaultdict, deque
+from contextlib import closing
 from functools import lru_cache
 import hashlib
 import hmac
@@ -17,12 +18,13 @@ import sqlite3
 import threading
 import time
 
+import anyio
 from fastapi.responses import JSONResponse
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import core
-from .store import Store
+from .store import SCHEMA_VERSION, Store, verify_structure
 
 MAX_REQUEST_BYTES = 32 * 1024 * 1024
 _MAX_EMAIL_FREE_USERNAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
@@ -46,16 +48,32 @@ def _private_settings() -> tuple[dict[str, str], Path] | None:
     return config, Path(directory).resolve()
 
 
-@lru_cache(maxsize=128)
-def _tenant_store(root: Path, principal: str) -> Store:
-    root.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if os.name == "posix" and root.stat().st_mode & 0o077:
+def _tenant_db(root: Path, principal: str, *, provision: bool) -> Path:
+    if provision:
+        root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if not root.is_dir() or (os.name == "posix" and root.stat().st_mode & 0o077):
         raise PermissionError("Private API data directory must not grant group or other access.")
     fingerprint = hashlib.sha256(principal.encode("ascii")).hexdigest()
     db = root / (fingerprint + ".sqlite3")
-    if db.is_symlink():
-        raise PermissionError("Private API database must not be a symbolic link.")
-    return Store(str(db))
+    if db.is_symlink() or (db.exists() and not db.is_file()):
+        raise PermissionError("Private API database must be a regular file.")
+    return db
+
+
+@lru_cache(maxsize=128)
+def _tenant_store(root: Path, principal: str) -> Store:
+    return Store(str(_tenant_db(root, principal, provision=True)))
+
+
+def _readiness(root: Path, principal: str) -> None:
+    """Verify only existing storage; a monitor must never provision or migrate it."""
+    db = _tenant_db(root, principal, provision=False)
+    with closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True, timeout=0.5)) as conn:
+        conn.execute("BEGIN")
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        if version != SCHEMA_VERSION:
+            raise ValueError("Private store is not at the current schema version.")
+        verify_structure(conn, version)
 
 
 def _principal(headers: Headers, digests: dict[str, str]) -> str | None:
@@ -135,6 +153,18 @@ class APISafetyBoundary:
                 await stop(429, "throttled", "Too many requests.", {"Retry-After": "60"})
                 return
 
+        if path == "/api/private/readiness" and method == "GET":
+            if not caller or directory is None:
+                await stop(404, "private_readiness_unavailable", "Private readiness is not available.")
+                return
+            try:
+                await anyio.to_thread.run_sync(_readiness, directory, caller)
+            except (OSError, ValueError, sqlite3.Error):
+                await stop(503, "private_storage", "Private API storage is not available.")
+                return
+            await JSONResponse({"status": "ready", "storage": "schema_read"})(scope, receive, secure_send)
+            return
+
         lengths = headers.getlist("content-length")
         if lengths:
             if len(lengths) != 1 or not re.fullmatch(r"[0-9]{1,18}", lengths[0]):
@@ -158,8 +188,8 @@ class APISafetyBoundary:
         received = 0
         if caller and directory:
             try:
-                store = _tenant_store(directory, caller)
-            except (OSError, sqlite3.Error):
+                store = await anyio.to_thread.run_sync(_tenant_store, directory, caller)
+            except (OSError, ValueError, sqlite3.Error):
                 await stop(503, "private_storage", "Private API storage is not available.")
                 return
             try:

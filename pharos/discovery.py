@@ -14,6 +14,7 @@ from typing import Any, Optional
 
 from .compare import applicable_fields, requirement_checks, unassessed_requirements
 from .requirement_coverage import preserve_footnote_review
+from .revision_coverage import revision_reviewer
 from .spec_reference_coverage import preserve_reference_review
 from .context import CaseContext
 from .extract import _IEC_GROUP, _WORD_FAMILIES, FIELD_UNITS, _iec_family, extract_document, scan_identity
@@ -142,6 +143,7 @@ def find_alternatives(ctx: CaseContext, max_candidates: int = 10) -> Alternative
     cands: list[Candidate] = []
     for doc in lib:
         entries = _csv_candidates(doc) if doc.kind == "csv" else _doc_candidates(doc)
+        review_revisions = revision_reviewer(ctx.docs["spec"], doc)
         for ref, f, model in entries:
             if model and _norm_model(model) in originals:
                 continue
@@ -149,6 +151,7 @@ def find_alternatives(ctx: CaseContext, max_candidates: int = 10) -> Alternative
             reqs.extend(unassessed_requirements(ctx.docs["spec"], reqs))
             reqs = preserve_footnote_review(ctx.docs["spec"], reqs)
             reqs = preserve_reference_review(ctx.docs["spec"], reqs)
+            reqs = review_revisions(reqs)
             man = f.get("manufacturer")
             lt = f.get("lead_time_weeks")
             shortfalls = [f"{r.label}: {r.submittal_value} against {r.basis}" for r in reqs if r.verdict == "deviates"]

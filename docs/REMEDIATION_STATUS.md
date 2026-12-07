@@ -6,7 +6,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 
 1. Catalogue-independent discovery: **Verified, scoped**. Schneider and Generac public indexes; Rockwell exact product lookup. See [public catalogue](PUBLIC_CATALOGUE.md).
 2. Previously unknown products: **Verified, scoped**. Official links lead to product records; model identifiers must be on exact product pages, not invented from slugs.
-3. Category breadth: **Partial**. Transformers, drives, breakers, UPS, starters and stationary generators are covered; other construction and mechanical equipment is not.
+3. Category breadth: **Partial**. Transformers, drives, breakers, UPS, starters, stationary generators and [Multiquip dewatering pumps](MULTIQUIP_CATALOGUE.md) are covered by scoped sources; other construction and mechanical equipment is not.
 4. Availability: **Verified as labeled claims or unknown**. Manufacturer listing is not independently confirmed warehouse stock or delivery.
 5. Freshness and revisions: **Partial**. Retrieval UTC, source URLs, hashes and original byte capture; reviewed local document revisions where identified. General external revision discovery and expiry policy remain open.
 6. Exact configuration: **Partial**. Exact model selection, variant tables, sourced Rockwell configuration and local comparative screening. Contractual configured order and accessory acceptance still needs review.
@@ -64,7 +64,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 14. Extraction coverage: **Partial**; unsupported/unevaluated evidence must be reported.
 15. Tolerances: **Partial**, absolute/relative regressions; contractual interpretation not established.
 16. Units/locales: **Partial**, existing conversions; edge-case corpus open.
-17. Conflicting evidence: **Partial**; avoid silent overrides, expand adversarial cases.
+17. Conflicting evidence: **Partial**; [explicit printed revision conflicts](DOCUMENT_REVISION_COVERAGE.md) hold comparison and recovery without guessing the authoritative version; arbitrary evidence conflicts remain open.
 18. Partial compliance: **Partial**; unresolved requirements remain not cleared.
 19. Qualified engineering adjudication: **External**.
 20. Multilingual support: **External** corpus and validation.
@@ -79,7 +79,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 6. Automatic schedule synchronization: **Open**.
 7. Holidays, shutdowns and work calendars: **Partial**, tested scoped calendars.
 8. Correlated risk: **Partial**, shared events are not independently calibrated distributions.
-9. Split shipments and staged installs: **Partial**, offline scenarios.
+9. Split shipments and staged installs: **Partial**, [explicitly allocated, sourced quantities and staged readiness](SHIPMENT_STAGING.md) tested through local CLI; extraction, unit conversions, supplier verification and enterprise integration remain open.
 10. Transportation disruptions: **Partial**, require sourced inputs; external live feeds open.
 11. Interacting substitutions/expedites: **Partial**, modeled cases not a broad validation.
 12. Thousands of PO lines: **Verified, scoped**: [4,000 synthetic PO lines](SCHEDULE_SCALE.md), 16,202 activities and 24,100 dependencies evaluated against an independent constructed oracle. Production and real-project workload validation remain open.
@@ -160,7 +160,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 3. Real Kaya Amber: **External**, live access and verification needed.
 4. Multi-specialist workflows: **Partial** existing/replayed paths not exhaustive.
 5. Malformed and missing handoffs: **Partial**, separate agent tests hold on mismatched evidence/model or malformed options; full specialist matrix is open.
-6. Handoff contracts: **Open** for meaningful full matrix.
+6. Handoff contracts: **Partial**, [authenticated MCP replay matrix](MCP_HANDOFF_MATRIX.md) covers selected scheduling, quotes/recovery, and supplier qualification paths and failure cases; full matrix remains open.
 7. Simultaneous sessions: **Partial**, [measured local authenticated workload](LOCAL_MCP_WORKLOAD.md) ran 936 mixed tool calls across up to eight clients with no observed mismatch; production load and independent tenant isolation remain open.
 8. Timeout/recovery: **Partial**, keyed recovery replay and [local snapshot recovery after process loss](SQLITE_OPERATIONS.md#local-restore-drill); broad interruption coverage and production failover remain open.
 9. Protocol/tool versioning: **Partial** baseline schemas, compatibility policy open.
@@ -181,7 +181,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 7. Private access: **Partial**, scoped HTTP/MCP tenant protections; full identity and browser flow open.
 8. Secure offline updates: **Open**.
 9. Backup and restore: **Partial**, SQLite verification, not live restore drill.
-10. Health/logs/metrics: **Partial**, deliberate operational monitoring/SLO validation open.
+10. Health/logs/metrics: **Partial**, [private SQLite readiness](PRIVATE_HTTP.md#local-health-and-readiness) distinguishes schema reads from liveness; operation-wide monitoring and SLO validation remain open.
 
 ## 12. Persistence and reliability
 
@@ -220,7 +220,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 
 ## 14. Evaluation integrity
 
-1. All 14 tools: **Open** fully independent suite.
+1. All 14 tools: **Open** fully independent suite; the [coverage audit](TOOL_EVALUATION_COVERAGE.md) explicitly reports just four labeled tools across retained runs and ten without labels.
 2. Public scenarios: **Partial**, more scoped source demonstrations without broad accuracy claim.
 3. Round 1 recorded failures: **Partial** known discrepancies documented; preserved results unchanged.
 4. Round 2 known failure: **Verified, regression only**: 11 scenarios/66 labels passed in the retained case set, not a fresh blind score.
@@ -233,7 +233,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 11. Calculation invariants: **Partial**, generated networks exercise delay monotonicity, weighted percentile ordering and probability bounds; other calculators need broader property coverage.
 12. Fuzzing: **Open** comprehensive defensive coverage.
 13. Negative/adversarial cases: **Partial**, expansion and independent review pending.
-14. Per-tool accuracy: **Open** for all tools.
+14. Per-tool accuracy: **Partial**, [per-tool retained label results and error dispositions](TOOL_EVALUATION_COVERAGE.md); full independent benchmarks remain open, not inferred from regression scores.
 15. Final message item was truncated at “No systematic error”. **Partial**: `python eval/issue_taxonomy.py REPORT` now classifies observed mismatches by tool and syndrome without altering scores or assuming their causes. Root-cause adjudication and additional unseen scenarios remain open.
 
 ## Hybrid 1. Local model integration

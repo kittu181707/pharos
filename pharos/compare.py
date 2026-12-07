@@ -9,6 +9,7 @@ from . import units as U
 from .context import CaseContext
 from .extract import FIELD_LABELS, SPEC_DIRECTIVE, SPEC_OBLIGATION, spec_clause_view
 from .requirement_coverage import preserve_footnote_review
+from .revision_coverage import revision_reviewer
 from .spec_reference_coverage import has_spec_reference, preserve_reference_review
 from .schemas import SubmittalCheck, CompareResult, Difference, FieldComparison, FieldValue, SupplierGap
 
@@ -394,6 +395,7 @@ def check_submittal(ctx: CaseContext) -> SubmittalCheck:
     reqs.extend(unassessed_requirements(ctx.docs["spec"], reqs))
     reqs = preserve_footnote_review(ctx.docs["spec"], reqs)
     reqs = preserve_reference_review(ctx.docs["spec"], reqs)
+    reqs = revision_reviewer(ctx.docs["spec"], ctx.docs["alternate"])(reqs)
     counts = {v: sum(1 for r in reqs if r.verdict == v) for v in ("complies", "deviates", "missing", "unreadable", "conflicting", "needs_review")}
     warnings = sorted({n for role in ("spec", "original", "alternate") for fv in ctx.fields.get(role, {}).values() for n in fv.notes if "table lists" in n})
     assessed = counts["complies"] + counts["deviates"]

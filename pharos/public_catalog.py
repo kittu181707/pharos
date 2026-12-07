@@ -38,6 +38,7 @@ ALIASES = {
     "breaker": "circuit breaker", "circuit breaker": "circuit breaker", "circuit breakers": "circuit breaker",
     "ups": "ups", "uninterruptible power supply": "ups", "uninterruptible power supplies": "ups",
     "motor starter": "motor starter", "motor starters": "motor starter",
+    "trash pump": "trash pump", "trash pumps": "trash pump", "trash dewatering pump": "trash pump",
     "generator": "generator", "generators": "generator", "generator set": "generator", "genset": "generator",
 }
 CATEGORY = {
@@ -87,16 +88,20 @@ class _Redirects(HTTPRedirectHandler):
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         from .generator_catalog import _same_page
+        from .multiquip_catalog import same_page as same_multiquip_page
 
-        if not _same_page(req.full_url, newurl) and (not _model(newurl) or _model(newurl) != _model(req.full_url)):
+        if (not _same_page(req.full_url, newurl) and not same_multiquip_page(req.full_url, newurl)
+                and (not _model(newurl) or _model(newurl) != _model(req.full_url))):
             raise _CatalogueRedirectError("Redirect left the exact manufacturer product.")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def _fetch(url: str) -> tuple[str, bytes]:
     from .generator_catalog import approved_url
+    from .multiquip_catalog import approved_url as approved_multiquip_url
 
-    if not _model(url) and not _rockwell_model(url) and url not in INDEXES.values() and not approved_url(url):
+    if (not _model(url) and not _rockwell_model(url) and url not in INDEXES.values()
+            and not approved_url(url) and not approved_multiquip_url(url)):
         raise ValueError("Only reviewed manufacturer product and index URLs are allowed.")
     request = Request(url, headers={"User-Agent": "Pharos-Catalog/1.0", "Accept": "text/html"})
     with build_opener(_Redirects()).open(request, timeout=8) as response:
@@ -367,12 +372,17 @@ def discover(category: str, *, publisher: str | None = None, start_model: str | 
     alias = " ".join(re.sub(r"[^a-z0-9]+", " ", category.lower()).split())
     category = ALIASES.get(alias)
     if category is None:
-        raise ValueError("Supported discovery categories: " + ", ".join([*SEEDS, "generator"]) + ".")
+        raise ValueError("Supported discovery categories: " + ", ".join([*SEEDS, "generator", "trash pump"]) + ".")
     if not 1 <= max_pages <= MAX_PAGES:
         raise ValueError(f"max_pages must be in 1..{MAX_PAGES}.")
     if index_offset < 0:
         raise ValueError("Index offset cannot be negative.")
-    publisher = publisher or ("generac" if category == "generator" else "schneider")
+    publisher = publisher or {"generator": "generac", "trash pump": "multiquip"}.get(category, "schneider")
+    if publisher == "multiquip":
+        if category != "trash pump":
+            raise ValueError("Multiquip lookup currently supports dewatering trash pumps only.")
+        from .multiquip_catalog import discover as discover_trash_pumps
+        return discover_trash_pumps(start_model, max_pages, index_offset, fetch)
     if publisher == "generac":
         if category != "generator":
             raise ValueError("Generac lookup currently supports stationary generators only.")
@@ -523,7 +533,7 @@ def _archive_fetch(directory: Path, fetch=_fetch):
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("category")
-    parser.add_argument("--publisher", choices=("schneider", "rockwell", "generac"))
+    parser.add_argument("--publisher", choices=("schneider", "rockwell", "generac", "multiquip"))
     parser.add_argument("--start-model", help="Optional exact SKU to start from instead of the public index or fallback seeds.")
     parser.add_argument("--max-pages", type=int, default=5)
     parser.add_argument("--index-offset", type=int, default=0, help="Skip this many entries in a public manufacturer index.")

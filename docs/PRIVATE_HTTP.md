@@ -22,3 +22,21 @@ In authenticated private mode, request `GET /api/cases/{case_id}/deletion-previe
 This is not secure disposal of older media, existing backups, exports or external systems. Apply your own retention, encrypted-volume and backup-erasure policies; automatic retention is not enabled.
 
 For scanned or rotated images, set `PHAROS_OCR_EXECUTABLE` to the locally installed Tesseract executable and opt into bounded cardinal-orientation review with `PHAROS_OCR_ROTATION_REVIEW=1`. The Compose image includes English Tesseract and accepts both process/rotation flags; the Vercel demo does not. OCR transcriptions never become authoritative document text or engineering approvals. A real rotated synthetic PDF was exercised through the optional PDF worker; multilingual, handwritten and production OCR benchmarking is not provided.
+
+### Local health and readiness
+
+`GET /api/health` is a public liveness check. It confirms that the HTTP
+process answers, not that a tenant database can be read.
+`GET /api/private/readiness` exists only in private mode and needs that
+tenant's existing bearer credential. It checks the tenant's current SQLite
+schema from a read-only connection and returns `{"status":"ready","storage":"schema_read"}`
+when it succeeds. It does not create a directory or database, migrate data,
+write a probe record, scan buyer data, or depend on another tenant's state.
+Provision a newly authorized tenant through the normal private API workflow
+before enabling its monitor. Missing, inaccessible, corrupt or incompatible
+storage receives a redacted 503 instead of exposing file paths or schema
+details. The normal private request limit also applies to this probe.
+
+This is local schema/read readiness, not a write probe, full integrity scan,
+current host capacity check, or production service-level measurement.
+For a deeper operator check, verify an approved offline backup locally.
