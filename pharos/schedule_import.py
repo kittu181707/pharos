@@ -145,6 +145,47 @@ class NormalizedSchedule(ToolOutput):
     def successors_of(self, item_id: str) -> list[Dependency]:
         return [dep for dep in self.dependencies if dep.predecessor_id == item_id]
 
+    def to_network_request(self, project_start: date | None = None):
+        """Convert into the release's reviewed dated CPM request (pharos.schedule_network.NetworkRequest).
+
+        Lossless only: raises ValueError naming anything the strict subset cannot represent (non-FS links,
+        lags, resources, progress, mixed calendars, fractional days) rather than approximating it.
+        """
+        from .schedule_network import Activity, Calendar, NetworkRequest
+
+        real = [i for i in self.items if not i.is_summary]
+        problems: list[str] = []
+        if len({i.calendar_id for i in real}) > 1:
+            problems.append("multiple activity calendars")
+        if any(d.rel_type != "FS" or d.lag_days for d in self.dependencies):
+            problems.append("non-FS relationships or lags")
+        if any(i.resource_ids for i in real):
+            problems.append("resource assignments")
+        if any(i.percent_complete for i in real):
+            problems.append("progressed activities")
+        if any(i.duration_days != int(i.duration_days) for i in real):
+            problems.append("fractional working days")
+        start = project_start
+        if start is None:
+            raw = self.data_date or next((i.start_date for i in real if i.start_date), None)
+            start = date.fromisoformat(raw) if raw else None
+        if start is None:
+            problems.append("no project start date")
+        if problems:
+            raise ValueError("Outside the reviewed CPM subset: " + ", ".join(problems) + ".")
+        cal = self.calendars.get(real[0].calendar_id or "") if real else None
+        calendar = Calendar(weekdays=set(cal.working_days) if cal and cal.working_days else {0, 1, 2, 3, 4},
+                            shutdowns={date.fromisoformat(h) for h in cal.holidays} if cal else set())
+        preds: dict[str, list[str]] = {}
+        known = {i.item_id for i in real}
+        for dep in self.dependencies:
+            if dep.predecessor_id in known and dep.successor_id in known:
+                preds.setdefault(dep.successor_id, []).append(dep.predecessor_id)
+        return NetworkRequest(project_start=start, calendar=calendar, activities=[
+            Activity(id=i.item_id, duration=int(i.duration_days), predecessors=preds.get(i.item_id, []),
+                     source=f"{self.source_format}:{self.project_id}:{i.item_id}")
+            for i in real])
+
     def to_po_lines(self, source: str = "imported_schedule", include_milestones: bool = False) -> list[PurchaseOrderLine]:
         """Convert schedule items into Pharos PurchaseOrderLine objects."""
         lines: list[PurchaseOrderLine] = []
@@ -166,6 +207,20 @@ class NormalizedSchedule(ToolOutput):
                 )
             )
         return lines
+
+
+def _guard_text(text: str, *, xml: bool) -> None:
+    """Apply the same input gates as the reviewed release importers (size, NUL, XML DTD/entities)."""
+    from .schedule_primavera_xer import _MAX_BYTES  # one shared limit with the strict importers
+    from .schedule_project_xml import _LIMIT
+
+    limit = _LIMIT if xml else _MAX_BYTES
+    if len(text) > limit:
+        raise ValueError(f"Schedule input exceeds the {limit // 1_000_000} MB limit.")
+    if "\0" in text:
+        raise ValueError("Schedule input cannot contain NUL bytes.")
+    if xml and re.search(r"<!\s*(?:DOCTYPE|ENTITY)", text, re.I):
+        raise ValueError("XML document type and entity declarations are unsupported.")
 
 
 def _parse_iso_date(raw: str | None) -> str | None:
@@ -229,6 +284,7 @@ def parse_p6_xer(content: str | Path) -> NormalizedSchedule:
     text = Path(content).read_text(encoding="utf-8", errors="replace") if isinstance(content, Path) else content
     if not isinstance(text, str) or "%T" not in text:
         raise ValueError("Invalid Primavera P6 XER content: missing %T table markers.")
+    _guard_text(text, xml=False)
 
     tables: dict[str, list[dict[str, str]]] = {}
     current_table: str | None = None
@@ -412,6 +468,9 @@ def _parse_iso_duration_days(raw: str | None, hours_per_day: float = 8.0) -> flo
 def parse_msp_xml(content: str | Path) -> NormalizedSchedule:
     """Parse Microsoft Project XML (MSPDI) text or file path into a NormalizedSchedule."""
     text = Path(content).read_text(encoding="utf-8", errors="replace") if isinstance(content, Path) else content
+    if not isinstance(text, str):
+        raise ValueError("Invalid Microsoft Project XML content.")
+    _guard_text(text, xml=True)
     try:
         root = ET.fromstring(text)
     except ET.ParseError as exc:
