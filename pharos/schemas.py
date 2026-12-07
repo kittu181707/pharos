@@ -98,6 +98,13 @@ class CaseInput(BaseModel):
     library_dir: Optional[str] = None  # folder of datasheets (PDF/txt) and CSV catalogues searched by find_alternatives
     offered_model: Optional[str] = None  # selects the offered model's column in multi-model tables
     equipment_type: Optional[Literal["transformer", "generator", "switchgear"]] = None
+    site_media: Optional[dict[str, Any]] = None  # opt-in job-site photos/transcripts; see pharos.site_media_bridge
+
+    @model_validator(mode="after")
+    def _carry_site_media(self):
+        if self.site_media:
+            self.project_facts = {**(self.project_facts or {}), "site_media": self.site_media}
+        return self
 
 
 class FieldComparison(BaseModel):

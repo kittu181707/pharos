@@ -118,6 +118,7 @@ EXTENDED_SPECIALIST_SPECS: tuple[ExtendedSpecialistSpec, ...] = (
         route_path="/api/tools/evaluate-bid-tco-npv",
         description="Evaluate vendor bids using cash-flow NPV, loss-capitalized TCO, and warranty terms.",
         candidates=(
+            ("pharos.extended_adapters", "evaluate_bid_tco_npv"),
             ("pharos.tco_npv", "evaluate_bid_tco_npv"),
             ("pharos.commercial", "evaluate_bid_tco_npv"),
             ("pharos.bids", "evaluate_bid_tco_npv"),
@@ -128,6 +129,7 @@ EXTENDED_SPECIALIST_SPECS: tuple[ExtendedSpecialistSpec, ...] = (
         route_path="/api/tools/check-standards-and-multilingual",
         description="Verify standards versions and normalize ES/FR/DE/PT/AR technical documents.",
         candidates=(
+            ("pharos.extended_adapters", "check_standards_and_multilingual"),
             ("pharos.standards_multilingual", "check_standards_and_multilingual"),
             ("pharos.multilingual", "check_standards_and_multilingual"),
             ("pharos.doc_understanding", "check_standards_and_multilingual"),
@@ -138,6 +140,7 @@ EXTENDED_SPECIALIST_SPECS: tuple[ExtendedSpecialistSpec, ...] = (
         route_path="/api/tools/trace-decision-provenance",
         description="Build an end-to-end decision provenance DAG and run a fabrication audit.",
         candidates=(
+            ("pharos.extended_adapters", "trace_decision_provenance"),
             ("pharos.provenance", "trace_decision_provenance"),
             ("pharos.audit", "trace_decision_provenance"),
             ("pharos.telemetry", "trace_decision_provenance"),
@@ -148,6 +151,7 @@ EXTENDED_SPECIALIST_SPECS: tuple[ExtendedSpecialistSpec, ...] = (
         route_path="/api/tools/create-adjudication-packet",
         description="Assemble a human signoff adjudication packet with evidence freshness checks.",
         candidates=(
+            ("pharos.extended_adapters", "create_adjudication_packet"),
             ("pharos.adjudication", "create_adjudication_packet"),
             ("pharos.compliance_gates", "create_adjudication_packet"),
             ("pharos.decide", "create_adjudication_packet"),

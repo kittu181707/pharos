@@ -158,7 +158,7 @@ def test_check_airgap_readiness_offline_without_cloud_keys() -> None:
     assert report.cloud_keys_required is False
     assert report.present_cloud_keys == []
     assert report.active_provider == "rules_only"
-    assert report.blockers == []
+    assert any("PHAROS_EGRESS_BLOCKED" in b for b in report.blockers)
 
 
 def test_check_airgap_readiness_offline_with_local_provider_and_unused_key() -> None:
@@ -172,11 +172,11 @@ def test_check_airgap_readiness_offline_with_local_provider_and_unused_key() -> 
     )
     assert report.offline_mode is True
     assert report.ready is False
-    assert report.blockers == []
+    assert report.blockers
     assert report.cloud_keys_required is False
     assert report.active_provider == "local"
     assert report.present_cloud_keys == ["OPENAI_API_KEY"]
-    assert any("OPENAI_API_KEY" in w for w in report.warnings)
+    assert any("OPENAI_API_KEY" in w for w in [*report.warnings, *report.blockers])
     assert all(secret not in w for w in report.warnings)
 
 

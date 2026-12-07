@@ -124,6 +124,9 @@ def _collect_questions(findings: list[Finding]) -> tuple[list[str], list[str], l
 
 
 def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[SubmittalCheck]) -> DecisionResult:
+    if ctx.facts.get("site_media"):  # opt-in job-site media findings; no effect without media
+        from .site_media_bridge import augment_screen
+        screen_res = augment_screen(ctx, screen_res)
     findings = screen_res.findings
     settled = [f.key for f in findings if f.label in {"conclusive", "cleared"}]
     open_keys = [f.key for f in findings if f.label not in {"conclusive", "cleared"}]

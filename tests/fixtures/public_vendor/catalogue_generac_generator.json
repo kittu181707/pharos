@@ -1,0 +1,158 @@
+{
+ "source_url": "https://www.generac.com/industrial-products/stationary-generators/",
+ "retrieved_at": "2026-12-07T19:46:40+00:00",
+ "response": {
+  "category": "generator",
+  "publisher": "Generac",
+  "market": "US",
+  "pages_attempted": 4,
+  "products": [
+   {
+    "model": "SD010NA",
+    "brand": "Generac",
+    "title": "Stationary Generator | 10kW | Diesel | 2.2L",
+    "market": "US",
+    "source_url": "https://www.generac.com/industrial-products/stationary-generators/10kw-industrial-generator-2-2l-sd10na/",
+    "source_sha256": "593caa543f47ebd785a72b77f0639cd20c558f26d975ac2eec33d8a69824d4bf",
+    "retrieved_at": "2026-12-07T19:46:41+00:00",
+    "document_revision": null,
+    "evidence": {
+     "model_label": "Model #: SD010NA",
+     "name": "Stationary Generator | 10kW | Diesel | 2.2L"
+    },
+    "availability": "unknown",
+    "price": null,
+    "datasheet_links": [],
+    "manufacturer_recommended_replacements": [],
+    "engineering_status": "not_evaluated",
+    "manufacturer_observation": {
+     "availability": "unknown",
+     "price": null,
+     "lifecycle": null,
+     "offer_validity": null,
+     "lifecycle_from_offer": false
+    },
+    "lifecycle": "unknown",
+    "claim_freshness": {
+     "retrieval_status": "within_retrieval_window",
+     "age_seconds": 1.650646,
+     "retrieval_window_expires_at": "2026-12-08T19:46:41+00:00",
+     "availability_status": "not_stated",
+     "price_status": "not_stated",
+     "lifecycle_status": "not_stated",
+     "warehouse_stock_verification": "not_verified",
+     "executable_offer_verification": "not_verified"
+    }
+   },
+   {
+    "model": "SD010T",
+    "brand": "Generac",
+    "title": "Stationary Generator | 10kW | Diesel | 2.2L",
+    "market": "US",
+    "source_url": "https://www.generac.com/industrial-products/stationary-generators/industrial-generator-10kw-t/",
+    "source_sha256": "65054520262420c31e3791a75e1624edab577b44572b47e849cbe5d7610061aa",
+    "retrieved_at": "2026-12-07T19:46:42+00:00",
+    "document_revision": null,
+    "evidence": {
+     "model_label": "Model #: SD010T",
+     "name": "Stationary Generator | 10kW | Diesel | 2.2L"
+    },
+    "availability": "unknown",
+    "price": null,
+    "datasheet_links": [],
+    "manufacturer_recommended_replacements": [],
+    "engineering_status": "not_evaluated",
+    "manufacturer_observation": {
+     "availability": "unknown",
+     "price": null,
+     "lifecycle": null,
+     "offer_validity": null,
+     "lifecycle_from_offer": false
+    },
+    "lifecycle": "unknown",
+    "claim_freshness": {
+     "retrieval_status": "within_retrieval_window",
+     "age_seconds": 0.650646,
+     "retrieval_window_expires_at": "2026-12-08T19:46:42+00:00",
+     "availability_status": "not_stated",
+     "price_status": "not_stated",
+     "lifecycle_status": "not_stated",
+     "warehouse_stock_verification": "not_verified",
+     "executable_offer_verification": "not_verified"
+    }
+   },
+   {
+    "model": "SD015NA",
+    "brand": "Generac",
+    "title": "Stationary Generator | 15kW | Diesel | 2.2L",
+    "market": "US",
+    "source_url": "https://www.generac.com/industrial-products/stationary-generators/15kw-industrial-generator-2-2l-sd15na/",
+    "source_sha256": "3c7ab01b171e69397cca266051dc3d4bb9d0bdd7b4b9857fb4fec4498cb5f58b",
+    "retrieved_at": "2026-12-07T19:46:42+00:00",
+    "document_revision": null,
+    "evidence": {
+     "model_label": "Model #: SD015NA",
+     "name": "Stationary Generator | 15kW | Diesel | 2.2L"
+    },
+    "availability": "unknown",
+    "price": null,
+    "datasheet_links": [],
+    "manufacturer_recommended_replacements": [],
+    "engineering_status": "not_evaluated",
+    "manufacturer_observation": {
+     "availability": "unknown",
+     "price": null,
+     "lifecycle": null,
+     "offer_validity": null,
+     "lifecycle_from_offer": false
+    },
+    "lifecycle": "unknown",
+    "claim_freshness": {
+     "retrieval_status": "within_retrieval_window",
+     "age_seconds": 0.650646,
+     "retrieval_window_expires_at": "2026-12-08T19:46:42+00:00",
+     "availability_status": "not_stated",
+     "price_status": "not_stated",
+     "lifecycle_status": "not_stated",
+     "warehouse_stock_verification": "not_verified",
+     "executable_offer_verification": "not_verified"
+    }
+   }
+  ],
+  "skipped": [],
+  "manufacturer_index": {
+   "source_url": "https://www.generac.com/industrial-products/stationary-generators/",
+   "source_sha256": "9a6046ada012b1696627aec57d735e96f44e75e968b929f0a4706e9feb81ad4d",
+   "retrieved_at": "2026-12-07T19:46:40+00:00",
+   "discovered_product_pages": [
+    "https://www.generac.com/industrial-products/stationary-generators/10kw-industrial-generator-2-2l-sd10na/",
+    "https://www.generac.com/industrial-products/stationary-generators/industrial-generator-10kw-t/",
+    "https://www.generac.com/industrial-products/stationary-generators/15kw-industrial-generator-2-2l-sd15na/",
+    "https://www.generac.com/industrial-products/stationary-generators/industrial-generator-15kw-t/",
+    "https://www.generac.com/industrial-products/stationary-generators/20kw-industrial-generator-2-2l-sd20na/",
+    "https://www.generac.com/industrial-products/stationary-generators/industrial-generator-20kw-t/",
+    "https://www.generac.com/industrial-products/stationary-generators/industrial-generator-25kw-2-2/",
+    "https://www.generac.com/industrial-products/stationary-generators/industrial-generator-30kw-2-2-sd030t/",
+    "https://www.generac.com/industrial-products/stationary-generators/35kw-industrial-generator-4-5l-sg035/",
+    "https://www.generac.com/industrial-products/stationary-generators/35kw-industrial-generator-3-3l-sd35/",
+    "https://www.generac.com/industrial-products/stationary-generators/40kw-industrial-generator-4-5l-sg040/",
+    "https://www.generac.com/industrial-products/stationary-generators/40kw-industrial-generator-3-3l-sd40/"
+   ],
+   "ordered_roster_sha256": "867d4eaf28897af8823e9c8bcf7efcd7060ae6cf2176aa5c77d51a33dbcf698d",
+   "window": {
+    "offset": 0,
+    "limit": 3,
+    "page_count": 3
+   }
+  },
+  "limitations": [
+   "Bounded stationary-generator catalogue index, not total market coverage.",
+   "Product page names and model labels do not establish an orderable configuration, price or availability."
+  ],
+  "claim_review": {
+   "reviewed_at": "2026-12-07T19:46:42.650646+00:00",
+   "max_claim_age_hours": 24,
+   "verification": "retrieval_window_only_not_current_supplier_verification"
+  }
+ }
+}

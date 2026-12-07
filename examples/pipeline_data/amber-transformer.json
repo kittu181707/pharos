@@ -1,0 +1,111 @@
+{
+  "scenario": "Sample data-center transformer package",
+  "discovery_capabilities": ["5 MVA transformer"],
+  "qualification_policy": {
+    "required_certifications": ["ISO 9001"],
+    "min_largest_unit": 5,
+    "capacity_unit": "MVA",
+    "require_litigation_disclosure": false
+  },
+  "additional_packet": {
+    "legal_name": "Gulf Coast Switchgear",
+    "packet_source": "Sample Gulf Coast qualification packet",
+    "as_of": "2026-12-01",
+    "legal": {
+      "legal_name": "Gulf Coast Switchgear",
+      "registration_id": "SAMPLE-GCS-01",
+      "jurisdiction": "Texas",
+      "status": "active",
+      "evidence": {
+        "document": "Sample Gulf Coast registration",
+        "page": 1,
+        "quote": "Gulf Coast Switchgear; Status: Active; Texas; Registration SAMPLE-GCS-01"
+      }
+    },
+    "certifications": [{
+      "name": "ISO 9001",
+      "expires_on": "2027-05-30",
+      "holder": "Gulf Coast Switchgear",
+      "evidence": {
+        "document": "Sample Gulf Coast ISO certificate",
+        "page": 1,
+        "quote": "ISO 9001:2015 \u00b7 Certificate 24-1188 \u00b7 Expires 2027-05-30 \u00b7 Holder: Gulf Coast Switchgear"
+      }
+    }],
+    "capacity": [{
+      "category": "Medium-voltage dry-type transformer",
+      "largest_unit": 5,
+      "unit": "MVA",
+      "evidence": {
+        "document": "Sample Gulf Coast capacity statement",
+        "page": 1,
+        "quote": "Largest medium-voltage dry-type transformer manufactured: 5 MVA"
+      }
+    }]
+  },
+  "currency": "USD",
+  "bid_requirements": [{
+    "id": "transformer",
+    "item": "5 MVA dry-type transformer delivered to site",
+    "quantity": "1",
+    "unit": "each",
+    "evidence": {
+      "document": "Sample data hall RFQ",
+      "page": 1,
+      "quote": "One 5 MVA dry-type transformer, delivery to site included."
+    }
+  }],
+  "spec": {
+    "role": "spec",
+    "name": "Sample data hall transformer specification",
+    "text": "Rated power (self-cooled): not less than 5,000 kVA\nPrimary voltage 13.8 kV, delta\nSecondary voltage 480Y/277 V\nTotal losses: 25.0 kW maximum"
+  },
+  "offers": [
+    {
+      "bid": {
+        "vendor": "Northline Power Systems",
+        "currency": "USD",
+        "quoted_subtotal": "285000",
+        "subtotal_evidence": {"document": "Sample Northline quote", "page": 1, "quote": "Quoted subtotal: 285,000 USD"},
+        "valid_through": "2026-12-18",
+        "validity_evidence": {"document": "Sample Northline quote", "page": 1, "quote": "Valid through 2026-12-18"},
+        "lines": [{
+          "id": "transformer", "status": "included", "quantity": "1", "unit": "each", "extended_price": "285000",
+          "evidence": {"document": "Sample Northline quote", "page": 2, "quote": "One 5 MVA dry-type transformer delivered to site: 285,000 USD"}
+        }]
+      },
+      "offered_model": "SAMPLE-NL-5000",
+      "submittal": {
+        "role": "alternate",
+        "name": "Sample Northline transformer submittal",
+        "text": "Model: SAMPLE-NL-5000\nRated capacity: 5,000 kVA\nVoltage ratio: 13,800 V - 480Y/277 V\nTotal losses: 24.0 kW"
+      },
+      "proposed": {"week": 13, "source": "Sample Northline quote, p. 3, site readiness at project week 13"}
+    },
+    {
+      "bid": {
+        "vendor": "Gulf Coast Switchgear",
+        "currency": "USD",
+        "quoted_subtotal": "301000",
+        "subtotal_evidence": {"document": "Sample Gulf Coast quote", "page": 1, "quote": "Quoted subtotal: 301,000 USD"},
+        "valid_through": "2026-12-18",
+        "validity_evidence": {"document": "Sample Gulf Coast quote", "page": 1, "quote": "Valid through 2026-12-18"},
+        "lines": [{
+          "id": "transformer", "status": "included", "quantity": "1", "unit": "each", "extended_price": "301000",
+          "evidence": {"document": "Sample Gulf Coast quote", "page": 2, "quote": "One 5 MVA dry-type transformer delivered to site: 301,000 USD"}
+        }]
+      },
+      "offered_model": "SAMPLE-GCS-5000",
+      "submittal": {
+        "role": "alternate",
+        "name": "Sample Gulf Coast transformer submittal",
+        "text": "Model: SAMPLE-GCS-5000\nRated capacity: 5,000 kVA\nVoltage ratio: 13,800 V - 480Y/277 V\nTotal losses: 23.0 kW"
+      },
+      "proposed": {"week": 14, "source": "Sample Gulf Coast quote, p. 3, site readiness at project week 14"}
+    }
+  ],
+  "baseline": {"week": 16, "source": "Sample data hall baseline schedule, transformer ready at project week 16"},
+  "post_handoff_weeks": {"value": 2, "source": "Sample data hall baseline schedule, two weeks for installation and commissioning"},
+  "required_handoff_week": {"value": 14, "source": "Sample data hall milestone register, handoff required by project week 14"},
+  "recovery_target_weeks": {"value": 2, "source": "Sample data hall milestone register, recover two weeks"}
+}

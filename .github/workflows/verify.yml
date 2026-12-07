@@ -12,6 +12,17 @@ env:
   UV_PYTHON: "3.12"
 
 jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - run: pip install uv==0.13.9
+      - run: uv sync --locked
+      - run: uv run --locked pytest -q -p no:cacheprovider
+      - run: uv run --locked python examples/mcp_verify.py
+      - run: uv run --locked python eval/audit_procurement.py
+
   verify:
     runs-on: ubuntu-latest
     steps:

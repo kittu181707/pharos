@@ -8,7 +8,7 @@ from fractions import Fraction
 from statistics import median
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, model_serializer, model_validator
 
 from .scope import Currency, ExtractedCommercialTerms, Text
 from .telemetry import ReviewedOutput, measured
@@ -22,6 +22,14 @@ class BidEvidence(BaseModel, extra="forbid"):
     document: Text
     page: Annotated[int, Field(ge=1, strict=True)]
     quote: Text
+    line: Annotated[int, Field(ge=1, strict=True)] | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_unset_line(self, handler):
+        data = handler(self)  # keep the legacy three-key shape unless a line is cited
+        if data.get("line") is None:
+            data.pop("line", None)
+        return data
 
 
 class BidRequirement(BaseModel, extra="forbid"):
@@ -179,6 +187,7 @@ class CommercialBid(BaseModel, extra="forbid"):
     validity_evidence: BidEvidence
     lines: Annotated[list[BidLine], Field(max_length=250)]
     terms: CommercialTerms | None = None
+    clauses: list[BidEvidence] = Field(default_factory=list, max_length=200)  # extra quoted bid text to scan
 
 
 _PRICE_QUALIFIER = re.compile(
@@ -230,6 +239,14 @@ class DiscountedPlanningTotal(BaseModel):
     notice: str = "Present value under buyer-supplied assumptions; not a binding offer, savings guarantee or award score."
 
 
+class BuyerAllowance(BaseModel, extra="forbid"):
+    """Buyer-provided allowance used to plug a gap; always cited to a buyer document."""
+
+    item_id: Text
+    amount: Money
+    evidence: BidEvidence
+
+
 class BidLevelRequest(BaseModel, extra="forbid"):
     requirements: Annotated[list[BidRequirement], Field(min_length=1, max_length=250)]
     bids: Annotated[list[CommercialBid], Field(min_length=2, max_length=50)]
@@ -241,6 +258,8 @@ class BidLevelRequest(BaseModel, extra="forbid"):
     lifecycle_years: Annotated[int, Field(gt=0, le=50, strict=True)] | None = None
     lifecycle_usage_basis: Text | None = None
     planning_discount: PlanningDiscount | None = None
+    allowances: list[BuyerAllowance] = Field(default_factory=list, max_length=250)
+    award_uncertainty_pct: Annotated[Decimal, Field(ge=0, le=50, max_digits=6, decimal_places=3)] = Decimal("3")
 
 
 class LinePricingAudit(BaseModel):
@@ -279,10 +298,79 @@ class BidReview(BaseModel):
     discounted_lifecycle: DiscountedPlanningTotal | None = None
 
 
+class AwardFinding(BaseModel):
+    vendor: str
+    category: str
+    severity: Literal["high", "medium", "low"]
+    message: str
+    evidence: list[BidEvidence] = Field(default_factory=list)
+    citations: list[str] = Field(default_factory=list)
+    item_id: str | None = None
+    blocking: bool = False
+    needs_estimate: bool = False
+
+
+class ScopeCell(BaseModel):
+    item_id: str
+    status: Literal["included", "excluded", "not_stated", "conditional"]
+    reason: str
+    bid_amount: Decimal | None = None
+    plug_amount: Decimal | None = None
+    plug_basis: Literal["sourced_peer", "buyer_allowance", "needs_estimate"] | None = None
+    plug_sources: list[BidEvidence] = Field(default_factory=list)
+
+
+class AwardRanking(BaseModel):
+    rank: int
+    vendor: str
+    currency: Currency
+    stated_subtotal: Decimal
+    repriced_subtotal: Decimal | None
+    leveled_cost: Decimal | None
+    plug_total: Decimal = Decimal("0")
+    needs_estimate: list[str] = Field(default_factory=list)
+    fx: ConvertedPlanningSubtotal | None = None
+    risk_score: int = 0
+    blockers: list[str] = Field(default_factory=list)
+    awardable: bool = False
+    tco_total: Decimal | None = None
+    npv_total: Decimal | None = None
+    scope: list[ScopeCell] = Field(default_factory=list)
+
+
+class AwardReason(BaseModel):
+    number: int
+    text: str
+    evidence: list[BidEvidence] = Field(default_factory=list)
+    citations: list[str] = Field(default_factory=list)
+
+
+class AwardRecommendation(BaseModel):
+    decision: Literal["award", "no_award_until_resolved"]
+    headline: str
+    recommended_vendor: str | None = None
+    runner_up: str | None = None
+    runner_up_reason: str | None = None
+    no_award_conditions: list[str] = Field(default_factory=list)
+    reasons: list[AwardReason] = Field(default_factory=list)
+    ranking: list[AwardRanking] = Field(default_factory=list)
+    findings: list[AwardFinding] = Field(default_factory=list)
+    clarifications: dict[str, list[str]] = Field(default_factory=dict)
+    currency: Currency
+    comparison_basis: Literal["leveled_cost", "tco"] = "leveled_cost"
+    cost_gap: Decimal | None = None
+    uncertainty_band: Decimal | None = None
+    needs_human: bool = False
+    needs_human_reasons: list[str] = Field(default_factory=list)
+    confidence: float = Field(default=0.0, ge=0, le=1)
+    confidence_basis: str = ""
+
+
 class LeveledBids(ReviewedOutput):
     requirements: list[BidRequirement]
     reviews: list[BidReview]
     comparable_vendors_by_price: list[str]
+    award: AwardRecommendation | None = None
     notice: str = "Transcribed bid evidence. Planning plugs require confirmation and cannot qualify a bid for award."
 
 
@@ -480,6 +568,540 @@ def _discounted_planning(
     return cash, life, []
 
 
+# =============================================================================
+# Estimator-grade award reasoning: normalization, hidden clauses, ranking
+# =============================================================================
+
+_GROUPS = {
+    "freight": ("freight", "delivery", "shipping", "transport", "collection", "carriage", "haulage"),
+    "startup": ("startup", "start-up", "start up", "commissioning", "acceptance test", "testing", "site test"),
+    "installation": ("installation", "erection", "unloading", "offloading", "rigging", "set in place"),
+    "training": ("training",),
+    "spares": ("spare",),
+    "tax": ("tax", "vat", "gst"),
+    "duties": ("duty", "duties", "customs", "import"),
+    "documentation": ("documentation", "manuals", "drawings", "as-built"),
+}
+_SEV = {"high": 3, "medium": 2, "low": 1}
+
+
+def _groups(text: str) -> set[str]:
+    low = " ".join(text.casefold().split())
+    return {g for g, words in _GROUPS.items() if any(w in low for w in words)}
+
+
+def _cite(e: BidEvidence) -> str:
+    where = f"p. {e.page}" + (f", l. {e.line}" if e.line else "")
+    return f'{e.document} ({where}): "{e.quote}"'
+
+
+_CLAUSE_SPLIT = re.compile(r"(?<=[.;])\s+")
+_FREIGHT_RULE = re.compile(
+    r"\b(?:freight|delivery|shipping|transport(?:ation)?|unloading|offloading)\b[^.;]{0,40}\b(?:by|to be (?:arranged|provided|handled) by|is by|are by)\s+(?:others|buyer|owner|purchaser|customer)\b"
+    r"|\bex[- ]?works\b|\bexw\b|\bfob (?:factory|works)\b"
+    r"|\bbuyer (?:arranges|to arrange) (?:for )?(?:collection|freight|shipping|transport)", re.I)
+_TEXT_RULES: list[tuple[str, str, re.Pattern, str, bool, bool]] = [
+    # category, severity, pattern, message, blocking, needs_estimate
+    ("freight_by_others", "high", _FREIGHT_RULE, "Freight/delivery is left to the buyer", False, True),
+    ("factory_slot", "high", re.compile(
+        r"\bsubject to\s+(?:factory\s+|production\s+)?(?:slot|availability|capacity)\b", re.I),
+     "Price or delivery is subject to a factory slot", True, False),
+    ("escalation", "medium", re.compile(
+        r"\bescalat\w*|\bprice (?:adjustment|variation|revision)\b|\b(?:index(?:ed)?|index[- ]linked)\b"
+        r"|\bsubject to (?:material|commodity|copper|steel|raw[- ]material)\b", re.I),
+     "Escalation / price-adjustment clause: exposure is unquantified", False, True),
+    ("payment_terms", "medium", re.compile(
+        r"\b(\d{1,3})\s*%\s*(?:advance|down ?payment|with (?:order|po)|on order)\b|\badvance payment\b", re.I),
+     "Advance-payment term affects cash flow and credit exposure", False, False),
+    ("liquidated_damages", "medium", re.compile(r"\bliquidated damages\b[^.;]*", re.I),
+     "Liquidated-damages position differs from a full buyer remedy", False, False),
+]
+_EXCLUSION = re.compile(r"\b(?:excludes?|excluding|excluded|not included|not in (?:our|the) scope|by others|by (?:owner|buyer))\b", re.I)
+_SHORT_VALIDITY = re.compile(r"\b(?:valid|validity|firm|open)\b[^.;]{0,25}?\b(\d{1,3})\s*(?:calendar |working |business )?days\b", re.I)
+_WARRANTY = re.compile(r"\bwarrant\w*\b[^.;]{0,60}?(\d{1,3})\s*months?\b", re.I)
+_WARRANTY_START = re.compile(r"\bfrom\s+(shipment|delivery|commissioning|energi[sz]ation|start-?up|installation)\b", re.I)
+_PCT = re.compile(r"(\d+(?:\.\d+)?)\s*%")
+
+
+def _evidence_pool(bid: CommercialBid) -> list[BidEvidence]:
+    pool = [bid.subtotal_evidence, bid.validity_evidence, *bid.clauses]
+    if bid.terms:
+        pool += [bid.terms.pricing_evidence, bid.terms.basis_evidence, *bid.terms.exclusions]
+        pool += [p.evidence for p in bid.terms.payments if p.evidence]
+        if bid.terms.warranty:
+            pool.append(bid.terms.warranty.evidence)
+    for line in bid.lines:
+        pool.append(line.evidence)
+        if line.fixed_charge:
+            pool.append(line.fixed_charge.evidence)
+    unique = {}
+    for e in pool:
+        unique.setdefault((e.document, e.page, e.line, e.quote), e)
+    return list(unique.values())
+
+
+def _clause_evidence(e: BidEvidence) -> list[BidEvidence]:
+    """Split a quote into clauses; the cited line is the physical line within a multi-line quote."""
+    physical_lines = e.quote.splitlines() or [e.quote]
+    out = []
+    for n, physical in enumerate(physical_lines, start=1):
+        line_no = e.line if e.line else (n if len(physical_lines) > 1 else None)
+        for clause in _CLAUSE_SPLIT.split(physical):
+            clause = " ".join(clause.split())
+            if clause:
+                out.append(BidEvidence(document=e.document, page=e.page, quote=clause, line=line_no))
+    return out
+
+
+def _finding(vendor, category, severity, message, evidence, *, item_id=None, blocking=False, needs_estimate=False):
+    ev = list(evidence)
+    return AwardFinding(vendor=vendor, category=category, severity=severity, message=message, evidence=ev,
+                        citations=[_cite(e) for e in ev], item_id=item_id, blocking=blocking, needs_estimate=needs_estimate)
+
+
+def _scan_bid_text(bid: CommercialBid, requirements: dict[str, BidRequirement],
+                   cell_status: dict[str, str]) -> tuple[list[AwardFinding], dict[str, AwardFinding], dict]:
+    """Return findings, findings that qualify a priced requirement, and parsed warranty/LD facts."""
+    findings: list[AwardFinding] = []
+    conditions: dict[str, AwardFinding] = {}
+    facts: dict = {}
+    req_groups = {k: _groups(f"{k} {r.item}") for k, r in requirements.items()}
+    seen: set[tuple] = set()
+
+    def emit(cat, sev, msg, ev, *, mapped=None, blocking=False, estimate=False):
+        key = (cat, ev.document, ev.page, ev.line, ev.quote)
+        if key in seen:
+            return
+        seen.add(key)
+        f = _finding(bid.vendor, cat, sev, msg, [ev], item_id=mapped, blocking=blocking, needs_estimate=estimate)
+        findings.append(f)
+        if mapped:
+            conditions.setdefault(mapped, f)
+
+    for source in _evidence_pool(bid):
+        for ev in _clause_evidence(source):
+            clause = ev.quote
+            low = clause.casefold()
+            mapped_to = next((k for k, g in req_groups.items() if g & _groups(clause)), None)
+            handled_freight = False
+            for cat, sev, pattern, message, blocking, estimate in _TEXT_RULES:
+                m = pattern.search(clause)
+                if not m:
+                    continue
+                if cat == "payment_terms" and m.group(1) and int(m.group(1)) < 20:
+                    continue
+                if cat == "liquidated_damages":
+                    cap = _PCT.search(clause)
+                    message = (f"Liquidated damages capped at {cap.group(1)}%: compare with buyer exposure"
+                               if cap and re.search(r"cap|limit|max", clause, re.I)
+                               else "Liquidated damages stated: confirm cap and trigger")
+                    facts.setdefault("ld", []).append((message, ev))
+                if cat == "freight_by_others":
+                    handled_freight = True
+                    mapped = next((k for k, g in req_groups.items() if "freight" in g), None)
+                    if mapped and cell_status.get(mapped) in {"excluded", "silent"}:
+                        continue  # already normalized as excluded and plugged
+                    emit(cat, sev, message, ev, mapped=mapped, blocking=blocking, estimate=estimate and not mapped)
+                    continue
+                emit(cat, sev, message, ev, blocking=blocking, estimate=estimate)
+            if _EXCLUSION.search(clause) and not handled_freight:
+                if "warrant" in low:
+                    emit("warranty_exclusion", "medium", "Warranty exclusion stated", ev)
+                elif not (mapped_to and cell_status.get(mapped_to) in {"excluded", "silent"}):
+                    emit("hidden_exclusion", "high",
+                         "Hidden exclusion qualifies required item '%s' priced as included" % mapped_to if mapped_to
+                         else "Exclusion of scope outside the buyer's list: cost is unpriced",
+                         ev, mapped=mapped_to, estimate=True)
+            v = _SHORT_VALIDITY.search(clause)
+            if v and int(v.group(1)) <= 30:
+                emit("short_validity", "medium", f"Price valid only {v.group(1)} days: confirm issue date and extension to award", ev)
+            w = _WARRANTY.search(clause)
+            if w and "warranty" not in facts:
+                start = _WARRANTY_START.search(clause)
+                facts["warranty"] = (int(w.group(1)), start.group(1).casefold() if start else None, ev)
+    if bid.terms and bid.terms.warranty and "warranty" not in facts:
+        t = bid.terms.warranty
+        facts["warranty"] = (t.months, " ".join(t.coverage_start.casefold().split()) or None, t.evidence)
+    return findings, conditions, facts
+
+
+def _to_request_currency(review: BidReview, request: BidLevelRequest, amount: Decimal) -> Decimal | None:
+    if review.bid.currency == request.currency:
+        return amount
+    fx = review.converted_planning_subtotal
+    return _planning_fx_amount(amount, fx.observation.units_per_source_unit) if fx else None
+
+
+def _dedupe(evidence) -> list[BidEvidence]:
+    return list({(x.document, x.page, x.line, x.quote): x for x in evidence}.values())
+
+
+def _award(request: BidLevelRequest, reviews: list[BidReview]) -> AwardRecommendation:
+    requirements = {r.id: r for r in request.requirements}
+    cur = request.currency
+    by_vendor = {r.bid.vendor: r for r in reviews}
+    # Peer prices (request currency) for plugs: any bid's included, matched, non-mismatched line.
+    peers: dict[str, list[tuple[Decimal, BidEvidence, str]]] = {k: [] for k in requirements}
+    for rv in reviews:
+        for key, row in rv.rows.items():
+            ln = row.line
+            if (ln and ln.status == "included" and ln.extended_price is not None and row.matches_quantity_and_unit
+                    and not (row.pricing_audit and row.pricing_audit.status == "mismatch")):
+                amount = _to_request_currency(rv, request, ln.extended_price)
+                if amount is not None:
+                    peers[key].append((amount, ln.evidence, rv.bid.vendor))
+    allowance = {a.item_id: a for a in request.allowances}
+
+    rankings: list[AwardRanking] = []
+    all_findings: list[AwardFinding] = []
+    facts_by_vendor: dict[str, dict] = {}
+    optimistic: dict[str, Decimal | None] = {}
+    for rv in reviews:
+        bid = rv.bid
+        vendor = bid.vendor
+        findings: list[AwardFinding] = []
+        statuses = {k: row.status for k, row in rv.rows.items()}
+        text_findings, conditions, facts = _scan_bid_text(bid, requirements, statuses)
+        facts_by_vendor[vendor] = facts
+        findings += text_findings
+        # arithmetic
+        if rv.subtotal_difference:
+            lines_ev = [r.line.evidence for r in rv.rows.values() if r.line and r.line.status == "included"]
+            findings.append(_finding(vendor, "arithmetic", "high",
+                f"Re-added line items = {rv.repriced_subtotal} but stated subtotal = {bid.quoted_subtotal} "
+                f"(difference {rv.subtotal_difference}); leveled on the re-added lines",
+                [bid.subtotal_evidence, *lines_ev[:3]], blocking=True))
+        elif rv.repriced_subtotal is None:
+            findings.append(_finding(vendor, "arithmetic", "high", "Included lines lack extended prices; subtotal cannot be re-added",
+                                     [bid.subtotal_evidence], blocking=True, needs_estimate=True))
+        for key, row in rv.rows.items():
+            a = row.pricing_audit
+            if a and a.status != "reconciled":
+                findings.append(_finding(vendor, "arithmetic", "high", f"{key}: {a.reason}", a.evidence[:3], item_id=key, blocking=True))
+        # validity
+        days = (bid.valid_through - request.decision_as_of).days
+        if days < 0:
+            findings.append(_finding(vendor, "price_expired", "high",
+                f"Price expired {-days} day(s) before the decision date ({bid.valid_through})", [bid.validity_evidence], blocking=True))
+        elif days <= 14:
+            findings.append(_finding(vendor, "price_expiring", "medium",
+                f"Price expires {days} day(s) after the decision date ({bid.valid_through}); place the award in time or extend validity",
+                [bid.validity_evidence]))
+        # currency
+        if bid.currency != cur:
+            fx = rv.converted_planning_subtotal
+            if fx:
+                o = fx.observation
+                fx_ev = BidEvidence(document=o.source, page=1,
+                                    quote=f"{o.from_currency}->{o.to_currency} {o.units_per_source_unit} observed {o.observed_on}")
+                findings.append(_finding(vendor, "fx", "medium",
+                    f"Quoted in {bid.currency}; converted to {cur} at {o.units_per_source_unit}. FX movement is buyer risk until priced in {cur}",
+                    [bid.subtotal_evidence, fx_ev]))
+            else:
+                findings.append(_finding(vendor, "fx", "high",
+                    f"Quoted in {bid.currency}; no current sourced {bid.currency}->{cur} rate, so cost is not comparable",
+                    [bid.subtotal_evidence], blocking=True, needs_estimate=True))
+        if bid.terms:
+            if bid.terms.pricing != "firm":
+                findings.append(_finding(vendor, "price_condition", "high", f"Pricing is {bid.terms.pricing}, not firm",
+                                         [bid.terms.pricing_evidence], blocking=True))
+            if request.required_basis:
+                for dim in ("tax", "freight", "duties"):
+                    got, want = getattr(bid.terms.basis, dim), getattr(request.required_basis, dim)
+                    if got != want:
+                        findings.append(_finding(vendor, "basis_mismatch", "high",
+                            f"{dim.capitalize()} is {got} but the buyer basis is {want}: delivered cost is unpriced",
+                            [bid.terms.basis_evidence], needs_estimate=True))
+        for q in _pricing_qualifications(bid):
+            if not any(q.quote == e.quote for f in findings if f.category in {"factory_slot", "price_condition"} for e in f.evidence):
+                findings.append(_finding(vendor, "price_condition", "high", "Conditional price wording in bid text", [q], blocking=True))
+        # normalize scope and plug gaps
+        cells: list[ScopeCell] = []
+        plug_total = Decimal(0)
+        gaps: list[str] = []
+        for key, req in requirements.items():
+            row = rv.rows[key]
+            ln = row.line
+            amount = ln.extended_price if ln and ln.status == "included" else None
+            if row.status == "included" and row.matches_quantity_and_unit and amount is not None:
+                cond = conditions.get(key)
+                if cond:
+                    cells.append(ScopeCell(item_id=key, status="conditional", bid_amount=amount,
+                                           reason=f"Priced as included but bid text qualifies it: {cond.message}"))
+                else:
+                    cells.append(ScopeCell(item_id=key, status="included", bid_amount=amount,
+                                           reason="Priced; quantity and unit match the buyer scope"))
+                continue
+            if row.status == "included":
+                reason = "Quoted quantity/unit differs from the buyer scope or the price is missing"
+                findings.append(_finding(vendor, "scope_mismatch", "high", f"{req.item}: {reason.lower()}",
+                                         [ln.evidence], item_id=key, blocking=True))
+                cells.append(ScopeCell(item_id=key, status="conditional", reason=reason, bid_amount=amount))
+                continue
+            status = {"excluded": "excluded", "silent": "not_stated"}.get(row.status, "conditional")
+            reason = {"excluded": "Bid text excludes this item", "not_stated": "Bid is silent on this item",
+                      "conditional": f"Line is {row.status}; not part of the base price"}[status]
+            cell = ScopeCell(item_id=key, status=status, reason=reason)
+            if key in allowance:
+                a = allowance[key]
+                cell.plug_amount, cell.plug_basis, cell.plug_sources = a.amount, "buyer_allowance", [a.evidence]
+            else:
+                pool = [p for p in peers[key] if p[2] != vendor]
+                if pool:
+                    cell.plug_amount = median(p[0] for p in pool)
+                    cell.plug_basis = "sourced_peer"
+                    cell.plug_sources = [p[1] for p in pool]
+                else:
+                    cell.plug_basis = "needs_estimate"
+                    gaps.append(key)
+            if cell.plug_amount is not None:
+                plug_total += cell.plug_amount
+            if status in {"excluded", "not_stated"}:
+                how = {"buyer_allowance": "buyer allowance", "sourced_peer": "another bid's priced line",
+                       "needs_estimate": "needs estimate"}[cell.plug_basis]
+                findings.append(_finding(vendor, "scope_gap", "medium", f"{req.item}: {reason.lower()}; leveled with {how}",
+                                         [ln.evidence] if ln else [bid.subtotal_evidence], item_id=key))
+            if status == "conditional":
+                findings.append(_finding(vendor, "conditional_scope", "high", f"{req.item}: line is {row.status}",
+                                         [ln.evidence] if ln else [bid.subtotal_evidence], item_id=key))
+            cells.append(cell)
+        for cond in conditions.values():
+            if cond not in findings:
+                findings.append(cond)
+        base = rv.repriced_subtotal
+        base_conv = _to_request_currency(rv, request, base) if base is not None else None
+        stated_conv = _to_request_currency(rv, request, bid.quoted_subtotal)
+        cost = base_conv + plug_total if base_conv is not None and not gaps else None
+        optimistic[vendor] = (min(base_conv, stated_conv) + plug_total
+                              if base_conv is not None and stated_conv is not None and not gaps else None)
+        needs_est = [f"{g}: no sourced peer price or buyer allowance" for g in gaps] + \
+                    [f"{f.category}: {f.message}" for f in findings if f.needs_estimate]
+        rankings.append(AwardRanking(rank=0, vendor=vendor, currency=cur, stated_subtotal=bid.quoted_subtotal,
+                                     repriced_subtotal=base, leveled_cost=cost, plug_total=plug_total, needs_estimate=needs_est,
+                                     fx=rv.converted_planning_subtotal, scope=cells))
+        all_findings += findings
+
+    # cross-bid warranty / liquidated-damages differences
+    warranties = {v: f["warranty"] for v, f in facts_by_vendor.items() if "warranty" in f}
+    if len({w[0] for w in warranties.values()}) > 1:
+        best = max(w[0] for w in warranties.values())
+        for v, (months, start, ev) in sorted(warranties.items()):
+            if months < best:
+                all_findings.append(_finding(v, "warranty_difference", "medium",
+                    f"Warranty {months} months vs {best} months offered by another bid"
+                    + (f" (from {start})" if start else ""), [ev]))
+    with_ld = [v for v, f in facts_by_vendor.items() if "ld" in f]
+    if with_ld and len(with_ld) < len(reviews):
+        for v in sorted(set(by_vendor) - set(with_ld)):
+            all_findings.append(_finding(v, "ld_difference", "low",
+                "No liquidated-damages position in the supplied text while other bids state one", [by_vendor[v].bid.subtotal_evidence]))
+    by_rank = {r.vendor: r for r in rankings}
+    for r in rankings:
+        mine = [f for f in all_findings if f.vendor == r.vendor]
+        r.risk_score = sum(_SEV[f.severity] for f in mine)
+        r.blockers = sorted({f.message for f in mine if f.blocking})
+        if r.leveled_cost is None and not r.blockers:
+            r.blockers = ["Leveled cost cannot be completed: " + "; ".join(r.needs_estimate or ["amount missing"])]
+        r.awardable = not r.blockers and r.leveled_cost is not None
+
+    # TCO and NPV where cash-flow data exists (reuse the existing calculators)
+    basis = "leveled_cost"
+    if request.lifecycle_years and request.planning_discount and request.lifecycle_usage_basis:
+        wacc = float(request.planning_discount.annual_rate)
+        norm = lambda s: " ".join(s.casefold().split())
+        inputs = []
+        for r in rankings:
+            rv = by_vendor[r.vendor]
+            lc = rv.bid.terms.lifecycle if rv.bid.terms else None
+            if lc and r.leveled_cost is not None and norm(lc.usage_basis) == norm(request.lifecycle_usage_basis):
+                inputs.append(BidTCOInput(
+                    vendor=r.vendor, capex_price=r.leveled_cost, currency=cur,
+                    energy_consumption_kw=float(lc.annual_energy.amount),
+                    annual_maintenance_cost=lc.annual_maintenance.amount + lc.annual_other_operation.amount,
+                    spares_package_cost=lc.end_of_life.amount))
+        if len(inputs) >= 2:
+            # energy_consumption_kw carries the annual energy cost; rate/hours/load factor of 1 pass it through.
+            params = TCOParameters(evaluation_years=request.lifecycle_years, annual_wacc=wacc, electricity_rate_per_kwh=1.0,
+                                   annual_operating_hours=1.0, load_factor=1.0)
+            for res in rank_bids_by_tco(inputs, params).results:
+                by_rank[res.vendor].tco_total = res.total_tco
+            if all(r.tco_total is not None for r in rankings if r.awardable):
+                basis = "tco"
+        npv_inputs = []
+        for r in rankings:
+            rv = by_vendor[r.vendor]
+            if rv.payment_cash_flow and rv.bid.currency == cur and rv.bid.quoted_subtotal and \
+                    all(p.due_date >= request.decision_as_of for p in rv.payment_cash_flow):
+                npv_inputs.append(BidCashFlowInput(
+                    vendor=r.vendor, total_price=rv.bid.quoted_subtotal, currency=cur,
+                    milestones=[PaymentMilestone(
+                        label=p.due_date.isoformat(), percentage=float(p.subtotal_share / rv.bid.quoted_subtotal * 100),
+                        month_offset=(p.due_date - request.decision_as_of).days / 30.4375) for p in rv.payment_cash_flow]))
+        if npv_inputs:
+            try:
+                for res in compare_bid_cashflows(npv_inputs, wacc).results:
+                    by_rank[res.vendor].npv_total = res.npv_total
+            except ValueError:
+                pass
+
+    def cmp(r: AwardRanking) -> Decimal | None:
+        return r.tco_total if basis == "tco" and r.tco_total is not None else r.leveled_cost
+
+    rankings.sort(key=lambda r: (cmp(r) is None, cmp(r) or Decimal(0), r.risk_score, r.vendor.casefold()))
+    for i, r in enumerate(rankings, 1):
+        r.rank = i
+    cands = [r for r in rankings if r.awardable]
+    pct = request.award_uncertainty_pct / 100
+    clar = _clarifications(all_findings, rankings)
+    findings_for = lambda v: [f for f in all_findings if f.vendor == v]
+    blocking_ev = lambda r, n=4: _dedupe(e for f in findings_for(r.vendor) if f.blocking for e in f.evidence)[:n]
+
+    def band(*rs: AwardRanking) -> Decimal:
+        return ((cmp(rs[0]) or Decimal(0)) * pct + sum((r.plug_total for r in rs), Decimal(0)) / 4).quantize(_CENT)  # 25% of plugged scope is uncertain
+
+    reasons: list[AwardReason] = []
+
+    def add(text, evid):
+        ev = _dedupe(evid)
+        reasons.append(AwardReason(number=len(reasons) + 1, text=text, evidence=ev, citations=[_cite(x) for x in ev]))
+
+    if not cands:
+        conds = [f"{r.vendor}: {b}" for r in rankings for b in r.blockers]
+        for r in rankings:
+            add(f"{r.vendor} cannot be awarded: {'; '.join(r.blockers)}.", blocking_ev(r) or [by_vendor[r.vendor].bid.subtotal_evidence])
+        return AwardRecommendation(
+            decision="no_award_until_resolved", headline="No award until at least one bid is comparable, firm and complete.",
+            no_award_conditions=conds, reasons=reasons, ranking=rankings, findings=all_findings, clarifications=clar,
+            currency=cur, needs_human=True, needs_human_reasons=["No bid is comparable as submitted."],
+            confidence=0.2, confidence_basis="No bid is awardable as submitted; the ranking is provisional.")
+
+    low = min(cmp(r) for r in cands)
+    near = [r for r in cands if cmp(r) - low <= band(next(x for x in cands if cmp(x) == low))]
+    leader = min(near, key=lambda r: (r.risk_score, cmp(r), r.vendor.casefold()))
+    others = [r for r in cands if r is not leader]
+    runner = min(others, key=lambda r: (cmp(r), r.risk_score, r.vendor.casefold())) if others else None
+    b = band(leader, *([runner] if runner else []))
+    lead_cost = cmp(leader)
+    blocked_cheaper = [r for r in rankings if not r.awardable and optimistic.get(r.vendor) is not None
+                       and optimistic[r.vendor] < lead_cost - b]
+    L = by_vendor[leader.vendor]
+    if blocked_cheaper:
+        conds = [f"{r.vendor}: {x}" for r in blocked_cheaper for x in r.blockers]
+        for r in blocked_cheaper:
+            add(f"{r.vendor} could be cheaper than the best awardable bid ({leader.vendor}, {lead_cost} {cur}): "
+                f"at best {optimistic[r.vendor]} {cur}, more than the {b} {cur} uncertainty band below it, "
+                f"but it is not comparable: {'; '.join(r.blockers)}.", blocking_ev(r))
+        add(f"Fallback if they do not clear: {leader.vendor} at {lead_cost} {cur}.", [L.bid.subtotal_evidence])
+        return AwardRecommendation(
+            decision="no_award_until_resolved",
+            headline=f"No award until {', '.join(r.vendor for r in blocked_cheaper)} clarify; fallback is {leader.vendor} at {lead_cost} {cur}.",
+            runner_up=leader.vendor,
+            runner_up_reason=f"{leader.vendor} is the lowest awardable leveled cost, but a cheaper bid may be valid after clarification.",
+            no_award_conditions=conds, reasons=reasons, ranking=rankings, findings=all_findings, clarifications=clar,
+            currency=cur, comparison_basis=basis, uncertainty_band=b, needs_human=True,
+            needs_human_reasons=["Cheaper bid(s) not yet comparable: " + ", ".join(r.vendor for r in blocked_cheaper)],
+            confidence=0.4, confidence_basis=f"A cheaper bid is blocked by {len(conds)} fixable issue(s); the award changes if they clear.")
+
+    label = "TCO" if basis == "tco" else "leveled cost"
+    cost_gap = cmp(runner) - lead_cost if runner else None
+    within = runner is not None and abs(cost_gap) <= b
+    plugs = [c for c in leader.scope if c.plug_amount is not None]
+    lf = findings_for(leader.vendor)
+    nh: list[str] = []
+    if within:
+        nh.append(f"Gap to {runner.vendor} ({cost_gap} {cur}) is within the uncertainty band ({b} {cur}); decide on risk and commercial terms.")
+    if leader.needs_estimate:
+        nh.append(f"{leader.vendor} has unpriced items needing estimate: {'; '.join(leader.needs_estimate)}.")
+    if leader.plug_total:
+        nh.append(f"{leader.vendor}'s leveled cost includes {leader.plug_total} {cur} of plugged scope that must be confirmed.")
+
+    add(f"{leader.vendor} has the lowest comparable {label}: {lead_cost} {cur}"
+        + (f" vs {runner.vendor} {cmp(runner)} {cur} (gap {cost_gap})" if runner else "") + ".",
+        [L.bid.subtotal_evidence] + ([by_vendor[runner.vendor].bid.subtotal_evidence] if runner else []))
+    inc = [c for c in leader.scope if c.status == "included"]
+    txt = f"Scope: {len(inc)} of {len(leader.scope)} required items are priced as included by {leader.vendor}"
+    if plugs:
+        txt += "; gaps are plugged at " + ", ".join(f"{c.item_id}={c.plug_amount} ({c.plug_basis})" for c in plugs)
+    add(txt + ".", [e for c in plugs for e in c.plug_sources] + [r.line.evidence for r in L.rows.values() if r.line][:3])
+    add(f"Arithmetic: line items re-add to the stated subtotal {L.bid.quoted_subtotal} {L.bid.currency} with no unit x quantity mismatch.",
+        [L.bid.subtotal_evidence])
+    add(f"Validity: price is held through {L.bid.valid_through} ({(L.bid.valid_through - request.decision_as_of).days} days after the decision date).",
+        [L.bid.validity_evidence])
+    if leader.fx:
+        o = leader.fx.observation
+        add(f"Currency: converted {L.bid.currency} to {cur} at {o.units_per_source_unit} (source {o.source}, observed {o.observed_on}).",
+            [L.bid.subtotal_evidence])
+    if lf:
+        add(f"Residual risk on {leader.vendor} (score {leader.risk_score}): " + "; ".join(f"{f.category} ({f.severity})" for f in lf[:5])
+            + "; see clarifications.", [e for f in lf[:3] for e in f.evidence])
+    else:
+        add(f"No hidden exclusions, conditions or term differences found in the supplied text for {leader.vendor}.", [L.bid.subtotal_evidence])
+    if leader.npv_total is not None:
+        add(f"Payment-schedule NPV at the buyer discount rate: {leader.npv_total} {cur}.", [p.evidence for p in L.payment_cash_flow])
+    for r in rankings:
+        if r is not leader and not r.awardable:
+            add(f"{r.vendor} was not recommended: {'; '.join(r.blockers)}.",
+                blocking_ev(r, 3) or [by_vendor[r.vendor].bid.subtotal_evidence])
+    if runner is None:
+        rr = "No other bid is awardable as submitted."
+    elif cost_gap >= 0:
+        rr = f"{runner.vendor} lost on {label}: {cmp(runner)} vs {lead_cost} {cur} (gap {cost_gap})."
+    else:
+        rr = (f"{runner.vendor} is cheaper by {-cost_gap} {cur}, within the uncertainty band, but carries more risk "
+              f"(score {runner.risk_score} vs {leader.risk_score}).")
+    high = sum(f.severity == "high" for f in lf)
+    conf = 0.95 - 0.1 * min(len(plugs), 3) - 0.1 * high - (0.15 if within else 0) - (0.1 if leader.needs_estimate else 0) \
+        - (0.1 if runner is None else 0)
+    return AwardRecommendation(
+        decision="award", headline=f"Recommend award to {leader.vendor} at {lead_cost} {cur} leveled" + (" (human sign-off needed)." if nh else "."),
+        recommended_vendor=leader.vendor, runner_up=runner.vendor if runner else None, runner_up_reason=rr, reasons=reasons,
+        ranking=rankings, findings=all_findings, clarifications=clar, currency=cur, comparison_basis=basis, cost_gap=cost_gap,
+        uncertainty_band=b, needs_human=bool(nh), needs_human_reasons=nh, confidence=round(max(0.2, min(0.95, conf)), 2),
+        confidence_basis=(f"Start 0.95; {len(plugs)} plugged item(s), {high} high finding(s) on the leader"
+                          + (", gap within the uncertainty band" if within else "") + (", unpriced gaps" if leader.needs_estimate else "")
+                          + (", no runner-up" if runner is None else "") + f"; {sum(len(v) for v in clar.values())} open clarification(s)."))
+
+
+_ASK = {
+    "scope_gap": "Price the item or confirm who supplies it (a delivered price for freight)",
+    "arithmetic": "Reconcile the arithmetic and re-issue a corrected price schedule",
+    "price_expired": "Confirm the price in writing with a new validity date",
+    "price_expiring": "Confirm validity covers the award and PO date, or extend it",
+    "short_validity": "State the issue date and extend validity to the award date",
+    "fx": "Quote in the buyer currency, or state the FX basis and when the rate is fixed",
+    "price_condition": "Withdraw or price the stated condition so the quote is firm",
+    "factory_slot": "Confirm a factory slot and delivery date without condition",
+    "escalation": "State the escalation formula, index, cap and window, or hold the price firm",
+    "hidden_exclusion": "Price the excluded scope or confirm who supplies it",
+    "freight_by_others": "Provide a delivered price or a firm freight quote",
+    "basis_mismatch": "Re-quote on the buyer tax, freight and duties basis",
+    "scope_mismatch": "Confirm quantity, unit and price for the required item",
+    "conditional_scope": "Confirm the qualified or alternate item as base scope with a firm price",
+    "payment_terms": "Confirm payment terms and advance-payment security",
+    "liquidated_damages": "Confirm the liquidated-damages cap and delay trigger against the buyer's contract",
+    "ld_difference": "State the liquidated-damages position",
+    "warranty_difference": "Confirm warranty length, start trigger and exclusions against the best offer",
+    "warranty_exclusion": "Confirm or remove the warranty exclusion",
+}
+
+
+def _clarifications(findings: list[AwardFinding], rankings: list[AwardRanking]) -> dict[str, list[str]]:
+    out: dict[str, list[str]] = {}
+    for f in findings:
+        base = _ASK.get(f.category)
+        if base:
+            msg = f"{base}. Ref: {f.citations[0] if f.citations else f.message}"
+            if msg not in out.setdefault(f.vendor, []):
+                out[f.vendor].append(msg)
+    for r in rankings:
+        for item in r.needs_estimate:
+            if ": no sourced peer" in item:
+                msg = f"Provide a price for required item '{item.split(':')[0]}' (no sourced peer price or buyer allowance exists)"
+                if msg not in out.setdefault(r.vendor, []):
+                    out[r.vendor].append(msg)
+    return out
+
+
 @measured
 def level_bids(request: BidLevelRequest) -> LeveledBids:
     """Audit itemized base bids and compare complete, same-basis prices. Plugs are estimates."""
@@ -596,6 +1218,7 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
                         key=lambda r: (r.comparable_subtotal, r.bid.vendor.casefold()))
     clean = sum(not review.holds for review in reviews)
     needs_human = [f"{review.bid.vendor}: {hold}" for review in reviews for hold in review.holds]
+    award = _award(request, reviews)
     return LeveledBids(
         requirements=request.requirements, reviews=reviews,
         comparable_vendors_by_price=[r.bid.vendor for r in comparable],
@@ -604,8 +1227,10 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
             f"{clean}/{len(reviews)} bids reconcile arithmetic, currency, validity and required scope without a hold; "
             "the price comparison applies only to the comparable subset."
         ),
-        needs_human=needs_human,
+        needs_human=needs_human + [f"Award: {m}" for m in (award.needs_human_reasons if award else [])],
+        award=award,
         limitations=[
+            "Award reasoning is deterministic and cites only transcribed bid text, buyer allowances and sourced FX; gaps without a sourced plug are marked needs estimate, never invented. Risk scores rank findings, they are not priced.",
             "Prices are transcribed evidence, not offers. Without a buyer and supplier basis only itemized subtotals are compared; no tax jurisdiction or freight charges are inferred.",
             "Dated payment shares apply to the quoted subtotal only. Sourced exchange conversions are planning estimates and cannot qualify a foreign-currency bid.",
             "Nominal lifecycle requires a common usage basis and all cost categories. Optional present values use sourced buyer discount assumptions and full dated payment schedules; neither view models escalation or ranks awards.",

@@ -40,6 +40,7 @@ WORKER_TIMEOUT_SECONDS = 18
 _MAX_WORKER_OUTPUT = 512 * 1024
 _MAX_ADDRESS_SPACE = 4 * 1024 * 1024 * 1024
 _MEDIAPIPE_VERSION = "0.10.32"
+_VISION_INSTALL_HINT = 'python -m pip install ".[vision]"'
 _HEADER = struct.Struct("!BB")
 _LENGTH = struct.Struct("!I")
 _FORMATS = ("JPEG", "PNG", "WEBP")
@@ -81,6 +82,7 @@ def _engine(model: _Model, status: str, *, reason: str | None = None, verified: 
         "runtime_version": _MEDIAPIPE_VERSION if verified else None,
         "model_sha256": model.sha256 if verified else None,
         "reason": reason,
+        **({"install_hint": _VISION_INSTALL_HINT} if status == "unavailable" else {}),
     }
 
 

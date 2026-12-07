@@ -50,3 +50,7 @@ were available for this profiling run, and no download was made. The separate
 records earlier real inference, not a measurement made with these profiling
 fields. Target hardware, energy, production load and independent benchmark
 gaps remain open.
+
+## Private-deployment measurement (Qwen2.5 on CPU)
+
+Whole-pipeline timings for the rules-only path and Qwen2.5 0.5B, 1.5B and 3B on the bundled sample packages and the Track 03 set, measured on a 4-vCPU, 16 GB, no-GPU Xeon host with Ollama 0.13.5, are in [PRIVATE_DEPLOYMENT.md](PRIVATE_DEPLOYMENT.md#measured-accuracy-and-latency). They use end-to-end wall time and server resident memory, not the stage split above.

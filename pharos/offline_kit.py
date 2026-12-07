@@ -122,6 +122,7 @@ class AirgapReadinessReport(BaseModel):
     present_cloud_keys: list[str] = Field(default_factory=list)
     active_provider: str = "rules_only"
     network_isolation_verified: Literal[False] = False
+    network_isolation_attested: bool = False
     blockers: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
 
@@ -468,10 +469,20 @@ def verify_offline_manifest(
 
 
 def check_airgap_readiness(env: Mapping[str, str] | None = None) -> AirgapReadinessReport:
-    """Inspect environment settings only; never establish air-gap readiness."""
+    """Report whether the declared configuration is a coherent air-gapped deployment.
+
+    ``ready`` is True only when the operator has declared offline mode, no cloud
+    credential is present, the provider is rules-only or an explicit local model,
+    and ``PHAROS_EGRESS_BLOCKED=1`` attests that the runtime has no outbound route
+    (internal Docker network, network namespace or firewall). This inspects the
+    environment only: it cannot prove the attestation. ``network_isolation_verified``
+    stays False; ``scripts/verify_offline.py`` performs the active egress probe and
+    only sets the attestation after that probe fails to connect.
+    """
     source = os.environ if env is None else env
     raw_offline = source.get("PHAROS_OFFLINE", "").strip().lower()
     offline_mode = raw_offline in {"1", "true", "yes", "on"}
+    attested = source.get("PHAROS_EGRESS_BLOCKED", "").strip().lower() in {"1", "true", "yes", "on"}
 
     present_cloud_keys = [
         key for key in _CLOUD_API_KEY_VARS if source.get(key, "").strip()
@@ -493,21 +504,27 @@ def check_airgap_readiness(env: Mapping[str, str] | None = None) -> AirgapReadin
         )
 
     if offline_mode and present_cloud_keys:
-        warnings.append(
+        blockers.append(
             "Remove external credential variables before an offline deployment: "
             + ", ".join(present_cloud_keys)
         )
 
+    if offline_mode and not attested:
+        blockers.append("PHAROS_EGRESS_BLOCKED=1 is not set; no outbound-network isolation was attested.")
+
     if provider_norm == "local":
-        warnings.append("Check the actual model endpoint and rule out all network egress.")
-    warnings.append("Environment inspection does not verify an air gap or run a model.")
+        warnings.append("Check that the model endpoint is inside the private network.")
+    warnings.append(
+        "Environment inspection does not verify an air gap; run scripts/verify_offline.py for an active egress probe."
+    )
 
     return AirgapReadinessReport(
         offline_mode=offline_mode,
-        ready=False,
+        ready=offline_mode and not blockers,
         cloud_keys_required=False,
         present_cloud_keys=present_cloud_keys,
         active_provider=active_provider,
+        network_isolation_attested=attested,
         blockers=blockers,
         warnings=warnings,
     )

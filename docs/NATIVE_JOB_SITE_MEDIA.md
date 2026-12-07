@@ -221,3 +221,29 @@ accuracy on real crews, accents or jobsite conditions.
   6.08 s to 3.61 s, with identical outputs. This excludes decoding, OCR,
   and UI delays; it is not a real-time or production capacity claim.
   See `eval/results/native-vision-batch.json`.
+
+## Media in decisions (opt-in)
+
+`pharos/site_media_bridge.py` turns job-site media into cited records that the
+recovery decision can use. Pass `site_media` on `CaseInput` (or
+`project_facts["site_media"]`); with no media the decision path and every output
+are unchanged.
+
+```json
+{"photos": [{"photo_id": "IMG_0412", "file": "IMG_0412.jpg", "ocr_text": "...", "region": {"x": 10, "y": 20, "w": 300, "h": 120}, "confidence": 0.9}],
+ "transcripts": [{"file": "walkthrough.vtt", "text": "WEBVTT ..."}]}
+```
+
+- Nameplate text (from the OCR stage) becomes facts: kVA, primary and secondary
+  voltage, impedance %Z, serial, model and manufacturer. Each carries the photo
+  id/file, region, OCR quote and confidence.
+- A VTT, SRT or `[mm:ss]` transcript becomes door width/height, ceiling
+  clearance and observed blockers, each cited to its timestamp and quote.
+- Facts enter the decision as evidence with role `site_media` (unverified).
+  A nameplate value that differs from the accepted submittal, or a measured door
+  that differs from the logistics document, yields a `needs_engineer` finding
+  citing both sources. Media never overrides a document. A measured door that
+  the unit cannot pass, where no document states the door, is a `conclusive`
+  finding flagged for re-measurement.
+- `ingest_site_media(request)` returns the structured records on their own, for
+  an MCP tool wrapper.
