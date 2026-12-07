@@ -98,6 +98,23 @@ Historical reports and reproduction commands: [evaluation details](docs/EVALUATI
 
 The 4:57 walkthrough uploads an example project package, reads the answer and its sources, applies a vendor revision, levels five bids, vets vendors, and calls the same tools over MCP.
 
+## Reproduce the judging demo
+
+From the [Kaya release branch](https://github.com/kittu181707/pharos/tree/remediation/product-discovery),
+run the deterministic showcase through a real local MCP session:
+
+```sh
+uv run --locked python examples/judge_release_check.py
+```
+
+The synthetic Harbor case checks an exact model and five specification
+requirements, applies the supplier revision, and keeps the cooling hold
+visible even though the revised lift fits and the schedule target is met.
+The commercial controls are separate scenarios, not inputs to Harbor.
+See [the five-minute runbook](docs/HACKATHON_RELEASE.md#five-minute-storyboard)
+for narration, scope and limits. No account key, paid model call, live Amber
+connection or product approval is part of this demonstration.
+
 ## Run it
 
 Requirements: Python 3.12+ and [uv](https://docs.astral.sh/uv/). No API key or model is needed.

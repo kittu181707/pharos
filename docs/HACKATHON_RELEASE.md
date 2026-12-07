@@ -28,26 +28,36 @@ benchmark as a new result or let sample fixture identifiers influence decisions.
 
 ## Five-minute storyboard
 
-1. **0:00–0:35 — Decision.** Open the buyer packet and ask for four weeks back.
-   Show the milestone and identify the supplier who controls it.
-2. **0:35–1:35 — Fit.** Compare the proposed substitute to the required
-   configuration. Open the actual evidence page and distinguish the known
-   deviation from the missing value.
-3. **1:35–2:30 — Risk.** Show why early shipment is not early energization.
-   Show the lift constraint and explain why a revision fixes only what it says.
-4. **2:30–3:20 — Money.** Show a comparable bid and a conditional offer that
-   cannot be ranked as firm. Leave any unsupported financial inputs blank.
-5. **3:20–4:15 — Revised decision.** Apply the vendor revision and show what
-   changed, what remains held, and the buyer's next call. If a result differs
-   from the expected fixture outcome, fix or disclose it before recording.
-6. **4:15–5:00 — Integration and limits.** Replay a real local MCP call. Show
-   machine-readable output, how to run the repo, measured cost/latency, and
-   which actions require approval. Do not claim integration with live Amber.
+1. **0:00–0:35 — Decision.** Open **Fictional Harbor Exchange: late transformer
+   package**. The buyer asks for 20 weeks of recovery. Show the modeled baseline
+   energization at week 82.
+2. **0:35–1:35 — Fit.** Open the QE-1600 exact-model/spec check. The five
+   electrical requirements have cited matches. Show why this does not establish
+   lift or cooling clearance; those use separate site evidence.
+3. **1:35–2:30 — Risk and revision.** Revision A weighs 3,500 kg against a
+   3,300 kg lift limit. Revision B drops the lift to 3,050 kg. Switchgear still
+   controls the schedule, and energization could move to week 53, 29 weeks
+   sooner. The buyer still sees **Ask** because rated-load heat loss has not
+   been verified against the cited 17 kW cooling allowance.
+4. **2:30–3:20 — Money (separate sample).** Aster's $108,000 quote excludes
+   freight, so the $115,500 figure with a sourced freight estimate is planning
+   only. Show the comparable quotes separately; do not fold them into Harbor.
+5. **3:20–4:15 — Buyer handoff.** In Harbor, open the prior revision and the
+   cited cooling document. The next action is to request rated-load heat-loss
+   data, not select a buyer plan or authorize a switch.
+6. **4:15–5:00 — Integration and limits.** From the repository root, replay
+   both documented tracks in a structured report:
+   `uv run --locked python examples/judge_release_check.py`. Harbor runs
+   end-to-end in one in-memory MCP case; commercial fixtures run separately.
+   Show the recorded local timing, model-off fees, and human-approval
+   boundary. Do not imply a live Amber connection.
 
 Use the [existing walkthrough and run steps](../README.md#demo-video) and
-the [demo packets](../demo/) as the starting point. The storyboard is a
-recording plan, not a newly recorded video or a verified new test result.
-The [fresh Harbor acceptance fixture](HARBOR_TRANSFORMER_ACCEPTANCE.md) verifies a revision and a mandatory cooling hold; the [commercial proof](KAYA_COMMERCIAL_PROOF.md) explicitly uses two separate examples. The [timing note](KAYA_DEMO_TIMING.md) states what was measured and what the result is not.
+[demo packets](../demo/) for context. This storyboard is a recording plan,
+not a newly recorded video. The [fresh Harbor case](HARBOR_TRANSFORMER_ACCEPTANCE.md)
+and [commercial controls](KAYA_COMMERCIAL_PROOF.md) are synthetic, while the
+[timing note](KAYA_DEMO_TIMING.md) states exactly what was measured and what
+the result does not establish.
 
 ## Nine-slide pitch outline
 

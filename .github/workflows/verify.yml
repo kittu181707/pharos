@@ -40,6 +40,7 @@ jobs:
       - run: uv run --locked python scripts/export_schemas.py && git diff --exit-code -- schemas
       - run: uv run --locked python eval/recovery_scope_check.py
       - run: uv run --locked python examples/judge_replay.py
+      - run: uv run --locked python examples/judge_release_check.py > /tmp/pharos-kaya-release.json
       - run: uv run --locked python examples/mcp_client_demo.py samples/buyer/scope-tradeoff
       - run: uv run --locked python examples/mcp_verify.py --json-report /tmp/pharos-mcp-contract.json
       - run: uv run --locked python eval/issue_taxonomy.py eval/results/blind-first-run.json > /tmp/pharos-historical-error-taxonomy.json
@@ -48,6 +49,7 @@ jobs:
           name: pharos-mcp-contract
           path: |
             /tmp/pharos-mcp-contract.json
+            /tmp/pharos-kaya-release.json
             /tmp/pharos-historical-error-taxonomy.json
           if-no-files-found: error
           retention-days: 14
