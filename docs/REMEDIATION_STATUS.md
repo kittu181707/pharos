@@ -73,7 +73,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 
 1. Richer networks: **Partial**, implemented offline dependency-network slice; integration and external review remain.
 2. Primavera P6 and Microsoft Project: **Partial** fail-closed Primavera P6 XER and Microsoft Project XML subsets with reviewed calendar; no native MPP, application round-trip or parity claim.
-3. Crew/equipment capacity: **Partial**, sourced overload intervals and joint-case overload status; no automatic leveling.
+3. Crew/equipment capacity: **Partial**, sourced overload intervals and a separate bounded, capacity-aware resource-leveling heuristic. It is not a global optimum, split-task or multi-calendar planner.
 4. Shared manufacturing/logistics dependencies: **Partial**, explicit shared events/dependencies only.
 5. Continuous supplier commitment monitoring: **Open**.
 6. Automatic schedule synchronization: **Open**.
@@ -156,15 +156,15 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 ## 10. MCP and Amber
 
 1. Authenticated remote MCP: **Partial**, local/server implementation distinct from public deployment.
-2. Independent external agent: **Partial** local independent client replay only.
+2. Independent external agent: **Verified, scoped**. A standalone policy agent used local MCP and dynamically stopped or handed off based on evidence and availability. No Amber or production supply verification.
 3. Real Kaya Amber: **External**, live access and verification needed.
 4. Multi-specialist workflows: **Partial** existing/replayed paths not exhaustive.
-5. Malformed and missing handoffs: **Partial** focused tests; suite coverage open.
+5. Malformed and missing handoffs: **Partial**, separate agent tests hold on mismatched evidence/model or malformed options; full specialist matrix is open.
 6. Handoff contracts: **Open** for meaningful full matrix.
 7. Simultaneous sessions: **Partial** scoped isolation checks, not production load.
 8. Timeout/recovery: **Open** end-to-end.
 9. Protocol/tool versioning: **Partial** baseline schemas, compatibility policy open.
-10. Tool selection and routing: **External** unfamiliar-task agent evaluation.
+10. Tool selection and routing: **Partial**, evidence-driven local policy demo. Unfamiliar-task and real agent routing validation remain external.
 11. Idempotency: **Open** all stateful actions.
 12. Independent clients: **Verified, scoped** local raw JSON-RPC and SDK clients exercised authenticated MCP; public Amber and deployment remain external.
 13. Negotiated authentication: **Open** for OAuth/discovery and issuer integration.

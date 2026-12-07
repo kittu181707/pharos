@@ -69,3 +69,14 @@ def test_cli_rejects_arbitrary_operations_and_duplicate_object_keys(tmp_path):
     assert "duplicate object keys" in cli(db, "submit", "schedule-network", "--key", "x", "--request", request, expected=1)
     assert "invalid choice" in cli(db, "work-once", "arbitrary-module", "--worker", "local", expected=2)
     assert cli(db, "work-once", "schedule-network", "--worker", "local") == {"status": "no_ready_job"}
+
+
+def test_resource_leveling_runs_as_a_fixed_resumable_operation(tmp_path):
+    db, request = tmp_path / "level.db", tmp_path / "level.json"
+    payload = {"project_start": "2026-12-07", "resources": [{"id": "crew", "units": 1, "source": "fixture"}],
+               "activities": [{"id": "A", "duration": 1, "source": "fixture", "resource_demand": {"crew": 1}}]}
+    request.write_text(json.dumps(payload), encoding="utf-8")
+    job = cli(db, "submit", "resource-leveling", "--key", "leveling-fixture", "--request", request)["job_id"]
+    assert cli(db, "work-once", "resource-leveling", "--worker", "test")["status"] == "finished"
+    out = cli(db, "show", job)["result"]["output"]
+    assert out["status"] == "scheduled" and out["finish_boundary"] == "2026-12-08"

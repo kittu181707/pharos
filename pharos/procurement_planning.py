@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from .lead_time_forecast import Request, backtest, forecast
+from .schedule_leveling import LevelingRequest, level_resources
 from .schedule_network import Calendar, NetworkRequest, assess_network
 from .schedule_project_xml import import_project_xml
 from .schedule_primavera_xer import XERCalendarReview, import_primavera_xer, review_reference
@@ -12,7 +13,7 @@ from .schedule_primavera_xer import XERCalendarReview, import_primavera_xer, rev
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("tool", choices=("network", "project-xml", "primavera-xer", "xer-review-info", "forecast", "backtest"))
+    parser.add_argument("tool", choices=("network", "level-resources", "project-xml", "primavera-xer", "xer-review-info", "forecast", "backtest"))
     parser.add_argument("input", type=Path)
     parser.add_argument("--test-from", type=date.fromisoformat)
     parser.add_argument("--reviewed-calendar", type=Path)
@@ -22,6 +23,8 @@ def main(argv=None):
         raw = args.input.read_bytes()
         if args.tool == "network":
             result = assess_network(NetworkRequest.model_validate_json(raw))
+        elif args.tool == "level-resources":
+            result = level_resources(LevelingRequest.model_validate_json(raw))
         elif args.tool == "project-xml":
             if args.reviewed_calendar is None:
                 parser.error("project-xml requires --reviewed-calendar calendar.json")

@@ -27,3 +27,21 @@ def test_forecast_api_uses_sourced_history_and_safely_abstains():
     assert r.status_code == 200 and r.json()["status"] == "insufficient_comparable_history"
     backtest = client.post("/api/planning/lead-time/backtest", json={"request": query, "test_from": "2026-12-01"})
     assert backtest.status_code == 200 and backtest.json()["scored_rows"] == 0
+
+
+def test_private_capable_api_reports_leveling_separately_from_cpm():
+    client = TestClient(app)
+    data = {
+        "project_start": "2026-12-07", "resources": [{"id": "crew", "units": 1, "source": "Fixture roster"}],
+        "activities": [
+            {"id": "A", "duration": 1, "source": "Fixture PO A", "resource_demand": {"crew": 1}},
+            {"id": "B", "duration": 1, "source": "Fixture PO B", "resource_demand": {"crew": 1}},
+        ],
+    }
+    r = client.post("/api/planning/level-resources", json=data)
+    assert r.status_code == 200 and r.json()["status"] == "scheduled"
+    assert r.json()["finish_boundary"] == "2026-12-09"
+    data["activities"][0]["resource_demand"]["crew"] = 2
+    held = client.post("/api/planning/level-resources", json=data)
+    assert held.status_code == 200 and held.json()["status"] == "impossible_declared_demand"
+    assert "activities" not in held.json()

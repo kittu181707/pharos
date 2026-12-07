@@ -61,3 +61,5 @@ Use the ID reported by `submit` in place of `1`. Rerunning the same submission (
 `succeeded` means the worker recorded an outcome, not that the input supported an estimate or that the work is approved. Inspect `result.status` and the calculator outcome. Invalid calculation data and results exceeding the checkpoint bound are explicit terminal outcomes, not automatically retried. Local storage interruptions may trigger queue backoff; when the worker cannot record a retry, normal lease expiry remains the recovery path. An interactive shell or independently supervised local worker is still required.
 
 Do not expose local job IDs or returned source excerpts on a hosted route without separate authenticated tenant and case authorization, retention rules and quotas.
+
+For a resource-aware planning case, submit the fixed `resource-leveling` operation. A bounded candidate plan is checkpointed; no external side effects or optimization proof are implied. See [Resource leveling](RESOURCE_LEVELING.md).

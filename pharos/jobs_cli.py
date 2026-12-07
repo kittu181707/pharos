@@ -12,11 +12,13 @@ from pydantic import ValidationError
 from .jobs import JobQueue, LostLease
 from .lead_time_forecast import Request as ForecastRequest, forecast
 from .schedule_network import NetworkRequest, assess_network
+from .schedule_leveling import LevelingRequest, level_resources
 from .store import Store
 
 # Bump a kind's version rather than silently replaying old inputs through new logic.
 _OPERATIONS = {
     "schedule-network": ("schedule-network:v1", NetworkRequest, assess_network),
+    "resource-leveling": ("resource-leveling:v1", LevelingRequest, level_resources),
     "lead-time-forecast": ("lead-time-forecast:v1", ForecastRequest, forecast),
 }
 _MAX_INPUT_BYTES = 65_536

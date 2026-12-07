@@ -29,6 +29,7 @@ from .quote_intake import ExpediteImport, ExpediteIntake, QuotePreview, preview_
 from .schemas import CaseInput, DocumentInput
 from .schedule import DeliveryRiskResult, PurchaseOrderLine, assess_delivery_risk
 from .schedule_network import NetworkRequest, assess_network
+from .schedule_leveling import LevelingRequest, level_resources
 from .scope import LeveledScope, ScopeRequest, level_recovery_quote
 from .stages import Stage, StagePlan, assess_stage_path
 from .vendors import (PrequalificationRequest, VendorDiscoveryRequest, VendorDiscoveryResult,
@@ -201,6 +202,15 @@ def planning_network(inp: NetworkRequest) -> dict[str, Any]:
         raise HTTPException(422, "Network exceeds the HTTP planning-work budget. Use a narrower model or run the local CLI.")
     try:
         return assess_network(inp)
+    except ValueError as exc:
+        raise _err(exc)
+
+
+@app.post("/api/planning/level-resources")
+def planning_level_resources(inp: LevelingRequest) -> dict[str, Any]:
+    """Build a bounded feasible candidate, separate from calendar-only CPM."""
+    try:
+        return level_resources(inp)
     except ValueError as exc:
         raise _err(exc)
 
