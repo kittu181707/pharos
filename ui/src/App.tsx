@@ -111,7 +111,13 @@ function PageViewer({ caseId, ev, onClose }: { caseId: string; ev: Evidence; onC
   const [page, setPage] = useState<PageText | null>(null);
   const [err, setErr] = useState("");
   useEffect(() => {
-    api.page(caseId, ev.sha256, ev.page).then(setPage).catch((e) => setErr(String(e.message)));
+    let active = true;
+    api.page(caseId, ev).then((source) => {
+      if (active) setPage(source);
+    }).catch((e) => {
+      if (active) setErr(String(e.message));
+    });
+    return () => { active = false; };
   }, [caseId, ev]);
   const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
   const q = norm(ev.quote);
@@ -119,7 +125,7 @@ function PageViewer({ caseId, ev, onClose }: { caseId: string; ev: Evidence; onC
     <div className="modal" role="dialog" aria-modal="true" aria-label="Source page">
       <div className="modal-card">
         <div className="modal-head">
-          <strong>{ev.document}</strong> · page {ev.page}
+          <strong>{ev.document}</strong> · {ev.role}{ev.revision ? ` · rev ${ev.revision}` : ""} · page {ev.page}
           <button onClick={onClose} aria-label="Close">
             Close
           </button>
@@ -1266,8 +1272,8 @@ export default function App() {
                   <summary>Review scanned pages</summary>
                   <p className="muted">OCR can help locate terms. These pages still require confirmation from the original PDF.</p>
                   {d.documents.flatMap(doc => (doc.ocr_review_pages ?? []).map(page => (
-                    <p key={`${doc.sha256}-${page}`}><button type="button" className="link" onClick={() =>
-                      setViewer({ document: doc.name, role: doc.role, sha256: doc.sha256, page, quote: "", verified: false })
+                    <p key={JSON.stringify([doc.sha256, doc.name, doc.role, doc.revision ?? null, page])}><button type="button" className="link" onClick={() =>
+                      setViewer({ document: doc.name, role: doc.role, revision: doc.revision, sha256: doc.sha256, page, quote: "", verified: false })
                     }>{doc.name} · page {page}</button></p>
                   )))}
                 </details>}
@@ -1308,7 +1314,7 @@ export default function App() {
           }}><strong>{command.label}</strong><span>{command.description}</span></button>)}
         </div>
       </dialog>
-      {viewer && d && mode === "recovery" && <PageViewer caseId={d.case_id} ev={viewer} onClose={() => setViewer(null)} />}
+      {viewer && d && mode === "recovery" && <PageViewer key={JSON.stringify([d.case_id, viewer.sha256, viewer.page, viewer.document, viewer.role, viewer.revision ?? null])} caseId={d.case_id} ev={viewer} onClose={() => setViewer(null)} />}
     </div>
   );
 }

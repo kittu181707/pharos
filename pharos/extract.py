@@ -1084,11 +1084,20 @@ def scan_rated_voltage(doc: ParsedDocument) -> list[Cand]:
     return out
 
 
+_OTHER_BUS_CURRENT = re.compile(
+    r"\b(?:DC|control|ground|earth|neutral|auxiliary)\s+bus(?:es)?\b|"
+    r"\bbus\b[^\n]{0,100}\d\s*V\s*D\.?C\b",
+    re.I,
+)
+
+
 def scan_currents(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
     cont: list[Cand] = []
     bus: list[Cand] = []
     for page, line in _lines(doc):
         s = clean_line(line)
+        if _OTHER_BUS_CURRENT.search(s):
+            continue
         if not re.search(r"\b(continuous\s+current|rated\s+current|ampacity|bus(?:\s+(?:rating|current|ampacity))?|main\s+breaker)\b", s, re.I):
             continue
         if _LISTISH.search(s) or re.search(r"\bup\s+to\b|\bnot\s+exceeding\b|\bavailable\b", s, re.I):
@@ -1736,10 +1745,29 @@ _BLANK_SPEC_RATINGS = (
 )
 
 
+_MAIN_BUS_LABEL = r"(?:(?:main|phase)\s+bus(?:es|\s+bars?)?|bus\s+bars?)"
+_BLANK_BUS_AMPS = r"\[\s*_{2,}\s*\]\s*(?:amperes?\b|amps?\b|A\b)"
+_BUS_RATING_VERB = r"(?:must\s+be\s+rated|shall\s+be\s+rated|(?:current\s+)?rating\s*[:=]?|ampacity\s*[:=]?)"
+_BLANK_BUS_RATING = re.compile(rf"\b{_MAIN_BUS_LABEL}\s*(?:{_BUS_RATING_VERB}\s*|:\s*){_BLANK_BUS_AMPS}", re.I)
+_BUS_WRAP = re.compile(rf"\b{_MAIN_BUS_LABEL}\s*:?\s*$", re.I)
+_BLANK_BUS_CONTINUATION = re.compile(rf"^\s*{_BUS_RATING_VERB}\s*{_BLANK_BUS_AMPS}", re.I)
+
+
 def _flag_unfilled_spec_ratings(doc: ParsedDocument, fields: dict[str, FieldValue]) -> None:
     """An explicit blank selection outweighs incidental numeric references."""
     voltage_choices = []
+    blank_bus = []
+    previous = None
     for page, line in _lines(doc):
+        if not _OTHER_BUS_CURRENT.search(line):
+            if _BLANK_BUS_RATING.search(line):
+                blank_bus.append(_evidence(doc, page, line))
+            elif (previous is not None and previous[0] == page
+                  and not _OTHER_BUS_CURRENT.search(previous[1])
+                  and _BUS_WRAP.search(previous[1]) and _BLANK_BUS_CONTINUATION.match(line)
+                  and _evidence(doc, page, previous[1] + " " + line).verified):
+                blank_bus.extend((_evidence(doc, page, previous[1]), _evidence(doc, page, line)))
+        previous = (page, line)
         if _has_unselected_voltage_options(line):
             voltage_choices.append(_evidence(doc, page, line))
         for pattern, names in _BLANK_SPEC_RATINGS:
@@ -1754,6 +1782,12 @@ def _flag_unfilled_spec_ratings(doc: ParsedDocument, fields: dict[str, FieldValu
                     detail={"unfilled_requirement": True},
                     notes=["The guide specification leaves this project rating blank. Request the issued project specification."],
                 )
+    if blank_bus:
+        fields["main_bus_a"] = FieldValue(
+            field="main_bus_a", status="could_not_read", unit=FIELD_UNITS["main_bus_a"],
+            evidence=blank_bus, confidence=0, detail={"unfilled_requirement": True},
+            notes=["The guide leaves main/phase bus current blank. Request the issued bus ampere rating."],
+        )
     if voltage_choices:
         fields["rated_voltage_kv"] = FieldValue(
             field="rated_voltage_kv", status="could_not_read", unit=FIELD_UNITS["rated_voltage_kv"],

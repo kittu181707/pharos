@@ -68,6 +68,7 @@ jobs:
           path: /tmp/pharos-sbom/
           if-no-files-found: error
           retention-days: 14
+      - run: node --experimental-strip-types ui/verify-evidence.mjs
       - run: npm run build
         working-directory: ui
       - run: git diff --exit-code -- ui/dist

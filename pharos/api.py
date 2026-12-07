@@ -26,13 +26,13 @@ from .ingest import MAX_DOCUMENT_BYTES
 from .lead_time_forecast import Request as LeadTimeRequest, forecast as forecast_lead_time, backtest as backtest_lead_time
 from .http_boundary import APISafetyBoundary
 from .quote_intake import ExpediteImport, ExpediteIntake, QuotePreview, preview_expedite
-from .schemas import CaseInput, DocumentInput
+from .schemas import CaseInput, DocumentInput, Role
 from .schedule import DeliveryRiskResult, PurchaseOrderLine, assess_delivery_risk
 from .schedule_network import NetworkRequest, assess_network
 from .schedule_leveling import LevelingRequest, level_resources
 from .scope import LeveledScope, ScopeRequest, level_recovery_quote
 from .stages import Stage, StagePlan, assess_stage_path
-from .store import RecoveryReceiptLimit
+from .store import AmbiguousEvidenceSource, PageSource, RecoveryReceiptLimit
 from .vendors import (PrequalificationRequest, VendorDiscoveryRequest, VendorDiscoveryResult,
                       VendorPrequalification, discover_vendors, prequalify_vendor)
 
@@ -621,12 +621,21 @@ def case_screen(case_id: str, hints: DemoHints = Depends(_demo_hints)) -> Any:
 
 
 @app.get("/api/cases/{case_id}/page")
-def case_page(case_id: str, sha: str, page: int, hints: DemoHints = Depends(_demo_hints)) -> Any:
+def case_page(case_id: str, sha: str, page: int, hints: DemoHints = Depends(_demo_hints),
+              document: str | None = None, role: Role | None = None, revision: str | None = None) -> Any:
+    source = None
+    if any(value is not None for value in (document, role, revision)):
+        if not document or role is None or revision is None:
+            raise HTTPException(400, "Provide document, role and revision together; use an empty revision for an unlabelled source.")
+        source = PageSource(document, role, revision or None)
     _ensure_demo_case(case_id, hints)
-    p = core.get_store().get_page(case_id, sha, page)
-    if p is None:
+    try:
+        result = core.get_store().get_page(case_id, sha, page, source=source)
+    except AmbiguousEvidenceSource as exc:
+        raise HTTPException(409, str(exc)) from exc
+    if result is None:
         raise HTTPException(404, "page not found")
-    return p
+    return result
 
 
 def _current_ui_asset(suffix: str) -> Optional[Path]:

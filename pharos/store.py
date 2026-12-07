@@ -8,11 +8,23 @@ import os
 import sqlite3
 import threading
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator, Optional
 
 from .ingest import ParsedDocument, european_numbers
+
+class AmbiguousEvidenceSource(ValueError):
+    """An evidence digest identifies more than one document identity."""
+
+
+@dataclass(frozen=True)
+class PageSource:
+    document: str
+    role: str
+    revision: str | None
+
 
 SCHEMA_VERSION = 3
 
@@ -324,19 +336,31 @@ class Store:
             ).fetchall()
         return [dict(r) for r in rows]
 
-    def get_page(self, case_id: str, sha256: str, page: int) -> Optional[dict[str, Any]]:
+    def get_page(self, case_id: str, sha256: str, page: int, *, source: PageSource | None = None) -> Optional[dict[str, Any]]:
+        params: list[str | None] = [case_id, sha256]
+        selector = ""
+        if source is not None:
+            storage_role = f"library:{source.document}" if source.role == "library" else source.role
+            selector = " AND role=? AND name=? AND revision IS ?"
+            params.extend((storage_role, source.document, source.revision))
         with self._conn() as c:
-            row = c.execute(
-                "SELECT doc_json FROM documents WHERE case_id=? AND sha256=? ORDER BY seq DESC LIMIT 1", (case_id, sha256)
-            ).fetchone()
-        if not row:
+            rows = c.execute(
+                "SELECT doc_json FROM documents WHERE seq IN ("
+                "SELECT MAX(seq) FROM documents WHERE case_id=? AND sha256=?" + selector +
+                " GROUP BY role, name, revision LIMIT 2)",
+                params,
+            ).fetchall()
+        if not rows:
             return None
-        doc = ParsedDocument.model_validate_json(row["doc_json"])
+        if len(rows) > 1:
+            raise AmbiguousEvidenceSource("Multiple documents match this digest. Supply the full citation identity.")
+        doc = ParsedDocument.model_validate_json(rows[0]["doc_json"])
         for p in doc.pages:
             if p.number == page:
                 from .extract import ocr_review_candidates
 
-                return {"document": doc.name, "role": doc.role, "page": p.number, "status": p.status, "reason": p.reason,
+                return {"document": doc.name, "role": doc.role, "revision": doc.effective_revision,
+                        "page": p.number, "status": p.status, "reason": p.reason,
                         "text": p.raw_text or p.text, "ocr_text": p.ocr_text,
                         "ocr_review_candidates": ocr_review_candidates(doc, page) if p.ocr_text else []}
         return None

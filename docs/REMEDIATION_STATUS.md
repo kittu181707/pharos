@@ -61,7 +61,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 11. Footnotes: **Partial**, [explicitly marked buyer notes](SPEC_FOOTNOTE_COVERAGE.md) trigger a cited review hold across submittal, alternatives and recovery; deep semantic/cross-document resolution remains open.
 12. Cross-document standards: **Partial**, [explicit buyer references](SPEC_REFERENCE_COVERAGE.md) hold the decision until a reviewer verifies the material; no standard retrieval or interpretation.
 13. Exact standards editions: **Partial**, report only explicit printed edition years/revisions or flag absence; no edition-equivalence assumptions.
-14. Extraction coverage: **Partial**; [unselected guide-voltage alternatives](GUIDE_VOLTAGE_SELECTION.md) are cited and held rather than treating the first entry as an issued project requirement. Other unsupported and unevaluated evidence remains reviewable.
+14. Extraction coverage: **Partial**; [Unselected guide voltages](GUIDE_VOLTAGE_SELECTION.md) and a [blank guide main-bus rating beside a separate DC control bus](GUIDE_BUS_CURRENT.md) are cited and held rather than treated as issued project requirements. Other unsupported and unevaluated evidence remains reviewable.
 15. Tolerances: **Partial**, absolute/relative regressions; contractual interpretation not established.
 16. Units/locales: **Partial**, [mixed-axis units convert independently](DIMENSION_UNIT_COVERAGE.md) and ambiguous, negative or compound input holds review; general locale and drawing formats remain open.
 17. Conflicting evidence: **Partial**; [explicit printed revision conflicts](DOCUMENT_REVISION_COVERAGE.md) hold comparison and recovery without guessing the authoritative version; arbitrary evidence conflicts remain open.
@@ -216,7 +216,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 14. Transport/storage encryption: **External** target TLS/at-rest validation.
 15. Independent assessment: **External**, defensive code review is not that sign-off.
 16. Browser headers/CORS/CSRF: **Partial**, API defensive headers; browser auth and full review open.
-17. Evidence authorization: **Verified, scoped** HTTP private mode tests; retain coverage as providers are added.
+17. Evidence authorization: **Verified, scoped** in HTTP private mode, including [exact role, filename and revision selection](EVIDENCE_PAGE_IDENTITY.md) for case-bound source pages; retain coverage as providers are added.
 
 ## 14. Evaluation integrity
 
@@ -228,7 +228,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 6. AI-authored labels: **External**, human domain validation.
 7. External benchmark: **External**, independent authorship and evaluation.
 8. Natural documents: **Partial**, scoped live and repository sources.
-9. Requirement and branch coverage: **Open** comprehensive audit.
+9. Requirement and branch coverage: **Partial**, [conditional-edge footprint](DECISION_BRANCH_FOOTPRINT.md) measured for four modules and six selected test files; comprehensive source-level coverage and requirement auditing remain open.
 10. Mutation testing: **Partial**, [three selected arithmetic mutations](ARITHMETIC_MUTATION_SMOKE.md) were caught by a clean baseline test set; no broad mutation coverage score.
 11. Calculation invariants: **Partial**, generated networks exercise delay monotonicity, weighted percentile ordering and probability bounds; other calculators need broader property coverage.
 12. Fuzzing: **Open** comprehensive defensive coverage.
