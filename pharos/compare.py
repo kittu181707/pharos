@@ -9,7 +9,11 @@ from . import standards as STD
 from . import units as U
 from .context import CaseContext
 from .extract import (
+    AXIS_QUANTITY_FIELDS,
     FIELD_LABELS,
+    MAX_DEFAULT_QUANTITY_FIELDS,
+    MIN_DEFAULT_QUANTITY_FIELDS,
+    QUANTITY_FIELDS,
     SPEC_DIRECTIVE,
     SPEC_OBLIGATION,
     classify_obligation,
@@ -69,6 +73,11 @@ def applicable_fields(ctx: CaseContext) -> list[str]:
         f for f in OPTIONAL_FIELDS
         if any(ctx.fields.get(r, {}).get(f) and ctx.fields[r][f].status == "documented" for r in ("spec", "original", "alternate"))
     ]
+    # A limit the buyer states (width, tank volume, sound level, efficiency, run time...) is always evaluated.
+    extra += [
+        f for f in QUANTITY_FIELDS
+        if ctx.fields.get("spec", {}).get(f) and ctx.fields["spec"][f].status in {"documented", "conflicting"}
+    ]
     reactance = {
         "transformer": ["impedance_pct"],
         "generator": ["xd_subtransient_pct"],
@@ -119,14 +128,21 @@ def spec_deviation(spec: FieldValue, alt: FieldValue) -> Optional[bool]:
                 return True
         return False
     s, a = spec.value, alt.value
+    if spec.field == "sound_level_dba":
+        sd, ad = spec.detail or {}, alt.detail or {}
+        for key in ("basis", "distance_m"):
+            if sd.get(key) is not None and ad.get(key) is not None and sd[key] != ad[key]:
+                return None  # sound pressure at another distance, or sound power: not the same quantity
+    if spec.field in AXIS_QUANTITY_FIELDS and spec.qualifier is None and isinstance(s, (int, float)) and isinstance(a, (int, float)):
+        return None if not U.same_number(a, s, rel=1e-3) else False  # an unqualified dimension may be a nominal, not a limit
     if isinstance(s, (int, float)) and isinstance(a, (int, float)):
         rng = (spec.detail or {}).get("range") if isinstance(spec.detail, dict) else None
         if rng and len(rng) == 2:
             lo, hi = min(rng), max(rng)
             return not (lo - 1e-9 <= a <= hi + 1e-9)
-        if spec.qualifier == "min" or (spec.qualifier is None and spec.field in CAPABILITY_FIELDS):
+        if spec.qualifier == "min" or (spec.qualifier is None and (spec.field in CAPABILITY_FIELDS or spec.field in MIN_DEFAULT_QUANTITY_FIELDS)):
             return a < s and not U.same_number(a, s, rel=1e-3)
-        if spec.qualifier == "max":
+        if spec.qualifier == "max" or (spec.qualifier is None and spec.field in MAX_DEFAULT_QUANTITY_FIELDS):
             return a > s and not U.same_number(a, s, rel=1e-3)
         if spec.field == "impedance_pct":
             tol = (spec.detail or {}).get("tolerance_pct") if isinstance(spec.detail, dict) else None
@@ -250,9 +266,9 @@ def _basis(spec: FieldValue) -> str:
         lo, hi = sorted(rng)
         return f"{U.fmt(lo)}–{U.fmt(hi)} {u} (range)".strip()
     val = f"{U.fmt(v) if isinstance(v, (int, float)) else v} {u}".strip()
-    if spec.qualifier == "min":
+    if spec.qualifier == "min" or (spec.qualifier is None and spec.field in MIN_DEFAULT_QUANTITY_FIELDS):
         return f"at least {val}"
-    if spec.qualifier == "max":
+    if spec.qualifier == "max" or (spec.qualifier is None and spec.field in MAX_DEFAULT_QUANTITY_FIELDS):
         return f"at most {val}"
     if spec.field in CAPABILITY_FIELDS:
         return f"at least {val} (an unqualified capability requirement is read as a minimum)"
@@ -336,6 +352,20 @@ _CLAUSE_SPLIT = re.compile(r";|(?<!\bStd\.)(?<!\bRev\.)(?<!\bNo\.)(?<!\bEd\.)(?<
 _LIST_PREFIX = re.compile(r"^(?:[•*–-]\s+|[A-Z]\.\s+|\d+(?:\.\d+)*[.)]\s+)")
 
 
+_LIMIT_STATEMENT = re.compile(
+    r"\b(?:maximum|minimum|max\.?|min\.?|at\s+least|at\s+most|not\s+less\s+than|not\s+more\s+than|"
+    r"not\s+(?:to\s+)?exceed(?:ing)?|no\s+(?:more|less|greater)\s+than)\b|[≤≥]",
+    re.I,
+)
+
+
+def _states_limit(clause: str) -> bool:
+    """A buyer clause that sets a numeric limit is a requirement, with or without 'shall'."""
+    from .extract import _SPEC_QUANTITY
+
+    return bool(_LIMIT_STATEMENT.search(clause) and _SPEC_QUANTITY.search(clause))
+
+
 def _coverage_clauses(spec_doc):
     from .extract import _lines
 
@@ -350,6 +380,7 @@ def _coverage_clauses(spec_doc):
             candidate = _LIST_PREFIX.sub("", raw.strip())
             if (SPEC_OBLIGATION.search(candidate) or SPEC_DIRECTIVE.match(candidate) or _REQUIREMENT_LABEL.search(candidate)
                     or has_spec_reference(candidate)
+                    or _states_limit(candidate)
                     or _BARE_INSULATION_CLASS.fullmatch(candidate)
                     or (requirement_section and _LABELLED_VALUE.search(candidate))):
                 yield page, raw.strip()
@@ -367,17 +398,28 @@ def unassessed_requirements(spec_doc, assessed: list) -> list:
     from .schemas import RequirementCheck
 
     coverage: dict[int, set[str]] = {}
+    evaluated_limits: list[tuple[int, str, set[float]]] = []
     for result in assessed:
+        figures = _numbers(str(result.requirement)) if result.requirement is not None else set()
         for ev in result.requirement_evidence:
             if ev.verified and ev.sha256 == spec_doc.sha256:
                 coverage.setdefault(ev.page, set()).update(norm_ws(part).casefold() for part in ev.quote.split(" | "))
+                evaluated_limits.extend((ev.page, norm_ws(part).casefold(), figures) for part in ev.quote.split(" | "))
+
+    def limit_already_evaluated(page: int, clause: str) -> bool:
+        """A bare numeric limit sharing a line with an evaluated requirement is covered when that requirement
+        evaluated this very figure; an unrelated figure on the same line is not."""
+        if SPEC_OBLIGATION.search(clause) or not _states_limit(clause):
+            return False
+        wanted, text = _numbers(clause), norm_ws(clause).casefold().rstrip(".")
+        return bool(wanted) and any(p == page and text in quote and wanted <= figures for p, quote, figures in evaluated_limits)
     unresolved = []
     seen = set()
     view = spec_clause_view(spec_doc)
     for page, clause in _coverage_clauses(view):
         native_quote = norm_ws(view.quote_map.get(clause, clause))
         key = (page, native_quote.casefold())
-        if key in seen or key[1] in coverage.get(page, set()):
+        if key in seen or key[1] in coverage.get(page, set()) or limit_already_evaluated(page, native_quote):
             continue
         seen.add(key)
         evidence = _evidence(view, page, clause)
@@ -403,6 +445,71 @@ def unassessed_requirements(spec_doc, assessed: list) -> list:
             notes=["Supply a readable copy or complete a human review before relying on the assessed requirements."],
         ))
     return unresolved
+
+
+_DENIAL = re.compile(
+    r"\b(?:does\s+not|do\s+not|doesn't|don't|cannot|can't|unable\s+to|fails?\s+to|not\s+able\s+to)\s+(?:fully\s+)?"
+    r"(?:comply|conform|meet|satisfy|achieve)\b|"
+    r"\bnon[- ]?compl(?:iant|iance)\b|\bnot\s+compliant\b|"
+    r"(?<!no\s)(?<!without\s)(?<!zero\s)\bexceptions?\s+(?:is\s+|are\s+)?taken\b|\btak(?:es|ing)\s+exception\b|"
+    r"(?<!no\s)(?<!without\s)(?<!zero\s)\bdeviations?\b|"
+    r"\bnot\s+(?:offered|available|provided|supplied|supported)\b",
+    re.I,
+)
+_DENIAL_STOPWORDS = {
+    "shall", "must", "will", "with", "that", "this", "from", "have", "unit", "units", "each", "provided", "equipment",
+    "required", "minimum", "maximum", "supplier", "vendor", "buyer", "project", "transformer", "generator", "switchgear",
+    "specification", "specified", "rated", "rating", "value", "type", "model", "data", "sheet", "submittal", "offered",
+    "offer", "does", "comply", "complies", "compliance", "compliant", "exception", "exceptions", "taken", "deviation",
+    "deviations", "available", "supplied", "frame", "level", "overall", "than", "less", "more", "least", "most", "when",
+    "where", "which", "their", "into", "being", "also",
+}
+
+
+def _topic_tokens(text: str) -> set[str]:
+    return {
+        t.lower().rstrip("s") for t in re.findall(r"[A-Za-z][A-Za-z\-]{3,}", text)
+        if t.lower() not in _DENIAL_STOPWORDS and t.lower().rstrip("s") not in _DENIAL_STOPWORDS
+    }
+
+
+def apply_explicit_denials(alt_doc: ParsedDocument, reqs: list[RequirementCheck]) -> list[RequirementCheck]:
+    """A supplier who states in writing that it does not comply (or takes exception, or does not offer the item)
+    has answered the requirement. Where that statement is on the line that carries the offered value, or on a line
+    about the same topic as a requirement that has no other answer, the requirement deviates and the quote is cited."""
+    from .extract import _evidence, _lines, norm_ws
+
+    denials = [(page, line) for page, line in _lines(alt_doc) if _DENIAL.search(line)]
+    if not denials:
+        return reqs
+    out = []
+    for r in reqs:
+        single_source = len({norm_ws(e.quote).casefold() for e in r.submittal_evidence}) == 1
+        # A 'conflicting' hold on one qualified line is not two disagreeing values; the denial on that line settles it.
+        answerable = r.verdict in {"complies", "needs_review", "missing", "unreadable"} or (r.verdict == "conflicting" and single_source)
+        generic_hold = r.field.startswith(("unassessed:revision", "unassessed:unreadable", "multilingual:", "drawing:", "procedure:", "standard:"))
+        if not answerable or generic_hold:
+            out.append(r)
+            continue
+        offered = {norm_ws(e.quote).casefold() for e in r.submittal_evidence if e.sha256 == alt_doc.sha256}
+        matches = [(p, line) for p, line in denials if norm_ws(alt_doc.quote_map.get(line, line)).casefold() in offered]
+        if not matches and r.verdict not in {"complies", "conflicting"}:
+            topic = _topic_tokens(" ".join(e.quote for e in r.requirement_evidence)) | _topic_tokens(r.label if not r.field.startswith("unassessed:") else "")
+            matches = [(p, line) for p, line in denials if topic & _topic_tokens(line)]
+        if not matches:
+            out.append(r)
+            continue
+        evidence = [_evidence(alt_doc, p, line) for p, line in matches[:3]]
+        seen = {(e.page, e.quote) for e in r.submittal_evidence}
+        added = [e for e in evidence if (e.page, e.quote) not in seen]
+        out.append(r.model_copy(update={
+            "verdict": "deviates",
+            "basis": f"Supplier states non-compliance or exception: \"{evidence[0].quote}\"",
+            "submittal_evidence": [*r.submittal_evidence, *added],
+            "confidence": 0.7,
+            "notes": [*r.notes, "The supplier's own document denies compliance, takes exception, or does not offer this item."],
+        }))
+    return out
 
 
 def check_standards_compliance(spec_doc: ParsedDocument, alt_doc: ParsedDocument) -> tuple[list[RequirementCheck], list[str]]:
@@ -534,6 +641,7 @@ def check_submittal(ctx: CaseContext, *, require_readable: bool = True) -> Submi
     reqs = preserve_footnote_review_unless_restated(ctx.docs["spec"], reqs)
     reqs = preserve_reference_review(ctx.docs["spec"], reqs)
     reqs = revision_reviewer(ctx.docs["spec"], ctx.docs["alternate"])(reqs)
+    reqs = apply_explicit_denials(ctx.docs["alternate"], reqs)
     std_checks, std_warnings = check_standards_compliance(ctx.docs["spec"], ctx.docs["alternate"])
     reqs.extend(std_checks)
     for role in ("spec", "alternate"):

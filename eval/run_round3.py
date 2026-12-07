@@ -17,15 +17,22 @@ OUT = Path(__file__).resolve().parent / "results" / "round3-first-run.json"
 def verify_manifest() -> None:
     manifest = json.loads((ROOT / "MANIFEST.json").read_text(encoding="utf-8"))
     recorded = manifest["files"]
+    def digests(data: bytes) -> set[str]:
+        # The set was fingerprinted from a CRLF checkout; accept the same text with LF endings
+        # (git blobs and LF checkouts), but nothing else.
+        lf = data.replace(b"\r\n", b"\n")
+        return {hashlib.sha256(data).hexdigest(), hashlib.sha256(lf).hexdigest(),
+                hashlib.sha256(lf.replace(b"\n", b"\r\n")).hexdigest()}
+
     actual = {
-        p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+        p.relative_to(ROOT).as_posix(): digests(p.read_bytes())
         for p in ROOT.rglob("*")
         if p.is_file() and p.name != "MANIFEST.json"
     }
     if set(actual) != set(recorded):
         raise ValueError(f"Manifest file set mismatch: {sorted(set(actual) ^ set(recorded))}")
-    for rel, digest in actual.items():
-        if recorded[rel]["sha256"] != digest:
+    for rel, candidates in actual.items():
+        if recorded[rel]["sha256"] not in candidates:
             raise ValueError(f"SHA-256 mismatch for {rel}")
 
 
@@ -117,7 +124,7 @@ def eval_scenario(client: TestClient, row: dict[str, Any]) -> dict[str, Any]:
         resp.raise_for_status()
         out = resp.json()
         reqs = out.get("requirements") or []
-        req_verdicts = {str(r.get("key") or r.get("requirement") or i): r.get("verdict") for i, r in enumerate(reqs)}
+        req_verdicts = {str(r.get("key") or r.get("field") or r.get("requirement") or i): r.get("verdict") for i, r in enumerate(reqs)}
         overall_complies = bool(reqs) and all(r.get("verdict") == "complies" for r in reqs)
 
         if "overall_complies" in exp:
@@ -233,7 +240,12 @@ def eval_scenario(client: TestClient, row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    import argparse
+
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--out", type=Path, default=OUT, help="report path (default: the first-run results file)")
+    args = ap.parse_args(argv)
     verify_manifest()
     labels = json.loads((ROOT / "labels.json").read_text(encoding="utf-8"))
     client = TestClient(app)
@@ -250,8 +262,8 @@ def main() -> None:
         "false_rejections": sum(1 for r in results if r["false_rejection"]),
         "scenarios": results,
     }
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(
         f"Round 3 first run: {report['scenarios_passed']}/{report['scenarios_total']} scenarios, "
         f"{report['checks_passed']}/{report['checks_total']} checks, "

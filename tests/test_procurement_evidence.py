@@ -167,10 +167,15 @@ def test_labeled_nonmodal_requirements_and_bare_table_rows_hold_the_offer():
         DocumentInput(role="alternate", text="Transformer rated power: 1500 kVA."),
     ]), Store(":memory:"))
     held = [row for row in result.requirements if row.field.startswith("unassessed:")]
+    # Noise and winding material are typed requirements now: the offer states neither, so each is held as missing.
+    typed = {"Maximum noise level: 65 dBA": "sound_level_dba", "Coil conductor material: copper": "winding_material"}
     assert [row.requirement_evidence[0].quote for row in held] == [
-        " ".join(line.split()) for line in requirements
+        " ".join(line.split()) for line in requirements if line not in typed
     ]
     assert all(row.verdict == "needs_review" and row.requirement_evidence[0].verified for row in held)
+    for quote, field in typed.items():
+        row = next(r for r in result.requirements if r.field == field)
+        assert row.verdict == "missing" and row.requirement_evidence[0].quote == quote
 
 
 @pytest.mark.parametrize("tail,clause", [
