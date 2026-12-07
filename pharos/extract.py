@@ -1615,7 +1615,20 @@ def _flag_ambiguous(view: ParsedDocument, fields: dict[str, FieldValue]) -> None
     """Fields a withheld multi-model table would have supplied become 'conflicting', never a guess."""
     from .tables import _synthetic
 
-    for amb in view.ambiguous_rows:
+    for amb in sorted(view.ambiguous_rows, key=lambda row: bool(row.get("unbound_continuation"))):
+        if continuation_reason := amb.get("unbound_continuation"):
+            for name, _, raw, _ in amb["rows"]:
+                current = fields[name]
+                evidence = _evidence(view, amb["page"], raw)
+                # An unresolved continuation for this field can contradict
+                # an earlier valid row. Keep both quotes without choosing.
+                all_evidence = current.evidence if evidence in current.evidence else [evidence, *current.evidence]
+                fields[name] = FieldValue(
+                    field=name, status="conflicting", unit=FIELD_UNITS.get(name),
+                    evidence=all_evidence, confidence=0.0,
+                    notes=list(dict.fromkeys([continuation_reason, *current.notes])),
+                )
+            continue
         sample_rows = [(label, [value], raw, unit) for label, cells, raw, unit in amb["rows"]
                        if (value := next((cell for cell in cells if cell), None)) is not None]
         lines = [_synthetic(label, cells[0], unit) for label, cells, _raw, unit in sample_rows]

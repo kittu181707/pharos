@@ -57,16 +57,21 @@ def _header(line: str) -> Optional[list[str]]:
     return hdr
 
 
-def _row(line: str, k: int) -> Optional[tuple[str, list[str], str]]:
+def _row_values(line: str) -> Optional[tuple[str, list[str], str]]:
     toks = line.split()
     unit = ""
     if toks and _TRAIL_UNIT.match(toks[-1]) and not _CELL.match(toks[-1]):
         unit = toks[-1]
         toks = toks[:-1]
     label, cells = _suffix(toks, lambda t: bool(_CELL.match(t)))
-    if len(cells) != k or not label:
+    if not cells or not label:
         return None
     return " ".join(label), cells, unit
+
+
+def _row(line: str, k: int) -> Optional[tuple[str, list[str], str]]:
+    parts = _row_values(line)
+    return parts if parts is not None and len(parts[1]) == k else None
 
 
 def find_tables(page: Page) -> list[MultiTable]:
@@ -286,6 +291,72 @@ def _synthetic(label: str, value: str, unit: str) -> str:
     return f"{label}: {value} {unit}".strip()
 
 
+_CONTINUED_SUFFIX = re.compile(r"\b(?:continued|cont\.)[).: –—-]*$", re.I)
+_TABLE_TITLE = re.compile(r"\b(?:table|ratings?|data|specifications?|characteristics)\b", re.I)
+_ORPHAN_LABEL_ALIASES = {
+    "heat loss": "Total losses",
+    "heat losses": "Total losses",
+    "rating": "Rated power",
+    "capacity": "Rated power",
+    "frequency rating": "Frequency",
+    "rated current": "Continuous current",
+    "product weight": "Total weight",
+}
+_CONTINUATION_FIELDS = {
+    "Rated power": "rated_kva",
+    "Rated voltage": "rated_voltage_kv",
+    "Continuous current": "continuous_current_a",
+    "Main bus": "main_bus_a",
+    "Short-circuit rating": "short_circuit_ka",
+    "BIL": "bil_kv",
+    "NEMA type": "nema_type",
+    "Primary voltage": "primary_voltage_v",
+    "Secondary voltage": "secondary_voltage_v",
+    "Impedance": "impedance_pct",
+    "Winding connection": "winding_config",
+    "Total losses": "heat_loss_kw",
+    "Total weight": "total_weight_kg",
+    "Heaviest transport weight": "heaviest_transport_weight_kg",
+    "Frequency": "frequency_hz",
+}
+
+
+def _orphan_continuation_rows(
+    page: Page, owned: set[str], quote_map: dict[str, str],
+) -> tuple[list[str], list[tuple[str, list[str], str, str]]]:
+    """Identify numeric rows on a declared continuation without a local column binding."""
+    lines = [line.strip() for line in page.text.splitlines() if line.strip()]
+    start = next((i for i, line in enumerate(lines[:10])
+                  if len(line) <= 120 and _CONTINUED_SUFFIX.search(line)
+                  and (_TABLE_TITLE.search(line) or line.strip("().: –—-").lower() in {"continued", "cont"})), None)
+    if start is None:
+        return [], []
+    heading = quote_map.get(lines[start], lines[start])
+    dropped: list[str] = []
+    rows: list[tuple[str, list[str], str, str]] = []
+    seen_fields: set[str] = set()
+    for index, raw in enumerate(lines[start + 1:]):
+        parts = _row_values(raw) if raw not in owned else None
+        if parts is None or len(parts[1]) < 2 or not all(re.fullmatch(r"\d+(?:[.,]\d+)*", cell) for cell in parts[1]):
+            if rows or index >= 3:
+                break
+            continue
+        label, cells, trailing_unit = parts
+        label_unit = _UNIT_LABEL.fullmatch(label)
+        name, unit = (label_unit[1], label_unit[2]) if label_unit else (label, trailing_unit)
+        name = name.rstrip(":").strip()
+        name = _ORPHAN_LABEL_ALIASES.get(name.lower(), name)
+        # Identifying a parameter to hold requires no guessed unit or sample value.
+        field = next((_CONTINUATION_FIELDS[canonical] for pattern, canonical, _ in _GRID_COLUMNS
+                      if re.fullmatch(pattern, name, re.I)), None)
+        if field is not None:
+            dropped.append(raw)
+            if field not in seen_fields:
+                seen_fields.add(field)
+                rows.append((field, cells, f"{heading} | {quote_map.get(raw, raw)}", unit))
+    return dropped, rows
+
+
 def apply_model_view(doc: ParsedDocument, offered: Optional[str]) -> ParsedDocument:
     """Return a copy of `doc` where multi-model tables are replaced by the offered model's lines (or withheld)."""
     if doc.role not in {"spec", "original", "alternate", "library"}:
@@ -295,16 +366,25 @@ def apply_model_view(doc: ParsedDocument, offered: Optional[str]) -> ParsedDocum
     notes: list[str] = list(doc.table_notes)
     ambiguous: list[dict] = []
     changed = False
+    table_on_previous_page = False
     for page in doc.pages:
         if page.status != "ok":
             pages.append(page)
+            table_on_previous_page = False
             continue
         tables = model_tables(page)
-        if not tables:
+        drop = {line for table in tables for line in (table.lines or [table.header_line, *(row[2] for row in table.rows)])}
+        orphan_lines, orphan_rows = _orphan_continuation_rows(page, drop, quote_map) if table_on_previous_page else ([], [])
+        table_on_previous_page = any(table.models for table in tables) or bool(orphan_rows)
+        if orphan_rows:
+            reason = f"p.{page.number}: a continued table lists numeric values without a same-page model binding; its rows were withheld"
+            notes.append(reason)
+            ambiguous.append({"page": page.number, "models": [], "rows": orphan_rows, "unbound_continuation": reason})
+            drop.update(orphan_lines)
+        if not tables and not orphan_rows:
             pages.append(page)
             continue
         changed = True
-        drop = {line for table in tables for line in (table.lines or [table.header_line, *(row[2] for row in table.rows)])}
         keep = [ln for ln in page.text.splitlines() if ln.strip() not in drop]
         extra: list[str] = []
         for t in tables:

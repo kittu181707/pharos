@@ -65,7 +65,7 @@ _CACHE: OrderedDict[str, tuple[float, str]] = OrderedDict()
 _CACHE_LOCK = Lock()
 _CACHE_TTL_SECONDS = 300
 _CACHE_MAX_ENTRIES = 64
-_CACHE_RULE_VERSION = "strict-citations-v1"
+_CACHE_RULE_VERSION = "strict-citations-v2"
 
 
 def _cache_read(key: str | None) -> str | None:
@@ -362,6 +362,19 @@ _NUMERIC_ALIASES = {
     "heat_loss_kw": re.compile(r"\b(?:total thermal dissipation|overall thermal dissipation)\b", re.I),
     "lead_time_weeks": re.compile(r"\b(?:standard dispatch interval|estimated dispatch interval)\b", re.I),
 }
+# Alias promotion can recognize field terminology the rules engine does not.
+# Do not let a provider choose among quantities by quoting just one *unit*:
+# e.g. a quoted line can contain both a kW and a W value.
+_ALIAS_QUANTITY_UNITS = {
+    "rated_kva": ("VA", "kVA", "MVA"),
+    "impedance_pct": ("%", "pct", "percent", "pu", "p.u.", "p.u", "per unit", "per-unit"),
+    "heat_loss_kw": ("W", "kW", "MW", "BTU/h", "BTU/hr", "BTUh"),
+    "lead_time_weeks": ("w", "wk", "wks", "week", "weeks", "d", "day", "days", "mo", "mos", "month", "months"),
+}
+_ALIAS_QUANTITIES = {
+    field: re.compile(_NUMBER_UNIT.replace("{}", "|".join(re.escape(unit) for unit in sorted(units, key=len, reverse=True))), re.I)
+    for field, units in _ALIAS_QUANTITY_UNITS.items()
+}
 _UNSAFE_NUMERIC_LINE = re.compile(r"\b(?:not|optional|or|range|exception|provisional|if)\b|±", re.I)
 _ALIAS_EXCLUSIONS = re.compile(r"\b(?:not|optional|up to|minimum|maximum|range|tolerance|exception|provisional|if)\b|±", re.I)
 _MAX_CONTEXT_CHARS = 16_000
@@ -384,10 +397,10 @@ def _numeric_value(doc: ParsedDocument, name: str, quote: str, value: float, uni
     alias = _NUMERIC_ALIASES.get(name)
     if (field and field.status == "not_stated" and alias and alias.search(quote)
             and not _ALIAS_EXCLUSIONS.search(quote)):
-        aliases = _UNIT_ALIASES.get(unit.casefold(), (unit,))
-        same_unit = _NUMBER_UNIT.replace("{}", "|".join(re.escape(u) for u in aliases))
-        # Multiple quantities in this unit may be a range or alternatives, not one exact value.
-        if len(list(re.finditer(same_unit, quote, re.I))) == 1:
+        # Count every compatible quantity, not only instances of the
+        # provider's proposed unit. Even apparent duplicate conversions or
+        # alternative configurations must be resolved by a human here.
+        if len(_ALIAS_QUANTITIES[name].findall(quote)) == 1:
             return float(converted)
     return None
 

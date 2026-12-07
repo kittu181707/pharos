@@ -57,7 +57,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 7. Hosted OCR: **Partial**, self-hosted Compose image includes English OCR and exposes rotation/process flags; the serverless demo does not. Hosted production rollout remains external.
 8. Drawings and diagrams: **Open**.
 9. Handwritten notes: **Open**, no affirmative support claim.
-10. Nested and multipage tables: **Partial** for deterministic supported layouts; broad test corpus open.
+10. Nested and multipage tables: **Partial**, [headerless continued PDF rows hold the affected field](PDF_TABLE_CONTINUATION_REVIEW.md) rather than choosing a model or unit without support; broad natural layouts are unverified.
 11. Footnotes: **Partial**, [explicitly marked buyer notes](SPEC_FOOTNOTE_COVERAGE.md) trigger a cited review hold across submittal, alternatives and recovery; deep semantic/cross-document resolution remains open.
 12. Cross-document standards: **Partial**, [explicit buyer references](SPEC_REFERENCE_COVERAGE.md) hold the decision until a reviewer verifies the material; no standard retrieval or interpretation.
 13. Exact standards editions: **Partial**, report only explicit printed edition years/revisions or flag absence; no edition-equivalence assumptions.
@@ -151,7 +151,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 12. Missing evidence and abstention: **Partial**, suite-wide test matrix open.
 13. OCR uncertainty: **Partial**, evidence and OCR leads separated.
 14. Uncertainty propagation: **Open** exhaustive handoff coverage.
-15. Provenance graph: **Open** suite-wide trace.
+15. Provenance graph: **Partial**, [typed recovery lineage](RECOVERY_PROVENANCE.md) links declared evidence and option/quote references, preserving uncited and unresolved nodes; no inferred semantic support or suite-wide graph.
 
 ## 10. MCP and Amber
 
@@ -191,7 +191,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 4. Durable revisions: **Partial** local database/backup, not verified on serverless host.
 5. Multi-instance consistency: **Partial**, [two authenticated MCP workers on one local SQLite file](MCP_SHARED_SQLITE.md) agreed on saved history, stale writes and retry receipts; shared production database and distributed tests remain external.
 6. Concurrent updates: **Partial** local transaction tests; multi-host coordination open.
-7. Disaster recovery: **Partial**, a [local MCP recovery drill](SQLITE_OPERATIONS.md#local-restore-drill) verifies a live backup, process loss, restored evidence and an idempotent retry; off-host recovery open.
+7. Disaster recovery: **Partial**, [local restore drill](SQLITE_OPERATIONS.md#local-restore-drill) plus [read-only backup diagnostics](SNAPSHOT_DIAGNOSTIC.md) distinguish age, hash and schema failures; off-host recovery remains open.
 8. Long-running checkpoints: **Partial**, local transactional leases, checkpoint/retry, fenced reclaim and a runnable CLI for deterministic planning jobs; hosted worker wiring is open.
 9. Network interruptions and resume: **Open** systematic workload validation.
 10. Failure injection: **Partial**, scoped local termination/rollback; DB outage and storage matrix open.
@@ -254,7 +254,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 2. Selective fallback on weak extraction: **Partial**, test scoped cases.
 3. Deterministic default: **Verified, scoped** local baseline; no model needed for core tools.
 4. Fallback policy: **Partial** ambiguity/unsupported input coverage.
-5. Verify model values: **Partial** for available evidence, not comprehensive field semantics.
+5. Verify model values: **Partial**, [mixed-unit ambiguity in cited lines blocks optional review leads](MODEL_REVIEW_MIXED_UNITS.md); not comprehensive field semantics or independently measured model accuracy.
 6. Deterministic arithmetic: **Partial** baseline preserved; suite-wide proof pending.
 7. Prevent unverified overrides: **Partial**, model output is review-only in supported path.
 8. Rule/model disagreements: **Partial**, expand formal comparison.
