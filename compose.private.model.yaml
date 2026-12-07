@@ -1,0 +1,4 @@
+# Adds the local model server to the private network. Use after compose.model.yaml.
+services:
+  ollama:
+    networks: [private]
