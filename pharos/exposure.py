@@ -96,7 +96,9 @@ def add_delay_exposure(options: list[dict], raw_term: object, milestone_name: st
             # Apply the reviewed money precision to cost as well as the contract
             # rate. Never round a sub-cent quote into a free (or priced) option.
             candidate = Decimal(str(cost["amount"]))
-            if candidate.is_finite() and candidate.normalize().as_tuple().exponent >= -2 and candidate.adjusted() < 12:
+            if candidate.is_finite() and candidate >= 0 and (
+                candidate.normalize().as_tuple().exponent >= -2 and candidate.adjusted() < 12
+            ):
                 spend = candidate
         for bound in ("best", "conservative"):
             completion = baseline_completion - option[f"recovery_weeks_{bound}"]
@@ -122,6 +124,6 @@ def add_delay_exposure(options: list[dict], raw_term: object, milestone_name: st
             exposure["reason"] = ("Conditional on the modeled completion weeks, open approvals and the stated single-milestone term.")
         elif same_currency:
             exposure["reason"] = ("Net benefit and ROI withheld: the incremental cost is outside the modeled money "
-                                  "precision or range (at most 12 integral and two fractional digits).")
+                                  "precision or range (nonnegative, at most 12 integral and two fractional digits).")
         else:
             exposure["reason"] = ("Net benefit and ROI withheld: the full incremental cost in the term currency is unavailable.")

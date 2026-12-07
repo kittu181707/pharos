@@ -407,8 +407,10 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
             if w and r.get("affects") in (None, "substituted_item", sub.get("id")):
                 rem_weeks += w
             c = r.get("cost")
-            if isinstance(c, dict) and _num(c.get("amount")) is not None and c.get("source"):
-                costs.append(CostItem(item=str(r.get("description", "remediation")), amount=float(c["amount"]), currency=str(c.get("currency", "")), source=str(c["source"])))
+            amount = _num(c.get("amount")) if isinstance(c, dict) else None
+            if amount is not None and math.isfinite(amount) and amount >= 0 and c.get("source"):
+                costs.append(CostItem(item=str(r.get("description", "remediation")), amount=amount,
+                                      currency=str(c.get("currency", "")), source=str(c["source"])))
         unresolved = [f for f in blockers if not (f.topic == "physical" and route_for(f) is not None)]
         open_findings = [f for f in findings
                          if f.label not in {"conclusive", "cleared"} and f.key not in verification_keys]
@@ -536,7 +538,10 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         st = res.recovery_target_status
         return None if st is None else (True if st in {"met_on_stated_dates", "conditional_on_open_items"} else False if st == "not_met" else None)
 
-    def priced_part(part: Any) -> QuotePrice | None:
+    unsupported_credits: dict[str, list[QuotePrice]] = {}
+    credit_review = "Confirm the plan's gross charges and document the negative amount as a separate credit."
+
+    def priced_part(part: Any, option_id: str) -> QuotePrice | None:
         if not isinstance(part, dict):
             return None
         amount = _num(part.get("amount"))
@@ -545,9 +550,15 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
             return None
         if not re.fullmatch(r"[A-Za-z]{3}", currency.strip()) or not source.strip():
             return None
-        return {"amount": amount, "currency": currency.strip().upper(), "source": source.strip()}
+        quote: QuotePrice = {"amount": amount, "currency": currency.strip().upper(), "source": source.strip()}
+        if amount < 0:
+            # No reviewed policy here models credits or rebate conditions.
+            # Keep the declaration visible without turning it into a ranked price.
+            unsupported_credits.setdefault(option_id, []).append(quote)
+            return None
+        return quote
 
-    def cost_of(parts: list[QuotePrice | None]) -> dict:
+    def cost_of(parts: list[QuotePrice | None], quote_ids: list[str]) -> dict:
         known = [p for p in parts if p is not None]
         total = None
         if known and len(known) == len(parts) and len({p['currency'] for p in known}) == 1:
@@ -559,6 +570,11 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         note = "Sum of documented quotes." if total else "Total unknown; request a quote on a common currency basis. No price is assumed."
         if known and total is None:
             note += " Known: " + "; ".join(f"{p['amount']:,.2f} {p['currency']} ({p['source']})" for p in known) + "."
+        credits = [credit for quote_id in quote_ids for credit in unsupported_credits.get(quote_id, [])]
+        if credits:
+            note += " Review separately, not applied: " + "; ".join(
+                f"{quote['amount']} {quote['currency']} ({quote['source']})" for quote in credits
+            ) + ". " + credit_review
         return {"incremental_cost": total, "known_cost_components": known, "cost_note": note}
 
     required = sched.get("scope_requirements", {})
@@ -595,14 +611,16 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         if checks:
             option["scope_reviews"] = checks
 
-    sub_parts = [scoped_price("substitute", sub_line_id, priced_part(sched.get("substitution_cost")),
+    sub_parts = [scoped_price("substitute", sub_line_id, priced_part(sched.get("substitution_cost"), "substitute"),
                               sched.get("substitution_scope"))]
-    sub_parts.extend(priced_part(r.get("cost")) for r in sched.get("remediation") or [])
+    sub_parts.extend(priced_part(r.get("cost"), "substitute") for r in sched.get("remediation") or [])
     if unresolved and not sched.get("remediation"):
         sub_parts.append(None)  # The cost of addressing an uncovered blocker is unknown.
 
     sub_scope_open = scope_conditions("substitute")
     sub_conditions = [c.description for c in conds + sub_scope_open]
+    if unsupported_credits.get("substitute"):
+        sub_conditions.append(credit_review)
     followup_finding = next((f for f in unresolved + open_findings if f.follow_up.question), None)
     sub_next = followup_finding.follow_up.question if followup_finding else None
     sub_party = ("Engineer of record" if followup_finding and followup_finding.follow_up.kind == "engineer"
@@ -630,7 +648,7 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         "controlling_lines_conservative": eng_cons.proposed.controlling_line_ids if timing_hold is None else [],
         "target_status": eng_best.recovery_target_status if timing_hold is None else "needs_data",
         "meets_target": meets(eng_best) if timing_hold is None else None, "conditions": sub_conditions,
-        **cost_of(sub_parts),
+        **cost_of(sub_parts, ["substitute"]),
         "owner": alternate_supplier, "next_action": sub_next,
     }]
     attach_scope(options[0], ["substitute"])
@@ -663,7 +681,9 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
                 description=description.strip() if isinstance(description, str) and description.strip() else "Verify the quote condition",
                 source=str(term_source or source),
             ))
-        price = scoped_price(option_id, line_id, priced_part(raw.get("premium")), raw.get("scope"))
+        price = scoped_price(option_id, line_id, priced_part(raw.get("premium"), option_id), raw.get("scope"))
+        if unsupported_credits.get(option_id):
+            open_items.append(OpenCondition(description=credit_review, source=unsupported_credits[option_id][0]["source"]))
         open_items += scope_conditions(option_id)
         validity: QuoteValidity | None = None
         if raw.get("valid_until") is not None:
@@ -689,7 +709,8 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         eb = run_engine(alt_ready_best if substitute else None, best_dates)
         ec = run_engine(alt_ready_cons if substitute else None, conservative_dates)
         option_scenarios[option_id] = ec.proposed
-        pricing = cost_of((sub_parts if substitute else []) + [q.price for q in bundle])
+        quote_ids = (["substitute"] if substitute else []) + [q.id for q in bundle]
+        pricing = cost_of((sub_parts if substitute else []) + [q.price for q in bundle], quote_ids)
         first = min(bundle, key=lambda q: (not q.best.open_conditions, -q.conservative.week, q.id))
         owner = vendors.get(first.line) or names[first.line]
         ready_range = str(first.best.week) if first.best.week == first.conservative.week else f"{first.best.week} to {first.conservative.week}"
@@ -716,7 +737,7 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
             **pricing, "owner": "several parties" if substitute or len(bundle) > 1 else owner,
             "next_action": sub_next if substitute and sub_conditions else next_action,
         })
-        attach_scope(options[-1], (["substitute"] if substitute else []) + [q.id for q in bundle])
+        attach_scope(options[-1], quote_ids)
 
     for quote in expedites:
         append_plan((quote,), False, quote.id, quote.description)

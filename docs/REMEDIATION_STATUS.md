@@ -179,7 +179,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 5. Hardware profiling: **External** representative CPU/RAM/GPU access.
 6. Concurrent workloads: **Open** full capacity benchmark.
 7. Private access: **Partial**, scoped HTTP/MCP tenant protections; full identity and browser flow open.
-8. Secure offline updates: **Open**.
+8. Secure offline updates: **Partial**, [read-only comparison of two explicitly trusted wheel bundles](OFFLINE_UPDATE_PREFLIGHT.md); no automated install, release signature validation or rollback claim.
 9. Backup and restore: **Partial**, SQLite verification, not live restore drill.
 10. Health/logs/metrics: **Partial**, [private SQLite readiness](PRIVATE_HTTP.md#local-health-and-readiness) distinguishes schema reads from liveness; operation-wide monitoring and SLO validation remain open.
 
@@ -195,7 +195,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 8. Long-running checkpoints: **Partial**, local transactional leases, checkpoint/retry, fenced reclaim and a runnable CLI for deterministic planning jobs; hosted worker wiring is open.
 9. Network interruptions and resume: **Partial**, [local worker interruption drill](JOB_WORKER_INTERRUPTION.md) verifies planned-job checkpoint replay and finite retries; network and distributed workload validation remain open.
 10. Failure injection: **Partial**, scoped local termination/rollback; DB outage and storage matrix open.
-11. Availability SLO: **Open** measurement.
+11. Availability SLO: **Partial**, [local authenticated readiness and restart measurement](MCP_READINESS_DRILL.md) only; no production objective or service uptime established.
 12. Versioned migrations: **Partial**, SQLite handling, production migration review open.
 
 ## 13. Security and privacy
@@ -285,7 +285,7 @@ This ledger covers the supplied Track 03 and local/hybrid checklists. **Verified
 - Vendor: semantic capability ranking **Open**; format normalization **Partial**; independently sourced entities **Partial**; retrieval separated from private inference **Partial**.
 - Prequalification: extracting directly from source docs **Partial**; financial/legal semantics **External**; authoritative verification and review **External**.
 - Bid leveling: quotations/tables **Partial**; hidden exclusion recall **Open**; semantic scope normalization **Open**; deterministic totals **Partial**.
-- Schedule: supplier message interpretation **Open**; conditional/committed dates **Partial**; dependencies need supporting evidence **Partial**; separate forecasting validation **Partial** and target dataset **External**.
+- Schedule: supplier message interpretation **Partial** for [recognized source-scope and condition holds](SUPPLIER_REPLY_SCOPE_HOLDS.md); general unstructured interpretation still open; conditional/committed dates **Partial**; dependencies need supporting evidence **Partial**; separate forecasting validation **Partial** and target dataset **External**.
 - Recovery: grounded clarifications **Partial**; trade-off explanation verification **Open**; deterministic compliance gates **Partial**; human approval boundary **Partial**, deployment workflow open.
 
 ## Hybrid 5. Hallucination and evidence

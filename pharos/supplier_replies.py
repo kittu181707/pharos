@@ -11,6 +11,14 @@ from pydantic import BaseModel, Field
 from .quote_intake import ExpediteIntake, LineId, QuoteCitation, QuoteText, SourceName, preview_expedite
 
 _IDENTITY_LABELS = {"revision of", "po line", "quote status"}
+_UNRESOLVED_PRIOR_SCOPE = re.compile(
+    r"\b(?:partial(?:ly)? (?:shipment|delivery|dispatch|quantity|committed)|"
+    r"split (?:shipment|delivery|dispatch)|(?:first|initial) (?:shipment|lot|batch) only|"
+    r"only (?:the )?(?:first|initial)|(?:balance|remainder|remaining) .*?\b(?:ship|deliver|due|confirm|TBD)\w*|"
+    r"(?:delivery|readiness|dispatch|shipment) (?:is |remains )?(?:tentative|provisional|pending)|"
+    r"contingent (?:on|upon)|pending (?:approval|release|confirmation))\b",
+    re.I,
+)
 
 
 class SupplierReply(BaseModel, extra="forbid"):
@@ -115,6 +123,21 @@ def reassess_supplier_reply(request: ReassessQuote) -> ReplyReassessment:
     changed = [term for term, get in comparisons.items() if get(previous.option) != get(updated.option)]
     if updated.option["conditions"]:
         return result("hold", "Replacement is conditional; resolve the cited conditions before relying on it.", changed=changed)
+    if previous.option["conditions"]:
+        citations["prior_conditions"] = previous.citations["conditions"]
+        return result("hold", "The replacement does not establish that earlier sourced conditions were cleared; "
+                              "confirm their resolution before using an unconditional date.", changed=changed)
+    # The term parser reads four fields, not the complete prior commercial
+    # scope. A clean replacement template cannot silently convert a prior
+    # first lot or provisional statement into a full-line commitment.
+    parsed_prior_lines = {citation.line for citation in previous.citations.values()}
+    for number, raw in enumerate(prior.text.splitlines(), 1):
+        if number not in parsed_prior_lines and _UNRESOLVED_PRIOR_SCOPE.search(raw):
+            citations["prior_scope_qualification"] = QuoteCitation(
+                document=prior.source, sha256=hashlib.sha256(prior.text.encode()).hexdigest(), line=number, quote=raw,
+            )
+            return result("hold", "The prior quote cites a partial or provisional scope that the replacement "
+                                  "does not resolve; confirm the full-line commitment.", changed=changed)
     if date.fromisoformat(updated.option["valid_until"]) < request.decision_as_of:
         return result("hold", "The replacement has expired as of the assessment date.", changed=changed)
     return result("revised_for_review", "Reconciled explicit current terms; confirm sender and review before importing.", changed=changed, option=updated.option)

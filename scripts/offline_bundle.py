@@ -136,19 +136,20 @@ def _singleton(message, key, *, optional=False):
     return str(candidates[0]).strip()
 
 
-def _runtime_metadata_check(wheels: list[str], project: str) -> None:
+def _runtime_metadata_check(wheels: list[str], project: str) -> dict:
     """Called only in a clean local bootstrap interpreter; never imports a wheel."""
     from pip._vendor.packaging.markers import default_environment
     from pip._vendor.packaging.requirements import Requirement
     from pip._vendor.packaging.specifiers import SpecifierSet
     from pip._vendor.packaging.tags import parse_tag, sys_tags
-    from pip._vendor.packaging.utils import canonicalize_name, parse_wheel_filename
+    from pip._vendor.packaging.utils import canonicalize_name, canonicalize_version, parse_wheel_filename
     from pip._vendor.packaging.version import Version
 
     tags = set(sys_tags())
     current_python = Version(platform.python_version())
     env = default_environment()
     inventory = {}
+    package_versions = {}
     for raw in wheels:
         wheel = Path(raw)
         try:
@@ -183,6 +184,10 @@ def _runtime_metadata_check(wheels: list[str], project: str) -> None:
                     raise ValueError("Non-index direct-reference requirement is unsupported.")
                 extras = {canonicalize_name(str(extra), validate=True) for extra in meta.get_all("Provides-Extra", [])}
                 inventory[name] = (filename_version, reqs, extras)
+                package_versions[name] = {
+                    "wheel": wheel.name, "version": str(filename_version),
+                    "normalized_version": canonicalize_version(filename_version),
+                }
         except (KeyError, ValueError) as exc:
             raise ValueError(f"Invalid runtime metadata in {wheel.name}: {exc}") from None
 
@@ -219,9 +224,11 @@ def _runtime_metadata_check(wheels: list[str], project: str) -> None:
     unused = inventory.keys() - requested.keys()
     if unused:
         raise ValueError(f"Bundle contains distributions outside the target runtime dependency graph: {', '.join(sorted(unused))}.")
+    return package_versions
 
 
-def _check_runtime_closure(bundle: Path, names: list[str], project: str) -> None:
+def _check_runtime_closure(bundle: Path, names: list[str], project: str, *,
+                           export_versions: bool = False) -> dict | None:
     # The verifier itself has no installed third-party prerequisites. Start a
     # throwaway venv using the interpreter's bundled offline ensurepip, then
     # reuse pip's vendored PEP 425/508 parsers rather than hand-parsing tags,
@@ -232,14 +239,18 @@ def _check_runtime_closure(bundle: Path, names: list[str], project: str) -> None
         venv = root / "bootstrap"
         src = str(Path(__file__).resolve())
         _run([sys.executable, "-I", "-m", "venv", str(venv)], cwd=root, offline=True)
-        child = ("import runpy,sys\n"
-                 "try:\n runpy.run_path(sys.argv[1])['_runtime_metadata_check'](sys.argv[3:],sys.argv[2])\n"
+        child = ("import json,pathlib,runpy,sys\n"
+                 "try:\n"
+                 " result=runpy.run_path(sys.argv[1])['_runtime_metadata_check'](sys.argv[4:],sys.argv[2])\n"
+                 " if sys.argv[3]: pathlib.Path(sys.argv[3]).write_text(json.dumps(result),encoding='utf-8')\n"
                  "except (ValueError,OSError) as error:\n sys.exit(str(error))")
+        report = root / "versions.json"
         try:
-            _run([str(venv / "bin/python"), "-I", "-c", child, src, project, *[str(bundle / n) for n in names]],
-                 cwd=root, offline=True)
+            _run([str(venv / "bin/python"), "-I", "-c", child, src, project, str(report) if export_versions else "",
+                  *[str(bundle / n) for n in names]], cwd=root, offline=True)
         except subprocess.CalledProcessError:
             raise ValueError("Runtime wheel compatibility or dependency preflight failed.") from None
+        return json.loads(report.read_text(encoding="utf-8")) if export_versions else None
 
 
 def prepare(repo: Path, bundle: Path) -> str:
@@ -294,7 +305,7 @@ def prepare(repo: Path, bundle: Path) -> str:
 
 
 
-def verify(bundle: Path, manifest_sha: str, lock: Path) -> dict:
+def verify(bundle: Path, manifest_sha: str, lock: Path, *, package_versions: dict | None = None) -> dict:
     scope = platform_scope()
     path = bundle / MANIFEST
     if not SHA.fullmatch(manifest_sha) or not _plain(path):
@@ -326,9 +337,61 @@ def verify(bundle: Path, manifest_sha: str, lock: Path) -> dict:
         inspected = inspect_wheel(bundle / entry["name"])
         if inspected != entry or entry["name"] != project and locked.get(entry["name"]) != entry["sha256"]:
             raise ValueError(f"Wheel hash or recorded metadata is invalid: {entry['name']}")
-    _check_runtime_closure(bundle, names, project)
+    if package_versions is None:
+        _check_runtime_closure(bundle, names, project)
+    else:
+        verified_versions = _check_runtime_closure(bundle, names, project, export_versions=True)
+        if not isinstance(verified_versions, dict) or {row["wheel"] for row in verified_versions.values()} != set(names):
+            raise ValueError("Could not establish a complete verified package inventory.")
+        package_versions.update(verified_versions)
     return manifest
 
+
+
+def compare(current: Path, current_sha: str, current_lock: Path,
+            candidate: Path, candidate_sha: str, candidate_lock: Path) -> dict:
+    """Read-only delta between two trusted and target-compatible wheel bundles."""
+    versions: dict[str, dict] = {}
+    side_metadata = {}
+    side_packages = {}
+    for side, bundle, checksum, lock in (
+        ("current", current, current_sha, current_lock), ("candidate", candidate, candidate_sha, candidate_lock)
+    ):
+        versions[side] = {}
+        try:
+            manifest = verify(bundle, checksum, lock, package_versions=versions[side])
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError, zipfile.BadZipFile) as exc:
+            raise ValueError(f"{side.capitalize()} bundle could not be verified: {exc}") from None
+        entries = {entry["name"]: entry for entry in manifest["wheels"]}
+        side_packages[side] = {
+            name: {"version": pkg["version"], **entries[pkg["wheel"]]}
+            for name, pkg in versions[side].items()
+        }
+        side_metadata[side] = {
+            "manifest_sha256": checksum, "lock_sha256": manifest["lock_sha256"],
+            "wheel_count": len(entries), "target_platform": manifest["platform"],
+        }
+
+    before, after = side_packages["current"], side_packages["candidate"]
+    added = [{"distribution": name, **after[name]} for name in sorted(after.keys() - before.keys())]
+    removed = [{"distribution": name, **before[name]} for name in sorted(before.keys() - after.keys())]
+    version_changed, same_version_artifact_changed, unchanged = [], [], []
+    for name in sorted(before.keys() & after.keys()):
+        change = {"distribution": name, "current": before[name], "candidate": after[name]}
+        if versions["current"][name]["normalized_version"] != versions["candidate"][name]["normalized_version"]:
+            version_changed.append(change)
+        elif before[name]["sha256"] != after[name]["sha256"] or before[name]["name"] != after[name]["name"]:
+            same_version_artifact_changed.append(change)
+        else:
+            unchanged.append(name)
+    return {
+        "status": "verified-read-only-bundle-comparison",
+        "current": side_metadata["current"], "candidate": side_metadata["candidate"],
+        "lock_changed": side_metadata["current"]["lock_sha256"] != side_metadata["candidate"]["lock_sha256"],
+        "added": added, "removed": removed, "version_changed": version_changed,
+        "same_version_artifact_changed": same_version_artifact_changed, "unchanged_distributions": unchanged,
+        "upgrade_applied": False,
+    }
 
 def install(bundle: Path, manifest_sha: str, lock: Path, target: Path) -> dict:
     manifest = verify(bundle, manifest_sha, lock)
@@ -365,6 +428,12 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("--lock", required=True, type=Path)
         if action == "install":
             command.add_argument("--venv", required=True, type=Path)
+    diff = commands.add_parser("compare", help="Verify two trusted bundles and report their read-only package delta.")
+    diff.add_argument("current_bundle", type=Path)
+    diff.add_argument("candidate_bundle", type=Path)
+    for side in ("current", "candidate"):
+        diff.add_argument(f"--{side}-manifest-sha", required=True)
+        diff.add_argument(f"--{side}-lock", required=True, type=Path)
     args = parser.parse_args(argv)
     try:
         if args.action == "prepare":
@@ -372,8 +441,11 @@ def main(argv: list[str] | None = None) -> int:
         elif args.action == "verify":
             verified = verify(args.bundle.resolve(), args.manifest_sha, args.lock.resolve())
             result = {"status": "verified", "wheels": len(verified["wheels"])}
-        else:
+        elif args.action == "install":
             result = install(args.bundle.resolve(), args.manifest_sha, args.lock.resolve(), args.venv.resolve())
+        else:
+            result = compare(args.current_bundle.resolve(), args.current_manifest_sha, args.current_lock.resolve(),
+                             args.candidate_bundle.resolve(), args.candidate_manifest_sha, args.candidate_lock.resolve())
     except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError, zipfile.BadZipFile) as exc:
         parser.exit(1, f"Offline bundle {args.action} failed: {exc}\n")
     print(json.dumps(result, sort_keys=True))
