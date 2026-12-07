@@ -20,6 +20,7 @@ from mcp.server.fastmcp import FastMCP
 
 from eval.kaya_rc_mcp import _forecast_history, _png, baseline_inputs, load_json
 from pharos import core, hybrid, llm_extract, local_vision, server
+from pharos.eval_suite import extended_tool_samples
 from pharos.store import Store
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,7 +51,6 @@ def sample_payloads() -> dict[str, dict]:
     for index, row in enumerate(history, start=2):
         row.update(supplier="Riverway Electrical", source=f"Sample outcome ledger, row {index}")
     schedule = ROOT / "tests/fixtures/procurement_synthetic_unstarted.xml"
-    spec_source = {"document": spec["name"], "page": 1, "quote": spec["text"].splitlines()[0]}
     return payloads | {
         "forecast_lead_time": {"request": {
             "family": "static transfer switch", "region": "midlands", "supplier": "Riverway Electrical",
@@ -79,14 +79,7 @@ def sample_payloads() -> dict[str, dict]:
                  "serial_number": "A122840", "source": "Sample submittal, p3"},
             ],
         }},
-        # The extended MCP contract accepts a payload and source list.
-        "evaluate_bid_tco_npv": {"payload": payloads["level_bids"]["request"]},
-        "check_standards_and_multilingual": {"payload": {"documents": [spec]}, "sources": [spec_source]},
-        "trace_decision_provenance": {"payload": case, "sources": [spec_source]},
-        "create_adjudication_packet": {
-            "payload": {"case_id": manifest["id"], "target_role": "planner", "decision_payload": case},
-            "sources": [spec_source],
-        },
+        **extended_tool_samples(),
         MEDIA_TOOL: {"request": {"media": {
             "kind": "photo", "filename": "sample.png", "content_base64": base64.b64encode(_png()).decode("ascii"),
             "analyze_objects_and_pose": False,
