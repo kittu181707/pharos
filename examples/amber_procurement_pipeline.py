@@ -12,18 +12,21 @@ from mcp.shared.memory import create_connected_server_and_client_session
 from pydantic import BaseModel, ValidationError
 
 from pharos import core
-from pharos.bids import BidRequirement
+from pharos.bids import BidRequirement, ScopeBasis
 from pharos.checks import WeekFact
 from pharos.pipeline_contracts import (
     OfferRecord,
+    RunnerUp,
+    SubmittalHold,
     bid_input,
     decision_brief,
+    handoff_hold_brief,
     qualification_inputs,
     schedule_input,
     submittal_input,
 )
 from pharos.schedule import ReadyDate
-from pharos.schemas import DocumentInput, SubmittalCheck
+from pharos.schemas import DocumentInput, Evidence, SubmittalCheck
 from pharos.server import mcp
 from pharos.store import Store
 from pharos.vendors import PrequalificationRequirements, VendorPacket
@@ -38,6 +41,7 @@ class SamplePackage(BaseModel):
     qualification_policy: PrequalificationRequirements
     additional_packet: VendorPacket
     currency: str
+    required_basis: ScopeBasis
     bid_requirements: list[BidRequirement]
     spec: DocumentInput
     offers: list[OfferRecord]
@@ -101,6 +105,25 @@ async def call(session: ClientSession, trace: dict, tool: str, inputs: dict, *de
     return output
 
 
+def brief_sources(steps: list[dict]) -> list[dict]:
+    return list({
+        json.dumps(source, sort_keys=True): source for step in steps for source in step["sources"]
+    }.values())
+
+
+def record_hold(trace: dict, status, reason: str, runner_up: RunnerUp | None, *derived_from: str) -> None:
+    started = perf_counter()
+    brief = handoff_hold_brief(
+        status, reason, runner_up, [step["confidence"] for step in trace["steps"]], brief_sources(trace["steps"]),
+    )
+    output = brief.model_dump(mode="json")
+    record_step(trace, "decision_brief", {
+        "reason": reason, "runner_up": output["runner_up"], "sources": output["sources"],
+    }, list(derived_from), output, round((perf_counter() - started) * 1000, 3), kind="local")
+    trace["hold"] = reason
+    trace["decision"] = output
+
+
 async def run_steps(session: ClientSession, trace: dict, data: SamplePackage, thin_evidence: bool) -> None:
     registry_path = ROOT / "samples/vendor/discovery-request.json"
     registry = json.loads(registry_path.read_text(encoding="utf-8"))
@@ -132,22 +155,47 @@ async def run_steps(session: ClientSession, trace: dict, data: SamplePackage, th
         trace["hold"] = "Bid leveling requires two passing vendors."
         return
 
-    bids = bid_input(qualifications, data.offers, data.bid_requirements, data.currency)
+    bids = bid_input(qualifications, data.offers, data.bid_requirements, data.currency, data.required_basis)
     leveled = await call(
         session, trace, "level_bids", {"request": bids.model_dump(mode="json")},
         "prequalify_vendor.vendor/status/as_of",
     )
-    if not leveled["comparable_vendors_by_price"]:
-        trace["hold"] = "No comparable bid is available for technical review."
-        return
-    lead, submittal = submittal_input(leveled, data.offers, data.spec)
-    checked_output = await call(
-        session, trace, "check_submittal", submittal.model_dump(mode="json"),
-        "level_bids.comparable_vendors_by_price[0]", "level_bids.reviews[].bid",
-    )
-    if step_status(checked_output) != "complies":
-        trace["hold"] = "Resolve the technical review items before assessing the bid's delivery scenario."
-        return
+    technical_holds = {}
+    technical_evidence = []
+    while True:
+        try:
+            lead, submittal = submittal_input(
+                leveled, data.offers, data.spec, required_basis=data.required_basis,
+                technically_blocked=frozenset(technical_holds),
+            )
+        except SubmittalHold as exc:
+            if technical_holds:
+                record_hold(trace, "technical_hold", " ".join(technical_holds.values()), None,
+                            "level_bids.award", "check_submittal.requirements")
+            else:
+                record_hold(trace, "commercial_hold", str(exc), exc.runner_up,
+                            "level_bids.award", "level_bids.reviews")
+            return
+        checked_output = await call(
+            session, trace, "check_submittal", submittal.model_dump(mode="json"),
+            "level_bids.comparable_vendors_by_price", "level_bids.reviews[].bid", "level_bids.award",
+        )
+        if step_status(checked_output) == "complies":
+            break
+        failed = [row for row in checked_output["requirements"] if row["verdict"] != "complies"]
+        technical_evidence.extend(Evidence.model_validate(source) for row in failed
+                                  for source in row["requirement_evidence"] + row["submittal_evidence"])
+        technical_holds[lead.bid.vendor] = (
+            f"{lead.bid.vendor}'s {submittal.offered_model} failed technical review: "
+            + (", ".join(f"{row['field']} ({row['verdict']})" for row in failed) or "no evaluated requirements") + "."
+        )
+    runner_up = None
+    if technical_holds:
+        runner_up = RunnerUp(
+            vendor=lead.bid.vendor, currency=lead.bid.currency, comparable_subtotal=lead.comparable_subtotal,
+            reason=" ".join(technical_holds.values()),
+            evidence=[lead.bid.subtotal_evidence, lead.bid.terms.basis_evidence, *technical_evidence],
+        )
     schedule = schedule_input(
         checked_output, data.offers, data.baseline, data.post_handoff_weeks,
         data.required_handoff_week, data.recovery_target_weeks,
@@ -158,13 +206,11 @@ async def run_steps(session: ClientSession, trace: dict, data: SamplePackage, th
     )
     started = perf_counter()
     steps = trace["steps"]
-    sources = {
-        json.dumps(source, sort_keys=True): source for step in steps for source in step["sources"]
-    }
+    sources = brief_sources(steps)
     confidences = [step["confidence"] for step in steps[:-1]]
     review_items = [item for step in steps[:-1] for item in step["output"]["needs_human"]]
     brief = decision_brief(
-        risk, lead, SubmittalCheck.model_validate(checked_output), confidences, review_items, list(sources.values()),
+        risk, lead, SubmittalCheck.model_validate(checked_output), confidences, review_items, sources, runner_up,
     )
     record_step(trace, "decision_brief", {
         "leading_bid": lead.model_dump(mode="json"),
@@ -172,7 +218,8 @@ async def run_steps(session: ClientSession, trace: dict, data: SamplePackage, th
         "delivery_risk": risk,
         "earlier_confidences": confidences,
         "earlier_review_items": review_items,
-        "sources": list(sources.values()),
+        "sources": sources,
+        "runner_up": runner_up.model_dump(mode="json") if runner_up else None,
     }, [
         "assess_delivery_risk.baseline/proposed/recovery_target_status/potential_recovery_weeks",
         "level_bids.reviews", "check_submittal.counts/offered_model", "all MCP step citations and review items",
