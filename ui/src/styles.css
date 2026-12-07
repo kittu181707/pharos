@@ -215,3 +215,28 @@ th, td { border-bottom: 1px solid var(--line); padding: 9px 10px; text-align: le
 .table-scroll { overflow-x: auto; }
 .data-table td, .data-table th { min-width: 135px; }
 .data-table details { max-width: 240px; }
+
+/* Jobsite capture: local playback is visually distinct from measured evidence. */
+.media-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.media-layout h2, .media-evidence h3 { margin-top: 0; }
+.media-status p:first-child, .media-evidence header p { margin: 0; }
+.media-status button { margin-top: 8px; }
+.media-row { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.media-spread { justify-content: space-between; align-items: center; }
+.media-notice { margin-block: 14px; }
+.media-settings { border: 0; padding: 0; margin: 0 0 12px; min-inline-size: 0; }
+.media-field { display: flex; flex-direction: column; min-width: 0; gap: 4px; margin-bottom: 10px; }
+.media-field input, .media-field select { min-width: 0; max-width: 100%; }
+.media-row .media-field { margin: 0; }
+.media-live, .media-frame { margin: 14px 0; padding: 12px; background: var(--soft); border-radius: 8px; }
+.media-live video, .media-frame img, .media-original img, .media-original video { display: block; width: min(100%, 640px); height: auto; max-height: 460px; object-fit: contain; background: var(--bg); border-radius: 6px; }
+.media-live figcaption { margin-top: 8px; color: var(--muted); }
+.media-original audio { display: block; width: min(100%, 420px); margin-top: 10px; }
+.media-pill { flex: none; color: var(--amber); background: var(--amber-bg); padding: 4px 8px; border-radius: 999px; font-size: 12px; font-weight: 650; }
+.media-live-status:not(:empty) { padding: 10px 12px; background: var(--blue-bg); color: var(--blue); border-radius: 8px; }
+.media-evidence code { overflow-wrap: anywhere; }
+.media-observations, .media-findings { padding-left: 19px; }
+.media-observations li p { margin: 2px 0 10px; overflow-wrap: anywhere; }
+@media (max-width: 800px) {
+  .media-layout { grid-template-columns: 1fr; gap: 0; }
+}

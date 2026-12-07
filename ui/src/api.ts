@@ -1,4 +1,4 @@
-import type { CompareResult, Decision, PageText, Sample, SavedCase, SubmittalCheck } from "./types";
+import type { CompareResult, Decision, Evidence, PageText, Sample, SavedCase, SubmittalCheck } from "./types";
 
 async function check(r: Response) {
   if (!r.ok) {
@@ -182,8 +182,19 @@ export const api = {
   submittal: (caseId: string): Promise<SubmittalCheck> =>
     req("/api/tools/check-submittal", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ case_id: caseId }) }).then(check),
   compare: (caseId: string): Promise<CompareResult> => req(`/api/cases/${caseId}/compare`).then(check),
-  page: (caseId: string, sha: string, page: number): Promise<PageText> =>
-    req(`/api/cases/${caseId}/page?sha=${sha}&page=${page}`).then(check),
+  page: (caseId: string, ev: Evidence): Promise<PageText> => {
+    const query = new URLSearchParams({
+      sha: ev.sha256, page: String(ev.page), document: ev.document,
+      role: ev.role, revision: ev.revision ?? "",
+    });
+    return req(`/api/cases/${encodeURIComponent(caseId)}/page?${query}`).then(check).then((source: PageText) => {
+      if (source.document !== ev.document || source.role !== ev.role || source.page !== ev.page ||
+          (source.revision ?? null) !== (ev.revision ?? null)) {
+        throw new Error("The returned page does not match the citation identity.");
+      }
+      return source;
+    });
+  },
   clarifications: (caseId: string): Promise<{ qkey: string; party: string; question: string; sent: boolean }[]> =>
     req(`/api/cases/${caseId}/clarifications`).then(check),
   setClarification: (caseId: string, question: string, party: string, sent: boolean) =>

@@ -4,8 +4,11 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import threading
+from collections.abc import Iterable
 from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import date
 from pathlib import Path
 from typing import Any, Iterator, Optional
@@ -15,7 +18,7 @@ from .compare import compare as _compare
 from .context import CaseContext, build_context, resolve_schedule
 from .decide import decide as _decide
 from .discovery import find_alternatives as _find_alternatives
-from .ingest import ParsedDocument, load_document
+from .ingest import DocumentLimitError, ParsedDocument, load_document
 from .quote_intake import ExpediteImport, preview_expedite
 from .schemas import (
     CaseInput,
@@ -28,24 +31,59 @@ from .schemas import (
 )
 from .screen import screen as _screen
 from .store import Store
-from .telemetry import measured
+from .telemetry import measured, measurement
 
 _DEFAULT_STORE: Optional[Store] = None
 _DEFAULT_STORE_LOCK = threading.Lock()
+_REQUEST_STORE: ContextVar[Optional[Store]] = ContextVar("pharos_request_store", default=None)
 
 
 class CaseVersionConflict(ValueError):
     pass
 
 
+class RecoveryKeyConflict(ValueError):
+    pass
+
+
+class _ReplayRecovery(Exception):
+    def __init__(self, response: str) -> None:
+        self.response = response
+
+
+def _replay_recovery(store: Store, case_id: str, receipt: tuple[str, str]) -> None:
+    key_hash, request_hash = receipt
+    saved = store.recovery_receipt(case_id, key_hash)
+    if saved is not None:
+        if saved[0] != request_hash:
+            raise RecoveryKeyConflict("This recovery key was already used for a different request.")
+        raise _ReplayRecovery(saved[1])
+
+
 def get_store(store: Optional[Store] = None) -> Store:
     global _DEFAULT_STORE
     if store is not None:
         return store
+    if (scoped := _REQUEST_STORE.get()) is not None:
+        return scoped
     with _DEFAULT_STORE_LOCK:
         if _DEFAULT_STORE is None:
             _DEFAULT_STORE = Store()
         return _DEFAULT_STORE
+
+
+@contextmanager
+def request_store(store: Store) -> Iterator[None]:
+    """Scope core calls to one authenticated HTTP request, including sync endpoints."""
+    token = _REQUEST_STORE.set(store)
+    try:
+        yield
+    finally:
+        _REQUEST_STORE.reset(token)
+
+
+def has_request_store() -> bool:
+    return _REQUEST_STORE.get() is not None
 
 
 def set_default_store(store: Optional[Store]) -> None:
@@ -55,6 +93,40 @@ def set_default_store(store: Optional[Store]) -> None:
 
 
 MAX_CASE_DOCUMENTS = 64
+MAX_CASE_PARSED_PAGES = 1200
+
+
+class CasePageLimitError(DocumentLimitError):
+    """The combined incoming or active case pages exceed the case budget."""
+
+
+class AmbiguousDocumentRole(ValueError):
+    """One request batch cannot silently replace one active singleton with another."""
+
+
+def _check_singleton_document_roles(batch: Iterable[DocumentInput], label: str) -> None:
+    seen: set[str] = set()
+    duplicate: set[str] = set()
+    for document in batch:
+        if document.role == "library":
+            continue
+        if document.role in seen:
+            duplicate.add(document.role)
+        seen.add(document.role)
+    if duplicate:
+        roles = ", ".join(sorted(duplicate))
+        raise AmbiguousDocumentRole(
+            f"Multiple documents were supplied for singleton roles in {label}: {roles}. "
+            "Choose one current document per role; send intentional replacements as a separate revision."
+        )
+
+
+def _check_active_page_budget(documents: Iterable[ParsedDocument]) -> None:
+    if sum(len(doc.pages) for doc in documents) > MAX_CASE_PARSED_PAGES:
+        raise CasePageLimitError(
+            f"Active case documents exceed the combined {MAX_CASE_PARSED_PAGES}-page limit. "
+            "Replace large documents with shorter complete versions or use a smaller case."
+        )
 
 
 def checked_path(path: Path, root: Path | None) -> Path:
@@ -92,11 +164,19 @@ def load_manifest(package_dir: str, root: Path | None = None) -> tuple[dict[str,
 
 def _docs_from_inputs(inputs: list[DocumentInput], base: Optional[Path], root: Path | None) -> list[ParsedDocument]:
     docs = []
+    page_count = 0
     for item in inputs:
         if item.path:
             path = checked_path((base or Path.cwd()) / item.path, root)
             item = item.model_copy(update={"path": str(path)})
-        docs.append(load_document(item, base))
+        doc = load_document(item, base)
+        page_count += len(doc.pages)
+        if page_count > MAX_CASE_PARSED_PAGES:
+            raise CasePageLimitError(
+                f"New and revised documents exceed the combined {MAX_CASE_PARSED_PAGES}-page request limit. "
+                "Submit fewer or shorter documents."
+            )
+        docs.append(doc)
     return docs
 
 
@@ -106,7 +186,8 @@ def _auto_case_id(docs: list[ParsedDocument]) -> str:
 
 
 @contextmanager
-def prepare_case(inp: CaseInput, store: Store, *, save_brief: bool = False) -> Iterator[CaseContext]:
+def prepare_case(inp: CaseInput, store: Store, *, save_brief: bool = False,
+                 receipt: Optional[tuple[str, str]] = None) -> Iterator[CaseContext]:
     """Resolve inputs into a CaseContext, persisting immutable document revisions."""
     base: Optional[Path] = None
     root = inp._file_root
@@ -140,16 +221,23 @@ def prepare_case(inp: CaseInput, store: Store, *, save_brief: bool = False) -> I
         docs_in.extend(DocumentInput(role="library", path=str(f), name=str(f.relative_to(lib))) for f in sorted(discovered))
     if len(docs_in) + len(inp.revised_documents) > MAX_CASE_DOCUMENTS:
         raise ValueError(f"Use at most {MAX_CASE_DOCUMENTS} documents per request.")
-    loaded = _docs_from_inputs(docs_in, base, root)
-    revised = _docs_from_inputs(list(inp.revised_documents), base, root)
+    # Storage retains one active document per non-library role. Do not let
+    # incoming list order select which competing submission determines a verdict.
+    # The explicitly separated revision batch may intentionally replace a role.
+    _check_singleton_document_roles(docs_in, "documents")
+    _check_singleton_document_roles(inp.revised_documents, "revised_documents")
+    incoming = _docs_from_inputs(docs_in + list(inp.revised_documents), base, root)
+    loaded = incoming[:len(docs_in)]
 
     case_id = inp.case_id
     if case_id is None:
         if not loaded:
             raise ValueError("provide case_id, package_dir or documents")
         case_id = _auto_case_id(loaded)
-    writes = bool(loaded or revised or facts or target is not None)
+    writes = bool(incoming or facts or target is not None)
     with store.transaction(write=writes or save_brief):
+        if receipt is not None:
+            _replay_recovery(store, case_id, receipt)
         if inp.expected_version is not None:
             last = store.latest_decision(case_id)
             actual = last["version"] if last else 0
@@ -157,10 +245,13 @@ def prepare_case(inp: CaseInput, store: Store, *, save_brief: bool = False) -> I
                 raise CaseVersionConflict(f"Case is now at version {actual}. Reopen the saved case before applying your update.")
         if writes:
             store.ensure_case(case_id, title)
-            for d in loaded + revised:
+            for d in incoming:
                 store.add_document(case_id, d)
             store.set_case_inputs(case_id, facts or None, target)
         active = store.active_documents(case_id)
+        # Check the actual persisted active set before analysis. Any staged writes
+        # (including facts and immutable revisions) roll back on rejection.
+        _check_active_page_budget(active.values())
         if not active:
             raise ValueError(f"case '{case_id}' has no documents; provide documents or package_dir")
         saved_facts, saved_target = store.case_inputs(case_id)
@@ -281,26 +372,50 @@ def _with_review(res: DecisionResult) -> DecisionResult:
     return res
 
 
-@measured
-def decide_and_ask(inp: CaseInput, store: Optional[Store] = None) -> DecisionResult:
-    st = get_store(store)
-    with prepare_case(inp, st, save_brief=True) as ctx:
-        prev = st.latest_decision(ctx.case_id)
-        if prev is not None and prev["inputs_hash"] == ctx.inputs_hash:
-            res = DecisionResult.model_validate(prev)
-            res.history = st.history(ctx.case_id)
-            return _with_review(res)
-        compliance = _check_submittal(ctx) if ctx.has("spec") else None
-        res = _with_review(_decide(ctx, _screen(ctx), compliance))
-        res.version = prev["version"] + 1 if prev else 1
-        if prev is not None:
-            res.diff = _diff(prev, res)
-        st.save_decision(
-            ctx.case_id, res.version, ctx.inputs_hash, res.answer,
-            res.milestone.max_recoverable_weeks if res.milestone else None, json.loads(res.model_dump_json(exclude={"history"})),
-        )
+def _decide_prepared(ctx: CaseContext, st: Store) -> DecisionResult:
+    prev = st.latest_decision(ctx.case_id)
+    if prev is not None and prev["inputs_hash"] == ctx.inputs_hash:
+        res = DecisionResult.model_validate(prev)
         res.history = st.history(ctx.case_id)
-        return res
+        return _with_review(res)
+    compliance = _check_submittal(ctx) if ctx.has("spec") else None
+    res = _with_review(_decide(ctx, _screen(ctx), compliance))
+    res.version = prev["version"] + 1 if prev else 1
+    if prev is not None:
+        res.diff = _diff(prev, res)
+    st.save_decision(
+        ctx.case_id, res.version, ctx.inputs_hash, res.answer,
+        res.milestone.max_recoverable_weeks if res.milestone else None, json.loads(res.model_dump_json(exclude={"history"})),
+    )
+    res.history = st.history(ctx.case_id)
+    return res
+
+
+def decide_and_ask(inp: CaseInput, store: Optional[Store] = None, *,
+                   idempotency_key: Optional[str] = None) -> DecisionResult:
+    st = get_store(store)
+    receipt = None
+    if idempotency_key is not None:
+        if not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", idempotency_key):
+            raise ValueError("Use an idempotency key of 16 to 128 ASCII letters, digits, dashes or underscores.")
+        if not inp.case_id or inp.expected_version is None:
+            raise ValueError("An idempotent recovery request requires case_id and expected_version.")
+        if inp.package_dir is not None or inp.library_dir is not None or any(
+            doc.path is not None for doc in inp.documents + inp.revised_documents
+        ):
+            raise ValueError("Idempotent recovery requires inline documents; file paths can change between calls.")
+        canonical = json.dumps(inp.model_dump(), sort_keys=True, separators=(",", ":"), allow_nan=False)
+        receipt = (hashlib.sha256(idempotency_key.encode()).hexdigest(), hashlib.sha256(canonical.encode()).hexdigest())
+    try:
+        if receipt is not None:
+            _replay_recovery(st, inp.case_id, receipt)
+        with measurement() as finish, prepare_case(inp, st, save_brief=True, receipt=receipt) as ctx:
+            result = finish(_decide_prepared(ctx, st))
+            if receipt is not None:
+                st.save_recovery_receipt(ctx.case_id, *receipt, result.model_dump_json())
+            return result
+    except _ReplayRecovery as replay:
+        return DecisionResult.model_validate_json(replay.response)
 
 
 def import_expedite(case_id: str, request: ExpediteImport, store: Optional[Store] = None) -> DecisionResult:
@@ -317,6 +432,7 @@ def import_expedite(case_id: str, request: ExpediteImport, store: Optional[Store
         if last["version"] != request.expected_version:
             raise CaseVersionConflict(f"Case is now at version {last['version']}. Reopen it before importing.")
         docs = st.active_documents(case_id)
+        _check_active_page_budget(docs.values())
         facts, _ = st.case_inputs(case_id)
         schedule = resolve_schedule(docs, facts) or {}
         if not any(item.get("id") == request.line_id and item.get("requires") is not False

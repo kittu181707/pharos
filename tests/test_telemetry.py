@@ -12,6 +12,7 @@ from pharos.telemetry import ToolOutput, measured
 def test_all_provider_calls_count_once_in_brief(monkeypatch):
     monkeypatch.setenv("PHAROS_LLM_PROVIDER", "openai")
     monkeypatch.setenv("PHAROS_LLM_MODEL", "fixture")
+    monkeypatch.setenv("OPENAI_API_KEY", "fixture-test-key")
     calls = []
 
     def respond(req, **kw):

@@ -1,0 +1,282 @@
+{
+  "evaluation": "offline descriptive probability reliability; not calibration certification",
+  "cohort_id": "toy",
+  "cohort_kind": "synthetic_harness_validation",
+  "event": "eligible_to_approve_under_stated_constraints",
+  "source_provenance": {
+    "probabilities": {
+      "producer": "fixture generator",
+      "probability_method": "hand-picked test values",
+      "constraints": "Synthetic outcome semantics; not real procurement.",
+      "artifact": "prob-fixture-v1"
+    },
+    "adjudication": {
+      "adjudicator": "same fixture generator",
+      "label_method": "hand-picked unit test outcomes",
+      "constraints": "Synthetic outcome semantics; not real procurement.",
+      "artifact": "label-fixture-v1"
+    },
+    "independence_declared": false,
+    "independence_verified": false,
+    "probabilities_sha256": "e0842025021bfb2109412de5659ecbc0b5ea685ad55dc171c6d6510ab664db78",
+    "adjudication_sha256": "42b8aebf782cee55b6077f0f640104bfcd2d9264425fdd55c960206fcfab2013"
+  },
+  "threshold": 0.6,
+  "selective_decision": {
+    "matched_cases": 6,
+    "scored_cases": 4,
+    "abstentions": 2,
+    "coverage": 0.6666666666666666,
+    "approved_cases": 2,
+    "critical_negative_labels": 3,
+    "counts": {
+      "true_positive": 1,
+      "false_positive": 1,
+      "true_negative": 1,
+      "false_negative": 1,
+      "abstained_eligible": 1,
+      "abstained_ineligible": 1,
+      "abstained_critical_negatives": 1,
+      "critical_negatives_rejected": 1,
+      "critical_false_approvals": 1
+    },
+    "false_approval_fraction_among_approved": 0.5,
+    "critical_false_approval_fraction_of_all_critical_negatives": 0.3333333333333333,
+    "critical_false_approval_fraction_of_scored_critical_negatives": 0.5
+  },
+  "probability_scores_on_nonabstentions": {
+    "n": 4,
+    "observed_positives": 2,
+    "brier": 0.385,
+    "log_loss": null,
+    "log_loss_infinite_certainty_errors": 1,
+    "equal_width_bins": [
+      {
+        "lower_inclusive": 0.0,
+        "upper_bound": 0.1,
+        "upper_inclusive": false,
+        "n": 0,
+        "positive_labels": 0,
+        "mean_probability": null,
+        "positive_fraction": null,
+        "absolute_gap": null
+      },
+      {
+        "lower_inclusive": 0.1,
+        "upper_bound": 0.2,
+        "upper_inclusive": false,
+        "n": 0,
+        "positive_labels": 0,
+        "mean_probability": null,
+        "positive_fraction": null,
+        "absolute_gap": null
+      },
+      {
+        "lower_inclusive": 0.2,
+        "upper_bound": 0.3,
+        "upper_inclusive": false,
+        "n": 1,
+        "positive_labels": 0,
+        "mean_probability": null,
+        "positive_fraction": null,
+        "absolute_gap": null
+      },
+      {
+        "lower_inclusive": 0.3,
+        "upper_bound": 0.4,
+        "upper_inclusive": false,
+        "n": 1,
+        "positive_labels": 1,
+        "mean_probability": null,
+        "positive_fraction": null,
+        "absolute_gap": null
+      },
+      {
+        "lower_inclusive": 0.4,
+        "upper_bound": 0.5,
+        "upper_inclusive": false,
+        "n": 0,
+        "positive_labels": 0,
+        "mean_probability": null,
+        "positive_fraction": null,
+        "absolute_gap": null
+      },
+      {
+        "lower_inclusive": 0.5,
+        "upper_bound": 0.6,
+        "upper_inclusive": false,
+        "n": 0,
+        "positive_labels": 0,
+        "mean_probability": null,
+        "positive_fraction": null,
+        "absolute_gap": null
+      },
+      {
+        "lower_inclusive": 0.6,
+        "upper_bound": 0.7,
+        "upper_inclusive": false,
+        "n": 0,
+        "positive_labels": 0,
+        "mean_probability": null,
+        "positive_fraction": null,
+        "absolute_gap": null
+      },
+      {
+        "lower_inclusive": 0.7,
+        "upper_bound": 0.8,
+        "upper_inclusive": false,
+        "n": 0,
+        "positive_labels": 0,
+        "mean_probability": null,
+        "positive_fraction": null,
+        "absolute_gap": null
+      },
+      {
+        "lower_inclusive": 0.8,
+        "upper_bound": 0.9,
+        "upper_inclusive": false,
+        "n": 0,
+        "positive_labels": 0,
+        "mean_probability": null,
+        "positive_fraction": null,
+        "absolute_gap": null
+      },
+      {
+        "lower_inclusive": 0.9,
+        "upper_bound": 1.0,
+        "upper_inclusive": true,
+        "n": 2,
+        "positive_labels": 1,
+        "mean_probability": null,
+        "positive_fraction": null,
+        "absolute_gap": null
+      }
+    ],
+    "reported_bin_support": 0,
+    "ece": null
+  },
+  "baseline": {
+    "origin": "toy coin-flip",
+    "constant_probability": 0.5,
+    "scope": "same nonabstained cases as supplied probabilities",
+    "scores": {
+      "n": 4,
+      "observed_positives": 2,
+      "brier": 0.25,
+      "log_loss": 0.6931471805599453,
+      "log_loss_infinite_certainty_errors": 0,
+      "equal_width_bins": [
+        {
+          "lower_inclusive": 0.0,
+          "upper_bound": 0.1,
+          "upper_inclusive": false,
+          "n": 0,
+          "positive_labels": 0,
+          "mean_probability": null,
+          "positive_fraction": null,
+          "absolute_gap": null
+        },
+        {
+          "lower_inclusive": 0.1,
+          "upper_bound": 0.2,
+          "upper_inclusive": false,
+          "n": 0,
+          "positive_labels": 0,
+          "mean_probability": null,
+          "positive_fraction": null,
+          "absolute_gap": null
+        },
+        {
+          "lower_inclusive": 0.2,
+          "upper_bound": 0.3,
+          "upper_inclusive": false,
+          "n": 0,
+          "positive_labels": 0,
+          "mean_probability": null,
+          "positive_fraction": null,
+          "absolute_gap": null
+        },
+        {
+          "lower_inclusive": 0.3,
+          "upper_bound": 0.4,
+          "upper_inclusive": false,
+          "n": 0,
+          "positive_labels": 0,
+          "mean_probability": null,
+          "positive_fraction": null,
+          "absolute_gap": null
+        },
+        {
+          "lower_inclusive": 0.4,
+          "upper_bound": 0.5,
+          "upper_inclusive": false,
+          "n": 0,
+          "positive_labels": 0,
+          "mean_probability": null,
+          "positive_fraction": null,
+          "absolute_gap": null
+        },
+        {
+          "lower_inclusive": 0.5,
+          "upper_bound": 0.6,
+          "upper_inclusive": false,
+          "n": 4,
+          "positive_labels": 2,
+          "mean_probability": null,
+          "positive_fraction": null,
+          "absolute_gap": null
+        },
+        {
+          "lower_inclusive": 0.6,
+          "upper_bound": 0.7,
+          "upper_inclusive": false,
+          "n": 0,
+          "positive_labels": 0,
+          "mean_probability": null,
+          "positive_fraction": null,
+          "absolute_gap": null
+        },
+        {
+          "lower_inclusive": 0.7,
+          "upper_bound": 0.8,
+          "upper_inclusive": false,
+          "n": 0,
+          "positive_labels": 0,
+          "mean_probability": null,
+          "positive_fraction": null,
+          "absolute_gap": null
+        },
+        {
+          "lower_inclusive": 0.8,
+          "upper_bound": 0.9,
+          "upper_inclusive": false,
+          "n": 0,
+          "positive_labels": 0,
+          "mean_probability": null,
+          "positive_fraction": null,
+          "absolute_gap": null
+        },
+        {
+          "lower_inclusive": 0.9,
+          "upper_bound": 1.0,
+          "upper_inclusive": true,
+          "n": 0,
+          "positive_labels": 0,
+          "mean_probability": null,
+          "positive_fraction": null,
+          "absolute_gap": null
+        }
+      ],
+      "reported_bin_support": 0,
+      "ece": null
+    }
+  },
+  "limitations": [
+    "Probability declarations and adjudication independence are not verifiable from the manifests alone.",
+    "Do not substitute evidence completeness, extraction confidence or arbitrary scores for event probabilities.",
+    "Selective score metrics exclude explicitly abstained cases; coverage and their outcomes remain visible.",
+    "Bins show counts always and rates/gaps only with at least five observations. ECE additionally needs twenty scored observations and no sparse occupied bins.",
+    "Reported proper scores and ECE are descriptive; they establish no production calibration, causal accuracy, or independence of correlated cases.",
+    "This audit neither calibrates a model nor approves a procurement decision."
+  ]
+}

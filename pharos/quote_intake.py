@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
-from .telemetry import ReviewedOutput, RunMeta, measured
+from .telemetry import ReviewedOutput, measured
 
 SourceName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200, pattern=r"^[^\r\n]+$")]
 LineId = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -17,14 +17,27 @@ QuoteText = Annotated[str, StringConstraints(min_length=1, max_length=20000)]
 KEYS = {
     "on-site readiness": "readiness",
     "onsite readiness": "readiness",
+    "committed on-site delivery": "readiness",
+    "committed onsite delivery": "readiness",
     "expedite premium": "premium",
+    "incremental expedite price": "premium",
     "valid through": "validity",
+    "offer valid through": "validity",
+    "offer expires on": "validity",
     "conditions": "conditions",
     "subject to": "conditions",
 }
 REQUIRED_TERMS = 4  # readiness, premium, validity, conditions
 WEEKS = re.compile(r"(?:project )?weeks? ([0-9]{1,5})(?:\s*(?:[-–]|to)\s*([0-9]{1,5}))?", re.I)
 PRICE = re.compile(r"([A-Z]{3}) (0|[1-9][0-9]{0,11}|[1-9][0-9]{0,2}(?:,[0-9]{3}){1,3})(?:\.([0-9]{2}))?")
+
+
+_HISTORICAL = re.compile(r"^(?:>+|[-– ]*\s*(?:begin forwarded message|forwarded from|forwarded message|original message)\b|on .{1,200} wrote:\s*$)", re.I)
+_QUALIFIER = re.compile(
+    r"\b(?:subject to|conditional on|(?:is|are|remains?) estimated|(?:not|non)[ -]binding|not (?:included|committed|confirmed)|"
+    r"freight collect|ex works|exclude[ds]?|exclusions?|additional (?:charges?|fees?|costs?)|(?:plus|before) (?:tax|freight))\b",
+    re.I,
+)
 
 
 class ExpediteIntake(BaseModel, extra="forbid"):
@@ -63,10 +76,24 @@ def preview_expedite(request: ExpediteIntake) -> QuotePreview:
     citations: dict[str, QuoteCitation] = {}
     values: dict[str, str] = {}
     issues: dict[str, str] = {}
+    historical = False
     for number, raw in enumerate(request.text.splitlines(), 1):
-        label, colon, value = raw.strip().partition(":")
-        key = KEYS.get(label.casefold())
+        cleaned = raw.strip()
+        if _HISTORICAL.search(cleaned):
+            historical = True
+        label, colon, value = cleaned.partition(":")
+        if not colon and cleaned.startswith("|") and cleaned.endswith("|"):
+            columns = cleaned.strip("|").split("|")
+            if len(columns) == 2:
+                label, value = columns
+                colon = ":"
+        key = KEYS.get(label.strip().casefold())
         if not colon or key is None:
+            if _QUALIFIER.search(cleaned):
+                issues.setdefault("conditions", f"Potential unabsorbed qualification on source line {number}. Confirm complete current conditions.")
+            continue
+        if historical:
+            issues.setdefault(key, "A quoted or forwarded block contains this term. Confirm the current offer in a separate clean excerpt.")
             continue
         if key in citations:
             issues[key] = "Multiple lines state this term. Confirm one current value."

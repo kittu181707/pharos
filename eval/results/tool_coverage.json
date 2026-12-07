@@ -1,0 +1,2154 @@
+{
+  "evaluation": "nonblind descriptive audit of retained labeled reports",
+  "live_mcp_tool_inventory": [
+    "assess_delivery_risk",
+    "assess_stage_path",
+    "check_elevator_load",
+    "check_submittal",
+    "compare_substitution",
+    "discover_vendors",
+    "estimate_arrival",
+    "find_alternatives",
+    "level_bids",
+    "level_recovery_quote",
+    "prequalify_vendor",
+    "preview_expedite",
+    "recovery_brief",
+    "screen_consequences"
+  ],
+  "covered_by_any_supplied_report": [
+    "assess_delivery_risk",
+    "check_submittal",
+    "find_alternatives",
+    "recovery_brief"
+  ],
+  "runs_not_pooled": [
+    {
+      "report": "blind-track03-public-records-first.json",
+      "label": "track03-public-records-first",
+      "dataset_sha256": "6f3885ac545c058d91ee7d2cdfe82743424120891f1695d7eeae82eac2a2bcfd",
+      "report_sha256": "49bd31d00b4e6719d5326728984ae2cbc063b7884b21138972ec9bc761c12328",
+      "reported_run_time": "2026-12-04T15:22:04Z",
+      "reported_checkout_head": "bae5f53",
+      "reported_source_clean": true,
+      "source_fingerprint_list_sha256": "b1d05dc7e93425438991eaca4258bf1f96692ae557b925d7330c96e38ac3c955",
+      "reported_source_changed_during_run": false,
+      "reported_dataset_changed_during_run": false,
+      "labeled_tools": 2,
+      "labeled_scenarios": 9,
+      "by_tool": {
+        "assess_delivery_risk": {
+          "scenarios": 4,
+          "source_packages": 3,
+          "scenarios_passing": 4,
+          "scenarios_with_execution_error": 0,
+          "checks": 23,
+          "checks_passing": 23,
+          "check_pass_fraction": 1.0,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {
+            "potential_recovery_weeks": {
+              "type": "numeric",
+              "labeled": 4,
+              "passing": 4,
+              "no_result_execution_error": 0,
+              "expected_null": 2,
+              "observed_null": 2,
+              "numeric_pairs": 2,
+              "mean_absolute_error_on_pairs": 0.0
+            },
+            "handoff_week": {
+              "type": "numeric",
+              "labeled": 4,
+              "passing": 4,
+              "no_result_execution_error": 0,
+              "expected_null": 1,
+              "observed_null": 1,
+              "numeric_pairs": 3,
+              "mean_absolute_error_on_pairs": 0.0
+            },
+            "scenario_status": {
+              "type": "categorical",
+              "labeled": 4,
+              "passing": 4,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "expected_to_observed": {
+                "\"on_stated_dates\"": {
+                  "\"on_stated_dates\"": 3
+                },
+                "\"needs_dates\"": {
+                  "\"needs_dates\"": 1
+                }
+              },
+              "explicit_deferrals": {
+                "expected": 1,
+                "observed": 1,
+                "matched_class": 1,
+                "both_explicit_other_class": 0,
+                "unexpected_deferral": 0,
+                "omitted_expected_deferral": 0,
+                "substantive_when_deferral_expected": 0
+              }
+            },
+            "controlling_lines": {
+              "type": "set",
+              "labeled": 4,
+              "passing": 4,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "string_set_membership": {
+                "comparable_checks": 4,
+                "matched_members": 3,
+                "unexpected_members": 0,
+                "missed_members": 0
+              }
+            },
+            "margin": {
+              "type": "numeric",
+              "labeled": 4,
+              "passing": 4,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "numeric_pairs": 4,
+              "mean_absolute_error_on_pairs": 0.0
+            },
+            "action": {
+              "type": "categorical",
+              "labeled": 3,
+              "passing": 3,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "expected_to_observed": {
+                "\"seek_earlier_date\"": {
+                  "\"seek_earlier_date\"": 1
+                },
+                "\"request_ready_date\"": {
+                  "\"request_ready_date\"": 1
+                },
+                "\"confirm_date\"": {
+                  "\"confirm_date\"": 1
+                }
+              }
+            }
+          },
+          "coverage": "retained_labeled_checks"
+        },
+        "assess_stage_path": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "check_elevator_load": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "check_submittal": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "compare_substitution": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "discover_vendors": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "estimate_arrival": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "find_alternatives": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "level_bids": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "level_recovery_quote": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "prequalify_vendor": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "preview_expedite": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "recovery_brief": {
+          "scenarios": 5,
+          "source_packages": 4,
+          "scenarios_passing": 3,
+          "scenarios_with_execution_error": 0,
+          "checks": 27,
+          "checks_passing": 24,
+          "check_pass_fraction": 0.8888888888888888,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {
+            "classification_or_contract_mismatch": 1,
+            "abstention_mismatch": 2
+          },
+          "checks_by_field": {
+            "max_recoverable_weeks": {
+              "type": "numeric",
+              "labeled": 5,
+              "passing": 5,
+              "no_result_execution_error": 0,
+              "expected_null": 1,
+              "observed_null": 1,
+              "numeric_pairs": 4,
+              "mean_absolute_error_on_pairs": 0.0
+            },
+            "buyer_action": {
+              "type": "categorical",
+              "labeled": 5,
+              "passing": 4,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "expected_to_observed": {
+                "\"switch\"": {
+                  "\"ask\"": 1
+                },
+                "\"keep\"": {
+                  "\"keep\"": 2
+                },
+                "\"ask\"": {
+                  "\"ask\"": 2
+                }
+              },
+              "explicit_deferrals": {
+                "expected": 2,
+                "observed": 3,
+                "matched_class": 2,
+                "both_explicit_other_class": 0,
+                "unexpected_deferral": 1,
+                "omitted_expected_deferral": 0,
+                "substantive_when_deferral_expected": 0
+              }
+            },
+            "buyer_plan_id": {
+              "type": "categorical",
+              "labeled": 5,
+              "passing": 4,
+              "no_result_execution_error": 0,
+              "expected_null": 2,
+              "observed_null": 3,
+              "expected_to_observed": {
+                "\"substitute\"": {
+                  "<null>": 1
+                },
+                "\"keep\"": {
+                  "\"keep\"": 2
+                },
+                "<null>": {
+                  "<null>": 2
+                }
+              }
+            },
+            "best_plan_recovery_weeks": {
+              "type": "numeric",
+              "labeled": 2,
+              "passing": 1,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 1,
+              "numeric_pairs": 1,
+              "mean_absolute_error_on_pairs": 0.0
+            },
+            "baseline_slack_weeks": {
+              "type": "numeric",
+              "labeled": 5,
+              "passing": 5,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "numeric_pairs": 5,
+              "mean_absolute_error_on_pairs": 0.0
+            },
+            "substitute_recovery_weeks": {
+              "type": "numeric",
+              "labeled": 2,
+              "passing": 2,
+              "no_result_execution_error": 0,
+              "expected_null": 2,
+              "observed_null": 2,
+              "numeric_pairs": 0,
+              "mean_absolute_error_on_pairs": null
+            },
+            "answer": {
+              "type": "categorical",
+              "labeled": 2,
+              "passing": 2,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "expected_to_observed": {
+                "\"needs_data\"": {
+                  "\"needs_data\"": 1
+                },
+                "\"only_if\"": {
+                  "\"only_if\"": 1
+                }
+              },
+              "explicit_deferrals": {
+                "expected": 1,
+                "observed": 1,
+                "matched_class": 1,
+                "both_explicit_other_class": 0,
+                "unexpected_deferral": 0,
+                "omitted_expected_deferral": 0,
+                "substantive_when_deferral_expected": 0
+              }
+            },
+            "next_call_party": {
+              "type": "categorical",
+              "labeled": 1,
+              "passing": 1,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "expected_to_observed": {
+                "\"Virginia Transformer Corporation\"": {
+                  "\"Virginia Transformer Corporation\"": 1
+                }
+              }
+            }
+          },
+          "coverage": "retained_labeled_checks"
+        },
+        "screen_consequences": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        }
+      },
+      "mismatches": [
+        {
+          "scenario": "t03-01-newark-priced-recovery",
+          "tool": "recovery_brief",
+          "check": "buyer_action",
+          "symptom": "classification_or_contract_mismatch"
+        },
+        {
+          "scenario": "t03-01-newark-priced-recovery",
+          "tool": "recovery_brief",
+          "check": "buyer_plan_id",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "t03-04-greenville-switchgear-range",
+          "tool": "recovery_brief",
+          "check": "best_plan_recovery_weeks",
+          "symptom": "abstention_mismatch"
+        }
+      ]
+    },
+    {
+      "report": "track03-public-records-postremediation-replay.json",
+      "label": "track03-public-records-postremediation-replay",
+      "dataset_sha256": "6f3885ac545c058d91ee7d2cdfe82743424120891f1695d7eeae82eac2a2bcfd",
+      "report_sha256": "7d2378df4cc0a2c0c470375309c4665a6842ecb687dbd2b5d884df67b91d3181",
+      "reported_run_time": "2026-12-07T13:06:15Z",
+      "reported_checkout_head": "45afa7d",
+      "reported_source_clean": false,
+      "source_fingerprint_list_sha256": "886b56c7e325f28836c3df09eb1f04af296666d3ee81c5633c06345ecd6dbb0a",
+      "reported_source_changed_during_run": false,
+      "reported_dataset_changed_during_run": false,
+      "labeled_tools": 2,
+      "labeled_scenarios": 9,
+      "by_tool": {
+        "assess_delivery_risk": {
+          "scenarios": 4,
+          "source_packages": 3,
+          "scenarios_passing": 4,
+          "scenarios_with_execution_error": 0,
+          "checks": 23,
+          "checks_passing": 23,
+          "check_pass_fraction": 1.0,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {
+            "potential_recovery_weeks": {
+              "type": "numeric",
+              "labeled": 4,
+              "passing": 4,
+              "no_result_execution_error": 0,
+              "expected_null": 2,
+              "observed_null": 2,
+              "numeric_pairs": 2,
+              "mean_absolute_error_on_pairs": 0.0
+            },
+            "handoff_week": {
+              "type": "numeric",
+              "labeled": 4,
+              "passing": 4,
+              "no_result_execution_error": 0,
+              "expected_null": 1,
+              "observed_null": 1,
+              "numeric_pairs": 3,
+              "mean_absolute_error_on_pairs": 0.0
+            },
+            "scenario_status": {
+              "type": "categorical",
+              "labeled": 4,
+              "passing": 4,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "expected_to_observed": {
+                "\"on_stated_dates\"": {
+                  "\"on_stated_dates\"": 3
+                },
+                "\"needs_dates\"": {
+                  "\"needs_dates\"": 1
+                }
+              },
+              "explicit_deferrals": {
+                "expected": 1,
+                "observed": 1,
+                "matched_class": 1,
+                "both_explicit_other_class": 0,
+                "unexpected_deferral": 0,
+                "omitted_expected_deferral": 0,
+                "substantive_when_deferral_expected": 0
+              }
+            },
+            "controlling_lines": {
+              "type": "set",
+              "labeled": 4,
+              "passing": 4,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "string_set_membership": {
+                "comparable_checks": 4,
+                "matched_members": 3,
+                "unexpected_members": 0,
+                "missed_members": 0
+              }
+            },
+            "margin": {
+              "type": "numeric",
+              "labeled": 4,
+              "passing": 4,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "numeric_pairs": 4,
+              "mean_absolute_error_on_pairs": 0.0
+            },
+            "action": {
+              "type": "categorical",
+              "labeled": 3,
+              "passing": 3,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "expected_to_observed": {
+                "\"seek_earlier_date\"": {
+                  "\"seek_earlier_date\"": 1
+                },
+                "\"request_ready_date\"": {
+                  "\"request_ready_date\"": 1
+                },
+                "\"confirm_date\"": {
+                  "\"confirm_date\"": 1
+                }
+              }
+            }
+          },
+          "coverage": "retained_labeled_checks"
+        },
+        "assess_stage_path": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "check_elevator_load": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "check_submittal": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "compare_substitution": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "discover_vendors": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "estimate_arrival": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "find_alternatives": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "level_bids": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "level_recovery_quote": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "prequalify_vendor": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "preview_expedite": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "recovery_brief": {
+          "scenarios": 5,
+          "source_packages": 4,
+          "scenarios_passing": 5,
+          "scenarios_with_execution_error": 0,
+          "checks": 27,
+          "checks_passing": 27,
+          "check_pass_fraction": 1.0,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {
+            "max_recoverable_weeks": {
+              "type": "numeric",
+              "labeled": 5,
+              "passing": 5,
+              "no_result_execution_error": 0,
+              "expected_null": 1,
+              "observed_null": 1,
+              "numeric_pairs": 4,
+              "mean_absolute_error_on_pairs": 0.0
+            },
+            "buyer_action": {
+              "type": "categorical",
+              "labeled": 5,
+              "passing": 5,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "expected_to_observed": {
+                "\"switch\"": {
+                  "\"switch\"": 1
+                },
+                "\"keep\"": {
+                  "\"keep\"": 2
+                },
+                "\"ask\"": {
+                  "\"ask\"": 2
+                }
+              },
+              "explicit_deferrals": {
+                "expected": 2,
+                "observed": 2,
+                "matched_class": 2,
+                "both_explicit_other_class": 0,
+                "unexpected_deferral": 0,
+                "omitted_expected_deferral": 0,
+                "substantive_when_deferral_expected": 0
+              }
+            },
+            "buyer_plan_id": {
+              "type": "categorical",
+              "labeled": 5,
+              "passing": 5,
+              "no_result_execution_error": 0,
+              "expected_null": 2,
+              "observed_null": 2,
+              "expected_to_observed": {
+                "\"substitute\"": {
+                  "\"substitute\"": 1
+                },
+                "\"keep\"": {
+                  "\"keep\"": 2
+                },
+                "<null>": {
+                  "<null>": 2
+                }
+              }
+            },
+            "best_plan_recovery_weeks": {
+              "type": "numeric",
+              "labeled": 2,
+              "passing": 2,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "numeric_pairs": 2,
+              "mean_absolute_error_on_pairs": 0.0
+            },
+            "baseline_slack_weeks": {
+              "type": "numeric",
+              "labeled": 5,
+              "passing": 5,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "numeric_pairs": 5,
+              "mean_absolute_error_on_pairs": 0.0
+            },
+            "substitute_recovery_weeks": {
+              "type": "numeric",
+              "labeled": 2,
+              "passing": 2,
+              "no_result_execution_error": 0,
+              "expected_null": 2,
+              "observed_null": 2,
+              "numeric_pairs": 0,
+              "mean_absolute_error_on_pairs": null
+            },
+            "answer": {
+              "type": "categorical",
+              "labeled": 2,
+              "passing": 2,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "expected_to_observed": {
+                "\"needs_data\"": {
+                  "\"needs_data\"": 1
+                },
+                "\"only_if\"": {
+                  "\"only_if\"": 1
+                }
+              },
+              "explicit_deferrals": {
+                "expected": 1,
+                "observed": 1,
+                "matched_class": 1,
+                "both_explicit_other_class": 0,
+                "unexpected_deferral": 0,
+                "omitted_expected_deferral": 0,
+                "substantive_when_deferral_expected": 0
+              }
+            },
+            "next_call_party": {
+              "type": "categorical",
+              "labeled": 1,
+              "passing": 1,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "expected_to_observed": {
+                "\"Virginia Transformer Corporation\"": {
+                  "\"Virginia Transformer Corporation\"": 1
+                }
+              }
+            }
+          },
+          "coverage": "retained_labeled_checks"
+        },
+        "screen_consequences": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        }
+      },
+      "mismatches": []
+    },
+    {
+      "report": "blind-independent-round1.json",
+      "label": "independent-round1",
+      "dataset_sha256": "84c603a3a982581ab024aa8580c6559894d8b8f2d393b56ba5e2a0297eed3415",
+      "report_sha256": "ee822744c3d85ad25f195e0ea99ec7f4002c7b170474f3116f8b7c74e2ead5a9",
+      "reported_run_time": "2026-12-02T05:30:27Z",
+      "reported_checkout_head": "7f7be0d",
+      "reported_source_clean": true,
+      "source_fingerprint_list_sha256": "34e036c1deebe0e4f92b369f9780cd7c5bcd422894768f15e88df833d9623dc2",
+      "reported_source_changed_during_run": false,
+      "reported_dataset_changed_during_run": false,
+      "labeled_tools": 3,
+      "labeled_scenarios": 29,
+      "by_tool": {
+        "assess_delivery_risk": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "assess_stage_path": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "check_elevator_load": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "check_submittal": {
+          "scenarios": 15,
+          "source_packages": 5,
+          "scenarios_passing": 11,
+          "scenarios_with_execution_error": 0,
+          "checks": 132,
+          "checks_passing": 108,
+          "check_pass_fraction": 0.8181818181818182,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {
+            "abstention_mismatch": 23,
+            "classification_or_contract_mismatch": 1
+          },
+          "checks_by_field": {
+            "verdict": {
+              "type": "categorical",
+              "labeled": 132,
+              "passing": 108,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 2,
+              "expected_to_observed": {
+                "\"complies\"": {
+                  "\"complies\"": 83,
+                  "\"missing\"": 15,
+                  "\"conflicting\"": 1,
+                  "\"unreadable\"": 2,
+                  "<null>": 1,
+                  "\"deviates\"": 1
+                },
+                "\"deviates\"": {
+                  "\"deviates\"": 15,
+                  "\"missing\"": 3,
+                  "<null>": 1
+                },
+                "\"missing\"": {
+                  "\"missing\"": 5
+                },
+                "\"unreadable\"": {
+                  "\"unreadable\"": 3
+                },
+                "\"conflicting\"": {
+                  "\"conflicting\"": 2
+                }
+              },
+              "explicit_deferrals": {
+                "expected": 10,
+                "observed": 31,
+                "matched_class": 10,
+                "both_explicit_other_class": 0,
+                "unexpected_deferral": 21,
+                "omitted_expected_deferral": 0,
+                "substantive_when_deferral_expected": 0
+              }
+            }
+          },
+          "coverage": "retained_labeled_checks"
+        },
+        "compare_substitution": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "discover_vendors": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "estimate_arrival": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "find_alternatives": {
+          "scenarios": 7,
+          "source_packages": 3,
+          "scenarios_passing": 5,
+          "scenarios_with_execution_error": 0,
+          "checks": 28,
+          "checks_passing": 22,
+          "check_pass_fraction": 0.7857142857142857,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {
+            "set_or_order_mismatch": 4,
+            "missed_supported_candidate": 1,
+            "classification_or_contract_mismatch": 1
+          },
+          "checks_by_field": {
+            "supported": {
+              "type": "set",
+              "labeled": 7,
+              "passing": 6,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "string_set_membership": {
+                "comparable_checks": 7,
+                "matched_members": 7,
+                "unexpected_members": 0,
+                "missed_members": 1
+              }
+            },
+            "falls_short": {
+              "type": "set",
+              "labeled": 7,
+              "passing": 5,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "string_set_membership": {
+                "comparable_checks": 7,
+                "matched_members": 29,
+                "unexpected_members": 4,
+                "missed_members": 0
+              }
+            },
+            "needs_confirmation": {
+              "type": "set",
+              "labeled": 7,
+              "passing": 5,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "string_set_membership": {
+                "comparable_checks": 7,
+                "matched_members": 7,
+                "unexpected_members": 0,
+                "missed_members": 3
+              }
+            },
+            "none_supported": {
+              "type": "categorical",
+              "labeled": 7,
+              "passing": 6,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "expected_to_observed": {
+                "false": {
+                  "false": 5,
+                  "true": 1
+                },
+                "true": {
+                  "true": 1
+                }
+              }
+            }
+          },
+          "coverage": "retained_labeled_checks"
+        },
+        "level_bids": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "level_recovery_quote": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "prequalify_vendor": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "preview_expedite": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "recovery_brief": {
+          "scenarios": 7,
+          "source_packages": 4,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 45,
+          "checks_passing": 18,
+          "check_pass_fraction": 0.4,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {
+            "abstention_mismatch": 5,
+            "classification_or_contract_mismatch": 22
+          },
+          "checks_by_field": {
+            "max_recoverable_weeks": {
+              "type": "numeric",
+              "labeled": 7,
+              "passing": 2,
+              "no_result_execution_error": 0,
+              "expected_null": 2,
+              "observed_null": 7,
+              "numeric_pairs": 0,
+              "mean_absolute_error_on_pairs": null
+            },
+            "answer": {
+              "type": "categorical",
+              "labeled": 7,
+              "passing": 2,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "expected_to_observed": {
+                "\"yes\"": {
+                  "\"needs_data\"": 3
+                },
+                "\"no_not_alone\"": {
+                  "\"needs_data\"": 1
+                },
+                "\"needs_data\"": {
+                  "\"needs_data\"": 2
+                },
+                "\"only_if\"": {
+                  "\"needs_data\"": 1
+                }
+              },
+              "explicit_deferrals": {
+                "expected": 2,
+                "observed": 7,
+                "matched_class": 2,
+                "both_explicit_other_class": 0,
+                "unexpected_deferral": 5,
+                "omitted_expected_deferral": 0,
+                "substantive_when_deferral_expected": 0
+              }
+            },
+            "buyer_action": {
+              "type": "categorical",
+              "labeled": 7,
+              "passing": 4,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "expected_to_observed": {
+                "\"keep\"": {
+                  "\"ask\"": 2
+                },
+                "\"ask\"": {
+                  "\"ask\"": 4
+                },
+                "\"switch\"": {
+                  "\"ask\"": 1
+                }
+              },
+              "explicit_deferrals": {
+                "expected": 4,
+                "observed": 7,
+                "matched_class": 4,
+                "both_explicit_other_class": 0,
+                "unexpected_deferral": 3,
+                "omitted_expected_deferral": 0,
+                "substantive_when_deferral_expected": 0
+              }
+            },
+            "recommended_option_id": {
+              "type": "categorical",
+              "labeled": 7,
+              "passing": 6,
+              "no_result_execution_error": 0,
+              "expected_null": 7,
+              "observed_null": 6,
+              "expected_to_observed": {
+                "<null>": {
+                  "<null>": 6,
+                  "\"t1-rush\"": 1
+                }
+              }
+            },
+            "next_call_party": {
+              "type": "categorical",
+              "labeled": 7,
+              "passing": 0,
+              "no_result_execution_error": 0,
+              "expected_null": 2,
+              "observed_null": 0,
+              "expected_to_observed": {
+                "<null>": {
+                  "\"transformer vendor\"": 1,
+                  "\"Main transformer T1\"": 1
+                },
+                "\"Foxglove Switchgear\"": {
+                  "\"transformer vendor\"": 1
+                },
+                "\"Alder Peak Electric\"": {
+                  "\"transformer vendor\"": 2
+                },
+                "\"Cinder Ridge Magnetics\"": {
+                  "\"transformer vendor\"": 1
+                },
+                "\"Summit Rigging\"": {
+                  "\"transformer vendor\"": 1
+                }
+              }
+            },
+            "action": {
+              "type": "categorical",
+              "labeled": 10,
+              "passing": 4,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "expected_to_observed": {
+                "\"keep_order\"": {
+                  "\"seek_earlier_date\"": 3,
+                  "\"keep_order\"": 3
+                },
+                "\"seek_earlier_date\"": {
+                  "\"seek_earlier_date\"": 1
+                },
+                "\"resolve_condition\"": {
+                  "\"seek_earlier_date\"": 3
+                }
+              }
+            }
+          },
+          "coverage": "retained_labeled_checks"
+        },
+        "screen_consequences": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        }
+      },
+      "mismatches": [
+        {
+          "scenario": "cobalt-03",
+          "tool": "check_submittal",
+          "check": "rated_voltage_kv",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "cobalt-03",
+          "tool": "check_submittal",
+          "check": "continuous_current_a",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "cobalt-03",
+          "tool": "check_submittal",
+          "check": "main_bus_a",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "cobalt-03",
+          "tool": "check_submittal",
+          "check": "short_circuit_ka",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "cobalt-03",
+          "tool": "check_submittal",
+          "check": "bil_kv",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "cobalt-03",
+          "tool": "check_submittal",
+          "check": "nema_type",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "cobalt-03",
+          "tool": "check_submittal",
+          "check": "total_weight_kg",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "cobalt-03",
+          "tool": "check_submittal",
+          "check": "heaviest_transport_weight_kg",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "driftwood-01",
+          "tool": "check_submittal",
+          "check": "rated_kva",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "driftwood-01",
+          "tool": "check_submittal",
+          "check": "primary_voltage_v",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "driftwood-01",
+          "tool": "check_submittal",
+          "check": "secondary_voltage_v",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "driftwood-01",
+          "tool": "check_submittal",
+          "check": "impedance_pct",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "driftwood-01",
+          "tool": "check_submittal",
+          "check": "heat_loss_kw",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "driftwood-01",
+          "tool": "check_submittal",
+          "check": "total_weight_kg",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "driftwood-01",
+          "tool": "check_submittal",
+          "check": "heaviest_transport_weight_kg",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "driftwood-01",
+          "tool": "check_submittal",
+          "check": "frequency_hz",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "evercrest-02",
+          "tool": "check_submittal",
+          "check": "rated_kva",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "evercrest-02",
+          "tool": "check_submittal",
+          "check": "primary_voltage_v",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "evercrest-02",
+          "tool": "check_submittal",
+          "check": "secondary_voltage_v",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "evercrest-02",
+          "tool": "check_submittal",
+          "check": "impedance_pct",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "evercrest-02",
+          "tool": "check_submittal",
+          "check": "heat_loss_kw",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "evercrest-02",
+          "tool": "check_submittal",
+          "check": "total_weight_kg",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "evercrest-02",
+          "tool": "check_submittal",
+          "check": "frequency_hz",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "evercrest-03",
+          "tool": "check_submittal",
+          "check": "secondary_voltage_v",
+          "symptom": "classification_or_contract_mismatch"
+        },
+        {
+          "scenario": "granite-01",
+          "tool": "recovery_brief",
+          "check": "max_recoverable_weeks",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "granite-01",
+          "tool": "recovery_brief",
+          "check": "answer",
+          "symptom": "classification_or_contract_mismatch"
+        },
+        {
+          "scenario": "granite-01",
+          "tool": "recovery_brief",
+          "check": "buyer_action",
+          "symptom": "classification_or_contract_mismatch"
+        },
+        {
+          "scenario": "granite-01",
+          "tool": "recovery_brief",
+          "check": "next_call_party",
+          "symptom": "classification_or_contract_mismatch"
+        },
+        {
+          "scenario": "granite-01",
+          "tool": "recovery_brief",
+          "check": "action:T1",
+          "symptom": "classification_or_contract_mismatch"
+        },
+        {
+          "scenario": "granite-02",
+          "tool": "recovery_brief",
+          "check": "max_recoverable_weeks",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "granite-02",
+          "tool": "recovery_brief",
+          "check": "answer",
+          "symptom": "classification_or_contract_mismatch"
+        },
+        {
+          "scenario": "granite-02",
+          "tool": "recovery_brief",
+          "check": "next_call_party",
+          "symptom": "classification_or_contract_mismatch"
+        },
+        {
+          "scenario": "granite-02",
+          "tool": "recovery_brief",
+          "check": "action:T1",
+          "symptom": "classification_or_contract_mismatch"
+        },
+        {
+          "scenario": "hollowbrook-01",
+          "tool": "recovery_brief",
+          "check": "max_recoverable_weeks",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "hollowbrook-01",
+          "tool": "recovery_brief",
+          "check": "answer",
+          "symptom": "classification_or_contract_mismatch"
+        },
+        {
+          "scenario": "hollowbrook-01",
+          "tool": "recovery_brief",
+          "check": "buyer_action",
+          "symptom": "classification_or_contract_mismatch"
+        },
+        {
+          "scenario": "hollowbrook-01",
+          "tool": "recovery_brief",
+          "check": "next_call_party",
+          "symptom": "classification_or_contract_mismatch"
+        },
+        {
+          "scenario": "hollowbrook-02",
+          "tool": "recovery_brief",
+          "check": "next_call_party",
+          "symptom": "classification_or_contract_mismatch"
+        },
+        {
+          "scenario": "hollowbrook-02",
+          "tool": "recovery_brief",
+          "check": "action:T1",
+          "symptom": "classification_or_contract_mismatch"
+        },
+        {
+          "scenario": "ironwood-01",
+          "tool": "recovery_brief",
+          "check": "next_call_party",
+          "symptom": "classification_or_contract_mismatch"
+        },
+        {
+          "scenario": "ironwood-01",
+          "tool": "recovery_brief",
+          "check": "action:T1",
+          "symptom": "classification_or_contract_mismatch"
+        },
+        {
+          "scenario": "ironwood-02",
+          "tool": "recovery_brief",
+          "check": "max_recoverable_weeks",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "ironwood-02",
+          "tool": "recovery_brief",
+          "check": "answer",
+          "symptom": "classification_or_contract_mismatch"
+        },
+        {
+          "scenario": "ironwood-02",
+          "tool": "recovery_brief",
+          "check": "buyer_action",
+          "symptom": "classification_or_contract_mismatch"
+        },
+        {
+          "scenario": "ironwood-02",
+          "tool": "recovery_brief",
+          "check": "recommended_option_id",
+          "symptom": "classification_or_contract_mismatch"
+        },
+        {
+          "scenario": "ironwood-02",
+          "tool": "recovery_brief",
+          "check": "next_call_party",
+          "symptom": "classification_or_contract_mismatch"
+        },
+        {
+          "scenario": "ironwood-02",
+          "tool": "recovery_brief",
+          "check": "action:T1",
+          "symptom": "classification_or_contract_mismatch"
+        },
+        {
+          "scenario": "juniper-01",
+          "tool": "recovery_brief",
+          "check": "max_recoverable_weeks",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "juniper-01",
+          "tool": "recovery_brief",
+          "check": "answer",
+          "symptom": "classification_or_contract_mismatch"
+        },
+        {
+          "scenario": "juniper-01",
+          "tool": "recovery_brief",
+          "check": "next_call_party",
+          "symptom": "classification_or_contract_mismatch"
+        },
+        {
+          "scenario": "juniper-01",
+          "tool": "recovery_brief",
+          "check": "action:T1",
+          "symptom": "classification_or_contract_mismatch"
+        },
+        {
+          "scenario": "larkspur-02",
+          "tool": "find_alternatives",
+          "check": "falls_short",
+          "symptom": "set_or_order_mismatch"
+        },
+        {
+          "scenario": "larkspur-02",
+          "tool": "find_alternatives",
+          "check": "needs_confirmation",
+          "symptom": "set_or_order_mismatch"
+        },
+        {
+          "scenario": "larkspur-03",
+          "tool": "find_alternatives",
+          "check": "supported",
+          "symptom": "missed_supported_candidate"
+        },
+        {
+          "scenario": "larkspur-03",
+          "tool": "find_alternatives",
+          "check": "falls_short",
+          "symptom": "set_or_order_mismatch"
+        },
+        {
+          "scenario": "larkspur-03",
+          "tool": "find_alternatives",
+          "check": "needs_confirmation",
+          "symptom": "set_or_order_mismatch"
+        },
+        {
+          "scenario": "larkspur-03",
+          "tool": "find_alternatives",
+          "check": "none_supported",
+          "symptom": "classification_or_contract_mismatch"
+        }
+      ]
+    },
+    {
+      "report": "blind-independent-round2-first.json",
+      "label": "independent-round2-first",
+      "dataset_sha256": "70eaed5e21fd0a9def6baf0f597f7961b22f1a2b49f296266a7ebf454f042921",
+      "report_sha256": "297f3170d5d5bb31494cb635d7fd9943059da6e42bc837493d1ba13a522437cc",
+      "reported_run_time": "2026-12-04T13:56:42Z",
+      "reported_checkout_head": "c000ad1",
+      "reported_source_clean": true,
+      "source_fingerprint_list_sha256": "03c07ba4823892e2dd046933e77be13c486be93708dd7dcf1db422cb89c11ca9",
+      "reported_source_changed_during_run": false,
+      "reported_dataset_changed_during_run": false,
+      "labeled_tools": 2,
+      "labeled_scenarios": 11,
+      "by_tool": {
+        "assess_delivery_risk": {
+          "scenarios": 4,
+          "source_packages": 4,
+          "scenarios_passing": 4,
+          "scenarios_with_execution_error": 0,
+          "checks": 18,
+          "checks_passing": 18,
+          "check_pass_fraction": 1.0,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {
+            "action": {
+              "type": "categorical",
+              "labeled": 2,
+              "passing": 2,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "expected_to_observed": {
+                "\"seek_earlier_date\"": {
+                  "\"seek_earlier_date\"": 1
+                },
+                "\"resolve_condition\"": {
+                  "\"resolve_condition\"": 1
+                }
+              }
+            },
+            "potential_recovery_weeks": {
+              "type": "numeric",
+              "labeled": 4,
+              "passing": 4,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "numeric_pairs": 4,
+              "mean_absolute_error_on_pairs": 0.0
+            },
+            "handoff_week": {
+              "type": "numeric",
+              "labeled": 4,
+              "passing": 4,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "numeric_pairs": 4,
+              "mean_absolute_error_on_pairs": 0.0
+            },
+            "scenario_status": {
+              "type": "categorical",
+              "labeled": 4,
+              "passing": 4,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "expected_to_observed": {
+                "\"on_stated_dates\"": {
+                  "\"on_stated_dates\"": 3
+                },
+                "\"conditional_on_open_items\"": {
+                  "\"conditional_on_open_items\"": 1
+                }
+              },
+              "explicit_deferrals": {
+                "expected": 0,
+                "observed": 0,
+                "matched_class": 0,
+                "both_explicit_other_class": 0,
+                "unexpected_deferral": 0,
+                "omitted_expected_deferral": 0,
+                "substantive_when_deferral_expected": 0
+              }
+            },
+            "controlling_lines": {
+              "type": "set",
+              "labeled": 4,
+              "passing": 4,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "string_set_membership": {
+                "comparable_checks": 4,
+                "matched_members": 5,
+                "unexpected_members": 0,
+                "missed_members": 0
+              }
+            }
+          },
+          "coverage": "retained_labeled_checks"
+        },
+        "assess_stage_path": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "check_elevator_load": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "check_submittal": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "compare_substitution": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "discover_vendors": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "estimate_arrival": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "find_alternatives": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "level_bids": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "level_recovery_quote": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "prequalify_vendor": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "preview_expedite": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        },
+        "recovery_brief": {
+          "scenarios": 7,
+          "source_packages": 7,
+          "scenarios_passing": 2,
+          "scenarios_with_execution_error": 0,
+          "checks": 48,
+          "checks_passing": 42,
+          "check_pass_fraction": 0.875,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {
+            "classification_or_contract_mismatch": 3,
+            "abstention_mismatch": 3
+          },
+          "checks_by_field": {
+            "buyer_action": {
+              "type": "categorical",
+              "labeled": 7,
+              "passing": 7,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "expected_to_observed": {
+                "\"ask\"": {
+                  "\"ask\"": 4
+                },
+                "\"keep\"": {
+                  "\"keep\"": 3
+                }
+              },
+              "explicit_deferrals": {
+                "expected": 4,
+                "observed": 4,
+                "matched_class": 4,
+                "both_explicit_other_class": 0,
+                "unexpected_deferral": 0,
+                "omitted_expected_deferral": 0,
+                "substantive_when_deferral_expected": 0
+              }
+            },
+            "buyer_plan_id": {
+              "type": "categorical",
+              "labeled": 7,
+              "passing": 7,
+              "no_result_execution_error": 0,
+              "expected_null": 4,
+              "observed_null": 4,
+              "expected_to_observed": {
+                "<null>": {
+                  "<null>": 4
+                },
+                "\"keep\"": {
+                  "\"keep\"": 3
+                }
+              }
+            },
+            "baseline_deadline_status": {
+              "type": "categorical",
+              "labeled": 7,
+              "passing": 7,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "expected_to_observed": {
+                "\"not_met\"": {
+                  "\"not_met\"": 4
+                },
+                "\"met\"": {
+                  "\"met\"": 3
+                }
+              },
+              "explicit_deferrals": {
+                "expected": 0,
+                "observed": 0,
+                "matched_class": 0,
+                "both_explicit_other_class": 0,
+                "unexpected_deferral": 0,
+                "omitted_expected_deferral": 0,
+                "substantive_when_deferral_expected": 0
+              }
+            },
+            "baseline_target_status": {
+              "type": "categorical",
+              "labeled": 7,
+              "passing": 7,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "expected_to_observed": {
+                "\"not_met\"": {
+                  "\"not_met\"": 5
+                },
+                "\"not_set\"": {
+                  "\"not_set\"": 2
+                }
+              },
+              "explicit_deferrals": {
+                "expected": 2,
+                "observed": 2,
+                "matched_class": 2,
+                "both_explicit_other_class": 0,
+                "unexpected_deferral": 0,
+                "omitted_expected_deferral": 0,
+                "substantive_when_deferral_expected": 0
+              }
+            },
+            "baseline_slack_weeks": {
+              "type": "numeric",
+              "labeled": 7,
+              "passing": 7,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "numeric_pairs": 7,
+              "mean_absolute_error_on_pairs": 0.0
+            },
+            "substitute_answer": {
+              "type": "categorical",
+              "labeled": 3,
+              "passing": 2,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "expected_to_observed": {
+                "\"needs_data\"": {
+                  "\"needs_data\"": 2,
+                  "\"only_if\"": 1
+                }
+              },
+              "explicit_deferrals": {
+                "expected": 3,
+                "observed": 2,
+                "matched_class": 2,
+                "both_explicit_other_class": 0,
+                "unexpected_deferral": 0,
+                "omitted_expected_deferral": 0,
+                "substantive_when_deferral_expected": 1
+              }
+            },
+            "next_call_contains": {
+              "type": "phrase",
+              "labeled": 3,
+              "passing": 1,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0
+            },
+            "max_recoverable_weeks": {
+              "type": "numeric",
+              "labeled": 3,
+              "passing": 0,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 3,
+              "numeric_pairs": 0,
+              "mean_absolute_error_on_pairs": null
+            },
+            "baseline_action": {
+              "type": "categorical",
+              "labeled": 2,
+              "passing": 2,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "expected_to_observed": {
+                "\"keep_order\"": {
+                  "\"keep_order\"": 2
+                }
+              }
+            },
+            "best_plan_id": {
+              "type": "categorical",
+              "labeled": 2,
+              "passing": 2,
+              "no_result_execution_error": 0,
+              "expected_null": 0,
+              "observed_null": 0,
+              "expected_to_observed": {
+                "\"keep\"": {
+                  "\"keep\"": 2
+                }
+              }
+            }
+          },
+          "coverage": "retained_labeled_checks"
+        },
+        "screen_consequences": {
+          "scenarios": 0,
+          "source_packages": 0,
+          "scenarios_passing": 0,
+          "scenarios_with_execution_error": 0,
+          "checks": 0,
+          "checks_passing": 0,
+          "check_pass_fraction": null,
+          "unlabeled_reported_outputs": 0,
+          "error_categories": {},
+          "checks_by_field": {},
+          "coverage": "zero_retained_labels"
+        }
+      },
+      "mismatches": [
+        {
+          "scenario": "r2-03-douglas-stock-no-date",
+          "tool": "recovery_brief",
+          "check": "next_call_contains",
+          "symptom": "classification_or_contract_mismatch"
+        },
+        {
+          "scenario": "r2-04-ri-ex-works",
+          "tool": "recovery_brief",
+          "check": "substitute_answer",
+          "symptom": "classification_or_contract_mismatch"
+        },
+        {
+          "scenario": "r2-04-ri-ex-works",
+          "tool": "recovery_brief",
+          "check": "next_call_contains",
+          "symptom": "classification_or_contract_mismatch"
+        },
+        {
+          "scenario": "r2-05-naperville-binding-other-order",
+          "tool": "recovery_brief",
+          "check": "max_recoverable_weeks",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "r2-06-dover-no-acceleration",
+          "tool": "recovery_brief",
+          "check": "max_recoverable_weeks",
+          "symptom": "abstention_mismatch"
+        },
+        {
+          "scenario": "r2-07-san-antonio-withdrawal",
+          "tool": "recovery_brief",
+          "check": "max_recoverable_weeks",
+          "symptom": "abstention_mismatch"
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "No labels were added, current outputs were not all rerun, and results are not new independent or blind accuracy evidence.",
+    "A dirty source checkout HEAD identifies its base only; the report's source fingerprint list identifies inspected files.",
+    "The historical decide kind is mapped to the recovery_brief MCP tool's shared core, not to a new protocol verification.",
+    "Check counts are not independent outcomes. Reports can reuse records, cases and labels and are deliberately not pooled.",
+    "Null, explicit deferral and tool execution failure are distinct; phrase checks retain the source report's Boolean comparison.",
+    "Set membership lacks a true-negative universe; numeric MAE excludes unavailable outputs and never replaces pass or failure counts.",
+    "Error categories are observed symptoms, not root causes, and coverage gaps cannot imply pass or fail."
+  ]
+}
