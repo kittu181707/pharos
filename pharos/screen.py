@@ -448,6 +448,25 @@ def _reactance(ctx: CaseContext) -> Optional[Finding]:
     key = "electrical:reactance" if gen else "electrical:impedance"
     spec, orig, alt = ctx.f("spec", name), ctx.f("original", name), ctx.f("alternate", name)
     if alt.status != "documented":
+        if alt.status == "not_stated":
+            unresolved_refs = [(role, ref) for role, ref in (("spec", spec), ("original", orig))
+                               if ref.status in {"conflicting", "could_not_read"}]
+            if unresolved_refs:
+                issues = "; ".join(
+                    f"{ctx.docs[role].name}: {'conflicting values' if ref.status == 'conflicting' else 'could not read the value'}"
+                    for role, ref in unresolved_refs
+                )
+                return Finding(
+                    key=key, topic="electrical", label="needs_engineer",
+                    title=f"{what}: reference evidence needs review",
+                    summary=f"The alternate does not state {_lc(what)}, and the reference could not be established ({issues}).",
+                    requirement_evidence=[e for _, ref in unresolved_refs for e in ref.evidence],
+                    follow_up=FollowUp(
+                        kind="engineer",
+                        question=f"Resolve the reference {_lc(what)} ({issues}) and obtain the alternate's cited value before selecting it.",
+                    ),
+                    confidence=0.0,
+                )
         if ctx.equipment_type == "unknown" and spec.status != "documented" and orig.status != "documented":
             return None
         ref_txt = ""

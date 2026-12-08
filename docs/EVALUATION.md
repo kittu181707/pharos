@@ -6,7 +6,7 @@ Pharos is measured on scenarios the engine never reads labels for. Each evaluati
 
 | Evaluation | Scenarios | Labeled checks |
 | --- | ---: | ---: |
-| Track 03 public-record set: Newark, Greenville Utilities, Town of Landis and Dothan purchasing records | **9 / 9** | **50 / 50** |
+| Track 03 public-record replay after fixes: Newark, Greenville Utilities, Town of Landis and Dothan purchasing records | **9 / 9** | **50 / 50** |
 | Independently authored Round 1 suite | 28 / 29 | 204 / 205 |
 | Public-record Round 2 suite | 11 / 11 | 66 / 66 |
 | Sealed independent Round 3, after fixes (first run 3 / 12, 14 / 30) | 11 / 12 | 27 / 30 |
@@ -19,9 +19,8 @@ Pharos is measured on scenarios the engine never reads labels for. Each evaluati
 | Manufacturer and publisher PDFs, field and page checks | **32 / 32** |
 | UFGS 26 11 16 guide specification checks | **4 / 4** |
 | MCP calls by an offline client with networking disabled, default stdio profile | **41 / 41** calls, all **21** listed tools exercised |
-| Automated tests collected by `pytest --collect-only` | **1,956** (full run: 1,861 passed, 0 failed) |
 
-Round 1, Round 2, citation, MCP and test numbers are measured from the regenerated [scoreboard](../eval/results/SCOREBOARD.md) and `pytest --collect-only` on the current checkout. The manufacturer PDF (32 / 32) and UFGS (4 / 4) rows come from the last run with the pinned public PDFs present; the offline scoreboard skips them when `.cache/public_docs` is empty. Historical first-run numbers, kept only for context: Round 1 scored 203 / 205 checks on 2026-12-02, Round 2 scored 10 / 11 scenarios and 65 / 66 checks on 2026-12-04, citations 268 / 268, the MCP replay 14 / 14 tools and 344 CI tests at that time. They were superseded by later contract fixes.
+These are results from the linked reports and [recorded scoreboard](../eval/results/SCOREBOARD.md). The [first Track 03 run](../eval/results/blind-track03-public-records-first.json) was 7 / 9 scenarios and 47 / 50 checks; the replay uses the same inputs after fixes. The manufacturer PDF and UFGS results require the pinned public PDFs. For the current branch, use the test counts from its own [CI run](https://github.com/kittu181707/pharos/actions/workflows/verify.yml).
 
 Reports: [Track 03 public records](../eval/results/blind-track03-public-records-contract-regression.json) · [Round 1](../eval/results/blind-independent-round1-contract-regression.json) · [Round 2](../eval/results/blind-independent-round2-contract-regression.json) · [Citation audit](../eval/results/blind-procurement-evidence-verified.json) · [Publisher PDFs](../eval/results/vendor-pdf-hybrid.json) · [Guide specification](../eval/results/public-template-regression.json)
 
@@ -64,3 +63,20 @@ uv run --locked python eval/vendor_pdf_probe.py --expect-all --allow-missing sch
 ```
 
 Each replay writes a new, separately labeled report and never overwrites an earlier one.
+
+## Fresh practitioner review
+
+Use new public or team-authored packets. Give the reviewer the inputs and source pages before showing Pharos output or prior labels. Ask them to record the buyer action, controlling PO, schedule impact, delivered cost and currency, next call, and the evidence and conditions that support them. Include routine cases and cases that should hold for contradictory or unreadable evidence, scope gaps, or an unconfirmed date. For each hold, agree in advance what would count as a false clearance.
+
+Put each reviewed case in its own folder under `.cache/practitioner-cases`. For recovery cases use a package `manifest.json` and a `labels.json` with `kind: "decide"`, the case `id` and `package`, and an `expected` object. The [archived evaluation layout](../eval/sealed/independent-round2/) shows the supported formats. Score the reviewer’s action, plan, schedule, and handoff with the blind runner; assess delivered cost and exact citations against the documents separately. Record the reviewer’s role, date and source references with the sealed cases. Keep the run's outputs outside the cases directory.
+
+```sh
+git rev-parse HEAD
+uv run --locked python -m eval.holdout_manifest seal .cache/practitioner-cases .cache/practitioner-manifest.json --known-corpus blind --known-corpus samples --known-corpus demo --known-corpus eval/sealed --normalized-overlap
+uv run --locked pharos-blind --dataset .cache/practitioner-cases --label practitioner-first --require-clean
+uv run --locked python -m eval.holdout_manifest verify .cache/practitioner-cases .cache/practitioner-manifest.json --known-corpus blind --known-corpus samples --known-corpus demo --known-corpus eval/sealed
+```
+
+Keep the first result at `eval/results/blind-practitioner-first.json`. Report exact cases, labeled checks, and false clearances across the whole set. The overlap check catches copies and some formatting-only variations; the reviewer still checks that the underlying source records and decisions are fresh. An internal target of 90% exact cases and zero false clearances is a release goal, separate from Kaya's rubric. No practitioner result is claimed until that review is complete.
+
+For the buyer walkthrough, record the reviewer's manual result before showing Pharos, then note whether the brief changed the action, what still needed manual work, and whether the citations were sufficient. Claim time savings only if both workflows were timed on the same packet with comparable starting conditions.

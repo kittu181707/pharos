@@ -1,6 +1,6 @@
 # Amber procurement pipeline
 
-Amber replays a sample 5 MVA transformer purchase for a data center. It shortlists vendors from the bundled registry, screens the shortlisted qualification packets, levels passing vendors' bids, and checks the leading comparable bid's submittal. It then compares the baseline and proposed schedule at a joint handoff. A local decision brief combines the price comparison, compliance counts, schedule recovery, citations, and open review items.
+The example MCP client replays a synthetic 5 MVA transformer purchase for a data center. It shortlists vendors from the bundled registry, screens the shortlisted qualification packets, levels passing vendors' bids, and checks the leading comparable bid's submittal. It then compares the baseline and proposed schedule at a joint handoff. A local decision brief combines the price comparison, compliance counts, schedule recovery, citations, and open review items.
 
 Each specialist call uses a real MCP client session connected to the Pharos server over an in-process memory transport. Pydantic adapters validate the native structured results and use the returned keys to select buyer-supplied records. The trace keeps each call's input, output, source references, and the fields used for the next handoff.
 
@@ -16,12 +16,11 @@ The buyer RFQ and baseline schedule supply facts independent of the specialist c
 
 ## Run from the worktree root
 
-```powershell
-$env:PYTHONPATH = (Get-Location).Path
-$python = 'C:/pharos-venvs/int/Scripts/python.exe'
-& $python examples/amber_procurement_pipeline.py --out (Join-Path $env:TEMP 'amber-trace.json')
-& $python examples/amber_procurement_pipeline.py --thin-evidence --out (Join-Path $env:TEMP 'amber-thin.json')
-& $python -m pytest -q -p no:cacheprovider tests/test_amber_pipeline.py tests/test_interfaces.py
+```sh
+git rev-parse --short HEAD
+uv run --locked python examples/amber_procurement_pipeline.py --out amber-trace.json
+uv run --locked python examples/amber_procurement_pipeline.py --thin-evidence --out amber-hold.json
+uv run --locked pytest -q -p no:cacheprovider tests/test_amber_pipeline.py tests/test_interfaces.py
 ```
 
 The console reports each step's status, evidence confidence, human review flag, and elapsed time. The JSON trace retains the underlying review messages and citations.

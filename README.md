@@ -6,12 +6,11 @@
 
 [![Verify Pharos](https://github.com/kittu181707/pharos/actions/workflows/verify.yml/badge.svg)](https://github.com/kittu181707/pharos/actions/workflows/verify.yml)
 ![MCP tools](https://img.shields.io/badge/MCP%20tools-21%20stdio%20%7C%2025%20HTTP-1f4fd8)
-![Tests](https://img.shields.io/badge/tests-1956%20collected-brightgreen)
 ![Model cost](https://img.shields.io/badge/model%20cost-%240%20per%20run-success)
 ![Python](https://img.shields.io/badge/python-3.12%2B-3776ab)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
-Pharos is a suite of deterministic procurement specialists exposed as **21 MCP tools on the default stdio profile, 25 over HTTP and 18 on authenticated HTTP** (`pharos.server`, per-profile lists in [`docs/TOOL_REGISTRY.json`](docs/TOOL_REGISTRY.json)) and **60 `/api` FastAPI routes** (`pharos.api`). Every number carries a verified document, page, and verbatim quote; every answer carries a confidence score and explicit `needs_human` handoff; and the default path runs offline at **$0** in model fees.
+Pharos is a suite of deterministic procurement specialists exposed as **21 MCP tools on the default stdio profile, 25 over HTTP and 18 on authenticated HTTP** (`pharos.server`, per-profile lists in [`docs/TOOL_REGISTRY.json`](docs/TOOL_REGISTRY.json)) and **60 `/api` FastAPI routes** (`pharos.api`). Decision briefs cite the documents and project inputs behind their calculations, show confidence, and identify who needs to act. The default path runs offline at **$0** in model fees.
 
 ![Pharos recovery brief: the answer, the controlling equipment, the recovery options and the next call, from five uploaded project documents](docs/images/recovery-brief.jpg)
 
@@ -21,10 +20,10 @@ Pharos is a suite of deterministic procurement specialists exposed as **21 MCP t
 
 | Check | Command or Link | What It Shows |
 | --- | --- | --- |
-| **Live workbench** | https://pharos-five-delta.vercel.app/ | Upload project packages, inspect page-highlighted citations, apply revisions, level bids, and vet vendors |
-| **Demo video (4:57)** | https://www.youtube.com/watch?v=V7tdCIW-b28 | End-to-end walkthrough across compliance, revisions, bid leveling, vendor vetting, and MCP tool calls |
-| **Run all evaluations** | `uv run --locked python scripts/run_all_evals.py` | Reproduces the frozen scoreboard ([`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md)) |
-| **End-to-end pipeline** | `uv run --locked python examples/amber_procurement_pipeline.py` | Chains discovery, compliance, bid award, schedule risk, and recovery brief using shared contracts |
+| **Live workbench** | https://pharos-five-delta.vercel.app/ | Try the public workbench; use the local quick start below to run this checkout |
+| **Demo video (~4:14)** | https://www.youtube.com/watch?v=V7tdCIW-b28 | Recorded walkthrough using a synthetic project package: compliance, revisions, bids, vendor vetting, and MCP |
+| **Replay the evaluations** | `uv run --locked python scripts/run_all_evals.py --stdout` | Replays the known cases in the [published scoreboard](eval/results/SCOREBOARD.md) |
+| **End-to-end pipeline** | `uv run --locked python examples/amber_procurement_pipeline.py --out amber-trace.json` | Chains discovery, pre-qualification, bid leveling, submittal and delivery risk into a cited decision brief |
 | **Private offline stack** | `make private` | Launches FastAPI (`:8000`) + authenticated Streamable HTTP MCP (`:8808/mcp`) + local Ollama via Docker Compose |
 
 ---
@@ -34,7 +33,7 @@ Pharos is a suite of deterministic procurement specialists exposed as **21 MCP t
 | Feature | Summary | Documentation |
 | --- | --- | --- |
 | **Specialists & tool contracts** | 21 default-stdio MCP tools (25 over HTTP) and 31 exported JSON Schemas across compliance, discovery, schedule, bids, vendors, and recovery | [`docs/SPECIALISTS.md`](docs/SPECIALISTS.md) · [`docs/TOOL_REGISTRY.json`](docs/TOOL_REGISTRY.json) |
-| **End-to-end pipeline** | Chained specialist handoff from raw documents to `recovery_brief` | [`docs/HANDOFF_PIPELINE.md`](docs/HANDOFF_PIPELINE.md) |
+| **End-to-end pipeline** | Five MCP specialists pass evidence into a local decision brief; missing qualification evidence stops the chain | [`docs/HANDOFF_PIPELINE.md`](docs/HANDOFF_PIPELINE.md) |
 | **MCP server & compliance** | `stdio` and Streamable HTTP (`0.3.0`) with bearer auth, idempotency keys, and structured errors | [`docs/TRACK03_COMPLIANCE.md`](docs/TRACK03_COMPLIANCE.md) · [`docs/TRACK03_JD_MATRIX.md`](docs/TRACK03_JD_MATRIX.md) |
 | **Local model extraction** | Optional offline open-weight review (`qwen2.5:0.5b` / `ministral-3b` / `qwen2.5:7b`) with deterministic quote verification | [`docs/HYBRID_EXTRACTION.md`](docs/HYBRID_EXTRACTION.md) · [`docs/HYBRID_STAGE_PROFILE.md`](docs/HYBRID_STAGE_PROFILE.md) |
 | **Video tracking (real footage)** | Offline `cv2` + MediaPipe `efficientdet_lite0` / `pose_landmarker_lite` tracking on 3 Wikimedia Commons clips (`1.58–1.99 fps`) | [`docs/VIDEO_TRACKING.md`](docs/VIDEO_TRACKING.md) |
@@ -53,17 +52,17 @@ Pharos is a suite of deterministic procurement specialists exposed as **21 MCP t
 
 | Evaluation | Result | Reference |
 | --- | --- | --- |
-| **Track 03 public-record set** (Newark, Greenville, Landis, Dothan) | **9 / 9** scenarios (**100.00%**) | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |
-| **Public-record Round 2 suite** | **11 / 11** scenarios (**100.00%**) | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |
-| **Sealed independent Round 3** (blind, authored without access to the code) | First run **3 / 12**; after fixes **11 / 12** scenarios, **27 / 30** checks, **0** false approvals | [`eval/results/ROUND3_NOTES.md`](eval/results/ROUND3_NOTES.md) |
-| **Independently authored Round 1 suite** | **28 / 29** scenarios (**204 / 205** labeled checks, **99.51%**, **0** false approvals) | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |
+| **Track 03 public-record replay** (Newark, Greenville, Landis, Dothan) | **9 / 9** scenarios (**50 / 50** labeled checks) | [Recorded replay](eval/results/blind-track03-public-records-contract-regression.json) |
+| **Public-record Round 2 replay** | **11 / 11** scenarios | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |
+| **Sealed independent Round 3 replay** | **11 / 12** scenarios, **27 / 30** checks, **0** false approvals on that set after engine and evaluator changes | [`eval/results/ROUND3_NOTES.md`](eval/results/ROUND3_NOTES.md) |
+| **Independently authored Round 1 replay** | **28 / 29** scenarios (**204 / 205** labeled checks, **0** false approvals on that set) | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |
 | **Citation audit** | **269 / 269** (**100.00%** citation coverage) | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |
 | **Submittal stress & false-approval checks** | **300 / 300** stress (**0** false approvals); **131 / 132** labeled checks (**99.24%**, **0** false approvals) | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |
 | **MCP stdio contract replay** | **41 / 41** (**100.00%**) | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |
 | **Extended benchmark & tool latency** | **8 / 8** extended (**100.00%**); **520 / 520** latency calls across **26** tools (extended and media profile) | [`eval/results/SCOREBOARD.md`](eval/results/SCOREBOARD.md) |
 | **USAID SCMS walk-forward calibration (`n = 1,642`)** | Interval coverage **0.71 → 0.82** (`0.7083` → `0.8246`); band width 0.34 → 0.70 wks. The interval is the product: on this data the scheduled date alone is a better point estimate (MAE `0.0754` vs `0.1706` wks) | [`eval/results/lead_time_scms_backtest.json`](eval/results/lead_time_scms_backtest.json) |
 | **Real Wikimedia job-site video (`2.0 fps`, i7-1355U)** | **1.58–1.99 fps**. Loading-bay clip: `10` tracks (truck held for the full 13.4 s). The other 2 clips: `0` tracks, reported as "cannot confirm" with no invented labels | [`eval/results/video_tracking_real.json`](eval/results/video_tracking_real.json) |
-| **Automated test suite (`pytest --collect-only -q`)** | **1,956** tests collected; full run **1,861 passed, 0 failed** (Windows, 95 platform skips) | [`tests/`](tests/) |
+| **Automated verification** | Linux and Windows test suites, schema export, and an MCP contract replay in a network-disabled container | [Verify Pharos](https://github.com/kittu181707/pharos/actions/workflows/verify.yml) |
 
 ---
 

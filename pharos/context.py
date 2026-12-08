@@ -13,7 +13,7 @@ from .lead_time_phrases import rescue_lead_time
 from .schemas import Evidence, FieldValue
 
 ROLES = ("spec", "original", "alternate", "logistics", "schedule")
-RECOVERY_POLICY_GENERATION = b"pharos-recovery-v41-onsite-leadtime\0"
+RECOVERY_POLICY_GENERATION = b"pharos-recovery-v42-electrical-hold\0"
 
 
 @dataclass
