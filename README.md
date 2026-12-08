@@ -11,7 +11,7 @@ Pharos reads the real project documents, the bids and the job site. It gives a c
 [![Verify Pharos](https://github.com/kittu181707/pharos/actions/workflows/verify.yml/badge.svg)](https://github.com/kittu181707/pharos/actions/workflows/verify.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
-**[Live workbench](https://pharos-five-delta.vercel.app/) · [Demo video](https://www.youtube.com/watch?v=V7tdCIW-b28) · [Pitch deck](pitch/Pharos_Pitch_Deck.pptx) · [Full evaluation](docs/EVALUATION.md)**
+**[Live workbench](https://pharos-five-delta.vercel.app/) · [Demo video](https://www.youtube.com/watch?v=OyVoyYA03Hg) · [Pitch deck](pitch/Pharos_Pitch_Deck.pptx) · [Full evaluation](docs/EVALUATION.md)**
 
 ![Pharos recovery brief: the answer, the item that controls the date, recovery options and the next call](docs/images/recovery-brief.jpg)
 
