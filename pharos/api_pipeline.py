@@ -15,6 +15,7 @@ from .bids import BidRequirement, ScopeBasis, level_bids
 from .checks import WeekFact
 from .pipeline_contracts import (
     OfferRecord,
+    SubmittalHold,
     bid_input,
     decision_brief,
     qualification_inputs,
@@ -186,11 +187,11 @@ def run_procurement_pipeline(req: PipelineRunRequest | None = None) -> dict[str,
     t0 = perf_counter()
     leveled_out = level_bids(b_req).model_dump(mode="json")
     _record_step(trace, "level_bids", ["prequalify_vendor.vendor/status/as_of"], leveled_out, (perf_counter() - t0) * 1000)
-    if not leveled_out["comparable_vendors_by_price"]:
-        trace["hold"] = "No comparable bid is available for technical review."
+    try:
+        lead, sub_in = submittal_input(leveled_out, data.offers, data.spec, required_basis=data.required_basis)
+    except SubmittalHold as exc:
+        trace["hold"] = str(exc)
         return trace
-
-    lead, sub_in = submittal_input(leveled_out, data.offers, data.spec, required_basis=data.required_basis)
     with closing(Store(":memory:")) as store, core.request_store(store):
         t0 = perf_counter()
         checked_out = core.check_submittal(
@@ -200,7 +201,7 @@ def run_procurement_pipeline(req: PipelineRunRequest | None = None) -> dict[str,
     _record_step(
         trace,
         "check_submittal",
-        ["level_bids.comparable_vendors_by_price[0]", "level_bids.reviews[].bid"],
+        ["level_bids.awardable_vendors_by_price", "level_bids.award", "level_bids.reviews[].bid"],
         checked_out,
         (perf_counter() - t0) * 1000,
     )

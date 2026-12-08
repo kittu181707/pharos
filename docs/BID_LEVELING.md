@@ -1,9 +1,10 @@
 # Bid leveling and award recommendation
 
-`level_bids` lines every bid up against the buyer's required scope and, since this
-upgrade, returns an `award` block next to the existing `reviews`, `holds`,
-`comparable_vendors_by_price`, `confidence`, `needs_human` and `limitations`
-(all unchanged). Everything is deterministic and cited; no number is invented.
+`level_bids` audits itemized prices against the buyer's required scope.
+`comparable_vendors_by_price` orders bids by comparable itemized subtotal and may
+include bids with commercial award blockers. `awardable_vendors_by_price` orders
+commercially cleared bids by leveled cost. Use `award.decision` to check for a
+decision-wide hold and `award.recommended_vendor` for the recommendation.
 
 ## What the award block contains
 

@@ -169,10 +169,13 @@ def submittal_input(
         raise SubmittalHold("The award review is required before technical review.")
     by_vendor = {review.bid.vendor: review for review in leveled.reviews}
     awardable = {rank.vendor for rank in award.ranking if rank.awardable}
-    comparable = [by_vendor[vendor] for vendor in leveled.comparable_vendors_by_price if vendor in by_vendor]
+    ordered = leveled.awardable_vendors_by_price
+    if len(ordered) != len(awardable) or set(ordered) != awardable or not awardable <= by_vendor.keys():
+        raise SubmittalHold("The awardable vendor list must agree with the award review.")
+    comparable = [by_vendor[vendor] for vendor in ordered]
     first_terms = comparable[0].bid.terms if comparable else None
     if (first_terms is None or (required_basis is not None and first_terms.basis != required_basis)
-            or len(comparable) != len(leveled.comparable_vendors_by_price) or any(
+            or any(
         review.comparable_subtotal is None or review.holds or review.bid.currency != award.currency
         or review.bid.terms is None or review.bid.terms.pricing != "firm"
         or review.bid.terms.basis != first_terms.basis
@@ -180,11 +183,11 @@ def submittal_input(
     )):
         raise SubmittalHold("A sourced common tax, freight, duties and currency basis is required before technical review.")
 
-    eligible = [r for r in comparable if r.bid.vendor in awardable and r.bid.vendor not in technically_blocked]
+    eligible = [r for r in comparable if r.bid.vendor not in technically_blocked]
     cheapest = min((r for r in leveled.reviews if r.bid.currency == award.currency),
                    key=lambda r: r.bid.quoted_subtotal)
     blockers = [f for f in award.findings if f.vendor == cheapest.bid.vendor and f.blocking]
-    cheaper_excluded = cheapest not in comparable or cheapest.bid.vendor not in awardable
+    cheaper_excluded = cheapest.bid.vendor not in awardable
     if award.decision != "award" or award.no_award_conditions or cheaper_excluded:
         details = [*cheapest.holds, *(f.message for f in blockers)] if cheaper_excluded else []
         reason = "Resolve award conditions before technical review. " + " ".join(dict.fromkeys(

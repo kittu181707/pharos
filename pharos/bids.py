@@ -368,7 +368,10 @@ class AwardRecommendation(BaseModel):
 class LeveledBids(ReviewedOutput):
     requirements: list[BidRequirement]
     reviews: list[BidReview]
-    comparable_vendors_by_price: list[str]
+    comparable_vendors_by_price: list[str] = Field(
+        description="Vendors ordered by comparable itemized subtotal. Free-text award blockers may still apply.")
+    awardable_vendors_by_price: list[str] = Field(
+        description="Commercially cleared vendors ordered by leveled cost. See award for the recommendation and any decision-wide hold.")
     award: AwardRecommendation | None = None
     notice: str = "Transcribed bid evidence. Planning plugs require confirmation and cannot qualify a bid for award."
 
@@ -808,6 +811,16 @@ _DEFERRAL = re.compile(
 _NEGATED_DEFERRAL = re.compile(
     r"\b(?:no|without|free of|zero|nil)\s+(?:any\s+)?(?:additional|extra|separate)\b"
     r"|\bnot\s+(?:be\s+)?(?:quoted|priced|charged|billed)\s+separately\b|\bno\s+separate\b", re.I)
+_EXTERNAL_AGREEMENT = re.compile(
+    r"\b(?:under|via|through|covered\s+by|subject\s+to)\s+(?:(?:a|an|the)\s+)?"
+    r"(?:[\w’'-]+\s+){0,7}(?:separate|independent|another)\s+(?:[\w’'-]+\s+){0,4}"
+    r"(?:agreement|contract|purchase\s+order)\b"
+    r"|\b(?:by|through|via)\s+(?:the\s+|a\s+)?separately\s+(?:contracted|engaged|retained)\s+"
+    r"(?:[\w’'-]+\s+){0,3}(?:installers?|contractors?|subcontractors?|third[- ]part(?:y|ies))\b",
+    re.I,
+)
+_EXTERNAL_AGREEMENT_NEGATED = re.compile(
+    r"\b(?:not|never)\s+(?:be\s+)?(?:(?:furnished|performed|provided|supplied|handled|covered)\s+)?$", re.I)
 _BASIS_DIMS = {"tax": r"(?:(?:sales|use|value[- ]added|goods and services|consumption)\s+)?tax(?:es)?|vat|gst|sales\s+tax",
                "duties": r"(?:import\s+|customs\s+)?dut(?:y|ies)|customs(?:\s+charges)?|tariffs?|levies",
                "freight": r"freight|shipping|carriage"}
@@ -1005,7 +1018,23 @@ def _scan_bid_text(bid: CommercialBid, requirements: dict[str, BidRequirement],
                     elif not covered:
                         emit("hidden_exclusion", "high", "Exclusion of scope outside the buyer's list: cost is unpriced",
                              ev, estimate=True)
-            if (_DEFERRAL.search(clause) and not _NEGATED_DEFERRAL.search(clause) and not _NEGATED_EXCLUSION.search(clause)
+            agreement = _EXTERNAL_AGREEMENT.search(clause)
+            if agreement and not _EXTERNAL_AGREEMENT_NEGATED.search(clause[:agreement.start()]):
+                subject = clause[:agreement.start()]
+                subject_groups = _groups(subject)
+                external = [key for key, req in requirements.items()
+                            if key == own_line.get(id(source)) or req_groups[key] & subject_groups
+                            or req.item.casefold() in subject.casefold()]
+                if not external:
+                    emit("external_scope", "high", "Confirm which buyer scope is furnished under the separate agreement.",
+                         ev, blocking=True, estimate=True)
+                for key in external:
+                    finding = _finding(bid.vendor, "external_scope", "high",
+                                       f"{requirements[key].item}: confirm the cost and responsibility under the separate agreement.",
+                                       [ev], item_id=key)
+                    findings.append(finding)
+                    conditions[key] = finding
+            if (not agreement and _DEFERRAL.search(clause) and not _NEGATED_DEFERRAL.search(clause) and not _NEGATED_EXCLUSION.search(clause)
                     and "warrant" not in low and not handled_freight):
                 # Whole-item deferral ("quoted separately", "at additional cost", "by the buyer's electrical contractor")
                 # leaves a required item unpriced even when its line carries a price.
@@ -1085,6 +1114,12 @@ def _award(request: BidLevelRequest, reviews: list[BidReview],
     requirements = {r.id: r for r in request.requirements}
     cur = request.currency
     by_vendor = {r.bid.vendor: r for r in reviews}
+    text_reviews = {
+        rv.bid.vendor: _scan_bid_text(
+            rv.bid, requirements, {key: row.status for key, row in rv.rows.items()}, request.decision_as_of,
+            bool(request.required_basis and request.required_basis.freight == "included"))
+        for rv in reviews
+    }
     # Peer prices (request currency) for plugs: any bid's included, matched, non-mismatched line.
     peers: dict[str, list[tuple[Decimal, BidEvidence, str]]] = {k: [] for k in requirements}
     for rv in reviews:
@@ -1092,6 +1127,8 @@ def _award(request: BidLevelRequest, reviews: list[BidReview],
                 or _basis_contradictions(rv.bid)):
             continue
         for key, row in rv.rows.items():
+            if key in text_reviews[rv.bid.vendor][1]:
+                continue
             ln = row.line
             if (ln and ln.status == "included" and ln.extended_price is not None and row.matches_quantity_and_unit
                     and not (row.pricing_audit and row.pricing_audit.status == "mismatch")):
@@ -1108,10 +1145,7 @@ def _award(request: BidLevelRequest, reviews: list[BidReview],
         bid = rv.bid
         vendor = bid.vendor
         findings = list(conflicts[vendor])
-        statuses = {k: row.status for k, row in rv.rows.items()}
-        text_findings, conditions, facts = _scan_bid_text(
-            bid, requirements, statuses, request.decision_as_of,
-            bool(request.required_basis and request.required_basis.freight == "included"))
+        text_findings, conditions, facts = text_reviews[vendor]
         facts_by_vendor[vendor] = facts
         findings += text_findings
         # arithmetic
@@ -1162,6 +1196,10 @@ def _award(request: BidLevelRequest, reviews: list[BidReview],
                         findings.append(_finding(vendor, "basis_mismatch", "high",
                             f"{dim.capitalize()} is {got} but the buyer basis is {want}: delivered cost is unpriced",
                             [bid.terms.basis_evidence], blocking=True, needs_estimate=True))
+        elif request.required_basis is not None:
+            findings.append(_finding(vendor, "basis_mismatch", "high",
+                                     "Provide a sourced tax, freight and duties basis matching the buyer's basis",
+                                     [bid.subtotal_evidence], blocking=True))
         for q in qualifications[vendor]:
             if not any(q.quote == e.quote for f in findings if f.category in {"factory_slot", "price_condition"} for e in f.evidence):
                 findings.append(_finding(vendor, "price_condition", "high", f'Conditional price wording: "{q.quote}"', [q], blocking=True))
@@ -1173,8 +1211,20 @@ def _award(request: BidLevelRequest, reviews: list[BidReview],
             row = rv.rows[key]
             ln = row.line
             amount = ln.extended_price if ln and ln.status == "included" else None
+            cond = conditions.get(key)
+            if cond and cond.category == "external_scope":
+                cell = ScopeCell(item_id=key, status="conditional", bid_amount=amount, reason=cond.message)
+                if row.status in {"excluded", "silent"} and key in allowance:
+                    a = allowance[key]
+                    cell.plug_amount, cell.plug_basis, cell.plug_sources = a.amount, "buyer_allowance", [a.evidence]
+                    plug_total += a.amount
+                else:
+                    cond.blocking = True
+                    cond.needs_estimate = True
+                    cell.plug_basis = "needs_estimate"
+                cells.append(cell)
+                continue
             if row.status == "included" and row.matches_quantity_and_unit and amount is not None:
-                cond = conditions.get(key)
                 if cond:
                     cells.append(ScopeCell(item_id=key, status="conditional", bid_amount=amount,
                                            reason=f"Priced as included but bid text qualifies it: {cond.message}"))
@@ -1425,6 +1475,7 @@ def _award(request: BidLevelRequest, reviews: list[BidReview],
 
 
 _ASK = {
+    "external_scope": "Confirm who contracts the required work and provide a priced inclusion or a sourced buyer allowance",
     "scope_gap": "Price the item or confirm who supplies it (a delivered price for freight)",
     "arithmetic": "Reconcile the arithmetic and re-issue a corrected price schedule",
     "price_expired": "Confirm the price in writing with a new validity date",
@@ -1589,9 +1640,12 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
     clean = sum(not review.holds for review in reviews)
     needs_human = [f"{review.bid.vendor}: {hold}" for review in reviews for hold in review.holds]
     award = _award(request, reviews, conflicts_by_vendor, qualifications_by_vendor)
+    awardable = sorted((rank for rank in award.ranking if rank.awardable),
+                       key=lambda rank: (rank.leveled_cost, rank.vendor.casefold()))
     return LeveledBids(
         requirements=request.requirements, reviews=reviews,
         comparable_vendors_by_price=[r.bid.vendor for r in comparable],
+        awardable_vendors_by_price=[rank.vendor for rank in awardable],
         confidence=round(clean / len(reviews), 3),
         confidence_basis=(
             f"{clean}/{len(reviews)} bids reconcile arithmetic, currency, validity and required scope without a hold; "

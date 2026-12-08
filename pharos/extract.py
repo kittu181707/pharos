@@ -39,6 +39,8 @@ EQUIPMENT_FIELDS = [
     "main_bus_a",
     "short_circuit_ka",
     "bil_kv",
+    "tap_configuration",
+    "temperature_rise_c",
     "nema_type",
     "frequency_hz",
     "overall_width_mm",
@@ -83,6 +85,8 @@ FIELD_LABELS = {
     "main_bus_a": "Main bus rating (A)",
     "short_circuit_ka": "Short-circuit / interrupting rating (kA)",
     "bil_kv": "Basic impulse level, BIL (kV)",
+    "tap_configuration": "Transformer tap count and direction",
+    "temperature_rise_c": "Temperature rise (°C)",
     "nema_type": "Enclosure type (NEMA)",
     "frequency_hz": "Frequency (Hz)",
     "overall_width_mm": "Overall width (mm)",
@@ -130,6 +134,7 @@ FIELD_UNITS = {
     "main_bus_a": "A",
     "short_circuit_ka": "kA",
     "bil_kv": "kV",
+    "temperature_rise_c": "°C",
     "frequency_hz": "Hz",
     "overall_width_mm": "mm",
     "overall_length_mm": "mm",
@@ -316,7 +321,7 @@ _EXPLICIT_VA = re.compile(rf"^\s*(?:power|volt[- ]ampere) rating\s*[:=]?\s*({NUM
 
 def scan_rated_kva(doc: ParsedDocument) -> list[Cand]:
     out: list[Cand] = []
-    for page, line in _lines(doc):
+    for page, line in _lines_with_bil_separated(doc):
         s = clean_line(line)
         if _KVA_EXCL.search(s) or _CATALOG_CATEGORY.search(s):
             continue
@@ -393,7 +398,7 @@ def _ratio_pair(s: str) -> Optional[tuple[float, float]]:
 def scan_voltages(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
     pri: list[Cand] = []
     sec: list[Cand] = []
-    for page, line in _lines(doc):
+    for page, line in _lines_with_bil_separated(doc):
         cleaned = re.sub(r"\([^)]*\b(?:tapping|taps?|tolerance|regulation)\b[^)]*\)", "", clean_line(line))
         # PDF text extraction may place two full sentences on one line. Apply ceiling/class
         # exclusions to the voltage clause, not to an unrelated preceding rating (e.g. kVA).
@@ -1181,18 +1186,135 @@ def scan_short_circuit(doc: ParsedDocument) -> list[Cand]:
     return out
 
 
+BIL_LABEL = re.compile(r"\b(?:BIL|basic\s+impulse(?:\s+(?:insulation|withstand))?(?:\s+(?:level|rating|voltage))?"
+                       r"|(?:lightning\s+)?impulse\s+withstand(?:\s+(?:level|rating|voltage))?)\b", re.I)
+TAP_LABEL = re.compile(r"\btaps?\b", re.I)
+RISE_LABEL = re.compile(r"\btemperature\s+rise\b", re.I)
+CLAUSE_SPLIT = re.compile(r";|(?<!\bStd\.)(?<!\bRev\.)(?<!\bNo\.)(?<!\bEd\.)(?<=[.!?])\s+", re.I)
+VOLTAGE_CLAUSE_BREAK = re.compile(
+    r"[,\t|]\s*(?=(?:(?:minimum|maximum)\s+)?(?:BIL\b|basic\s+impulse\b|impulse\s+withstand\b"
+    r"|(?:primary|secondary|rated|system|operating|nominal)\s+voltage\b))", re.I)
+_BIL_VALUE = re.compile(rf"({NUM})\s*kV\b", re.I)
+_ADDITIONAL_BIL_VALUE = re.compile(rf"\s*(?:[/–-]|,|\bor\b|\band\b|\bto\b)\s*{NUM}", re.I)
+_RATING_CONNECTOR = (
+    r"\s*[:=,≥≤]?\s*(?:\(\s*(?:kV|°?\s*C)\s*\)\s*)?[:=]?\s*"
+    r"(?:(?:shall\s+(?:be|not\s+exceed)|must\s+(?:be|not\s+exceed)|of|is|not\s+(?:less|more)\s+than|"
+    r"no\s+(?:less|more)\s+than|at\s+(?:least|most)|(?:min|max)(?:imum)?)\b\s*[:=]?\s*)*"
+)
+
+
+def rating_clauses(line: str) -> Iterable[str]:
+    for clause in CLAUSE_SPLIT.split(line):
+        yield from (part.strip() for part in VOLTAGE_CLAUSE_BREAK.split(clause) if part.strip())
+
+
+def _lines_with_bil_separated(doc: ParsedDocument) -> Iterable[tuple[int, str]]:
+    for page, line in _lines(doc):
+        for clause in rating_clauses(line) if BIL_LABEL.search(line) else (line,):
+            yield page, clause
+
+
 def scan_bil(doc: ParsedDocument) -> list[Cand]:
     out: list[Cand] = []
     for page, line in _lines(doc):
-        s = clean_line(line)
-        if not re.search(r"\bBIL\b|basic\s+impulse|impulse\s+withstand", s, re.I) or _LISTISH.search(s):
+        if not BIL_LABEL.search(line):
             continue
-        m = re.search(rf"({NUM})\s*kV\b", s, re.I)
-        if m:
-            n = U.parse_number(m.group(1))
-            if n is not None:
-                out.append(Cand(n, page, line, "kV", qualifier=_qualifier(line)))
+        for part in rating_clauses(line):
+            values = list(_BIL_VALUE.finditer(part))
+            labels = list(BIL_LABEL.finditer(part))
+            if not values or not labels:
+                continue
+            bound = any(
+                (label.end() <= value.start()
+                 and re.fullmatch(r"\s*\)?" + _RATING_CONNECTOR, part[label.end():value.start()], re.I))
+                or (value.end() <= label.start() and re.fullmatch(r"\s*\(?\s*", part[value.end():label.start()]))
+                for label in labels for value in values
+            )
+            single_value = len(values) == 1 and not _ADDITIONAL_BIL_VALUE.match(part[values[0].end():])
+            number = U.parse_number(values[0][1]) if bound and single_value and not _LISTISH.search(part) else None
+            out.append(Cand(number, page, part, "kV", qualifier=_qualifier(part)))
     return out
+
+
+_TAP_NUMBERS = {word: i for i, word in enumerate(
+    ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+)}
+_TAP_COUNT = r"(?:\d+|" + "|".join(_TAP_NUMBERS) + r")"
+_TAP_STEP = rf"({NUM})\s*%"
+_TAP_PREFIX = r"(?:(?:provide|furnish|includes?|with|at least)\s+)?(?:taps?\s*:\s*)?"
+_TAP_BOTH = re.compile(
+    rf"{_TAP_PREFIX}({_TAP_COUNT})\s+(?:{_TAP_STEP}\s+)?taps?\s+(?:each\s+)?"
+    r"(above\s+and\s+below|below\s+and\s+above)(?:\s+nominal)?[.\s]*", re.I)
+_TAP_SIDE = rf"({_TAP_COUNT})\s+(?:{_TAP_STEP}\s+)?(?:taps?\s+)?(above|below)"
+_TAP_PAIR = re.compile(rf"{_TAP_PREFIX}{_TAP_SIDE}\s*(?:and|,)\s*{_TAP_SIDE}(?:\s+nominal)?[.\s]*", re.I)
+_NO_TAPS = re.compile(r"(?:no\s+taps?(?:\s+(?:furnished|provided|included|required))?"
+                      r"|taps?\s*:\s*(?:none|0))[.\s]*", re.I)
+_RATING_LIST_PREFIX = re.compile(r"^(?:[A-Z]\.|\d+(?:\.\d+)*[.)]|[-•])\s+")
+_RISE_VALUE = re.compile(rf"({NUM})\s*(?:°\s*|deg(?:rees?)?\.?\s*)?([CF])\b", re.I)
+_RISE_TAIL = re.compile(r"\s*(?:(?:max(?:imum)?|limit)(?:\s+rise)?|rise)?[.\s]*", re.I)
+_OTHER_RISE_BASIS = re.compile(r"\b(?:enclosure|cabinet|surface|(?:top[- ]?)?oil|core|tank|coolant|ambient|hot[- ]?spot)\b", re.I)
+
+
+def scan_transformer_taps(doc: ParsedDocument) -> list[Cand]:
+    def count(token: str) -> int:
+        return int(token) if token.isdecimal() else _TAP_NUMBERS[token.casefold()]
+
+    out = []
+    for page, line in _lines(doc):
+        for raw in CLAUSE_SPLIT.split(line):
+            clause = raw.strip()
+            if not TAP_LABEL.search(clause):
+                continue
+            s = _RATING_LIST_PREFIX.sub("", clause)
+            value = None
+            if _NO_TAPS.fullmatch(s):
+                value = {"above": 0, "below": 0}
+            elif both := _TAP_BOTH.fullmatch(s):
+                value = {"above": count(both[1]), "below": count(both[1])}
+                if both[2]:
+                    value.update(above_step_pct=U.parse_number(both[2]), below_step_pct=U.parse_number(both[2]))
+            elif (pair := _TAP_PAIR.fullmatch(s)) and pair[3].casefold() != pair[6].casefold():
+                value = {pair[3].casefold(): count(pair[1]), pair[6].casefold(): count(pair[4])}
+                for step, direction in ((pair[2], pair[3]), (pair[5], pair[6])):
+                    if step:
+                        value[f"{direction.casefold()}_step_pct"] = U.parse_number(step)
+            out.append(Cand(dict(sorted(value.items())) if value is not None else None, page, clause,
+                            qualifier=_qualifier(clause)))
+    return out
+
+
+def scan_temperature_rise(doc: ParsedDocument) -> list[Cand]:
+    out = []
+    for page, line in _lines(doc):
+        for raw in CLAUSE_SPLIT.split(line):
+            clause = raw.strip()
+            label = RISE_LABEL.search(clause)
+            if not label:
+                continue
+            value = None
+            tail = clause[label.end():]
+            match = _RISE_VALUE.search(tail)
+            if (match and not _OTHER_RISE_BASIS.search(clause[:label.start()])
+                    and re.fullmatch(_RATING_CONNECTOR, tail[:match.start()], re.I)
+                    and _RISE_TAIL.fullmatch(tail[match.end():])):
+                value = U.parse_number(match[1])
+                if value is not None and match[2].casefold() == "f":
+                    value *= 5 / 9  # A temperature difference has no Fahrenheit offset.
+            out.append(Cand(value, page, clause, "°C", qualifier=_qualifier(clause)))
+    return out
+
+
+def _resolve_labelled_rating(field_name: str, doc: ParsedDocument, cands: list[Cand]) -> FieldValue:
+    if any(c.value is None for c in cands):
+        return FieldValue(field=field_name, status="conflicting", unit=FIELD_UNITS.get(field_name),
+                          evidence=_evidence_for(doc, cands), confidence=0.0,
+                          notes=["Confirm the value and its basis in the cited clause."])
+    if field_name == "tap_configuration":
+        resolved = _resolve_string(field_name, doc, cands)
+        if resolved.status == "documented":
+            resolved.qualifier = cands[0].qualifier
+        return resolved
+    return _resolve_numeric(field_name, doc, cands)
 
 
 def scan_nema(doc: ParsedDocument) -> list[Cand]:
@@ -1761,7 +1883,8 @@ def _mention_other(doc: ParsedDocument, field_name: str, used: set[str]) -> Opti
     rx = _MENTION.get(field_name)
     if rx is None:
         return None
-    for page, line in _lines(doc):
+    lines = _lines_with_bil_separated(doc) if field_name == "rated_kva" else _lines(doc)
+    for page, line in lines:
         if line in used:
             continue
         if field_name in {"primary_voltage_v", "secondary_voltage_v"} and _VOLT_EXCL.search(line):
@@ -2038,7 +2161,9 @@ def extract_equipment(doc: ParsedDocument, *, offered_model: Optional[str] = Non
     out["continuous_current_a"] = _resolve_numeric("continuous_current_a", doc, cont)
     out["main_bus_a"] = _resolve_numeric("main_bus_a", doc, bus)
     out["short_circuit_ka"] = _resolve_numeric("short_circuit_ka", doc, scan_short_circuit(doc))
-    out["bil_kv"] = _resolve_numeric("bil_kv", doc, scan_bil(doc))
+    out["bil_kv"] = _resolve_labelled_rating("bil_kv", doc, scan_bil(doc))
+    out["tap_configuration"] = _resolve_labelled_rating("tap_configuration", doc, scan_transformer_taps(doc))
+    out["temperature_rise_c"] = _resolve_labelled_rating("temperature_rise_c", doc, scan_temperature_rise(doc))
     out["nema_type"] = _resolve_string("nema_type", doc, scan_nema(doc))
     out["frequency_hz"] = _resolve_numeric("frequency_hz", doc, scan_frequency(doc))
     quantities = scan_quantities(doc)

@@ -1880,10 +1880,19 @@
       "type": "array"
     },
     "comparable_vendors_by_price": {
+      "description": "Vendors ordered by comparable itemized subtotal. Free-text award blockers may still apply.",
       "items": {
         "type": "string"
       },
       "title": "Comparable Vendors By Price",
+      "type": "array"
+    },
+    "awardable_vendors_by_price": {
+      "description": "Commercially cleared vendors ordered by leveled cost. See award for the recommendation and any decision-wide hold.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Awardable Vendors By Price",
       "type": "array"
     },
     "award": {
@@ -1906,7 +1915,8 @@
   "required": [
     "requirements",
     "reviews",
-    "comparable_vendors_by_price"
+    "comparable_vendors_by_price",
+    "awardable_vendors_by_price"
   ],
   "title": "LeveledBids",
   "type": "object"

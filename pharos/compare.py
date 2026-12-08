@@ -11,15 +11,19 @@ from .context import CaseContext
 from .units import NUM
 from .extract import (
     AXIS_QUANTITY_FIELDS,
+    BIL_LABEL,
     FIELD_LABELS,
     MAX_DEFAULT_QUANTITY_FIELDS,
     MIN_DEFAULT_QUANTITY_FIELDS,
     QUANTITY_FIELDS,
+    RISE_LABEL,
     SPEC_DIRECTIVE,
     SPEC_OBLIGATION,
+    TAP_LABEL,
     classify_obligation,
     classify_obligations,
     extract_document,
+    rating_clauses,
     spec_clause_view,
 )
 from .ingest import ParsedDocument
@@ -65,6 +69,7 @@ SWITCHGEAR_FIELDS = ["manufacturer", "model", "rated_voltage_kv", "continuous_cu
                      "nema_type", "frequency_hz", "dimensions_mm", "heaviest_transport_weight_kg", "shipping_total_weight_kg",
                      "total_weight_kg", "lead_time_weeks", "lead_time_start"]
 OPTIONAL_FIELDS = ["rated_voltage_kv", "continuous_current_a", "main_bus_a", "short_circuit_ka", "bil_kv", "nema_type", "frequency_hz"]
+LABELLED_REQUIREMENTS = {"bil_kv": BIL_LABEL, "tap_configuration": TAP_LABEL, "temperature_rise_c": RISE_LABEL}
 
 
 def _stated_quantities(ctx: CaseContext) -> list[str]:
@@ -86,6 +91,8 @@ def applicable_fields(ctx: CaseContext) -> list[str]:
     # A limit the buyer states (width, tank volume, sound level, efficiency, run time...) is always evaluated.
     stated = _stated_quantities(ctx)
     spec_f = ctx.fields.get("spec", {})
+    extra += [f for f in LABELLED_REQUIREMENTS if f not in extra
+              and spec_f.get(f) and spec_f[f].status in {"documented", "conflicting"}]
     if "system_voltage" in stated and "rated_voltage_kv" in extra and spec_f.get("rated_voltage_kv"):
         # One 'Voltage: ...' line is one requirement, not a system-voltage row plus a rated-voltage row. A plain value is
         # the rated voltage; a wye class ("480Y/277") keeps its own row so the line-to-neutral value is compared too.
@@ -172,6 +179,14 @@ def spec_deviation(spec: FieldValue, alt: FieldValue) -> Optional[bool]:
                 return True
         return False
     s, a = spec.value, alt.value
+    if spec.field == "tap_configuration":
+        for direction in ("above", "below"):
+            if a[direction] < s[direction] or (spec.qualifier != "min" and a[direction] != s[direction]):
+                return True
+        steps = [key for key in ("above_step_pct", "below_step_pct") if key in s]
+        if any(key in a and not U.same_number(a[key], s[key], rel=1e-3) for key in steps):
+            return True
+        return None if any(key not in a for key in steps) else False
     if spec.field == "system_voltage":
         return _voltage_class_deviation(str(s), str(a))
     if spec.field == "doe_efficiency_compliance":
@@ -192,7 +207,8 @@ def spec_deviation(spec: FieldValue, alt: FieldValue) -> Optional[bool]:
             return not (lo - 1e-9 <= a <= hi + 1e-9)
         if spec.qualifier == "min" or (spec.qualifier is None and (spec.field in CAPABILITY_FIELDS or spec.field in MIN_DEFAULT_QUANTITY_FIELDS)):
             return a < s and not U.same_number(a, s, rel=1e-3)
-        if spec.qualifier == "max" or (spec.qualifier is None and spec.field in MAX_DEFAULT_QUANTITY_FIELDS):
+        if spec.qualifier == "max" or (spec.qualifier is None and
+                                      (spec.field in MAX_DEFAULT_QUANTITY_FIELDS or spec.field == "temperature_rise_c")):
             return a > s and not U.same_number(a, s, rel=1e-3)
         if spec.field == "impedance_pct":
             tol = (spec.detail or {}).get("tolerance_pct") if isinstance(spec.detail, dict) else None
@@ -311,6 +327,12 @@ def compare(ctx: CaseContext) -> CompareResult:
 
 def _basis(spec: FieldValue) -> str:
     v, u = spec.value, spec.unit or ""
+    if spec.field == "tap_configuration":
+        directions = []
+        for direction in ("above", "below"):
+            step = v.get(f"{direction}_step_pct")
+            directions.append(f"{v[direction]}" + (f" at {U.fmt(step)}%" if step is not None else "") + f" {direction}")
+        return ("At least " if spec.qualifier == "min" else "") + " and ".join(directions) + " nominal"
     rng = (spec.detail or {}).get("range") if isinstance(spec.detail, dict) else None
     if rng and len(rng) == 2:
         lo, hi = sorted(rng)
@@ -318,7 +340,8 @@ def _basis(spec: FieldValue) -> str:
     val = f"{U.fmt(v) if isinstance(v, (int, float)) else v} {u}".strip()
     if spec.qualifier == "min" or (spec.qualifier is None and spec.field in MIN_DEFAULT_QUANTITY_FIELDS):
         return f"at least {val}"
-    if spec.qualifier == "max" or (spec.qualifier is None and spec.field in MAX_DEFAULT_QUANTITY_FIELDS):
+    if spec.qualifier == "max" or (spec.qualifier is None and
+                                  (spec.field in MAX_DEFAULT_QUANTITY_FIELDS or spec.field == "temperature_rise_c")):
         return f"at most {val}"
     if spec.field in CAPABILITY_FIELDS:
         return f"at least {val} (an unqualified capability requirement is read as a minimum)"
@@ -390,7 +413,11 @@ def requirement_checks(fields: list[str], spec_f: dict, cand_f: dict, cand_doc) 
             verdict = "needs_review" if dev is None else ("deviates" if dev else "complies")
             reqs.append(RequirementCheck(**base, submittal_value=_display(al), verdict=verdict,
                                          submittal_evidence=al.evidence, confidence=min(sp.confidence, al.confidence) if dev is not None else 0.0,
-                                         notes=al.notes if dev is not None else ["Cannot compare these values on a common basis; confirm the labelled axes."]))
+                                         notes=al.notes if dev is not None else [
+                                             "Confirm the offered tap step size in each required direction."
+                                             if name == "tap_configuration" else
+                                             "Cannot compare these values on a common basis; confirm the labelled axes."
+                                         ]))
         elif al.status == "conflicting":
             reqs.append(RequirementCheck(**base, verdict="conflicting", submittal_evidence=al.evidence, notes=al.notes or ["the document states conflicting values"]))
         elif al.status == "could_not_read":
@@ -421,7 +448,6 @@ _TABLE_REQUIREMENTS_HEADER = re.compile(
 _SECTION_HEADER = re.compile(r"^(?:[\d.]+\s+)?(?:notes|examples|references|definitions|scope|general|products|execution)\s*:?$", re.I)
 _NUMBERED_HEADER = re.compile(r"^\d+(?:\.\d+)+\s+[^:=]+$")
 _LABELLED_VALUE = re.compile(r"^[A-Za-z][\w /()&,-]{2,55}?(?:[:=≤≥]|\s{2,}|\t)\s*\S")
-_CLAUSE_SPLIT = re.compile(r";|(?<!\bStd\.)(?<!\bRev\.)(?<!\bNo\.)(?<!\bEd\.)(?<=[.!?])\s+", re.I)
 _LIST_PREFIX = re.compile(r"^(?:[•*–-]\s+|[A-Z]\.\s+|\d+(?:\.\d+)*[.)]\s+)")
 
 
@@ -449,7 +475,8 @@ _RATING_KINDS = (
 )
 _FIELD_KIND = {
     "rated_kva": "apparent power", "primary_voltage_v": "voltage", "secondary_voltage_v": "voltage", "rated_voltage_kv": "voltage",
-    "system_voltage": "voltage", "bil_kv": "voltage", "continuous_current_a": "current", "main_bus_a": "current",
+    "system_voltage": "voltage", "bil_kv": "bil_kv", "tap_configuration": "tap_configuration",
+    "temperature_rise_c": "temperature_rise_c", "continuous_current_a": "current", "main_bus_a": "current",
     "short_circuit_ka": "current", "frequency_hz": "frequency", "impedance_pct": "percentage", "xd_subtransient_pct": "percentage",
     "efficiency_pct": "percentage", "thd_pct": "percentage", "dimensions_mm": "dimension", "overall_width_mm": "dimension",
     "overall_length_mm": "dimension", "overall_depth_mm": "dimension", "overall_height_mm": "dimension",
@@ -468,7 +495,17 @@ def _rating_kinds(clause: str) -> set[str]:
         return {kind for kind, pattern in _RATING_KINDS if pattern.search(text)}
 
     # A tolerance or load point is not itself a requirement, unless it is all the line states ("Voltage regulation: +/- 0.5 %").
-    return kinds_of(_TOLERANCE_OR_LOAD_POINT.sub(" ", clause)) or (kinds_of(clause) if re.search(r"±|\+/-", clause) else set())
+    kinds = kinds_of(_TOLERANCE_OR_LOAD_POINT.sub(" ", clause)) or (kinds_of(clause) if re.search(r"±|\+/-", clause) else set())
+    if BIL_LABEL.search(clause):
+        if not re.search(r"\b(?:primary|secondary|rated|system|operating|nominal)\s+voltage\b", clause, re.I):
+            kinds.discard("voltage")
+        kinds.add("bil_kv")
+    if TAP_LABEL.search(clause):
+        kinds.discard("percentage")
+        kinds.add("tap_configuration")
+    if RISE_LABEL.search(clause):
+        kinds.add("temperature_rise_c")
+    return kinds
 
 
 def _states_rating(clause: str) -> bool:
@@ -493,7 +530,7 @@ def _coverage_clauses(spec_doc):
             continue
         if _SECTION_HEADER.fullmatch(line) or _NUMBERED_HEADER.fullmatch(line):
             requirement_section = False
-        for raw in _CLAUSE_SPLIT.split(line):
+        for raw in rating_clauses(line):
             candidate = _LIST_PREFIX.sub("", raw.strip())
             if (SPEC_OBLIGATION.search(candidate) or SPEC_DIRECTIVE.match(candidate) or _REQUIREMENT_LABEL.search(candidate)
                     or has_spec_reference(candidate)
@@ -501,7 +538,7 @@ def _coverage_clauses(spec_doc):
                     or _BARE_INSULATION_CLASS.fullmatch(candidate)
                     or (requirement_section and _LABELLED_VALUE.search(candidate))):
                 yield page, raw.strip(), False
-            elif _states_rating(candidate):
+            elif _states_rating(candidate) or any(label.search(candidate) for label in LABELLED_REQUIREMENTS.values()):
                 yield page, raw.strip(), True  # held only when a stated quantity is not evaluated
 
 

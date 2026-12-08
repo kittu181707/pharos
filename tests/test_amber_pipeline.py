@@ -58,7 +58,7 @@ def test_amber_pipeline_handoffs(tmp_path):
     assert request["decision_as_of"] == max(review["as_of"] for review in passed)
 
     leveled = leveling["output"]
-    leading_vendor = leveled["comparable_vendors_by_price"][0]
+    leading_vendor = leveled["awardable_vendors_by_price"][0]
     leading_review = next(row for row in leveled["reviews"] if row["bid"]["vendor"] == leading_vendor)
     offer = next(offer for offer in data.offers if offer.bid.model_dump(mode="json") == leading_review["bid"])
     assert technical["inputs"]["documents"][1] == offer.submittal.model_dump(mode="json")
@@ -93,11 +93,11 @@ def test_amber_pipeline_handoffs(tmp_path):
 
     # Change live MCP output to verify that the adapters consume the returned keys.
     reordered = deepcopy(leveled)
-    reordered["comparable_vendors_by_price"].reverse()
+    reordered["awardable_vendors_by_price"].reverse()
     other, _ = submittal_input(reordered, data.offers, data.spec)
-    assert other.bid.vendor == reordered["comparable_vendors_by_price"][0] != leading_vendor
-    del reordered["comparable_vendors_by_price"]
-    with pytest.raises(ValidationError, match="comparable_vendors_by_price"):
+    assert other.bid.vendor == reordered["awardable_vendors_by_price"][0] != leading_vendor
+    del reordered["awardable_vendors_by_price"]
+    with pytest.raises(ValidationError, match="awardable_vendors_by_price"):
         submittal_input(reordered, data.offers, data.spec)
     del qualifications[0]["vendor"]
     with pytest.raises(ValidationError, match="vendor"):

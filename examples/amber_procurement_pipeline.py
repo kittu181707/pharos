@@ -181,7 +181,7 @@ async def run_steps(session: ClientSession, trace: dict, data: SamplePackage, th
             return
         checked_output = await call(
             session, trace, "check_submittal", submittal.model_dump(mode="json"),
-            "level_bids.comparable_vendors_by_price", "level_bids.reviews[].bid", "level_bids.award",
+            "level_bids.awardable_vendors_by_price", "level_bids.reviews[].bid", "level_bids.award",
         )
         if step_status(checked_output) == "complies":
             break

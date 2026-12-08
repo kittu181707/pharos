@@ -8,7 +8,7 @@ Each specialist call uses a real MCP client session connected to the Pharos serv
 | --- | --- | --- |
 | `discover_vendors` | `candidates[].legal_name` selects a packet. `request.category` sets the required category. | `prequalify_vendor` |
 | `prequalify_vendor` | `status` gates inclusion. `vendor` selects a bid, and the latest passing `as_of` sets the leveling date. | `level_bids` |
-| `level_bids` | `comparable_vendors_by_price[0]` identifies the lead. The corresponding `reviews[].bid` selects the offer's model and submittal. | `check_submittal` |
+| `level_bids` | The award decision and `awardable_vendors_by_price` gate the handoff. The corresponding `reviews[].bid` selects the offer's model and submittal. | `check_submittal` |
 | `check_submittal` | `requirements[].verdict` gates schedule assessment. `offered_model` and the alternate document's `name` select the quoted readiness record. The model identifies the schedule line. | `assess_delivery_risk` |
 | `assess_delivery_risk` | `baseline` and `proposed` supply milestone weeks and schedule actions. `potential_recovery_weeks` and `recovery_target_status` supply the target comparison. The lead bid, compliance result, citations and review items come from the earlier steps. | Local `decision_brief` |
 

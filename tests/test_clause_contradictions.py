@@ -4,6 +4,8 @@ from __future__ import annotations
 import pytest
 
 from pharos.bids import BidLevelRequest, level_bids
+from pharos.pipeline_contracts import SubmittalHold, submittal_input
+from pharos.schemas import DocumentInput
 
 AS_OF = "2026-12-08"
 ITEMS = [("equip", "Switchgear lineup"), ("install", "Installation and cable termination"),
@@ -134,3 +136,72 @@ def test_deferral_inside_a_priced_line_of_the_leader_is_blocking_not_a_bare_awar
     award = run(raw)
     assert award.decision == "no_award_until_resolved"
     assert any(f.category == "hidden_exclusion" and f.blocking for f in award.findings if f.vendor == "Cheap")
+
+
+def wastewater_quote(clause):
+    raw = scenario(clause)
+    raw["requirements"] = [{"id": "start", "item": "Startup and commissioning", "quantity": 1,
+                            "unit": "EA", "evidence": ev("WWTP RFQ", "Startup and commissioning: 1 EA.", 1)}]
+    raw["decision_as_of"] = "2027-01-12"
+    raw["bids"] = [
+        make_bid("Severn Controls", {"start": 85000}, [clause], valid="2027-03-31"),
+        make_bid("Cairn Relay", {"start": 105000}, valid="2027-03-31"),
+    ]
+    for bid in raw["bids"]:
+        line, = bid["lines"]
+        line.update(unit="EA", evidence=ev(bid["vendor"],
+                                          f"Startup and commissioning: 1 EA, extended price USD {line['extended_price']}.", 1))
+    return raw
+
+
+@pytest.mark.parametrize("clause", [
+    "Startup and commissioning are excluded from this offer.",
+    "All startup and commissioning services will be furnished under the installing contractor's separate agreement.",
+    "Startup and commissioning will be covered by the owner’s independent service contract.",
+    "Startup and commissioning will be furnished by a separately contracted third party.",
+])
+def test_audit_arithmetic_rank_is_separate_from_award_and_handoff(clause):
+    raw = wastewater_quote(clause)
+    result = level_bids(BidLevelRequest.model_validate(raw))
+    assert result.comparable_vendors_by_price == ["Severn Controls", "Cairn Relay"]
+    assert result.awardable_vendors_by_price == ["Cairn Relay"]
+    award = result.award
+    assert award.decision == "no_award_until_resolved" and award.recommended_vendor is None
+    assert award.needs_human and award.confidence < 0.95
+    assert any(f.blocking and f.item_id == "start" and f.evidence[0].quote == clause for f in award.findings)
+    assert any(clause in question for question in award.clarifications["Severn Controls"])
+    with pytest.raises(SubmittalHold, match="Resolve award conditions") as exc:
+        submittal_input(result.model_dump(mode="json"), [], DocumentInput(role="spec", name="RFQ", text="Buyer requirements"))
+    assert exc.value.runner_up.vendor == "Cairn Relay"
+    assert any(ev.quote == clause for ev in exc.value.runner_up.evidence)
+
+
+def test_audit_affirmative_inclusion_in_base_bid():
+    result = level_bids(BidLevelRequest.model_validate(wastewater_quote(
+        "All startup and commissioning services by our installing contractor are included in this offer. "
+        "No separate agreement is required."
+    )))
+    assert result.awardable_vendors_by_price == result.comparable_vendors_by_price == ["Severn Controls", "Cairn Relay"]
+    assert result.award.decision == "award" and result.award.recommended_vendor == "Severn Controls"
+
+
+@pytest.mark.parametrize("with_allowance", [False, True])
+def test_separate_contract_requires_a_buyer_allowance_for_explicitly_unpriced_scope(with_allowance):
+    raw = wastewater_quote("Startup and commissioning will be furnished under a separate third-party agreement.")
+    cheap = raw["bids"][0]
+    cheap["quoted_subtotal"] = 0
+    cheap["subtotal_evidence"]["quote"] = "Subtotal USD 0"
+    cheap["lines"][0].update(status="excluded", extended_price=None,
+                              evidence=ev(cheap["vendor"], "Startup and commissioning are excluded."))
+    if with_allowance:
+        raw["allowances"] = [{"item_id": "start", "amount": 85000,
+                              "evidence": ev("Buyer estimate", "Startup and commissioning allowance USD 85000.")}]
+    result = level_bids(BidLevelRequest.model_validate(raw))
+    rank = next(rank for rank in result.award.ranking if rank.vendor == cheap["vendor"])
+    cell, = rank.scope
+    assert rank.awardable is with_allowance
+    if with_allowance:
+        assert cell.plug_basis == "buyer_allowance" and rank.leveled_cost == 85000
+        assert cell.plug_sources[0].document == "Buyer estimate"
+    else:
+        assert cell.plug_basis == "needs_estimate" and result.award.needs_human
