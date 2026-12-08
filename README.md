@@ -23,7 +23,7 @@ Pharos exposes **21 default stdio tools, 25 standard HTTP tools, 18 baseline aut
 | **Live workbench** | https://pharos-five-delta.vercel.app/ | Upload project packages, inspect page-highlighted citations, apply revisions, level bids, and vet vendors |
 | **Demo video (4:57)** | https://www.youtube.com/watch?v=V7tdCIW-b28 | End-to-end walkthrough across compliance, revisions, bid leveling, vendor vetting, and MCP tool calls |
 | **Fast judge replay** | `uv run --locked python scripts/run_all_evals.py --fixture-only --stdout` | Runs the utility procurement records, default stdio contracts, schedule simulation, and mocked guard controls without traversing the sealed tree |
-| **End-to-end pipeline** | `uv run --locked python examples/amber_procurement_pipeline.py` | Chains discovery, compliance, bid award, schedule risk, and recovery brief using shared contracts |
+| **End-to-end pipeline** | `uv run --locked python examples/amber_procurement_pipeline.py --out amber-trace.json` | Chains discovery, compliance, bid award, schedule risk, and recovery brief using shared contracts |
 | **Private offline stack** | `make private` | Launches loopback FastAPI and unauthenticated Streamable HTTP MCP, with optional local Ollama. [Authenticated specialist launch](docs/PRIVATE_DEPLOYMENT.md#authenticated-specialist-profile) |
 
 ---
@@ -33,12 +33,12 @@ Pharos exposes **21 default stdio tools, 25 standard HTTP tools, 18 baseline aut
 | Feature | Summary | Documentation |
 | --- | --- | --- |
 | **Specialists & tool contracts** | 21 default-stdio MCP tools (25 over HTTP) and 31 exported JSON Schemas across compliance, discovery, schedule, bids, vendors, and recovery | [`docs/SPECIALISTS.md`](docs/SPECIALISTS.md) · [`docs/TOOL_REGISTRY.json`](docs/TOOL_REGISTRY.json) |
-| **End-to-end pipeline** | Chained specialist handoff from raw documents to `recovery_brief` | [`docs/HANDOFF_PIPELINE.md`](docs/HANDOFF_PIPELINE.md) |
+| **End-to-end pipeline** | Five MCP specialists pass evidence into a local decision brief; missing qualification evidence stops the chain | [`docs/HANDOFF_PIPELINE.md`](docs/HANDOFF_PIPELINE.md) |
 | **MCP server & compliance** | `stdio` and Streamable HTTP (`0.3.0`) with bearer auth, idempotency keys, and structured errors | [`docs/TRACK03_COMPLIANCE.md`](docs/TRACK03_COMPLIANCE.md) · [`docs/TRACK03_JD_MATRIX.md`](docs/TRACK03_JD_MATRIX.md) |
 | **Local model extraction** | Optional offline open-weight review (`qwen2.5:0.5b` / `ministral-3b` / `qwen2.5:7b`) with deterministic quote verification | [`docs/HYBRID_EXTRACTION.md`](docs/HYBRID_EXTRACTION.md) · [`docs/HYBRID_STAGE_PROFILE.md`](docs/HYBRID_STAGE_PROFILE.md) |
 | **Video tracking (real footage)** | Archived CPU throughput of 1.58–1.99 processed frames/s on three Wikimedia Commons clips | [`docs/VIDEO_TRACKING.md`](docs/VIDEO_TRACKING.md) |
 | **Audio & job-site media** | Archived local speech runtime of 0.16–0.34× clip duration on four public-domain recordings, plus timestamped media intake | [`docs/NATIVE_JOB_SITE_MEDIA.md`](docs/NATIVE_JOB_SITE_MEDIA.md) |
-| **Public vendor discovery** | Key-less public registry discovery and country/entity/signature prequalification | [`docs/PUBLIC_VENDOR_DISCOVERY.md`](docs/PUBLIC_VENDOR_DISCOVERY.md) · [`docs/VENDOR_EVIDENCE.md`](docs/VENDOR_EVIDENCE.md) |
+| **Public product and vendor discovery** | Opt-in exact-model search over an indexed set of public dry-type transformer datasheets, plus key-less public registry vendor leads with country/entity/signature prequalification | [`docs/PUBLIC_VENDOR_DISCOVERY.md`](docs/PUBLIC_VENDOR_DISCOVERY.md) · [`docs/VENDOR_EVIDENCE.md`](docs/VENDOR_EVIDENCE.md) |
 | **Bid leveling & commercial award** | Scope alignment, hidden exclusion detection, cash-flow NPV, loss-capitalized TCO, and warranty comparison | [`docs/BID_LEVELING.md`](docs/BID_LEVELING.md) · [`docs/COMMERCIAL_REVIEW.md`](docs/COMMERCIAL_REVIEW.md) |
 | **Lead-time calibration** | Archived USAID SCMS health-commodity cohort, 1,642 held-out shipments. P10–P90 coverage rose from 0.7083 to 0.8246 | [`docs/LEAD_TIME_PREDICTION.md`](docs/LEAD_TIME_PREDICTION.md) |
 | **Cross-system record linking** | Deterministic matching across Specs, Submittals, ERP POs, P6 Schedules, Bids, and Job-Site Media | [`docs/RECORD_LINKING.md`](docs/RECORD_LINKING.md) |

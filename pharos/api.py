@@ -42,7 +42,7 @@ from .rc_records import LinkRequest, LinkResult, link_procurement_records
 from .rc_specialists import (ForecastRequest, ForecastResult, ScheduleImportRequest, ScheduleImportResult,
                              forecast_lead_time as review_forecast, import_project_schedule)
 from .schedule_sim import MonteCarloResult, ScheduleSimulationRequest, simulate_schedule_risk
-from .schemas import CaseInput, DocumentInput, Role
+from .schemas import CaseInput, DocumentInput, FindAlternativesInput, Role
 from .security import (SECURITY_HEADERS, AuthPrincipal, SecurityContext, SecurityError, check_document_access,
                        check_permission, cors_origins_from_env, enforce_org_access)
 from .specialists_extended import register_extended_api_routes
@@ -702,12 +702,12 @@ def tool_check_submittal(inp: CaseInput, hints: DemoHints = Depends(_demo_hints)
 
 
 @app.post("/api/tools/find-alternatives")
-def tool_find_alternatives(inp: CaseInput, hints: DemoHints = Depends(_demo_hints),
+def tool_find_alternatives(inp: FindAlternativesInput, hints: DemoHints = Depends(_demo_hints),
                            principal: AuthPrincipal = Depends(_principal)) -> Any:
     _require_perm(principal, "read")
     _enforce_case_org(principal, inp.case_id)
     try:
-        return core.find_alternatives(_guard(_demo_input(inp, hints))).model_dump(mode="json")
+        return core.find_alternatives(_guard(_demo_input(inp, hints)), public_catalogue=inp.public_catalogue).model_dump(mode="json")
     except (ValueError, FileNotFoundError) as exc:
         raise _err(exc)
 

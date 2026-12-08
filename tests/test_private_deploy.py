@@ -66,6 +66,14 @@ def test_overlay_has_no_route_out_for_app_and_model_containers() -> None:
     assert 'PHAROS_OFFLINE: "1"' in PRIVATE and 'PHAROS_EGRESS_BLOCKED: "1"' in PRIVATE
 
 
+def test_gateway_resolves_private_service_names_after_rebuild() -> None:
+    assert "resolver 127.0.0.11" in PRIVATE
+    assert "set $$workbench_upstream workbench:8000;" in PRIVATE
+    assert "set $$mcp_upstream mcp:8808;" in PRIVATE
+    assert "proxy_pass $$workbench_upstream;" in PRIVATE and "proxy_pass $$mcp_upstream;" in PRIVATE
+    assert all("up -d --no-deps --force-recreate gateway" in script for script in (SH, PS1))
+
+
 def test_makefile_exposes_private_target() -> None:
     make = (ROOT / "Makefile").read_text()
     assert re.search(r"^private:\n\tbash scripts/deploy_private\.sh$", make, re.M)

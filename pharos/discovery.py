@@ -1,4 +1,4 @@
-"""find_alternatives: candidate equivalents from a library the caller supplies, never from thin air.
+"""find_alternatives: evidence-linked candidates from a supplied or opt-in public library.
 
 Every candidate comes from a library document (a datasheet, or a row of a CSV catalogue) and is checked
 against the buyer's requirements with the same logic as check_submittal, citing both sides. Nothing is
@@ -19,7 +19,8 @@ from .spec_reference_coverage import preserve_reference_review
 from .context import CaseContext
 from .extract import _IEC_GROUP, _WORD_FAMILIES, FIELD_UNITS, _iec_family, extract_document, scan_identity
 from .ingest import ParsedDocument
-from .schemas import AlternativesResult, Candidate, Evidence, FieldValue
+from .public_equivalents import review_scope, transformer_catalogue
+from .schemas import AlternativesResult, Candidate, Evidence, FieldValue, PublicCatalogueSearch
 from .tables import model_tables
 
 CSV_NUMERIC = {
@@ -183,7 +184,8 @@ def _impedance_rounding_overlaps(spec: FieldValue | None, offered: FieldValue | 
 
 
 
-def find_alternatives(ctx: CaseContext, max_candidates: int = 10) -> AlternativesResult:
+def find_alternatives(ctx: CaseContext, max_candidates: int = 10, *,
+                      public_catalogue: PublicCatalogueSearch | None = None) -> AlternativesResult:
     if not ctx.has("spec"):
         raise ValueError("find_alternatives needs a 'spec' (buyer requirements) document")
     lib = [d for k, d in ctx.docs.items() if k.startswith("library:")]
@@ -192,9 +194,21 @@ def find_alternatives(ctx: CaseContext, max_candidates: int = 10) -> Alternative
     originals = _original_models(ctx)
     used = [f for f in fields if spec_f.get(f) is not None and spec_f[f].status in {"documented", "conflicting"} and f not in {"manufacturer", "model", "lead_time_start"}]
     cands: list[Candidate] = []
-    for doc in lib:
-        entries = _csv_candidates(doc) if doc.kind == "csv" else _doc_candidates(doc)
-        review_revisions = revision_reviewer(ctx.docs["spec"], doc)
+    sources = [(doc, _csv_candidates(doc) if doc.kind == "csv" else _doc_candidates(doc), False) for doc in lib]
+    limits = ["Searches only the library supplied by the caller; it is not an open-market search."]
+    catalogue_review = []
+    if public_catalogue is not None:
+        limits = ["Public search covers indexed dry-type distribution transformer datasheet excerpts. Confirm the full exact-model submittal."]
+        if ctx.equipment_type == "transformer":
+            catalogue_review = review_scope(ctx.docs["spec"], spec_f)
+            original = ctx.f("original", "manufacturer")
+            excluded = [name for name in (public_catalogue.exclude_manufacturer, original.value)
+                        if isinstance(name, str) and name.strip()]
+            sources.extend((doc, entries, True) for doc, entries in transformer_catalogue(excluded))
+        else:
+            limits.append("The public index has no records for the requested equipment type.")
+    for doc, entries, indexed in sources:
+        review_revisions = revision_reviewer(ctx.docs["spec"], doc) if not indexed else None
         for ref, f, model in entries:
             if model and _norm_model(model) in originals:
                 continue
@@ -211,13 +225,18 @@ def find_alternatives(ctx: CaseContext, max_candidates: int = 10) -> Alternative
             reqs.extend(unassessed_requirements(ctx.docs["spec"], reqs))
             reqs = preserve_footnote_review_unless_restated(ctx.docs["spec"], reqs)
             reqs = preserve_reference_review(ctx.docs["spec"], reqs)
-            reqs = review_revisions(reqs)
+            if review_revisions is not None:
+                reqs = review_revisions(reqs)
             man = f.get("manufacturer")
             lt = f.get("lead_time_weeks")
             shortfalls = [f"{r.label}: {r.submittal_value} against {r.basis}" for r in reqs if r.verdict == "deviates"]
             open_pts = [f"{r.label}: {r.verdict}" for r in reqs if r.verdict not in {"complies", "deviates"}]
             if not reqs:
                 open_pts.append("No supported buyer requirements could be evaluated. Request the requirements before proposing an equivalent.")
+            if indexed:
+                open_pts.extend(catalogue_review)
+                if not {"rated_kva", "frequency_hz"}.issubset(used):
+                    open_pts.append("Provide the required kVA and frequency before shortlisting an indexed transformer.")
             notes: list[str] = []
             if not model:
                 notes.append("the datasheet does not state a model designation; it cannot be ordered from this document alone")
@@ -236,8 +255,16 @@ def find_alternatives(ctx: CaseContext, max_candidates: int = 10) -> Alternative
     shown = cands[:max_candidates]
     mans = sorted({c.manufacturer for c in cands if c.manufacturer})
     n_s, n_c, n_f = (sum(1 for c in cands if c.verdict == v) for v in order)
+    documents = list(dict.fromkeys(doc.name for doc, _, _ in sources))
+    if documents:
+        summary = (f"{len(cands)} model(s) found in {len(documents)} library document(s): "
+                   f"{n_s} supported, {n_c} need confirmation, {n_f} fall short.")
+    elif public_catalogue is not None:
+        summary = "No candidate documents were available for this search."
+    else:
+        summary = "No library was supplied, so no candidate can be proposed."
     return AlternativesResult(
-        case_id=ctx.case_id, equipment_type=ctx.equipment_type, requirements_used=used, library_documents=[d.name for d in lib],
+        case_id=ctx.case_id, equipment_type=ctx.equipment_type, requirements_used=used, library_documents=documents,
         confidence=max((c.confidence for c in cands if c.verdict == "supported"), default=0.0),
         confidence_basis="Best supported candidate's weakest requirement evidence; applies only to this library and the evaluated fields.",
         needs_human=[
@@ -246,12 +273,10 @@ def find_alternatives(ctx: CaseContext, max_candidates: int = 10) -> Alternative
                else "; ".join(c.shortfalls + c.open_points) or "confirm the unstated requirement.")
             for c in shown
         ][:20],
-        limitations=[
-            "Searches only the library supplied by the caller; it is not an open-market search.",
+        limitations=[*limits,
             "A library listing is not stock, an offer, a price or a certified equivalent.",
             "Every proposal needs a supplier submittal checked with check_submittal.",
         ],
         manufacturers_considered=mans, candidates=shown, none_supported=n_s == 0,
-        summary=(f"{len(cands)} model(s) found in {len(lib)} library document(s): {n_s} supported, {n_c} need confirmation, {n_f} fall short."
-                 if lib else "No library was supplied, so no candidate can be proposed."),
+        summary=summary,
     )

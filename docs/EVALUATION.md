@@ -40,6 +40,8 @@ uv run --locked python scripts/run_all_evals.py --stdout
 
 The fast fixture mode runs the utility procurement replay, schedule simulation, mocked range guard controls and default stdio contract replay using bundled data. The broader sealed-free mode prunes directories named `sealed` before descending into them. Both modes report policy exclusions by evaluation name and identify their thresholds as inapplicable. Add repeatable `--subset` flags to select named evaluations and `--out-dir` to keep the JSON and Markdown reports. The default mode includes sealed evaluations and applies the full set of configured thresholds. The extended benchmark row reports its own SLO outcome and breach details.
 
+The [first Track 03 public-record run](../eval/results/blind-track03-public-records-first.json) was 7 / 9 scenarios and 47 / 50 checks; the 9 / 9 row is the replay of the same inputs after fixes.
+
 Reports: [Track 03 public records](../eval/results/blind-track03-public-records-contract-regression.json) · [Round 1](../eval/results/blind-independent-round1-contract-regression.json) · [Round 2](../eval/results/blind-independent-round2-contract-regression.json) · [Citation audit](../eval/results/blind-procurement-evidence-verified.json) · [Publisher PDFs](../eval/results/vendor-pdf-hybrid.json) · [Guide specification](../eval/results/public-template-regression.json)
 
 ## How the sets are built
@@ -81,3 +83,20 @@ uv run --locked python eval/vendor_pdf_probe.py --expect-all --allow-missing sch
 ```
 
 Each replay writes a new, separately labeled report and never overwrites an earlier one.
+
+## Fresh practitioner review
+
+Use new public or team-authored packets. Give the reviewer the inputs and source pages before showing Pharos output or prior labels. Ask them to record the buyer action, controlling PO, schedule impact, delivered cost and currency, next call, and the evidence and conditions that support them. Include routine cases and cases that should hold for contradictory or unreadable evidence, scope gaps, or an unconfirmed date. For each hold, agree in advance what would count as a false clearance.
+
+Put each reviewed case in its own folder under `.cache/practitioner-cases`. For recovery cases use a package `manifest.json` and a `labels.json` with `kind: "decide"`, the case `id` and `package`, and an `expected` object. The [archived evaluation layout](../eval/sealed/independent-round2/) shows the supported formats. Score the reviewer’s action, plan, schedule, and handoff with the blind runner; assess delivered cost and exact citations against the documents separately. Record the reviewer’s role, date and source references with the sealed cases. Keep the run's outputs outside the cases directory.
+
+```sh
+git rev-parse HEAD
+uv run --locked python -m eval.holdout_manifest seal .cache/practitioner-cases .cache/practitioner-manifest.json --known-corpus blind --known-corpus samples --known-corpus demo --known-corpus eval/sealed --normalized-overlap
+uv run --locked pharos-blind --dataset .cache/practitioner-cases --label practitioner-first --require-clean
+uv run --locked python -m eval.holdout_manifest verify .cache/practitioner-cases .cache/practitioner-manifest.json --known-corpus blind --known-corpus samples --known-corpus demo --known-corpus eval/sealed
+```
+
+Keep the first result at `eval/results/blind-practitioner-first.json`. Report exact cases, labeled checks, and false clearances across the whole set. The overlap check catches copies and some formatting-only variations; the reviewer still checks that the underlying source records and decisions are fresh. An internal target of 90% exact cases and zero false clearances is a release goal, separate from Kaya's rubric. No practitioner result is claimed until that review is complete.
+
+For the buyer walkthrough, record the reviewer's manual result before showing Pharos, then note whether the brief changed the action, what still needed manual work, and whether the citations were sufficient. Claim time savings only if both workflows were timed on the same packet with comparable starting conditions.

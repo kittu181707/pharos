@@ -314,6 +314,25 @@
       "title": "Status",
       "type": "string"
     },
+    "confidence": {
+      "default": 0.0,
+      "exclusiveMaximum": 0.9,
+      "minimum": 0.0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "confidence_basis": {
+      "default": "Lowest review-lead evidence score; zero when a finding cannot be confirmed.",
+      "title": "Confidence Basis",
+      "type": "string"
+    },
+    "needs_human": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Needs Human",
+      "type": "array"
+    },
     "install_hint": {
       "anyOf": [
         {

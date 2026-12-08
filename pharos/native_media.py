@@ -22,6 +22,7 @@ from PIL import Image, ImageChops, ImageDraw
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from .frame_text import OCRWord, locate_frame_text, locate_label, normalized_photo
+from .site_media_bridge import SiteMediaFact, nameplate_facts
 from .telemetry import ToolOutput, measured
 
 _SYSTEM_PATH = "/usr/local/bin:/usr/bin:/bin"
@@ -176,6 +177,7 @@ class NativeMediaResult(ToolOutput):
     authoritative_use: Literal[False] = False
     sources: list[MediaSource] = Field(default_factory=list)
     observations: list[MediaObservation] = Field(default_factory=list)
+    nameplate_facts: list[SiteMediaFact] = Field(default_factory=list)
     human_handoff_reason: str
     frame_preview_base64: str | None = None
     duration_sec: float | None = None
@@ -541,10 +543,17 @@ def ingest_jobsite_media(request: NativeMediaRequest) -> NativeMediaResult:
             if media.include_annotated_preview:
                 _overlay(png, visual)
             source.frame_sha256 = visual.frame_sha256
+            facts = nameplate_facts(
+                " ".join(word.text for word in visual.text_boxes), file=media.filename,
+                source_id=Path(media.filename).stem, digest=digest,
+                confidence=min((word.engine_score for word in visual.text_boxes), default=0.0),
+                region="OCR text boxes on the linked source photo",
+            )
             return NativeMediaResult(
                 status="needs_human", processing_status="photo_analyzed", sources=[source],
                 visual_evidence=[visual], observations=_visual_observations([visual]),
-                human_handoff_reason="Review estimated boxes and pose against the original photo; nothing identifies a person.",
+                nameplate_facts=facts,
+                human_handoff_reason="Check any extracted nameplate values and estimated boxes against the original photo before use.",
             )
         from .video_frames import VideoFrameError, extract_video_frame
 

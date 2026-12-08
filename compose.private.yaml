@@ -40,6 +40,15 @@ configs:
       worker_processes 1;
       events { worker_connections 256; }
       stream {
-        server { listen 8000; proxy_pass workbench:8000; }
-        server { listen 8808; proxy_pass mcp:8808; }
+        resolver 127.0.0.11 valid=5s ipv6=off;
+        server {
+          listen 8000;
+          set $$workbench_upstream workbench:8000;
+          proxy_pass $$workbench_upstream;
+        }
+        server {
+          listen 8808;
+          set $$mcp_upstream mcp:8808;
+          proxy_pass $$mcp_upstream;
+        }
       }

@@ -54,6 +54,9 @@ media-vision = [
 [tool.setuptools.packages.find]
 include = ["pharos*"]
 
+[tool.setuptools.package-data]
+pharos = ["public_equivalents.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 

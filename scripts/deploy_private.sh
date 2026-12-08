@@ -40,21 +40,23 @@ files=(-f compose.yaml -f compose.private.yaml)
 model_volume="${PROJECT}_pharos-models"
 
 provision_model() {
-  # True when the model is already in the volume (pre-seeded or pulled earlier).
   local name="${MODEL%%:*}" tag="${MODEL##*:}"
-  if docker run --rm --entrypoint test -v "$model_volume:/root/.ollama" "$OLLAMA_IMAGE" \
-       -f "/root/.ollama/models/manifests/registry.ollama.ai/library/$name/$tag" 2>/dev/null; then
+  local want="${PINNED_ID[$MODEL]:-}" cached
+  if cached="$(docker run --rm --network none --entrypoint sha256sum -v "$model_volume:/root/.ollama:ro" "$OLLAMA_IMAGE" \
+       "/root/.ollama/models/manifests/registry.ollama.ai/library/$name/$tag" 2>/dev/null)"; then
+    if [ -n "$want" ] && [[ "$cached" != "$want"* ]]; then
+      echo "Cached model $MODEL does not match pinned ID $want." >&2; return 1
+    fi
     echo "model $MODEL already present in volume $model_volume"; return 0
   fi
   echo "pulling $MODEL once into $model_volume (the only step that needs internet)"
   local tmp="${PROJECT}-model-provision"
   docker rm -f "$tmp" >/dev/null 2>&1 || true
-  docker run -d --name "$tmp" -v "$model_volume:/root/.ollama" "$OLLAMA_IMAGE" >/dev/null
+  docker run -d --name "$tmp" -v "$model_volume:/root/.ollama" "$OLLAMA_IMAGE" >/dev/null || return 1
   trap 'docker rm -f "$tmp" >/dev/null 2>&1 || true' RETURN
   local i; for i in $(seq 1 30); do docker exec "$tmp" ollama list >/dev/null 2>&1 && break; sleep 1; done
   docker exec "$tmp" ollama pull "$MODEL" || return 1
   local id; id="$(docker exec "$tmp" ollama list | awk -v m="$MODEL" '$1==m {print $2}')"
-  local want="${PINNED_ID[$MODEL]:-}"
   if [ -n "$want" ] && [ "$id" != "$want" ]; then
     echo "model $MODEL resolved to image ID $id, expected pinned $want; refusing to use it" >&2; return 1
   fi
@@ -70,6 +72,8 @@ if [ "$use_model" = 1 ]; then
 fi
 
 docker compose "${files[@]}" up -d --build --remove-orphans
+# Pick up changes to the inline gateway config on redeployment.
+docker compose "${files[@]}" up -d --no-deps --force-recreate gateway
 
 wait_for() { # name, command...
   local name="$1"; shift; local end=$((SECONDS + WAIT_SECONDS))
@@ -89,6 +93,10 @@ wait_for "MCP Streamable HTTP" mcp_init
 
 mode="rules-only (0 model calls)"
 case " ${files[*]} " in *compose.model.yaml*) mode="local model $MODEL via Ollama on the internal network" ;; esac
+model_ready() { docker compose "${files[@]}" exec -T ollama ollama list | grep -F -- "$MODEL"; }
+if [ "$mode" != "rules-only (0 model calls)" ]; then
+  wait_for "private Ollama model" model_ready
+fi
 cat <<MSG
 
 Pharos private stack is up ($mode).

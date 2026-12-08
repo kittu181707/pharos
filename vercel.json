@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
     "api/index.py": {
-      "includeFiles": "{samples/**,ui/dist/**,README.md,LICENSE,pyproject.toml,uv.lock}",
+      "includeFiles": "{samples/**,ui/dist/**,pharos/public_equivalents.json,README.md,LICENSE,pyproject.toml,uv.lock}",
       "excludeFiles": "{tests/**,eval/**,examples/**,scripts/**,docs/**,blind/**,data/**,.cache/**,.venv/**,.submission-assets/**}",
       "maxDuration": 60
     }

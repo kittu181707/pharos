@@ -88,6 +88,8 @@ class SiteMediaFact(BaseModel):
 
 class SiteMediaRecords(BaseModel):
     meta: RunMeta | None = None
+    confidence: float = Field(default=0.0, ge=0.0, le=1.0)
+    confidence_basis: str = "Lowest evidence score across review leads; zero when input evidence is insufficient."
     facts: list[SiteMediaFact] = Field(default_factory=list)
     blockers: list[SiteMediaFact] = Field(default_factory=list)
     needs_human: list[str] = Field(default_factory=list)
@@ -98,6 +100,19 @@ class SiteMediaRecords(BaseModel):
 
 def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def nameplate_facts(text: str, *, file: str, source_id: str, digest: str,
+                   confidence: float, region: dict[str, Any] | str | None = None) -> list[SiteMediaFact]:
+    text = " ".join(text.split())
+    _, extracted, _, _ = _parse_technical_text(text, file=file, sha256=digest, confidence=confidence, verified=False)
+    return [
+        SiteMediaFact(fact_id=f"{source_id}:{key}", field=key, value=value, unit=_UNITS.get(key),
+                      source_kind="photo", source_id=source_id, file=file, sha256=digest, region=region,
+                      quote=text, confidence=confidence, note="OCR text from a photo; unverified.")
+        for key, value in extracted.items()
+        if key not in {"clearance_width_mm", "clearance_height_mm", "obstructions", "equipment_tag"}
+    ]
 
 
 def _photo_records(photos: list[PhotoMedia], out: SiteMediaRecords) -> None:
@@ -112,16 +127,11 @@ def _photo_records(photos: list[PhotoMedia], out: SiteMediaRecords) -> None:
         if not (p.ocr_text and p.ocr_text.strip()):
             out.needs_human.append(f"Photo {sid}: no OCR text available; read the nameplate manually.")
             continue
-        text = " ".join(p.ocr_text.split())
-        _cat, extracted, _fields, _tag = _parse_technical_text(
-            text, file=name, sha256=digest, confidence=p.confidence, verified=False)
-        for key, value in extracted.items():
-            if key in {"clearance_width_mm", "clearance_height_mm", "obstructions", "equipment_tag"}:
-                continue
-            out.facts.append(SiteMediaFact(
-                fact_id=f"{sid}:{key}", field=key, value=value, unit=_UNITS.get(key),
-                source_kind="photo", source_id=sid, file=name, sha256=digest, region=p.region,
-                quote=text, confidence=p.confidence, note="OCR text from a photo; unverified."))
+        records = nameplate_facts(p.ocr_text, file=name, source_id=sid, digest=digest,
+                                 confidence=p.confidence, region=p.region)
+        if not records:
+            out.needs_human.append(f"Photo {sid}: no equipment rating or identity could be parsed; inspect the original.")
+        out.facts.extend(records)
 
 
 def _classify(before: str, after: str) -> Optional[str]:
@@ -192,6 +202,12 @@ def ingest_site_media(request: SiteMediaRequest | dict[str, Any]) -> SiteMediaRe
     out = SiteMediaRecords()
     _photo_records(req.photos, out)
     _transcript_records(req.transcripts, out)
+    if out.facts or out.blockers:
+        if not out.needs_human:
+            out.confidence = min(record.confidence for record in out.facts + out.blockers)
+        out.needs_human.append("Verify the cited photo or transcript evidence before using these observations.")
+    elif not out.needs_human:
+        out.needs_human.append("Provide a readable nameplate or a transcript with a clear site observation.")
     out.summary = (f"{len(out.facts)} fact(s) and {len(out.blockers)} observed blocker(s) from "
                    f"{len(req.photos)} photo(s) and {len(req.transcripts)} transcript(s); all unverified and cited.")
     return out

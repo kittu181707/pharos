@@ -37,22 +37,35 @@ $files = @('-f', 'compose.yaml', '-f', 'compose.private.yaml')
 $modelVolume = "${Project}_pharos-models"
 
 function Install-Model {
+    # Windows PowerShell can surface ordinary Docker stderr (including pull progress)
+    # as a NativeCommandError. Check exit codes explicitly throughout this function.
+    $ErrorActionPreference = 'Continue'
     $name, $tag = $Model.Split(':')
-    docker run --rm --entrypoint test -v "${modelVolume}:/root/.ollama" $OllamaImage `
-        -f "/root/.ollama/models/manifests/registry.ollama.ai/library/$name/$tag" *> $null
-    if ($LASTEXITCODE -eq 0) { Write-Host "model $Model already present in volume $modelVolume"; return $true }
+    $manifest = "/root/.ollama/models/manifests/registry.ollama.ai/library/$name/$tag"
+    $want = $PinnedId[$Model]
+    $cached = docker run --rm --network none --entrypoint sha256sum -v "${modelVolume}:/root/.ollama:ro" `
+        $OllamaImage $manifest 2>$null
+    if ($LASTEXITCODE -eq 0) {
+        if ($want -and "$cached" -notlike "$want*") {
+            Write-Warning "Cached model $Model does not match pinned ID $want."
+            return $false
+        }
+        Write-Host "model $Model already present in volume $modelVolume"
+        return $true
+    }
     Write-Host "pulling $Model once into $modelVolume (the only step that needs internet)"
     $tmp = "$Project-model-provision"
     docker rm -f $tmp *> $null
     docker run -d --name $tmp -v "${modelVolume}:/root/.ollama" $OllamaImage | Out-Null
+    if ($LASTEXITCODE -ne 0) { return $false }
     try {
         foreach ($i in 1..30) { docker exec $tmp ollama list *> $null; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep 1 }
-        docker exec $tmp ollama pull $Model
+        docker exec $tmp ollama pull $Model | Out-Host
         if ($LASTEXITCODE -ne 0) { return $false }
         $id = (docker exec $tmp ollama list | Select-String -SimpleMatch $Model | ForEach-Object { ($_ -split '\s+')[1] } | Select-Object -First 1)
-        $want = $PinnedId[$Model]
         if ($want -and $id -ne $want) {
-            Write-Error "model $Model resolved to image ID $id, expected pinned $want; refusing to use it"; return $false
+            Write-Warning "model $Model resolved to image ID $id, expected pinned $want; refusing to use it"
+            return $false
         }
         Write-Host "model $Model verified (ID $id)"; return $true
     } finally { docker rm -f $tmp *> $null }
@@ -67,6 +80,10 @@ if (-not $RulesOnly) {
 
 docker compose @files up -d --build --remove-orphans
 if ($LASTEXITCODE -ne 0) { throw 'docker compose up failed' }
+# Reload the gateway configuration even if Compose keeps the existing container
+# when the content of its inline config changes.
+docker compose @files up -d --no-deps --force-recreate gateway
+if ($LASTEXITCODE -ne 0) { throw 'docker compose gateway reload failed' }
 
 function Wait-For([string]$Name, [scriptblock]$Probe) {
     $end = (Get-Date).AddSeconds($WaitSeconds)
@@ -81,6 +98,15 @@ Wait-For 'workbench API' { Invoke-RestMethod -Uri "http://127.0.0.1:$HttpPort/ap
 Wait-For 'MCP Streamable HTTP' {
     Invoke-WebRequest -Uri "http://127.0.0.1:$McpPort/mcp" -Method Post -TimeoutSec 5 -UseBasicParsing `
         -ContentType 'application/json' -Headers @{ Accept = 'application/json, text/event-stream' } -Body $init
+}
+if ($withModel) {
+    Wait-For 'private Ollama model' {
+        $ErrorActionPreference = 'Continue'
+        $models = docker compose @files exec -T ollama ollama list 2>$null
+        if ($LASTEXITCODE -ne 0 -or -not ($models | Select-String -SimpleMatch $Model)) {
+            throw 'Ollama has not loaded the selected model manifest.'
+        }
+    }
 }
 
 $mode = if ($withModel) { "local model $Model via Ollama on the internal network" } else { 'rules-only (0 model calls)' }

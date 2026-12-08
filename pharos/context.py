@@ -14,7 +14,7 @@ from .lead_time_phrases import rescue_lead_time
 from .schemas import Evidence, FieldValue
 
 ROLES = ("spec", "original", "alternate", "logistics", "schedule")
-RECOVERY_POLICY_GENERATION = b"pharos-recovery-v41-onsite-leadtime\0"
+RECOVERY_POLICY_GENERATION = b"pharos-recovery-v43-electrical-hold-audit71\0"
 RULES_ONLY: ContextVar[bool] = ContextVar("pharos_rules_only", default=False)
 
 

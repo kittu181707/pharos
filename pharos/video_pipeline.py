@@ -181,6 +181,9 @@ class SiteFinding(BaseModel):
 class VideoPipelineResult(BaseModel):
     meta: RunMeta | None = None
     status: Literal["ok", "unavailable", "not_configured", "checksum_error", "error"]
+    confidence: float = Field(default=0.0, ge=0.0, lt=0.9)
+    confidence_basis: str = "Lowest review-lead evidence score; zero when a finding cannot be confirmed."
+    needs_human: list[str] = Field(default_factory=lambda: ["Review the original clip before acting on any result."])
     install_hint: str | None = None
     message: str | None = None
     decode_backend: str | None = None
@@ -688,6 +691,8 @@ def run_video_pipeline(
     elapsed = max(1e-6, time.perf_counter() - t0)
     return VideoPipelineResult(
         status="ok",
+        confidence=min((0.0 if finding.kind == "cannot_confirm" else finding.confidence
+                        for finding in site_findings), default=0.0),
         decode_backend=decoded.backend,
         frame_count=len(decoded.frames),
         elapsed_seconds=round(elapsed, 4),

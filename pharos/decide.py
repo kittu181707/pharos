@@ -1166,14 +1166,14 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
 _ELECTRICAL_FIELDS = {"electrical:impedance": "impedance_pct", "electrical:reactance": "xd_subtransient_pct"}
 
 
-def _unanchored_electrical_gap(ctx: CaseContext, f) -> bool:
+def _unanchored_electrical_gap(ctx: CaseContext, f: Finding) -> bool:
     """An electrical value the alternate does not state, with no specification requirement and no original
     value to compare against. It is still requested from the vendor, but as a verify-before-release item:
     there is no documented requirement it could fail and no documented value it could have changed from."""
     name = _ELECTRICAL_FIELDS.get(f.key)
     if name is None or f.topic != "electrical" or f.label != "not_stated":
         return False
-    return ctx.f("spec", name).status != "documented" and ctx.f("original", name).status != "documented"
+    return all(ctx.f(role, name).status == "not_stated" for role in ("spec", "original", "alternate"))
 
 
 def _schedule_candidate(options: list[dict], target: int) -> dict | None:

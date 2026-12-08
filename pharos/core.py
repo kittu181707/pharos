@@ -27,6 +27,7 @@ from .schemas import (
     DecisionDiff,
     DecisionResult,
     DocumentInput,
+    PublicCatalogueSearch,
     ScreenResult,
 )
 from .screen import screen as _screen
@@ -266,10 +267,11 @@ def check_submittal(inp: CaseInput, store: Optional[Store] = None):
 
 
 @measured
-def find_alternatives(inp: CaseInput, store: Optional[Store] = None, max_candidates: int = 10):
+def find_alternatives(inp: CaseInput, store: Optional[Store] = None, max_candidates: int = 10, *,
+                      public_catalogue: PublicCatalogueSearch | None = None):
     st = get_store(store)
     with prepare_case(inp, st) as ctx:
-        return _find_alternatives(ctx, max_candidates)
+        return _find_alternatives(ctx, max_candidates, public_catalogue=public_catalogue)
 
 
 @measured

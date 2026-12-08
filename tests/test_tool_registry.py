@@ -28,7 +28,11 @@ def test_profiles_match_mcp_listing_and_instructions(monkeypatch):
         for variable, value in profile["environment"].items():
             monkeypatch.setenv(variable, value)
         server = _make_mcp(**settings)
-        names = sorted(tool.name for tool in asyncio.run(server.list_tools()))
+        tools = asyncio.run(server.list_tools())
+        names = sorted(tool.name for tool in tools)
+        for tool in tools:
+            assert tool.outputSchema is not None, (name, tool.name)
+            assert {"confidence", "needs_human"} <= tool.outputSchema["properties"].keys(), (name, tool.name)
         assert names == profile["tools"]
         assert len(names) == profile["count"] == expected_counts[name]
         if settings.get("protected"):

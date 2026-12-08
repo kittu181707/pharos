@@ -24,6 +24,7 @@ export type MediaResult = {
     method: string; text: string; start_sec: number | null; end_sec: number | null;
     frame_index: number | null; critical_readback_required: boolean;
   }[];
+  nameplate_facts?: { fact_id: string; field: string; value: string | number; unit: string | null; quote: string }[];
   duration_sec: number | null;
   speech_model_version: string | null;
   visual_evidence: Frame[];

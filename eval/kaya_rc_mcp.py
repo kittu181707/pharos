@@ -93,6 +93,7 @@ class SessionReport:
     client: ClientSession
     tools: dict
     rows: list[dict]
+    strict_registry: bool = False
 
     async def call(self, tool: str, args: dict, label: str, *, expect_error: bool = False) -> dict:
         start = time.perf_counter_ns()
@@ -113,6 +114,12 @@ class SessionReport:
         obj = result.structuredContent
         if set(obj) == {"result"} and isinstance(obj["result"], dict):
             obj = obj["result"]
+        if self.strict_registry:
+            confidence = obj.get("confidence")
+            checked(type(confidence) in {int, float} and 0 <= confidence <= 1, f"{tool} missing bounded confidence")
+            checked(isinstance(obj.get("needs_human"), (list, bool)), f"{tool} missing human handoff field")
+            if obj.get("status") in {"needs_data", "needs_human", "unavailable", "not_configured", "unavailable_offline", "source_unavailable"}:
+                checked(bool(obj["needs_human"]), f"{tool} did not hand off an uncertain result")
         row["outcome"] = obj.get("status")
         row["output_schema_sha256"] = digest(schema)
         meta = obj.get("meta")
@@ -546,7 +553,7 @@ async def run_suite(root: Path, *, include_extensions=True, strict_registry=Fals
                 break
             checked(page.nextCursor != cursor, "MCP tool listing cursor repeated")
             cursor = page.nextCursor
-        suite = SessionReport(client, tools, rows)
+        suite = SessionReport(client, tools, rows, strict_registry=strict_registry)
         inputs = baseline_inputs(root)
         checked(set(inputs) == BASELINE_TOOLS, "Missing or surplus frozen baseline fixture")
         for name, args in inputs.items():

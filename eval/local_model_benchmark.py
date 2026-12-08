@@ -333,6 +333,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument("--model-sets", default="", help="restrict model modes to these sets (default: same as --sets)")
     args = ap.parse_args(argv)
 
+    if args.hosted and not all(os.environ.get(name, "").strip() for name in (
+        "PHAROS_BENCH_HOSTED_URL", "PHAROS_BENCH_HOSTED_MODEL", "PHAROS_BENCH_HOSTED_KEY",
+    )):
+        ap.error("A hosted comparison requires PHAROS_BENCH_HOSTED_URL, PHAROS_BENCH_HOSTED_MODEL and PHAROS_BENCH_HOSTED_KEY.")
+
     sets = [s for s in args.sets.split(",") if s]
     if not set(sets) <= set(SETS):
         ap.error(f"unknown set in {sets}")
@@ -374,14 +379,11 @@ def main(argv: Optional[list[str]] = None) -> int:
         if args.hosted:
             url, model, key = (os.environ.get(k, "") for k in
                                ("PHAROS_BENCH_HOSTED_URL", "PHAROS_BENCH_HOSTED_MODEL", "PHAROS_BENCH_HOSTED_KEY"))
-            if not (url and model and key):
-                print("Hosted mode skipped: set PHAROS_BENCH_HOSTED_URL, _MODEL and _KEY.")
-            else:
-                inner = hybrid.create_adapter("openai_compat", model=model, base_url=url, api_key=key, timeout=args.timeout)
-                rin = float(os.environ.get("PHAROS_BENCH_HOSTED_USD_PER_MTOK_IN", "0") or 0)
-                rout = float(os.environ.get("PHAROS_BENCH_HOSTED_USD_PER_MTOK_OUT", "0") or 0)
-                modes.append(run_mode("hosted", MeteredAdapter(inner, rin, rout), sample_pkgs, decision_sets,
-                                      model_sets, router))
+            inner = hybrid.create_adapter("openai_compat", model=model, base_url=url, api_key=key, timeout=args.timeout)
+            rin = float(os.environ.get("PHAROS_BENCH_HOSTED_USD_PER_MTOK_IN", "0") or 0)
+            rout = float(os.environ.get("PHAROS_BENCH_HOSTED_USD_PER_MTOK_OUT", "0") or 0)
+            modes.append(run_mode(f"hosted:{model}", MeteredAdapter(inner, rin, rout), sample_pkgs, decision_sets,
+                                  model_sets, router))
         report = {
             "label": args.label,
             "ran_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
