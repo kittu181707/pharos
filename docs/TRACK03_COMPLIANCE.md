@@ -4,7 +4,7 @@ Pharos covers every Track 03 specialist area and every judging criterion. This m
 
 **Key results:** 0 false approvals on our last 80 fresh, sealed cases · 40/40 on the frozen unseen stress set · 9/9 scenarios and 50/50 checks on public purchasing records · 300/300 submittal stress · 269/269 citations verified · 155/155 vendor leads real · 2,360 automated tests pass. [Full evaluation](EVALUATION.md)
 
-**Live workbench:** https://pharos-five-delta.vercel.app/ · **Demo video:** https://www.youtube.com/watch?v=V7tdCIW-b28 · **Pitch deck:** [Pharos_Pitch_Deck.pptx](../pitch/Pharos_Pitch_Deck.pptx)
+**Live workbench:** https://pharos-five-delta.vercel.app/ · **Demo video:** https://www.youtube.com/watch?v=OyVoyYA03Hg · **Pitch deck:** [Pharos_Pitch_Deck.pptx](../pitch/Pharos_Pitch_Deck.pptx)
 
 ---
 
