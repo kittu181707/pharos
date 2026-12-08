@@ -439,6 +439,16 @@ def _heat(ctx: CaseContext, missing: list[str]) -> Optional[Finding]:
 
 
 # ----------------------------------------------------------------------- electrical / specification
+def _baseline_evidence(ref, spec) -> list:
+    """The baseline's own citation, plus the buyer specification's when it also documents that quantity: the buyer's
+    requirement and the original equipment are independent sources and a reviewer needs to see both."""
+    out = list(ref.evidence)
+    if spec is not ref and spec.status == "documented":
+        seen = {(e.document, e.page, e.quote) for e in out}
+        out += [e for e in spec.evidence if (e.document, e.page, e.quote) not in seen]
+    return out
+
+
 def _reactance(ctx: CaseContext) -> Optional[Finding]:
     if ctx.equipment_type == "switchgear":
         return None
@@ -501,7 +511,7 @@ def _reactance(ctx: CaseContext) -> Optional[Finding]:
         key=key, topic="electrical", label="needs_engineer",
         title=f"{what} changed: engineer review needed",
         summary=f"{what} changed from {U.fmt(r)}% ({ref_src}) to {U.fmt(a)}% ({_page_ref(alt.evidence)}), a {direction} value.{band} {effects} Pharos issues no electrical clearance.",
-        requirement_evidence=ref.evidence, supplier_evidence=alt.evidence,
+        requirement_evidence=_baseline_evidence(ref, spec), supplier_evidence=alt.evidence,
         formula="I_sc (infinite source, at the secondary) ∝ 1 / %Z" if not gen else None,
         computed={"baseline_pct": r, "alternate_pct": a, "ratio_alternate_to_baseline": round(a / r, 4), "direction": direction},
         follow_up=FollowUp(

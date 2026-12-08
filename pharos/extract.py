@@ -395,6 +395,20 @@ def _ratio_pair(s: str) -> Optional[tuple[float, float]]:
     return (va, vb) if va > vb else None
 
 
+_LINE_TO_NEUTRAL = re.compile(r"\b(?:line|phase|ph)[- ]?to[- ]?(?:neutral|ground)\b|\bL[- ]?(?:N|G)\b(?![\w-])", re.I)
+_LINE_TO_LINE = re.compile(r"\b(?:line|phase|ph)[- ]?to[- ]?(?:line|phase)\b|\bL[- ]?L\b(?![\w-])", re.I)
+_WYE_SYSTEM = re.compile(r"\b(?:wye|star)\b|(?-i:\b\d+(?:\.\d+)?\s*(?:kV|V)?\s*Y\b|\bY[- ]?connected\b|\bYn\b)", re.I)
+
+
+def voltage_basis(text: str) -> Optional[dict[str, Any]]:
+    """The reference a stated voltage is measured against: 'LN' (line-to-neutral) or 'LL' (line-to-line), with whether the
+    same clause states a wye system. None when the clause states no basis, or states both (then no single basis)."""
+    neutral, line = bool(_LINE_TO_NEUTRAL.search(text)), bool(_LINE_TO_LINE.search(text))
+    if neutral == line:
+        return None
+    return {"basis": "LN" if neutral else "LL", "wye": bool(_WYE_SYSTEM.search(text))}
+
+
 def scan_voltages(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
     pri: list[Cand] = []
     sec: list[Cand] = []
@@ -451,7 +465,7 @@ def scan_voltages(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
                         continue
                     if toks:
                         v = toks[-1] if before_style else toks[0]
-                        target.append(Cand(v, page, line, "V"))
+                        target.append(Cand(v, page, line, "V", detail=voltage_basis(seg)))
                         assigned = True
                 if assigned:
                     continue
@@ -1190,11 +1204,12 @@ BIL_LABEL = re.compile(r"\b(?:BIL|basic\s+impulse(?:\s+(?:insulation|withstand))
                        r"|(?:lightning\s+)?impulse\s+withstand(?:\s+(?:level|rating|voltage))?)\b", re.I)
 TAP_LABEL = re.compile(r"\btaps?\b", re.I)
 RISE_LABEL = re.compile(r"\btemperature\s+rise\b", re.I)
-CLAUSE_SPLIT = re.compile(r";|(?<!\bStd\.)(?<!\bRev\.)(?<!\bNo\.)(?<!\bEd\.)(?<=[.!?])\s+", re.I)
+CLAUSE_SPLIT = re.compile(r";|(?<!\bStd\.)(?<!\bRev\.)(?<!\bNo\.)(?<!\bEd\.)(?<!\d\?)(?<=[.!?])\s+", re.I)  # "15? kV": a placeholder digit, not a sentence end
 VOLTAGE_CLAUSE_BREAK = re.compile(
     r"[,\t|]\s*(?=(?:(?:minimum|maximum)\s+)?(?:BIL\b|basic\s+impulse\b|impulse\s+withstand\b"
     r"|(?:primary|secondary|rated|system|operating|nominal)\s+voltage\b))", re.I)
-_BIL_VALUE = re.compile(rf"({NUM})\s*kV\b", re.I)
+# An uncertain digit ("1?0 kV") is kept as a candidate so that it can be held for a person to read.
+_BIL_VALUE = re.compile(rf"({NUM}|[\d.,]*\?[\d.,?]*)\s*kV\b", re.I)
 _ADDITIONAL_BIL_VALUE = re.compile(rf"\s*(?:[/–-]|,|\bor\b|\band\b|\bto\b)\s*{NUM}", re.I)
 _RATING_CONNECTOR = (
     r"\s*[:=,≥≤]?\s*(?:\(\s*(?:kV|°?\s*C)\s*\)\s*)?[:=]?\s*"
@@ -1255,31 +1270,86 @@ _RISE_TAIL = re.compile(r"\s*(?:(?:max(?:imum)?|limit)(?:\s+rise)?|rise)?[.\s]*"
 _OTHER_RISE_BASIS = re.compile(r"\b(?:enclosure|cabinet|surface|(?:top[- ]?)?oil|core|tank|coolant|ambient|hot[- ]?spot)\b", re.I)
 
 
+_TAP_NUMBER_WORD = re.compile(r"\b(?:" + "|".join(_TAP_NUMBERS) + r")\b", re.I)
+_TAP_NOMINAL_VOLTS = re.compile(rf"\s*\(\s*(?:nominal\s+)?{NUM}\s*k?V(?:\s+nominal)?\s*\)[.\s]*$", re.I)
+_TAP_POSITION = re.compile(rf"([+\-−–]?)\s*({NUM})\s*%")
+_TAP_POSITION_LIST = re.compile(rf"(?:[+\-−–]?\s*{NUM}\s*%\s*(?:,|/|;|\band\b)?\s*)+[.\s]*")
+_TAP_EXCLUDED_POSITION = re.compile(
+    rf"no\s+[+\-−–]?\s*{NUM}\s*%\s*(?:tap\s+)?(?:position|tap|step)s?\b[.\s]*", re.I)
+
+
+def _is_heading(clause: str) -> bool:
+    """A title or section heading names a topic but states no requirement: no figure, no number word, no
+    label:value or 'no taps' statement and no obligation wording. Only requirement clauses count as evidence."""
+    return not (re.search(r"\d|[:=]", clause) or _TAP_NUMBER_WORD.search(clause) or SPEC_OBLIGATION.search(clause)
+                or SPEC_DIRECTIVE.match(clause) or _NO_TAPS.search(clause))
+
+
+def _tap_positions(text: str) -> Optional[dict]:
+    """A list of tap positions as percentages of nominal ('+5%, +2.5%, 0%, -2.5%'). Every non-zero position must carry
+    its sign, otherwise above/below cannot be told apart and nothing is read."""
+    if not _TAP_POSITION_LIST.fullmatch(text.strip()):
+        return None
+    above: list[float] = []
+    below: list[float] = []
+    for sign, number in _TAP_POSITION.findall(text):
+        amount = U.parse_number(number)
+        if amount is None:
+            return None
+        if amount == 0:
+            continue
+        if not sign:
+            return None
+        (above if sign == "+" else below).append(amount)
+    if not above and not below:
+        return None
+    value: dict[str, Any] = {"above": len(above), "below": len(below)}
+    for direction, steps in (("above", above), ("below", below)):
+        steps = sorted(steps)
+        if steps and all(U.same_number(step, (index + 1) * steps[0], rel=1e-6) for index, step in enumerate(steps)):
+            value[f"{direction}_step_pct"] = steps[0]
+    return dict(sorted(value.items()))
+
+
 def scan_transformer_taps(doc: ParsedDocument) -> list[Cand]:
     def count(token: str) -> int:
         return int(token) if token.isdecimal() else _TAP_NUMBERS[token.casefold()]
 
     out = []
     for page, line in _lines(doc):
-        for raw in CLAUSE_SPLIT.split(line):
-            clause = raw.strip()
-            if not TAP_LABEL.search(clause):
+        clauses = [raw.strip() for raw in CLAUSE_SPLIT.split(line)]
+        for clause in clauses:
+            if not TAP_LABEL.search(clause) or _is_heading(clause):
                 continue
-            s = _RATING_LIST_PREFIX.sub("", clause)
+            s = _TAP_NOMINAL_VOLTS.sub("", _RATING_LIST_PREFIX.sub("", clause))
+            label = TAP_LABEL.search(s)
+            labelled = re.match(r"\s*[:=]\s*(.*)", s[label.end():]) if label else None
+            body = labelled[1] if labelled else None
             value = None
-            if _NO_TAPS.fullmatch(s):
-                value = {"above": 0, "below": 0}
-            elif both := _TAP_BOTH.fullmatch(s):
-                value = {"above": count(both[1]), "below": count(both[1])}
-                if both[2]:
-                    value.update(above_step_pct=U.parse_number(both[2]), below_step_pct=U.parse_number(both[2]))
-            elif (pair := _TAP_PAIR.fullmatch(s)) and pair[3].casefold() != pair[6].casefold():
-                value = {pair[3].casefold(): count(pair[1]), pair[6].casefold(): count(pair[4])}
-                for step, direction in ((pair[2], pair[3]), (pair[5], pair[6])):
-                    if step:
-                        value[f"{direction.casefold()}_step_pct"] = U.parse_number(step)
-            out.append(Cand(dict(sorted(value.items())) if value is not None else None, page, clause,
-                            qualifier=_qualifier(clause)))
+            extra: list[tuple[int, str]] = []
+            for text in ([s] if body is None else [s, f"taps: {body}"]):
+                if _NO_TAPS.fullmatch(text):
+                    value = {"above": 0, "below": 0}
+                elif both := _TAP_BOTH.fullmatch(text):
+                    value = {"above": count(both[1]), "below": count(both[1])}
+                    if both[2]:
+                        value.update(above_step_pct=U.parse_number(both[2]), below_step_pct=U.parse_number(both[2]))
+                elif (pair := _TAP_PAIR.fullmatch(text)) and pair[3].casefold() != pair[6].casefold():
+                    value = {pair[3].casefold(): count(pair[1]), pair[6].casefold(): count(pair[4])}
+                    for step, direction in ((pair[2], pair[3]), (pair[5], pair[6])):
+                        if step:
+                            value[f"{direction.casefold()}_step_pct"] = U.parse_number(step)
+                elif body is not None and (listed := _tap_positions(body)) is not None:
+                    value = listed
+                    # The supplier's own exclusion ("No -5% position") belongs with the list it qualifies.
+                    extra = [(page, other) for other in clauses
+                             if other != clause and _TAP_EXCLUDED_POSITION.fullmatch(other)]
+                if value is not None:
+                    break
+            cand = Cand(dict(sorted(value.items())) if value is not None else None, page, clause,
+                        qualifier=_qualifier(clause))
+            cand.extra_quotes = extra
+            out.append(cand)
     return out
 
 
@@ -1289,7 +1359,7 @@ def scan_temperature_rise(doc: ParsedDocument) -> list[Cand]:
         for raw in CLAUSE_SPLIT.split(line):
             clause = raw.strip()
             label = RISE_LABEL.search(clause)
-            if not label:
+            if not label or _is_heading(clause):
                 continue
             value = None
             tail = clause[label.end():]
@@ -1956,6 +2026,9 @@ def _resolve_numeric_plain(field_name: str, doc: ParsedDocument, cands: list[Can
     cand_detail = next((c.detail for c in cands if isinstance(c.detail, dict) and field_name == "sound_level_dba"), None)
     if cand_detail:
         detail = dict(cand_detail)  # measurement basis and distance travel with the value
+    basis = next((c.detail for c in cands if isinstance(c.detail, dict) and c.detail.get("basis")), None)
+    if basis is not None and field_name in {"primary_voltage_v", "secondary_voltage_v"}:
+        detail = {**(detail or {}), **basis}
     if tol is not None or rng is not None:
         detail = detail or {}
         if tol is not None:
@@ -2419,6 +2492,30 @@ def _hold_unreviewed_language(fields: dict[str, FieldValue]) -> None:
                 notes=[*field.notes, "Source language or qualifiers need review before relying on this value."],
             )
 
+_UNCERTAIN_DIGITS = re.compile(r"(?<![\w?])(?=[\d.,?]*\d)[\d.,]*\?[\d.,?]*(?![\w?])|(?<![\w?])[\d.,]*\d[\d.,]*\?+(?![\w?])")
+_ILLEGIBLE_WORD = re.compile(
+    r"\b(?:illegible|unreadable|indecipherable|smudged|obscured|faded|cut\s+off|(?:digits?\s+)?(?:not|un)\s*clear|unclear)\b", re.I)
+
+
+def _has_uncertain_digits(quote: str) -> bool:
+    """A figure with a placeholder where a digit should be ('1?0 kV'), or a transcriber's note that a digit could not be
+    read, does not establish any value: reading the visible digits alone could silently supply the wrong number."""
+    return bool(_UNCERTAIN_DIGITS.search(quote) or (re.search(r"\d", quote) and _ILLEGIBLE_WORD.search(quote)))
+
+
+def _hold_uncertain_supplier_digits(fields: dict[str, FieldValue]) -> None:
+    """A supplier value whose cited source cannot be read with certainty is unreadable (a person must read the original),
+    not a value and not a disagreement between values."""
+    for name, field in fields.items():
+        if field.status not in {"documented", "conflicting"} or name in {"model", "manufacturer"}:
+            continue
+        if any(_has_uncertain_digits(evidence.quote) for evidence in field.evidence):
+            fields[name] = FieldValue(
+                field=name, status="could_not_read", unit=field.unit, evidence=field.evidence, confidence=0.0,
+                notes=[*field.notes, "A cited figure has an illegible or uncertain digit; read the original document by hand."],
+            )
+
+
 def extract_document(doc: ParsedDocument, offered_model: Optional[str] = None) -> dict[str, FieldValue]:
     from .multilingual import normalize_multilingual_doc
 
@@ -2446,6 +2543,7 @@ def extract_document(doc: ParsedDocument, offered_model: Optional[str] = None) -
             _flag_unfilled_spec_ratings(view, fields)
         elif view.role in {"alternate", "library"}:
             _hold_qualified_supplier_values(fields)
+            _hold_uncertain_supplier_digits(fields)
         _hold_unreviewed_language(fields)
         return fields
     return {}

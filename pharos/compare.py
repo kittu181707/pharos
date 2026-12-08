@@ -20,6 +20,7 @@ from .extract import (
     SPEC_DIRECTIVE,
     SPEC_OBLIGATION,
     TAP_LABEL,
+    _is_heading,
     classify_obligation,
     classify_obligations,
     extract_document,
@@ -159,10 +160,52 @@ def _doe_deviation(required: str, offered: str) -> Optional[bool]:
     return True if oy and int(oy[1]) < int(ry[1]) else None  # an older rule year deviates; an unstated or newer year needs a person
 
 
+_VOLTAGE_BASIS_FIELDS = {"primary_voltage_v", "secondary_voltage_v"}
+_SQRT3 = 3 ** 0.5
+_BASIS_TOLERANCE = 5e-3  # nominal classes are rounded (7620 V x sqrt(3) = 13,198 V is the 13.2 kV class)
+
+
+def voltage_basis_view(spec: FieldValue, alt: FieldValue) -> tuple[FieldValue, bool]:
+    """Put an offered voltage on the buyer's basis before comparing. Returns (offered value, comparable).
+
+    V(line-to-line) = sqrt(3) x V(line-to-neutral) holds only for a balanced wye system, so a line-to-neutral figure is
+    converted only when its own clause states the wye; a basis that is stated on one side only, or a line-to-neutral
+    figure without a stated wye, cannot be compared and stays open for a person."""
+    if spec.field not in _VOLTAGE_BASIS_FIELDS or not isinstance(alt.value, (int, float)):
+        return alt, True
+    sb, ab = (spec.detail or {}).get("basis"), (alt.detail or {}).get("basis")
+    if sb == ab:
+        return alt, True
+    if "LN" not in (sb, ab):
+        return alt, True  # an explicit line-to-line statement against an unstated basis is read as it always was
+    if sb is None or ab is None:
+        return alt, False
+    side = alt if ab == "LN" else spec
+    if not (side.detail or {}).get("wye"):
+        return alt, False
+    if ab == "LN":
+        converted = float(alt.value) * _SQRT3
+        note = (f"offered {alt.value:g} V is line-to-neutral on a wye system; line-to-line = sqrt(3) x {alt.value:g} = "
+                f"{converted:.1f} V")
+        return alt.model_copy(update={"value": converted, "notes": [*alt.notes, note]}), True
+    # The buyer states line-to-neutral and the offer line-to-line: convert the buyer's figure for the comparison only.
+    converted = float(spec.value) * _SQRT3
+    return alt.model_copy(update={"notes": [*alt.notes, f"buyer's line-to-neutral {spec.value:g} V is {converted:.1f} V line-to-line"],
+                                   "detail": {**(alt.detail or {}), "compare_spec_value": converted}}), True
+
+
 def spec_deviation(spec: FieldValue, alt: FieldValue) -> Optional[bool]:
     """True when the alternate breaks a documented spec requirement; None when it cannot be judged."""
     if spec.status != "documented" or alt.status != "documented":
         return None
+    alt, comparable = voltage_basis_view(spec, alt)
+    if not comparable:
+        return None
+    if isinstance(alt.detail, dict) and "compare_spec_value" in alt.detail:
+        spec = spec.model_copy(update={"value": alt.detail["compare_spec_value"]})
+    if spec.field in _VOLTAGE_BASIS_FIELDS and (alt.detail or {}).get("basis") != (spec.detail or {}).get("basis"):
+        if isinstance(spec.value, (int, float)) and U.same_number(float(alt.value), float(spec.value), rel=_BASIS_TOLERANCE):
+            alt = alt.model_copy(update={"value": spec.value})  # a converted figure within rounding of a nominal class
     if spec.field in IDENTITY_FIELDS or spec.field == "lead_time_start":
         return None
     if spec.field == "dimensions_mm":
@@ -411,9 +454,14 @@ def requirement_checks(fields: list[str], spec_f: dict, cand_f: dict, cand_doc) 
         if al.status == "documented":
             dev = spec_deviation(sp, al)
             verdict = "needs_review" if dev is None else ("deviates" if dev else "complies")
+            basis_open = not voltage_basis_view(sp, al)[1]
+            al, _ = voltage_basis_view(sp, al)
             reqs.append(RequirementCheck(**base, submittal_value=_display(al), verdict=verdict,
                                          submittal_evidence=al.evidence, confidence=min(sp.confidence, al.confidence) if dev is not None else 0.0,
                                          notes=al.notes if dev is not None else [
+                                             "The voltage basis (line-to-line or line-to-neutral, and the wye connection) is not "
+                                             "stated on both sides; confirm the basis before comparing."
+                                             if basis_open else
                                              "Confirm the offered tap step size in each required direction."
                                              if name == "tap_configuration" else
                                              "Cannot compare these values on a common basis; confirm the labelled axes."
@@ -496,6 +544,8 @@ def _rating_kinds(clause: str) -> set[str]:
 
     # A tolerance or load point is not itself a requirement, unless it is all the line states ("Voltage regulation: +/- 0.5 %").
     kinds = kinds_of(_TOLERANCE_OR_LOAD_POINT.sub(" ", clause)) or (kinds_of(clause) if re.search(r"±|\+/-", clause) else set())
+    if _is_heading(clause):
+        return kinds  # a title names a topic; it states no quantity that needs evaluating
     if BIL_LABEL.search(clause):
         if not re.search(r"\b(?:primary|secondary|rated|system|operating|nominal)\s+voltage\b", clause, re.I):
             kinds.discard("voltage")
@@ -503,6 +553,9 @@ def _rating_kinds(clause: str) -> set[str]:
     if TAP_LABEL.search(clause):
         kinds.discard("percentage")
         kinds.add("tap_configuration")
+        # A parenthetical voltage on a tap clause names the nominal the percentages refer to, not a voltage rating.
+        if "voltage" in kinds and not kinds_of(re.sub(r"\([^)]*\)", " ", clause)) & {"voltage"}:
+            kinds.discard("voltage")
     if RISE_LABEL.search(clause):
         kinds.add("temperature_rise_c")
     return kinds
