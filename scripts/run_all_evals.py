@@ -415,6 +415,7 @@ UTILITIES = {
     "export_recovery_adjudication.py": "Exports cases for adjudication.",
     "holdout_manifest.py": "Creates or verifies a manifest for a caller-supplied corpus.",
     "sealed/independent-round1/_generate.py": "Generates Round 1 inputs and labels.",
+    "stress_unseen_v2/run.py": "Replays the frozen unseen stress set and writes its own scoreboard to a scratch folder; run it directly.",
 }
 
 

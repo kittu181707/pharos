@@ -248,7 +248,7 @@ class BuyerAllowance(BaseModel, extra="forbid"):
 
 class BidLevelRequest(BaseModel, extra="forbid"):
     requirements: Annotated[list[BidRequirement], Field(min_length=1, max_length=250)]
-    bids: Annotated[list[CommercialBid], Field(min_length=2, max_length=50)]
+    bids: Annotated[list[CommercialBid], Field(min_length=1, max_length=50)]
     decision_as_of: date
     currency: Currency
     required_basis: ScopeBasis | None = None
@@ -795,6 +795,11 @@ _TEXT_RULES: list[tuple[str, str, re.Pattern, str, bool, bool]] = [
     ("liquidated_damages", "medium", re.compile(r"\bliquidated damages\b[^.;]*", re.I),
      "Liquidated-damages position differs from a full buyer remedy", False, False),
 ]
+_ESCALATION_UNCAPPED = re.compile(
+    r"\bno\s+(?:cap|caps|ceiling|limit|maximum|upper\s+limit|adjustment\s+formula|formula|index)\b|\buncapped\b"
+    r"|\bwithout\s+(?:a\s+|any\s+)?(?:cap|ceiling|limit|formula|index)\b|\bopen[- ]ended\b|\bunlimited\b", re.I)
+_FIRM_PRICE_REQUIRED = re.compile(
+    r"\b(?:firm|fixed|lump[- ]sum|no\s+escalation|without\s+escalation|not\s+subject\s+to\s+(?:escalation|adjustment))\b", re.I)
 _EXCLUSION = re.compile(r"\b(?:excludes?|excluding|excluded|not included|not in (?:our|the) scope|by others|by (?:owner|buyer))\b", re.I)
 _DEFERRAL = re.compile(
     r"\b(?:quoted|priced|charged|billed|invoiced|offered|supplied|provided|handled)\s+separately\b"
@@ -954,6 +959,7 @@ def _scan_bid_text(bid: CommercialBid, requirements: dict[str, BidRequirement],
     conditions: dict[str, AwardFinding] = {}
     facts: dict = {}
     req_groups = {k: _groups(f"{k} {r.item}") for k, r in requirements.items()}
+    firm_required = any(_FIRM_PRICE_REQUIRED.search(f"{r.item} {r.evidence.quote}") for r in requirements.values())
     seen: set[tuple] = set()
 
     def emit(cat, sev, msg, ev, *, mapped=None, blocking=False, estimate=False, also=()):
@@ -996,6 +1002,10 @@ def _scan_bid_text(bid: CommercialBid, requirements: dict[str, BidRequirement],
                          blocking=blocking or (not mapped and freight_priced_by_buyer_basis),
                          estimate=estimate and not mapped)
                     continue
+                if cat == "escalation":
+                    # Escalation with no cap or formula is open-ended exposure, and any escalation contradicts a buyer
+                    # requirement for a firm or fixed price: either way the quote is not a firm price.
+                    blocking = bool(_ESCALATION_UNCAPPED.search(clause) or firm_required)
                 emit(cat, sev, message, ev, blocking=blocking, estimate=estimate)
             if _EXCLUSION.search(clause) and not _NEGATED_EXCLUSION.search(clause) and not handled_freight:
                 if "warrant" in low:
@@ -1305,6 +1315,10 @@ def _award(request: BidLevelRequest, reviews: list[BidReview],
         r.blockers = sorted({f.message for f in mine if f.blocking})
         if r.leveled_cost is None and not r.blockers:
             r.blockers = ["Leveled cost cannot be completed: " + "; ".join(r.needs_estimate or ["amount missing"])]
+        if len(rankings) == 1 and r.plug_total and not r.blockers:
+            # With one bid there is no peer price, and a buyer allowance is a budget, not the bidder's offer.
+            r.blockers = ["Required scope is carried only by a planning allowance or plug, not by the bidder's own "
+                          "price; obtain a firm priced inclusion before award."]
         r.awardable = not r.blockers and r.leveled_cost is not None
 
     # TCO and NPV where cash-flow data exists (reuse the existing calculators)
@@ -1427,9 +1441,16 @@ def _award(request: BidLevelRequest, reviews: list[BidReview],
     if leader.plug_total:
         nh.append(f"{leader.vendor}'s leveled cost includes {leader.plug_total} {cur} of plugged scope that must be confirmed.")
 
-    add(f"{leader.vendor} has the lowest comparable {label}: {lead_cost} {cur}"
-        + (f" vs {runner.vendor} {cmp(runner)} {cur} (gap {cost_gap})" if runner else "") + ".",
-        [L.bid.subtotal_evidence] + ([by_vendor[runner.vendor].bid.subtotal_evidence] if runner else []))
+    single = len(reviews) == 1
+    if single:
+        nh.append("Only one bid was supplied: there is no competitive price comparison. Confirm the price is reasonable "
+                  "and that a single-bid award is acceptable.")
+        add(f"Single bid from {leader.vendor}: {lead_cost} {cur} {label}. Scope, arithmetic, validity and clause checks "
+            "found no blocking hold; no price ranking or lowest-price claim is possible.", [L.bid.subtotal_evidence])
+    else:
+        add(f"{leader.vendor} has the lowest comparable {label}: {lead_cost} {cur}"
+            + (f" vs {runner.vendor} {cmp(runner)} {cur} (gap {cost_gap})" if runner else "") + ".",
+            [L.bid.subtotal_evidence] + ([by_vendor[runner.vendor].bid.subtotal_evidence] if runner else []))
     inc = [c for c in leader.scope if c.status == "included"]
     txt = f"Scope: {len(inc)} of {len(leader.scope)} required items are priced as included by {leader.vendor}"
     if plugs:
@@ -1454,7 +1475,9 @@ def _award(request: BidLevelRequest, reviews: list[BidReview],
         if r is not leader and not r.awardable:
             add(f"{r.vendor} was not recommended: {'; '.join(r.blockers)}.",
                 blocking_ev(r, 3) or [by_vendor[r.vendor].bid.subtotal_evidence])
-    if runner is None:
+    if single:
+        rr = "No other bid was supplied."
+    elif runner is None:
         rr = "No other bid is awardable as submitted."
     elif cost_gap >= 0:
         rr = f"{runner.vendor} lost on {label}: {cmp(runner)} vs {lead_cost} {cur} (gap {cost_gap})."
@@ -1465,7 +1488,10 @@ def _award(request: BidLevelRequest, reviews: list[BidReview],
     conf = 0.95 - 0.1 * min(len(plugs), 3) - 0.1 * high - (0.15 if within else 0) - (0.1 if leader.needs_estimate else 0) \
         - (0.1 if runner is None else 0)
     return AwardRecommendation(
-        decision="award", headline=f"Recommend award to {leader.vendor} at {lead_cost} {cur} leveled" + (" (human sign-off needed)." if nh else "."),
+        decision="award",
+        headline=(f"Single bid from {leader.vendor} at {lead_cost} {cur}: no blocking scope or clause hold; "
+                  "no price ranking is possible (human sign-off needed)." if single else
+                  f"Recommend award to {leader.vendor} at {lead_cost} {cur} leveled" + (" (human sign-off needed)." if nh else ".")),
         recommended_vendor=leader.vendor, runner_up=runner.vendor if runner else None, runner_up_reason=rr, reasons=reasons,
         ranking=rankings, findings=all_findings, clarifications=clar, currency=cur, comparison_basis=basis, cost_gap=cost_gap,
         uncertainty_band=b, needs_human=bool(nh), needs_human_reasons=nh, confidence=round(max(0.2, min(0.95, conf)), 2),
@@ -1517,7 +1543,10 @@ def _clarifications(findings: list[AwardFinding], rankings: list[AwardRanking]) 
 
 @measured
 def level_bids(request: BidLevelRequest) -> LeveledBids:
-    """Audit itemized base bids and compare complete, same-basis prices. Plugs are estimates."""
+    """Audit itemized base bids and compare complete, same-basis prices. Plugs are estimates.
+
+    One bid is accepted for scope and clause review; it gets the same holds and clarifications but no price ranking.
+    """
     requirements = {item.id: item for item in request.requirements}
     if len(requirements) != len(request.requirements):
         raise ValueError("Required item IDs must be unique.")
@@ -1661,6 +1690,8 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
             "Planning plugs are medians of prices from at least two complete, comparable bids and cannot qualify a bid for award.",
             "Volume schedules apply only to an exact buyer/quote quantity on an all-units line basis. Fixed charges are not discounted; final extensions use half-even cent rounding.",
             "No technical compliance, delivery date or vendor pre-qualification is assessed here.",
+            *(["A single bid supports scope, clause and arithmetic review only; no price ranking or competitiveness claim is made."]
+              if len(request.bids) == 1 else []),
         ],
     )
 

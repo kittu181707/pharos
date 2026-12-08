@@ -145,6 +145,7 @@
       "additionalProperties": false,
       "properties": {
         "coverage": {
+          "description": "Coverage line. Common abbreviations (GL, CGL, WC, Auto, AL, Umbrella) are accepted and normalized.",
           "enum": [
             "general_liability",
             "products_liability",
@@ -207,6 +208,7 @@
       "additionalProperties": false,
       "properties": {
         "coverage": {
+          "description": "Coverage line. Common abbreviations (GL, CGL, WC, Auto, AL, Umbrella) are accepted and normalized.",
           "enum": [
             "general_liability",
             "products_liability",
@@ -526,9 +528,17 @@
           "title": "Capacity Unit"
         },
         "require_litigation_disclosure": {
-          "default": true,
-          "title": "Require Litigation Disclosure",
-          "type": "boolean"
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "true: a litigation disclosure is mandatory (missing -> data request or failure per policy). false: not scored. Omitted: scored only when the packet supplies a litigation record, because a buyer who did not list the criterion has not required it.",
+          "title": "Require Litigation Disclosure"
         },
         "missing_mandatory_item_policy": {
           "default": "needs_data",

@@ -17,7 +17,9 @@ from .compare import applicable_fields, preserve_footnote_review_unless_restated
 from .revision_coverage import revision_reviewer
 from .spec_reference_coverage import preserve_reference_review
 from .context import CaseContext
-from .extract import _IEC_GROUP, _WORD_FAMILIES, FIELD_UNITS, _iec_family, extract_document, scan_identity
+from .extract import (
+    _IEC_GROUP, _MAN_RE, _MODEL_STRONG, _WORD_FAMILIES, FIELD_UNITS, _iec_family, extract_document, scan_identity,
+)
 from .ingest import ParsedDocument
 from .schemas import AlternativesResult, Candidate, Evidence, FieldValue
 from .tables import model_tables
@@ -76,6 +78,52 @@ def _csv_candidates(doc: ParsedDocument) -> list[tuple[str, dict[str, FieldValue
     return out
 
 
+def _split_model_sections(doc: ParsedDocument) -> list[tuple[str, ParsedDocument, str]]:
+    """Split a multi-page or multi-model catalogue into one record per labelled model, each with only its own lines.
+
+    A catalogue that gives each model its own datasheet page, or its own ``Model:`` block, must never let one
+    model's rating answer for another. Lines before the first model label are shared headings. Page numbers are
+    kept so a citation still points at the page the model's own value sits on. Fewer than two distinct models
+    means this is a single datasheet and nothing is split.
+    """
+    if not doc.pages or any(p.status != "ok" for p in doc.pages):
+        return []
+    shared: list[tuple[int, str]] = []
+    sections: list[dict[str, Any]] = []
+    for page in doc.pages:
+        for raw in page.text.splitlines():
+            line = raw.strip().lstrip("• ")
+            match = _MODEL_STRONG.match(line)
+            if match is not None:
+                model = " ".join(match.group(1).split())
+                if sections and _norm_model(sections[-1]["model"]) == _norm_model(model):
+                    sections[-1]["lines"].append((page.number, raw))
+                    continue
+                lines: list[tuple[int, str]] = []
+                tail = shared if not sections else sections[-1]["lines"]
+                if tail and tail[-1][0] == page.number and _MAN_RE.match(tail[-1][1].strip().lstrip("• ")):
+                    lines.append(tail.pop())  # the maker line printed just above the model label belongs to it
+                lines.append((page.number, raw))
+                sections.append({"model": model, "page": page.number, "lines": lines})
+            elif sections:
+                sections[-1]["lines"].append((page.number, raw))
+            else:
+                shared.append((page.number, raw))
+    if len({_norm_model(section["model"]) for section in sections}) < 2:
+        return []
+    out = []
+    for section in sections:
+        keep = [*shared, *section["lines"]]
+        pages = []
+        for page in doc.pages:
+            text = chr(10).join(line for number, line in keep if number == page.number)
+            if text.strip():
+                pages.append(page.model_copy(update={"text": text, "raw_text": None, "aligned_cells": {}, "ruled_tables": []}))
+        out.append((f"p.{section['page']}, model '{section['model']}'",
+                    doc.model_copy(update={"pages": pages}), section["model"]))
+    return out
+
+
 def _doc_candidates(doc: ParsedDocument) -> list[tuple[str, dict[str, FieldValue], Optional[str]]]:
     """One candidate per model column of a multi-model table, else one for the whole datasheet."""
     models: list[tuple[int, list[str]]] = []
@@ -96,6 +144,8 @@ def _doc_candidates(doc: ParsedDocument) -> list[tuple[str, dict[str, FieldValue
         if out:
             return out
         return [("model unspecified", extract_document(doc, None), None)]
+    if (sections := _split_model_sections(doc)):
+        return [(ref, extract_document(part, model), model) for ref, part, model in sections]
     _mans, mods = scan_identity(doc)
     values = {str(c.value) for c in mods}
     model = values.pop() if len(values) == 1 else None
