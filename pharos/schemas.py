@@ -107,6 +107,14 @@ class CaseInput(BaseModel):
         return self
 
 
+class PublicCatalogueSearch(BaseModel, extra="forbid"):
+    exclude_manufacturer: Optional[str] = Field(default=None, min_length=1, max_length=120)
+
+
+class FindAlternativesInput(CaseInput):
+    public_catalogue: Optional[PublicCatalogueSearch] = None
+
+
 class FieldComparison(BaseModel):
     field: str
     label: str

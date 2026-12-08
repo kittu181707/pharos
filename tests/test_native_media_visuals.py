@@ -72,6 +72,17 @@ def test_photo_ocr_has_real_boxes_and_original_source(monkeypatch):
     assert all(0.02 <= box["box"][0] < box["box"][2] <= 0.85 for box in selected["text_boxes"])
 
 
+def test_photo_bytes_produce_source_linked_nameplate_fields(monkeypatch):
+    requires_ocr()
+    monkeypatch.setenv("PHAROS_NATIVE_MEDIA", "local")
+    raw = png("1500 kVA")
+    reply = post(raw, {"kind": "photo", "filename": "synthetic-plate.png", "analyze_objects_and_pose": False})
+    fact = next(row for row in reply["nameplate_facts"] if row["field"] == "kva")
+    assert fact["value"] == 1500 and fact["unit"] == "kVA" and fact["needs_human"]
+    assert fact["sha256"] == hashlib.sha256(raw).hexdigest() and "1500" in fact["quote"]
+    assert reply["needs_human"] and not reply["authoritative_use"]
+
+
 def test_real_video_timeline_cites_different_frames_and_timestamps(monkeypatch, tmp_path):
     requires_ocr()
     ffmpeg = shutil.which("ffmpeg")

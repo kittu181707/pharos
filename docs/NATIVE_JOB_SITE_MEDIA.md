@@ -224,6 +224,13 @@ accuracy on real crews, accents or jobsite conditions.
 
 ## Media in decisions (opt-in)
 
+Raw JPEG/PNG uploads through `ingest_jobsite_media` now return `nameplate_facts`
+from the local OCR output. The workbench shows the parsed fields beside the OCR
+quote. Each fact names the image and its SHA-256, and requires human review.
+On December 8, a real Tesseract pass in a network-disabled Docker container
+read a team-generated nameplate JPEG and returned **1,500 kVA** and **5.5%**
+impedance as unverified fields. No pre-filled OCR text was supplied.
+
 `pharos/site_media_bridge.py` turns job-site media into cited records that the
 recovery decision can use. Pass `site_media` on `CaseInput` (or
 `project_facts["site_media"]`); with no media the decision path and every output

@@ -1,0 +1,35 @@
+[
+  {
+    "manufacturer": "Schneider Electric",
+    "aliases": ["Schneider", "Square D"],
+    "document": "https://www.farnell.com/datasheets/3744934.pdf",
+    "sha256": "fd2a28fcf805ecb7eb19413d6c23034947a174abefcc6b342886c1248cd1d5e1",
+    "retrieved_at": "2026-12-08T05:35:16Z",
+    "page": 1,
+    "ratings": {
+      "primary_voltage_v": [480, "Primary voltage 480 V delta"],
+      "secondary_voltage_v": [208, "Secondary voltage 208Y/120 V"],
+      "frequency_hz": [60, "Network Frequency 60 Hz"]
+    },
+    "models": [{"model": "EXN30T3H", "rated_kva": 30, "quote": "Rated operational power in VA 30 kVA", "identity_quote": "EXN30T3H"}]
+  },
+  {
+    "manufacturer": "Hammond Power Solutions",
+    "aliases": ["HPS"],
+    "document": "https://documents.hammondpowersolutions.com/documents/Literature/Low_Voltage_Distribution_(Encapsulated_and_Ventilated)_Brochures/Express-L-Commercial-Low-Voltage-Distribution-Transformers.pdf",
+    "sha256": "03a37d63f6607bf5d34bf4f6f520673150c90b6d802a26a2c41b4000e4fc6061",
+    "retrieved_at": "2026-12-08T05:34:07Z",
+    "page": 4,
+    "ratings": {
+      "primary_voltage_v": [480, "480D PRIMARY VOLTS 208Y/120 SECONDARY VOLTS 60 HZ"],
+      "secondary_voltage_v": [208, "480D PRIMARY VOLTS 208Y/120 SECONDARY VOLTS 60 HZ"],
+      "frequency_hz": [60, "480D PRIMARY VOLTS 208Y/120 SECONDARY VOLTS 60 HZ"]
+    },
+    "models": [
+      {"model": "EL1A0015MB", "rated_kva": 15, "quote": "15 EL1A0015MB DH1-N2"},
+      {"model": "EL1A0030MB", "rated_kva": 30, "quote": "30 EL1A0030MB DH2-N2"},
+      {"model": "EL1A0045MB", "rated_kva": 45, "quote": "45 EL1A0045MB DH2-N2"},
+      {"model": "EL1A0075MB", "rated_kva": 75, "quote": "75 EL1A0075MB DH3-N2"}
+    ]
+  }
+]

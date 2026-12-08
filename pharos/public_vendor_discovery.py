@@ -113,6 +113,7 @@ class PublicVendorRequest(BaseModel, extra="forbid"):
     specified_model: Text | None = None
     include_products: bool = True
     use_manufacturer_catalogue: bool = True
+    include_indexed_manufacturers: bool = Field(default=False, description="Also use the bundled transformer datasheet index for sourced manufacturer leads.")
     offline: bool = Field(default=False, description="Refuse network use. PHAROS_OFFLINE=1 has the same effect.")
     snapshot_path: Text | None = Field(default=None, description="Offline recording JSON path relative to PHAROS_MCP_FILE_ROOT (defaults to samples).")
     snapshot: RecordedVendorResponse | None = Field(default=None, description="Offline recording with source URL, retrieval timestamp, response and SHA-256.")
@@ -542,6 +543,11 @@ def discover_public_vendors(request: PublicVendorRequest, *, fetch: Fetch | None
     snapshot_info = {}
     has_snapshot = bool(request.snapshot or request.snapshot_path)
     offline = offline or has_snapshot
+    indexed_reports = []
+    if request.include_indexed_manufacturers and resolved == "transformer":
+        from .public_equivalents import indexed_manufacturer_reports
+
+        indexed_reports = indexed_manufacturer_reports()
     if has_snapshot and resolved:
         try:
             snapshot, body, snapshot_info = _load_snapshot(request)
@@ -565,7 +571,7 @@ def discover_public_vendors(request: PublicVendorRequest, *, fetch: Fetch | None
                 status="invalid_snapshot", message=detail, resolved_category=resolved,
                 confidence_basis="Snapshot validation failed.", needs_human=["Check the supplied recording."],
                 **snapshot_info, **base)
-    if offline and not has_snapshot and fetch is None and catalogue is None:
+    if offline and not has_snapshot and fetch is None and catalogue is None and not indexed_reports:
         return PublicVendorDiscoveryResult(
             status="unavailable_offline", message=OFFLINE_MESSAGE, resolved_category=resolved,
             confidence_basis="No public source was queried.", needs_human=["Run the public lookup while online, or supply a buyer registry."],
@@ -611,6 +617,11 @@ def discover_public_vendors(request: PublicVendorRequest, *, fetch: Fetch | None
         statuses.append(SourceStatus(source="Manufacturer catalogue", status="skipped",
                                      detail="Disabled or no reviewed catalogue adapter for this category."))
 
+    for report in indexed_reports:
+        source = report["products"][0]
+        statuses.append(SourceStatus(source=f"Indexed datasheet ({report['publisher']})", status="ok",
+                                     url=source["source_url"], retrieved_at=source["retrieved_at"],
+                                     detail="Bounded manufacturer lead; current availability unverified."))
     if all(s.status != "ok" for s in statuses):
         return PublicVendorDiscoveryResult(
             status="source_unavailable", resolved_category=resolved, sources=statuses, dropped=dropped,
@@ -629,7 +640,7 @@ def discover_public_vendors(request: PublicVendorRequest, *, fetch: Fetch | None
             "sources": [PublicSource(url=url_e, kind="wikidata_entity", retrieved_at=c["retrieved_at"]),
                         PublicSource(url=c["query_url"], kind="wikidata_sparql_query", retrieved_at=c["retrieved_at"])],
             "claims": claims, "wikidata": True, "catalogue": False}
-    for report in reports:
+    for report in [*reports, *indexed_reports]:
         for product in report.get("products", []):
             brand = report.get("publisher") or product.get("brand")
             purl, title = product.get("source_url"), product.get("title")
@@ -699,6 +710,8 @@ def discover_public_vendors(request: PublicVendorRequest, *, fetch: Fetch | None
     ]
     if request.specified_manufacturer is None and request.include_products:
         limitations.append("No specified manufacturer was given, so no manufacturer was excluded from product alternatives.")
+    if indexed_reports:
+        limitations.append("Indexed datasheets support manufacturer identity only here; use find_alternatives with public_catalogue for buyer-spec comparison.")
     if snapshot_info:
         limitations.append(
             f"Buyer-supplied recording retrieved {snapshot_info['snapshot_retrieved_at']}. "

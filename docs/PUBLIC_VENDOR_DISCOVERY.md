@@ -29,6 +29,43 @@ The Wikidata SPARQL service rate-limits shared egress addresses (we saw 1 reques
 
 ## Product alternatives from other manufacturers
 
+For engineering comparison, call MCP `find_alternatives` or POST
+`/api/tools/find-alternatives` with `public_catalogue`. This searches a bundled
+index of published dry-type transformer datasheet excerpts without requiring
+alternate uploads or sending the buyer's specification to a third party.
+
+```json
+{
+  "documents": [{"role": "spec", "name": "buyer-spec.txt", "text": "Dry-type three-phase transformer\nRated power: 30 kVA\nPrimary voltage: 480 V delta\nSecondary voltage: 208Y/120 V\nFrequency: 60 Hz"}],
+  "public_catalogue": {"exclude_manufacturer": "Square D"}
+}
+```
+
+The result shows Hammond Power Solutions **EL1A0030MB** as supported for these
+stated ratings and omits Schneider Electric (Square D). With an empty
+`public_catalogue` object and no named original, the same requirements also
+match Schneider Electric **EXN30T3H**. Each comparison cites the buyer and
+manufacturer evidence, including the URL, page, quote, and source SHA-256.
+The voltage magnitude alone is insufficient: a missing winding connection or
+ambiguous construction leaves the candidate at `needs_confirmation`.
+
+The bounded index is [`pharos/public_equivalents.json`](../pharos/public_equivalents.json):
+five catalogue SKUs from two manufacturers in the 480 V delta to 208Y/120 V,
+60 Hz family. Sources were retrieved on December 8, 2026. The Schneider-authored
+datasheet is hosted by Farnell; Hammond's selection table is on Hammond's
+document server. The index stores public ratings and excerpts, not buyer-case
+answers. It establishes neither availability nor approved engineering
+equivalence; use the complete exact-model supplier submittal before purchase.
+
+`discover_public_vendors` also accepts `include_indexed_manufacturers: true`.
+With `offline: true` and `category: "transformer"`, it returns those two
+source-backed manufacturer leads without a live lookup. With networking
+enabled, the indexed sources can supplement the existing lookup. These leads
+do not establish local capacity, credentials, market recall, or willingness
+to supply. Prior recorded live vendor results below are unchanged.
+
+### Live title-based lookup
+
 When `specified_manufacturer` is given, listings from that company (and the brand named on the page, e.g. Square D for Schneider Electric) are excluded and reported in `excluded_same_manufacturer`. Each remaining listing is checked requirement by requirement against the **exact listing title**, quoted:
 
 * `matches`: the listing states an equal value (kVA/kW, primary/secondary voltage, phases, dry-type vs liquid-filled, fuel);

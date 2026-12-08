@@ -66,7 +66,34 @@ How to read it:
 - **Samples are small:** p95 over 9 and 6 runs is the slowest run. Per-call token counts come from the model server's usage report.
 - The model is the default for none of this: the stack works with no model present.
 
-Reproduce the rules-only rows with `make eval-dev eval-milestone` and `pharos-blind` on the Track 03 set ([evaluation](EVALUATION.md)); the model arms set `PHAROS_LLM_PROVIDER=local`, `PHAROS_LLM_MODEL` and `PHAROS_LOCAL_MODEL_URL` before the same commands. The container deployment itself (`deploy_private.sh`, compose overlays) was validated with `docker compose config` and static tests; no Docker daemon was available in the measurement environment, so the end-to-end container start was not run there.
+Reproduce the rules-only rows with `make eval-dev eval-milestone` and `pharos-blind` on the Track 03 set ([evaluation](EVALUATION.md)); the model arms set `PHAROS_LLM_PROVIDER=local`, `PHAROS_LLM_MODEL` and `PHAROS_LOCAL_MODEL_URL` before the same commands.
+
+### Deployment rehearsal on December 8, 2026
+
+On Windows with Docker Desktop engine 29.9.2, `scripts/deploy_private.ps1`
+started the private workbench, Streamable HTTP MCP and loopback gateway as an
+isolated Compose project. It passed the workbench health and MCP initialize
+probes. The first attempt fell back to rules-only when PowerShell treated
+ordinary Docker provisioning output as a terminating error. The startup
+scripts now check cached and freshly pulled model IDs and await the chosen
+model in the private Ollama service before reporting model-mode readiness.
+
+### Paired hosted comparison
+
+An authorized hosted OpenAI-compatible endpoint is still required for a
+cloud/local comparison. Run the same repository fixtures through both arms
+with the same `--sets`, using the three explicit `PHAROS_BENCH_HOSTED_*`
+variables described by `eval/local_model_benchmark.py --help`:
+
+```sh
+uv run --locked python eval/local_model_benchmark.py --label track03-local-hosted --sets samples,track03 --local-provider ollama --local-model qwen2.5:0.5b --hosted
+```
+
+Compare correct labeled fields, accepted review leads, errors, calls, latency
+and fees before claiming parity. This command now exits without writing a
+report if an explicitly requested hosted arm lacks configuration. Use only
+the supplied public-record and synthetic sample sets with an approved hosted
+endpoint; no hosted comparison was run in the Docker rehearsal.
 
 ## Existing details
 

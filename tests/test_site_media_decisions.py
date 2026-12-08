@@ -33,6 +33,7 @@ def keys(res):
 
 def test_ingest_nameplate_facts_are_cited():
     rec = ingest_site_media(photo(PLATE_OK))
+    assert rec.confidence == 0.9 and rec.needs_human
     by = {f.field: f for f in rec.facts}
     assert by["impedance_pct"].value == 5.0 and by["kva"].value == 2500
     assert by["primary_voltage_v"].value == 13800 and by["serial_number"].value == "TV1-00042"
@@ -51,7 +52,7 @@ def test_ingest_transcript_facts_cited_to_timestamp():
 
 def test_photo_without_ocr_text_never_guesses():
     rec = ingest_site_media({"photos": [{"photo_id": "x"}]})
-    assert not rec.facts and rec.needs_human
+    assert not rec.facts and rec.confidence == 0 and rec.needs_human
 
 
 def test_nameplate_matches_submittal_no_finding():

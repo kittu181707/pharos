@@ -581,6 +581,139 @@
       "title": "RunMeta",
       "type": "object"
     },
+    "SiteMediaFact": {
+      "properties": {
+        "fact_id": {
+          "title": "Fact Id",
+          "type": "string"
+        },
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        },
+        "source_kind": {
+          "title": "Source Kind",
+          "type": "string"
+        },
+        "source_id": {
+          "title": "Source Id",
+          "type": "string"
+        },
+        "file": {
+          "title": "File",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "region": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Region"
+        },
+        "timestamp_start": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timestamp Start"
+        },
+        "timestamp_end": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timestamp End"
+        },
+        "speaker": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Speaker"
+        },
+        "quote": {
+          "title": "Quote",
+          "type": "string"
+        },
+        "confidence": {
+          "title": "Confidence",
+          "type": "number"
+        },
+        "needs_human": {
+          "default": true,
+          "title": "Needs Human",
+          "type": "boolean"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        }
+      },
+      "required": [
+        "fact_id",
+        "field",
+        "value",
+        "source_kind",
+        "source_id",
+        "file",
+        "sha256",
+        "quote",
+        "confidence"
+      ],
+      "title": "SiteMediaFact",
+      "type": "object"
+    },
     "VisualCoverage": {
       "properties": {
         "sampled_frames": {
@@ -748,6 +881,13 @@
         "$ref": "#/$defs/MediaObservation"
       },
       "title": "Observations",
+      "type": "array"
+    },
+    "nameplate_facts": {
+      "items": {
+        "$ref": "#/$defs/SiteMediaFact"
+      },
+      "title": "Nameplate Facts",
       "type": "array"
     },
     "human_handoff_reason": {

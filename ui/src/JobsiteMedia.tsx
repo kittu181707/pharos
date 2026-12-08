@@ -77,6 +77,15 @@ function ClipEvidence({ item }: { item: EvidenceItem }) {
         </ul>}
       {frame.frame_sha256 && <details><summary>Frame source fingerprint</summary><code>{frame.frame_sha256}</code></details>}
     </section>}
+    {!!result.nameplate_facts?.length && <section aria-label="Nameplate fields for review">
+      <h4>Nameplate fields for review</h4>
+      <ul className="media-observations">
+        {result.nameplate_facts.map(fact => <li key={fact.fact_id}>
+          <strong>{pretty(fact.field)}: {fact.value}{fact.unit ? ` ${fact.unit}` : ""}</strong>
+          <p className="muted">Photo OCR: {fact.quote}</p>
+        </li>)}
+      </ul>
+    </section>}
     {result.observations.length > 0 && <section aria-label="Machine observations">
       <h4>Machine observations{result.speech_model_version ? ` · ${result.speech_model_version}` : ""}</h4>
       <ul className="media-observations">

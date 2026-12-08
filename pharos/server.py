@@ -65,6 +65,7 @@ from .schemas import (
     CompareResult,
     DecisionResult,
     DocumentInput,
+    PublicCatalogueSearch,
     ScreenResult,
     SubmittalCheck,
 )
@@ -560,7 +561,8 @@ _CHECK_SUBMITTAL_DOC = (
 )
 
 _FIND_ALTERNATIVES_DOC = (
-    "Search a library the caller supplies for models that could meet the buyer's requirements.\n\n    Needs a 'spec' document and library documents (role 'library', or library_dir with PDF/TXT/CSV files). "
+    "Search candidate documents against a buyer specification. Supply a 'spec' document and either library documents "
+    "(role 'library', or library_dir) or opt in to public_catalogue for indexed dry-type transformers. "
     "Each candidate is checked with the same logic as check_submittal and cited on both sides. Returns supported / needs_confirmation / falls_short, ranked; "
     "none_supported is true when nothing in the library qualifies. A library listing is not stock, an offer or a certified equivalent, and nothing is ever generated."
 )
@@ -586,9 +588,10 @@ def find_alternatives(
     project_facts: Optional[dict[str, Any]] = None,
     library_dir: Optional[str] = None,
     max_candidates: int = 10,
+    public_catalogue: Optional[PublicCatalogueSearch] = None,
 ) -> AlternativesResult:
     res = core.find_alternatives(_input(case_id, package_dir, documents, None, project_facts, None, library_dir),
-                                  store=_principal_store.get(), max_candidates=max_candidates)
+                                 store=_principal_store.get(), max_candidates=max_candidates, public_catalogue=public_catalogue)
     return res
 
 
