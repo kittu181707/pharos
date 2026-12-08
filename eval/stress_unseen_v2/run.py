@@ -55,11 +55,7 @@ def verify_manifest():
     # A file matches if its bytes, or the same text with CRLF line endings, hash to the frozen value.
     def frozen_hash(name, data):
         raw = hashlib.sha256(data).hexdigest()
-        crlf = hashlib.sha256(data.replace(b"
-", b"
-").replace(b"
-", b"
-")).hexdigest()
+        crlf = hashlib.sha256(data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")).hexdigest()
         return crlf if manifest["files"].get(name) == crlf else raw
     current = {
         p.relative_to(ROOT).as_posix(): frozen_hash(p.relative_to(ROOT).as_posix(), p.read_bytes())
