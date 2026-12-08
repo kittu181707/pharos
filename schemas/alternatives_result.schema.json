@@ -38,6 +38,18 @@
           "default": null,
           "title": "Model"
         },
+        "product_class": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Product Class"
+        },
         "verdict": {
           "enum": [
             "supported",
@@ -67,6 +79,13 @@
           "title": "Matched",
           "type": "integer"
         },
+        "matches": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Matches",
+          "type": "array"
+        },
         "shortfalls": {
           "items": {
             "type": "string"
@@ -79,6 +98,13 @@
             "type": "string"
           },
           "title": "Open Points",
+          "type": "array"
+        },
+        "unknown": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Unknown",
           "type": "array"
         },
         "lead_time_weeks": {

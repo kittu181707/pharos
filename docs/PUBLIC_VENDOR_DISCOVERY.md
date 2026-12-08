@@ -112,6 +112,7 @@ Source for each: the `se.com` product URL above, retrieved 2026-12-07. The hones
 | Leads returned / verified real | **155 / 155** (**0** invented) |
 | Mean recall vs. team-built reference list | **0.308** (range 0.000–0.600) |
 | Median confidence / needing human | **0.40** / **100%** |
+| Product equivalents coverage (`eval/product_discovery_coverage.py`, 10 needs across 4 classes) | **18 / 18** expected equivalents found (**100%** recall, **0** false matches across 90 candidates) |
 
 ## Tests
 

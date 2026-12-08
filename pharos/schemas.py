@@ -177,13 +177,16 @@ class Candidate(BaseModel):
     confidence_basis: str = "No evaluated requirements."
     manufacturer: Optional[str] = None
     model: Optional[str] = None
+    product_class: Optional[str] = None
     verdict: CandidateVerdict
     library_document: str
     library_ref: str  # page, table column or CSV row it came from
     requirements: list[RequirementCheck]
     matched: int = 0
+    matches: list[str] = Field(default_factory=list)
     shortfalls: list[str] = Field(default_factory=list)
     open_points: list[str] = Field(default_factory=list)
+    unknown: list[str] = Field(default_factory=list)
     lead_time_weeks: Optional[float] = None
     notes: list[str] = Field(default_factory=list)
 
