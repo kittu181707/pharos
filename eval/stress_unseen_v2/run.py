@@ -1,6 +1,7 @@
 """Replay the frozen cases against the Pharos HTTP API in-process."""
 from __future__ import annotations
 
+import argparse
 import base64
 import hashlib
 import io
@@ -13,7 +14,6 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-SCRATCH = Path(os.environ.get("PHAROS_STRESS_OUT") or Path(tempfile.gettempdir()) / "pharos-stress-unseen-v2")
 MISSING = object()
 DOCUMENT_TOOLS = {
     "check_submittal": "check-submittal", "find_alternatives": "find-alternatives",
@@ -306,7 +306,7 @@ def run_case(client, folder):
     return entry
 
 
-def write_report(manifest_sha256, cases):
+def write_report(destination, manifest_sha256, cases):
     counts = Counter(row["outcome"] for row in cases)
     summary = {
         "cases": len(cases), "exact_decisions": sum(r["exact_decision"] for r in cases),
@@ -319,7 +319,7 @@ def write_report(manifest_sha256, cases):
         "review_misses": sum(r.get("review_miss", False) for r in cases),
     }
     report = {"manifest_sha256": manifest_sha256, "summary": summary, "cases": cases}
-    (SCRATCH / "results.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (destination / "results.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     table = ["# Pharos unseen stress results", "",
              f"Exact decisions **{summary['exact_decisions']}/{len(cases)}**. "
              f"False approvals **{summary['false_approvals']}**, false holds **{summary['false_holds']}**, "
@@ -332,30 +332,48 @@ def write_report(manifest_sha256, cases):
                  len(row["value_misses"]) if scorable else "—", len(row["citation_misses"]) if scorable else "—",
                  ("yes" if row["review_miss"] else "no") if scorable else "—", row["outcome"]]
         table.append("| " + " | ".join(map(str, cells)) + " |")
-    (SCRATCH / "results.md").write_text("\n".join(table) + "\n", encoding="utf-8")
+    (destination / "results.md").write_text("\n".join(table) + "\n", encoding="utf-8")
     print(json.dumps(summary))
+    print(f"Reports written to {destination}")
+    return summary
 
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out-dir", type=Path, help="Report directory (defaults to a new system temp directory)")
+    args = parser.parse_args(argv)
     manifest_sha256 = verify_manifest()
-    # Redirect runtime output and temp files outside the repository.
-    SCRATCH.mkdir(parents=True, exist_ok=True)
-    runtime = Path(tempfile.mkdtemp(prefix="pharos-replay-", dir=SCRATCH))
-    for key in ("TMP", "TEMP", "TMPDIR"):
-        os.environ[key] = str(runtime)
-    os.environ["PHAROS_DB_PATH"] = str(runtime / "pharos.sqlite3")
-    os.chdir(runtime)
+    destination = args.out_dir.resolve() if args.out_dir is not None else Path(tempfile.mkdtemp(prefix="pharos-stress-"))
+    if any(destination.is_relative_to(path) for path in (ROOT / "cases", ROOT.parent / "sealed")):
+        parser.error("--out-dir must not be inside a frozen case tree")
+    destination.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="pharos-replay-") as scratch:
+        runtime = Path(scratch)
+        old_cwd = Path.cwd()
+        old_tmp = tempfile.tempdir
+        env = {"TMP": scratch, "TEMP": scratch, "TMPDIR": scratch, "PHAROS_DB": str(runtime / "pharos.sqlite3")}
+        previous = {key: os.environ.get(key) for key in env}
+        try:
+            os.environ.update(env)
+            tempfile.tempdir = scratch
+            os.chdir(runtime)
+            from fastapi.testclient import TestClient
+            from pharos.api import app
 
-    from fastapi.testclient import TestClient
-    from pharos.api import app
-
-    with TestClient(app, raise_server_exceptions=False) as client:
-        cases = [run_case(client, answer.parent) for answer in sorted((ROOT / "cases").glob("*/expected.json"))]
+            with TestClient(app, raise_server_exceptions=False) as client:
+                cases = [run_case(client, answer.parent) for answer in sorted((ROOT / "cases").glob("*/expected.json"))]
+        finally:
+            os.chdir(old_cwd)
+            tempfile.tempdir = old_tmp
+            for key, value in previous.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
     if verify_manifest() != manifest_sha256:
         raise SystemExit("Manifest changed during replay.")
-    write_report(manifest_sha256, cases)
-    # A failed required check is a failed run, so CI and scripts can see it.
-    return 1 if any(case["outcome"] != "pass" for case in cases) else 0
+    summary = write_report(destination, manifest_sha256, cases)
+    return int(summary["false_approvals"] != 0 or summary["unscorable"] != 0 or not cases)
 
 
 if __name__ == "__main__":

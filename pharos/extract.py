@@ -391,7 +391,26 @@ _RATIO_RE = re.compile(
 _PRI_LABEL = re.compile(r"\b(primary|hv|h\.v\.|high[- ]?voltage|input)\b", re.I)
 _SEC_LABEL = re.compile(r"\b(secondary|lv|l\.v\.|low[- ]?voltage|output)\b", re.I)
 _VOLT_EXCL = re.compile(r"\b(bil|insulation|withstand|impulse|test|tap|taps)\b", re.I)
-_VOLT_RANGE = re.compile(r"\bsystem\s+voltage|\bclass\b|\band\s+below\b|\bup\s+to\b|\bnot\s+exceeding\b|\bnot\s+more\s+than\b|\bgreater\s+than\b|\bless\s+than\b|\bmaximum\b|\bmax\.", re.I)
+_VOLT_RANGE = re.compile(r"\bclass\b|\band\s+below\b|\bup\s+to\b|\bnot\s+exceeding\b|\bnot\s+more\s+than\b|\bgreater\s+than\b|\bless\s+than\b|\bmaximum\b|\bmax\.", re.I)
+
+
+# "System voltage" can be contextual (e.g. "BIL for the 15 kV system voltage"), not
+# a selected winding. Only a label followed by its value can bind it to a side.
+_SYSTEM_VOLTAGE = re.compile(r"\bsystem\s+voltage\b", re.I)
+_NOMINAL_SYSTEM_VOLTAGE = re.compile(
+    rf"^\s*(?:side\s+|winding\s+)?(?:nominal\s+|rated\s+)?system\s+voltage\b"
+    rf"\s*(?:\(\s*(?:[kK]?[Vv]|(?:line|phase)[ -]to[ -](?:line|phase|neutral)|L[ -]?[LN])\s*\)\s*)?"
+    rf"(?:[:=]\s*|(?:is|shall\s+be|must\s+be)\s+)?{_VOLT_NUM}",
+    re.I,
+)
+_NONSELECTED_SYSTEM_VOLTAGE = re.compile(
+    r"\b(?:or|either|selectable|optional|options?|through|range|upwards?)\b"
+    r"|\b(?:not\s+(?:selected|configured|installed|offered)|unselected)\b|[\[\]<>≤≥]", re.I,
+)
+_VOLTAGE_CEILING_CONTEXT = re.compile(
+    r"\b(?:min(?:imum)?|max(?:imum)?|at\s+(?:least|most)|not\s+(?:below|above|under|over)|and\s+above)\b",
+    re.I,
+)
 
 
 _PAIR_LABEL = re.compile(r"\b(?:hv\s*/\s*lv|h\.?v\.?\s*/\s*l\.?v\.?|primary\s*/\s*secondary|high\s*/\s*low)\b", re.I)
@@ -440,10 +459,22 @@ def voltage_basis(text: str) -> Optional[dict[str, Any]]:
     return {"basis": "LN" if neutral else "LL", "wye": bool(_WYE_SYSTEM.search(text))}
 
 
+def _has_winding_system_voltage(text: str) -> bool:
+    return any(_NOMINAL_SYSTEM_VOLTAGE.match(text[match.end():])
+               for label in (_PRI_LABEL, _SEC_LABEL) for match in label.finditer(text))
+
+
+def _voltage_lines(doc: ParsedDocument) -> Iterable[tuple[int, str]]:
+    for page, line in _lines_with_bil_separated(doc):
+        # Keep separately labeled nominal, class and BIL clauses independently citeable.
+        for clause in rating_clauses(line) if _has_winding_system_voltage(line) else (line,):
+            yield page, clause
+
+
 def scan_voltages(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
     pri: list[Cand] = []
     sec: list[Cand] = []
-    for page, line in _lines_with_bil_separated(doc):
+    for page, line in _voltage_lines(doc):
         cleaned = re.sub(r"\([^)]*\b(?:tapping|taps?|tolerance|regulation)\b[^)]*\)", "", clean_line(line))
         # PDF text extraction may place two full sentences on one line. Apply ceiling/class
         # exclusions to the voltage clause, not to an unrelated preceding rating (e.g. kVA).
@@ -453,7 +484,10 @@ def scan_voltages(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
                 continue  # a range, ceiling or class describes the product line, not this unit
             if not re.search(r"\b(volt|voltage|ratio|primary|secondary|hv|lv|kv|v)\b", s.lower()):
                 continue
-            if _PAIR_LABEL.search(s):
+            has_system_voltage = bool(_SYSTEM_VOLTAGE.search(s))
+            if has_system_voltage and not _has_winding_system_voltage(s):
+                continue
+            if _PAIR_LABEL.search(s) and not has_system_voltage:
                 pr = _ratio_pair(s)
                 if pr:
                     pri.append(Cand(pr[0], page, line, "V"))
@@ -476,6 +510,15 @@ def scan_voltages(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
                     seg = segs[i] if before_style else segs[i + 1]
                     toks = _volt_tokens(seg)
                     target = pri if kind == "p" else sec
+                    if _SYSTEM_VOLTAGE.search(seg):
+                        assigned = True
+                        if (not before_style and _NOMINAL_SYSTEM_VOLTAGE.match(seg)
+                                and not _NONSELECTED_SYSTEM_VOLTAGE.search(seg)
+                                and not _VOLTAGE_CEILING_CONTEXT.search(s)
+                                and not _VOLT_BAND.search(seg) and len(toks) == 1
+                                and not _VOLT_CONFIGURATION.search(seg)):
+                            target.append(Cand(toks[0], page, line, "V", detail=voltage_basis(seg)))
+                        continue
                     configuration = _VOLT_CONFIGURATION.search(seg)
                     if configuration:
                         first, second = U.parse_number(configuration[1]), U.parse_number(configuration[3])
@@ -500,7 +543,7 @@ def scan_voltages(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
                         assigned = True
                 if assigned:
                     continue
-            pr = _ratio_pair(s)
+            pr = None if has_system_voltage else _ratio_pair(s)
             if pr:
                 pri.append(Cand(pr[0], page, line, "V"))
                 sec.append(Cand(pr[1], page, line, "V"))
@@ -1244,7 +1287,9 @@ RISE_LABEL = re.compile(
 CLAUSE_SPLIT = re.compile(r";|(?<!\bStd\.)(?<!\bRev\.)(?<!\bNo\.)(?<!\bEd\.)(?<!\d\?)(?<=[.!?])\s+", re.I)  # "15? kV": a placeholder digit, not a sentence end
 VOLTAGE_CLAUSE_BREAK = re.compile(
     r"[,\t|]\s*(?=(?:(?:minimum|maximum)\s+)?(?:BIL\b|basic\s+impulse\b|impulse\s+withstand\b"
-    r"|(?:primary|secondary|rated|system|operating|nominal)\s+voltage\b))", re.I)
+    r"|(?:primary|secondary)\s+(?:(?:nominal|rated)\s+)?(?:system\s+voltage|voltage|BIL)\b"
+    r"|(?:rated|system|operating|nominal)\s+voltage\b"
+    r"|(?:equipment|insulation|voltage)\s+class\s*[:=]))", re.I)
 # An uncertain digit ("1?0 kV") is kept as a candidate so that it can be held for a person to read.
 _BIL_VALUE = re.compile(rf"({NUM}|[\d.,]*\?[\d.,?]*)\s*kV\b", re.I)
 _ADDITIONAL_BIL_VALUE = re.compile(rf"\s*(?:[/–-]|,|\bor\b|\band\b|\bto\b)\s*{NUM}", re.I)

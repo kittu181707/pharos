@@ -191,6 +191,43 @@
         },
         "evidence": {
           "$ref": "#/$defs/PacketEvidence"
+        },
+        "limit_basis": {
+          "anyOf": [
+            {
+              "enum": [
+                "per_occurrence",
+                "aggregate",
+                "general_aggregate",
+                "products_completed_operations_aggregate",
+                "each_accident",
+                "each_claim",
+                "combined_single_limit",
+                "per_person",
+                "per_employee",
+                "disease_policy_limit"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Limit Basis"
+        },
+        "policy_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Policy Id"
         }
       },
       "required": [
@@ -228,6 +265,31 @@
           "pattern": "^[A-Za-z]{3}$",
           "title": "Currency",
           "type": "string"
+        },
+        "limit_basis": {
+          "anyOf": [
+            {
+              "enum": [
+                "per_occurrence",
+                "aggregate",
+                "general_aggregate",
+                "products_completed_operations_aggregate",
+                "each_accident",
+                "each_claim",
+                "combined_single_limit",
+                "per_person",
+                "per_employee",
+                "disease_policy_limit"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Required coverage limit basis. Omit for legacy amount-only screening.",
+          "title": "Limit Basis"
         }
       },
       "required": [
