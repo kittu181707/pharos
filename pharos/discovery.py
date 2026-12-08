@@ -21,7 +21,7 @@ from .extract import (
     _IEC_GROUP, _MAN_RE, _MODEL_STRONG, _WORD_FAMILIES, FIELD_UNITS, _iec_family, extract_document, scan_identity,
 )
 from .ingest import ParsedDocument
-from .public_equivalents import review_scope, transformer_catalogue
+from .public_equivalents import product_catalogue, review_scope
 from .schemas import AlternativesResult, Candidate, Evidence, FieldValue, PublicCatalogueSearch
 from .tables import model_tables
 
@@ -248,13 +248,13 @@ def find_alternatives(ctx: CaseContext, max_candidates: int = 10, *,
     limits = ["Searches only the library supplied by the caller; it is not an open-market search."]
     catalogue_review = []
     if public_catalogue is not None:
-        limits = ["Public search covers indexed dry-type distribution transformer datasheet excerpts. Confirm the full exact-model submittal."]
-        if ctx.equipment_type == "transformer":
-            catalogue_review = review_scope(ctx.docs["spec"], spec_f)
+        limits = ["Public search covers indexed manufacturer datasheet excerpts (dry-type/liquid transformers, UPS, diesel generators). Confirm the full exact-model submittal."]
+        if ctx.equipment_type in {"transformer", "ups", "generator"}:
+            catalogue_review = review_scope(ctx.docs["spec"], spec_f, equipment_type=ctx.equipment_type)
             original = ctx.f("original", "manufacturer")
             excluded = [name for name in (public_catalogue.exclude_manufacturer, original.value)
                         if isinstance(name, str) and name.strip()]
-            sources.extend((doc, entries, True) for doc, entries in transformer_catalogue(excluded))
+            sources.extend((doc, entries, True) for doc, entries in product_catalogue(ctx.equipment_type, excluded, spec=ctx.docs["spec"]))
         else:
             limits.append("The public index has no records for the requested equipment type.")
     for doc, entries, indexed in sources:
@@ -279,13 +279,15 @@ def find_alternatives(ctx: CaseContext, max_candidates: int = 10, *,
                 reqs = review_revisions(reqs)
             man = f.get("manufacturer")
             lt = f.get("lead_time_weeks")
+            pclass = f.get("_product_class")
+            matches_list = [f"{r.label}: {r.submittal_value} ({r.basis})" for r in reqs if r.verdict == "complies"]
             shortfalls = [f"{r.label}: {r.submittal_value} against {r.basis}" for r in reqs if r.verdict == "deviates"]
             open_pts = [f"{r.label}: {r.verdict}" for r in reqs if r.verdict not in {"complies", "deviates"}]
             if not reqs:
                 open_pts.append("No supported buyer requirements could be evaluated. Request the requirements before proposing an equivalent.")
             if indexed:
                 open_pts.extend(catalogue_review)
-                if not {"rated_kva", "frequency_hz"}.issubset(used):
+                if ctx.equipment_type == "transformer" and not {"rated_kva", "frequency_hz"}.issubset(used):
                     open_pts.append("Provide the required kVA and frequency before shortlisting an indexed transformer.")
             notes: list[str] = []
             if not model:
@@ -296,9 +298,12 @@ def find_alternatives(ctx: CaseContext, max_candidates: int = 10, *,
             cands.append(Candidate(
                 confidence=min((r.confidence for r in reqs), default=0.0) if model else 0.0,
                 confidence_basis="Lowest requirement evidence score; zero without an identified model and evaluated requirements.",
-                manufacturer=str(man.value) if man and man.status == "documented" else None, model=model or None, verdict=verdict,
-                library_document=doc.name, library_ref=ref, requirements=reqs, matched=sum(1 for r in reqs if r.verdict == "complies"),
-                shortfalls=shortfalls, open_points=open_pts, lead_time_weeks=float(lt.value) if lt and lt.status == "documented" else None, notes=notes,
+                manufacturer=str(man.value) if man and man.status == "documented" else None, model=model or None,
+                product_class=str(pclass.value) if pclass and pclass.status == "documented" else None,
+                verdict=verdict,
+                library_document=doc.name, library_ref=ref, requirements=reqs, matched=len(matches_list),
+                matches=matches_list, shortfalls=shortfalls, open_points=open_pts, unknown=list(open_pts),
+                lead_time_weeks=float(lt.value) if lt and lt.status == "documented" else None, notes=notes,
             ))
     order = {"supported": 0, "needs_confirmation": 1, "falls_short": 2}
     cands.sort(key=lambda c: (order[c.verdict], -c.matched, len(c.shortfalls), c.manufacturer or "", c.model or ""))

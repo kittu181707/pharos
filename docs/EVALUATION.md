@@ -61,6 +61,7 @@ Labels are kept outside every tool request. The evaluator checks that the prepar
 | 50-page public specification | 4.1 s | 0 | **$0** |
 | Optional local Qwen2.5 0.5B review | 10.74 s per PDF | 3 calls, 2,075 tokens across three PDFs | **$0** |
 | Widened public vendor discovery (8 needs, recorded fixtures) | 155/155 real leads (0 invented), mean recall 0.308 vs. team-built non-exhaustive reference list, median confidence 0.40 | 0 | **$0** |
+| Widened product equivalents (`find_alternatives`, 10 needs across 4 classes) | 18/18 expected equivalents found (1.000 recall, 0 false matches across 90 candidates) | 0 | **$0** |
 
 Every response reports its own latency, model calls, tokens and fees.
 

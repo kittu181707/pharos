@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, Optional
@@ -232,7 +233,17 @@ def build_context(
         eff_target = float(facts["recovery_target_weeks"])
 
     eq_docs = [d for r, d in docs.items() if r in {"spec", "original", "alternate"}]
-    eq_type = facts.get("equipment_type") if facts.get("equipment_type") in {"transformer", "generator", "switchgear"} else X.detect_equipment_type(eq_docs)
+    if facts.get("equipment_type") in {"transformer", "generator", "switchgear", "ups"}:
+        eq_type = facts.get("equipment_type")
+    elif any(re.search(r"\b(?:ups|uninterruptible\s+power\s+(?:supply|system))\b", p.text, re.I)
+             for d in eq_docs for p in d.pages if p.status == "ok"):
+        eq_type = "ups"
+    else:
+        eq_type = X.detect_equipment_type(eq_docs)
+        if eq_type == "unknown" and any(
+            re.search(r"\btransformer\b", p.text, re.I) for d in eq_docs for p in d.pages if p.status == "ok"
+        ):
+            eq_type = "transformer"
 
     # Recalculate cached briefs when the recovery decision policy changes.
     h = hashlib.sha256(RECOVERY_POLICY_GENERATION)

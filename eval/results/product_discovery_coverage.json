@@ -1,0 +1,148 @@
+{
+  "needs_count": 10,
+  "total_candidates": 90,
+  "total_expected": 18,
+  "total_true_equivalents_found": 18,
+  "mean_recall": 1.0,
+  "total_false_matches": 0,
+  "needs": [
+    {
+      "id": "dry-30kva-480-208",
+      "equipment_type": "transformer",
+      "candidates_returned": 13,
+      "expected_count": 4,
+      "true_equivalents_found": [
+        "423-9194-000",
+        "EL1A0030MB",
+        "EXN30T3H",
+        "T3030K0013B"
+      ],
+      "recall": 1.0,
+      "false_matches": 0,
+      "false_match_models": [],
+      "share_needing_human": 0.846
+    },
+    {
+      "id": "dry-75kva-480-208",
+      "equipment_type": "transformer",
+      "candidates_returned": 13,
+      "expected_count": 2,
+      "true_equivalents_found": [
+        "423-9234-000",
+        "EL1A0075MB"
+      ],
+      "recall": 1.0,
+      "false_matches": 0,
+      "false_match_models": [],
+      "share_needing_human": 0.923
+    },
+    {
+      "id": "dry-15kva-480-208",
+      "equipment_type": "transformer",
+      "candidates_returned": 13,
+      "expected_count": 2,
+      "true_equivalents_found": [
+        "423-9164-000",
+        "EL1A0015MB"
+      ],
+      "recall": 1.0,
+      "false_matches": 0,
+      "false_match_models": [],
+      "share_needing_human": 0.923
+    },
+    {
+      "id": "dry-45kva-480-208",
+      "equipment_type": "transformer",
+      "candidates_returned": 13,
+      "expected_count": 2,
+      "true_equivalents_found": [
+        "423-9214-000",
+        "EL1A0045MB"
+      ],
+      "recall": 1.0,
+      "false_matches": 0,
+      "false_match_models": [],
+      "share_needing_human": 0.923
+    },
+    {
+      "id": "dry-300kva-480-208",
+      "equipment_type": "transformer",
+      "candidates_returned": 13,
+      "expected_count": 1,
+      "true_equivalents_found": [
+        "423-9314-000"
+      ],
+      "recall": 1.0,
+      "false_matches": 0,
+      "false_match_models": [],
+      "share_needing_human": 1.0
+    },
+    {
+      "id": "padmount-1500kva-onan",
+      "equipment_type": "transformer",
+      "candidates_returned": 6,
+      "expected_count": 1,
+      "true_equivalents_found": [
+        "Three-Phase Pad-Mounted 1500 kVA ONAN"
+      ],
+      "recall": 1.0,
+      "false_matches": 0,
+      "false_match_models": [],
+      "share_needing_human": 0.833
+    },
+    {
+      "id": "padmount-1000kva-onan",
+      "equipment_type": "transformer",
+      "candidates_returned": 6,
+      "expected_count": 1,
+      "true_equivalents_found": [
+        "Three-Phase Pad-Mounted 1000 kVA ONAN"
+      ],
+      "recall": 1.0,
+      "false_matches": 0,
+      "false_match_models": [],
+      "share_needing_human": 0.833
+    },
+    {
+      "id": "ups-30kva-208v",
+      "equipment_type": "ups",
+      "candidates_returned": 5,
+      "expected_count": 2,
+      "true_equivalents_found": [
+        "Galaxy 3500 30kVA 208V",
+        "Liebert ITA2 30kVA"
+      ],
+      "recall": 1.0,
+      "false_matches": 0,
+      "false_match_models": [],
+      "share_needing_human": 0.6
+    },
+    {
+      "id": "ups-20kva-208v",
+      "equipment_type": "ups",
+      "candidates_returned": 5,
+      "expected_count": 1,
+      "true_equivalents_found": [
+        "Galaxy 3500 20kVA 208V"
+      ],
+      "recall": 1.0,
+      "false_matches": 0,
+      "false_match_models": [],
+      "share_needing_human": 0.8
+    },
+    {
+      "id": "gen-625kva-480v-60hz",
+      "equipment_type": "generator",
+      "candidates_returned": 3,
+      "expected_count": 2,
+      "true_equivalents_found": [
+        "500REOZJB",
+        "D500 GC"
+      ],
+      "recall": 1.0,
+      "false_matches": 0,
+      "false_match_models": [],
+      "share_needing_human": 0.333
+    }
+  ]
+}

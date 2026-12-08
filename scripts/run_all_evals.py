@@ -461,7 +461,7 @@ SEALED_RUNS = {
     "independent-round1", "independent-round2", "independent-round3", "track03-public-records",
     "citation-audit", "export_recovery_adjudication", "local_model_benchmark", *SUBSET_DEPENDENCIES,
 }
-FIXTURE_RUNS = {"public-procurement", "schedule-simulation", "range-guard-controls", "mcp-stdio", "vendor-discovery-coverage"}
+FIXTURE_RUNS = {"public-procurement", "schedule-simulation", "range-guard-controls", "mcp-stdio", "vendor-discovery-coverage", "product-discovery-coverage"}
 
 
 @dataclass(frozen=True)
@@ -530,6 +530,31 @@ def run_inventory(scratch, forecast_csv, *, sealed_free=False, fixture_only=Fals
             },
         }
 
+    def product_coverage_score() -> dict:
+        from eval.product_discovery_coverage import run_coverage
+
+        t0 = perf_counter()
+        report = run_coverage()
+        elapsed = perf_counter() - t0
+        expected = int(report["total_expected"])
+        found = int(report["total_true_equivalents_found"])
+        false_m = int(report["total_false_matches"])
+        return {
+            "cases": expected,
+            "passed": found,
+            "accuracy": (found / expected) if expected else 0.0,
+            "citation_coverage": 1.0 if false_m == 0 else 0.0,
+            "false_approvals": false_m,
+            "model_calls": 0,
+            "cost_usd": 0.0,
+            "runtime_seconds": elapsed,
+            "details": {
+                "needs": report["needs_count"],
+                "total_candidates": report["total_candidates"],
+                "mean_recall": report["mean_recall"],
+            },
+        }
+
     runners = local_runners() | {
         "prepare_round2.py": ("independent-round2", lambda: prepared("independent-round2")),
         "prepare_track03.py": ("track03-public-records", lambda: prepared("track03-public-records")),
@@ -549,6 +574,7 @@ def run_inventory(scratch, forecast_csv, *, sealed_free=False, fixture_only=Fals
         "vendor_pdf_probe.py": ("publisher-pdfs", vendor_score),
         "run_round3.py": ("independent-round3", round3_score),
         "vendor_discovery_coverage.py": ("vendor-discovery-coverage", vendor_coverage_score),
+        "product_discovery_coverage.py": ("product-discovery-coverage", product_coverage_score),
         "round1_failure_disposition.py": ("round1-failure-disposition", lambda: round1_disposition(reports, scratch)),
     }
     modules = sorted(path.relative_to(EVAL).as_posix()

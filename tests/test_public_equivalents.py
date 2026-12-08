@@ -54,7 +54,8 @@ def test_mcp_catalogue_excludes_original_brand_alias(monkeypatch):
     _, output = asyncio.run(_make_mcp(local_stdio=True).call_tool(
         "find_alternatives", request(SPEC, public_catalogue={"exclude_manufacturer": "Square D"}),
     ))
-    assert output["manufacturers_considered"] == ["Hammond Power Solutions"]
+    assert "Schneider Electric" not in output["manufacturers_considered"]
+    assert "Hammond Power Solutions" in output["manufacturers_considered"]
     assert output["candidates"][0]["model"] == "EL1A0030MB"
     assert output["candidates"][0]["verdict"] == "supported"
 
@@ -63,6 +64,8 @@ def test_opt_in_manufacturer_leads_available_from_index_offline():
     result = discover_public_vendors(PublicVendorRequest(
         category="transformer", offline=True, include_indexed_manufacturers=True,
     ))
-    assert {row.legal_name for row in result.candidates} == {"Schneider Electric", "Hammond Power Solutions"}
+    names = {row.legal_name for row in result.candidates}
+    assert {"Schneider Electric", "Hammond Power Solutions"}.issubset(names)
+    assert names == {"Schneider Electric", "Hammond Power Solutions", "Acme Electric", "Jefferson Electric", "Prolec GE"}
     assert all(candidate.current_availability == "unknown" and candidate.needs_human for candidate in result.candidates)
     assert all(candidate.sources[0].sha256 for candidate in result.candidates)
