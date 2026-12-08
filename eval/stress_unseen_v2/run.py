@@ -13,7 +13,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-SCRATCH = Path("C:/pharos-venvs/tmp-unseen")
+SCRATCH = Path(os.environ.get("PHAROS_STRESS_OUT") or Path(tempfile.gettempdir()) / "pharos-stress-unseen-v2")
 MISSING = object()
 DOCUMENT_TOOLS = {
     "check_submittal": "check-submittal", "find_alternatives": "find-alternatives",
@@ -339,6 +339,7 @@ def write_report(manifest_sha256, cases):
 def main():
     manifest_sha256 = verify_manifest()
     # Redirect runtime output and temp files outside the repository.
+    SCRATCH.mkdir(parents=True, exist_ok=True)
     runtime = Path(tempfile.mkdtemp(prefix="pharos-replay-", dir=SCRATCH))
     for key in ("TMP", "TEMP", "TMPDIR"):
         os.environ[key] = str(runtime)
