@@ -395,8 +395,15 @@ class AwardRecommendation(BaseModel):
     currency: Currency
     comparison_basis: Literal["leveled_cost", "tco"] = "leveled_cost"
     cost_gap: Decimal | None = None
+    quoted_subtotal_gap: Decimal | None = Field(
+        default=None, description="Second-lowest less lowest stated subtotal in the request currency, before leveling.")
+    quoted_subtotal_gap_pct: Decimal | None = Field(
+        default=None, description="Quoted subtotal gap as a percentage of the second-lowest stated subtotal.")
+    quoted_subtotal_gap_pct_of_low: Decimal | None = Field(
+        default=None, description="Quoted subtotal gap as a percentage of the lowest stated subtotal.")
     uncertainty_band: Decimal | None = None
-    needs_human: bool = False
+    needs_human: bool = Field(
+        default=False, description="Whether open award issues need adjudication. See the result's needs_human for buyer sign-off.")
     needs_human_reasons: list[str] = Field(default_factory=list)
     confidence: float = Field(default=0.0, ge=0, le=1)
     confidence_basis: str = ""
@@ -410,6 +417,7 @@ class LeveledBids(ReviewedOutput):
     awardable_vendors_by_price: list[str] = Field(
         description="Commercially cleared vendors ordered by leveled cost. See award for the recommendation and any decision-wide hold.")
     award: AwardRecommendation | None = None
+    decision_as_of: date | None = None
 
     review_owner: ClassVar[str] = "buyer_procurement"
 
@@ -422,8 +430,8 @@ class LeveledBids(ReviewedOutput):
             out.append(("abstained", "No award recommendation was produced."))
         elif self.award.decision == "no_award_until_resolved":
             out.append(("hold", "No award until the listed conditions are resolved."))
-        elif self.award.needs_human:
-            out.append(("open_items", "The recommended award needs human sign-off."))
+        else:
+            out.append(("open_items", "A named buyer must sign off before award."))
         return out
 
     notice: str = "Transcribed bid evidence. Planning plugs require confirmation and cannot qualify a bid for award."
@@ -853,7 +861,7 @@ _ESCALATION_UNCAPPED = re.compile(
     r"|\bwithout\s+(?:a\s+|any\s+)?(?:cap|ceiling|limit|formula|index)\b|\bopen[- ]ended\b|\bunlimited\b", re.I)
 _FIRM_PRICE_REQUIRED = re.compile(
     r"\b(?:firm|fixed|lump[- ]sum|no\s+escalation|without\s+escalation|not\s+subject\s+to\s+(?:escalation|adjustment))\b", re.I)
-_EXCLUSION = re.compile(r"\b(?:excludes?|excluding|excluded|not included|not in (?:our|the) scope|by others|by (?:owner|buyer))\b", re.I)
+_EXCLUSION = re.compile(r"\b(?:excludes?|excluding|excluded|not includ(?:e|ed)|not in (?:our|the) scope|by others|by (?:owner|buyer))\b", re.I)
 _DEFERRAL = re.compile(
     r"\b(?:quoted|priced|charged|billed|invoiced|offered|supplied|provided|handled)\s+separately\b"
     r"|\bseparate(?:ly)?\s+(?:quote|quotation|price|pricing|charge|fee|proposal)\b"
@@ -891,10 +899,30 @@ _GAP = r"(?:(?!\b(?:included|includes|including|incl)\b)[^.;:{}'" + '"' + r"])" 
 _GAP30, _GAP45 = _GAP + "{0,30}?", _GAP + "{0,45}?"
 _BASIS_NEGATION = re.compile(r"\b(?:no|not|nothing|none|without)\s+(?:any\s+)?(?:additional|extra|exclusions?|excluded)\b", re.I)
 _EXW = re.compile(r"\bex[- ]?works\b|\bexw\b|\bfob\b|\bfca\b|\bex[- ]?factory\b", re.I)
+_PRICE_SUBJECT = r"(?:(?:(?:the|our|this)\s+)?(?:quoted\s+)?(?:prices?|pricing|bid|quote|offer|subtotal|total)\s+|we\s+)?"
+_EXCLUSION_VERB = r"(?:excludes?|excluding|do(?:es)?\s+not\s+include)"
+_INCLUSION_THEN_EXCLUSION = re.compile(
+    rf"^\s*{_PRICE_SUBJECT}(?:(?:shall|will)\s+)?includes?\b[^;]+?\b(?:and|but)\s+"
+    rf"(?=(?:also\s+)?{_EXCLUSION_VERB}\b)", re.I)
+_EXCLUSION_THEN_INCLUSION = re.compile(
+    rf"^(?P<exclusion>\s*{_PRICE_SUBJECT}{_EXCLUSION_VERB}\b[^;]+?)"
+    r"\b(?:and|but)\s+(?:also\s+)?includes?\b[^;]+$", re.I)
+
+
+def _exclusion_text(clause: str) -> str:
+    # Keep the full clause for citations and other risk checks.
+    leading_inclusion = _INCLUSION_THEN_EXCLUSION.match(clause)
+    if leading_inclusion and not _EXCLUSION.search(leading_inclusion.group()):
+        clause = clause[leading_inclusion.end():]
+    trailing_inclusion = _EXCLUSION_THEN_INCLUSION.match(clause)
+    if trailing_inclusion and not _EXCLUSION.search(clause, trailing_inclusion.end("exclusion")):
+        return trailing_inclusion["exclusion"].strip()
+    return clause
 
 
 def _basis_claims(clause: str) -> list[tuple[str, str]]:
     """(dimension, state) pairs a clause asserts about tax, duties or freight; empty when it only restates inclusion."""
+    clause = _exclusion_text(clause)
     claims: list[tuple[str, str]] = []
     pass_excl = not re.search(
         r"\bnot\s+(?:be\s+)?(?:excluded|additional|extra)\b|\bno\s+(?:additional|extra)\s+(?:tax|dut|freight|charge)", clause, re.I)
@@ -1262,14 +1290,17 @@ def _scan_bid_text(bid: CommercialBid, requirements: dict[str, BidRequirement],
                 if _risk_term_hit(risk_cat, risk_pattern, clause, bid.quoted_subtotal):
                     emit(risk_cat, "high", f"{risk_label} needs acceptance by a person before award: \"{clause}\"",
                          ev, blocking=True)
-            if _EXCLUSION.search(clause) and not _NEGATED_EXCLUSION.search(clause) and not handled_freight:
-                if "warrant" in low:
+            excluded_scope = _exclusion_text(clause)
+            if (_EXCLUSION.search(excluded_scope) and not _NEGATED_EXCLUSION.search(excluded_scope)
+                    and not handled_freight and not _pure_common_basis(excluded_scope, common_basis)):
+                if "warrant" in excluded_scope.casefold():
                     emit("warranty_exclusion", "medium", "Warranty exclusion stated", ev)
                 else:
                     # A clause can exclude several required items ("installation and commissioning").
+                    excluded_groups = _groups(excluded_scope)
                     live = [k for k, g in req_groups.items()
-                            if g & _groups(clause) and cell_status.get(k) not in {"excluded", "silent"}]
-                    covered = any(g & _groups(clause) for g in req_groups.values())
+                            if g & excluded_groups and cell_status.get(k) not in {"excluded", "silent"}]
+                    covered = any(g & excluded_groups for g in req_groups.values())
                     if live:
                         # A carve-out inside a priced line's own text stays a high-risk condition; an exclusion stated
                         # elsewhere (general clauses, exclusion lists) leaves the required item unpriced.
@@ -1400,9 +1431,28 @@ def _clause_conflicts(bid: CommercialBid, as_of: date | None) -> list[tuple[date
             and e.quote != bid.validity_evidence.quote]
 
 
-def _award(request: BidLevelRequest, reviews: list[BidReview],
+_ALTERNATE_LABEL = re.compile(r"^\s*(?:optional\s+alternate|alternate|optional)\s*:", re.I)
+
+
+def _base_requirements(request: BidLevelRequest) -> dict[str, BidRequirement]:
+    """Identify buyer-labeled alternates only when the source and every quoted line agree."""
+    base_priced = {line.id for bid in request.bids for line in bid.lines if line.status != "alternate"}
+    required = {}
+    for item in request.requirements:
+        excerpt = re.sub(rf"^\s*{re.escape(item.id)}\s*(?:\||:|[–—])\s*", "", item.evidence.quote, flags=re.I)
+        if item.id in base_priced or not (_ALTERNATE_LABEL.match(item.item) and _ALTERNATE_LABEL.match(excerpt)):
+            required[item.id] = item
+    return required or {item.id: item for item in request.requirements}
+
+
+def _alternate_decision(request: BidLevelRequest, bid: CommercialBid, item_id: str) -> AlternateDecision | None:
+    matches = [decision for decision in request.alternates if decision.item_id == item_id
+               and (decision.vendor is None or decision.vendor.casefold() == bid.vendor.casefold())]
+    return next((decision for decision in matches if decision.vendor is not None), matches[0] if matches else None)
+
+
+def _award(request: BidLevelRequest, reviews: list[BidReview], requirements: dict[str, BidRequirement],
            conflicts: dict[str, list[AwardFinding]], qualifications: dict[str, list[BidEvidence]]) -> AwardRecommendation:
-    requirements = {r.id: r for r in request.requirements}
     cur = request.currency
     by_vendor = {r.bid.vendor: r for r in reviews}
     common_basis = _common_basis_dims(request)
@@ -1419,7 +1469,8 @@ def _award(request: BidLevelRequest, reviews: list[BidReview],
         if (conflicts[rv.bid.vendor] or qualifications[rv.bid.vendor] or _lapsed_clause(rv.bid, request.decision_as_of)
                 or _basis_contradictions(rv.bid)):
             continue
-        for key, row in rv.rows.items():
+        for key in requirements:
+            row = rv.rows[key]
             if key in text_reviews[rv.bid.vendor][1]:
                 continue
             ln = row.line
@@ -1574,12 +1625,19 @@ def _award(request: BidLevelRequest, reviews: list[BidReview],
                 findings.append(cond)
         alt_total = Decimal(0)
         alt_applied: list[str] = []
+        quoted_ids = {line.id for line in bid.lines}
+        for item in request.requirements:
+            if item.id in requirements or item.id in quoted_ids:
+                continue
+            decision = _alternate_decision(request, bid, item.id)
+            if decision and decision.accepted:
+                findings.append(_finding(vendor, "alternate", "high",
+                    f"Alternate {item.id} is accepted by the buyer but missing from the bid",
+                    [item.evidence, bid.subtotal_evidence], blocking=True, needs_estimate=True))
         for line in bid.lines:
             if line.status != "alternate" or line.id in requirements:
                 continue
-            ds = [d for d in request.alternates if d.item_id == line.id
-                  and (d.vendor is None or d.vendor.casefold() == vendor.casefold())]
-            d = next((x for x in ds if x.vendor is not None), ds[0] if ds else None)
+            d = _alternate_decision(request, bid, line.id)
             if d is not None and d.accepted:
                 amt = _to_request_currency(rv, request, line.extended_price) if line.extended_price is not None else None
                 if amt is None:
@@ -1841,7 +1899,7 @@ def _award(request: BidLevelRequest, reviews: list[BidReview],
         decision="noncompetitive_review" if single else "award", competitive=not single,
         headline=(f"Single bid from {leader.vendor} at {lead_cost} {cur}: no blocking scope or clause hold; "
                   "no price ranking is possible (human sign-off needed)." if single else
-                  f"Recommend award to {leader.vendor} at {lead_cost} {cur} leveled" + (" (human sign-off needed)." if nh else ".")),
+                  f"Recommend award to {leader.vendor} at {lead_cost} {cur} leveled (human sign-off needed)."),
         recommended_vendor=leader.vendor, runner_up=runner.vendor if runner else None, runner_up_reason=rr, reasons=reasons,
         ranking=rankings, findings=all_findings, clarifications=clar, currency=cur, comparison_basis=basis, cost_gap=cost_gap,
         uncertainty_band=b, needs_human=bool(nh), needs_human_reasons=nh,
@@ -1904,13 +1962,14 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
 
     One bid is accepted for scope and clause review; it gets the same holds and clarifications but no price ranking.
     """
-    requirements = {item.id: item for item in request.requirements}
-    if len(requirements) != len(request.requirements):
+    items = {item.id: item for item in request.requirements}
+    if len(items) != len(request.requirements):
         raise ValueError("Required item IDs must be unique.")
     if len({bid.vendor.casefold() for bid in request.bids}) != len(request.bids):
         raise ValueError("Use a unique vendor label for each bid revision being compared.")
 
     reviews = []
+    requirements = _base_requirements(request)
     commercial_mode = request.required_basis is not None or any(
         b.terms or any(line.status == "included" and (line.fixed_charge is not None or line.volume_discount is not None)
                        for line in b.lines)
@@ -1926,7 +1985,7 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
         included = [line.extended_price for line in bid.lines if line.status == "included"]
         calculated = sum(included, Decimal(0)) if all(price is not None for price in included) else None
         difference = calculated - bid.quoted_subtotal if calculated is not None else None
-        conflicts = conflicts_by_vendor[bid.vendor] = _transcription_findings(bid, requirements, request.decision_as_of)
+        conflicts = conflicts_by_vendor[bid.vendor] = _transcription_findings(bid, items, request.decision_as_of)
         holds = [finding.message for finding in conflicts]
         if difference is None:
             holds.append("Resolve missing extended prices before checking the subtotal.")
@@ -1938,10 +1997,10 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
             holds.append(f"Offer lapsed on {lapse} ({source.document}, p. {source.page}): request refreshed bid validity.")
         if bid.currency != request.currency:
             holds.append(f"Confirm a bid on the requested {request.currency} currency basis.")
-        extra = sorted(lines.keys() - requirements.keys())
+        extra = sorted(lines.keys() - items.keys())
         if extra:
             holds.append("Confirm non-required quoted items: " + ", ".join(extra))
-        audits = {line.id: _line_pricing(line, requirements.get(line.id)) for line in bid.lines}
+        audits = {line.id: _line_pricing(line, items.get(line.id)) for line in bid.lines}
         for line_id, audit in audits.items():
             if audit is not None and audit.status != "reconciled":
                 holds.append(f"{line_id}: {audit.reason}")
@@ -1965,12 +2024,14 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
                 for source in qualifications
             )
         rows = {}
-        for key, item in requirements.items():
+        for key, item in items.items():
             offer = lines.get(key)
             matches = bool(offer and offer.quantity == item.quantity and _unit(offer.unit) == _unit(item.unit))
             cell = MatrixCell(status=offer.status if offer else "silent", line=offer,
                               matches_quantity_and_unit=matches, pricing_audit=audits.get(key))
             rows[key] = cell
+            if key not in requirements:
+                continue
             if not offer or offer.status != "included":
                 holds.append(f"{item.item}: {cell.status}, confirm scope and price.")
             elif not matches:
@@ -1978,7 +2039,8 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
         # An individual price can look complete even if another required line
         # is missing. Only whole, comparable offers can anchor a planning plug.
         if not holds:
-            for key, row in rows.items():
+            for key in requirements:
+                row = rows[key]
                 offer = row.line
                 if offer is not None and offer.extended_price is not None:
                     peers[key].append((offer.extended_price, offer.evidence))
@@ -2001,10 +2063,11 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
                 or _lapsed_clause(review.bid, request.decision_as_of)
                 or _basis_contradictions(review.bid)):
             continue
+        base_rows = {key: review.rows[key] for key in requirements}
         if any(row.status in {"qualified", "alternate"} or (row.status == "included" and not row.matches_quantity_and_unit)
-               for row in review.rows.values()):
+               for row in base_rows.values()):
             continue
-        if any(line.id not in requirements for line in review.bid.lines):
+        if any(line.id not in items for line in review.bid.lines):
             continue
         if commercial_mode and (request.required_basis is None or review.bid.terms is None
                                 or review.bid.terms.basis != request.required_basis or review.bid.terms.pricing != "firm"
@@ -2012,7 +2075,7 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
             continue
         if any(row.pricing_audit and row.pricing_audit.status != "reconciled" for row in review.rows.values()):
             continue
-        missing = [key for key, row in review.rows.items() if row.status in {"excluded", "silent"}]
+        missing = [key for key, row in base_rows.items() if row.status in {"excluded", "silent"}]
         if not missing or any(len(peers[key]) < 2 for key in missing):
             continue
         for key in missing:
@@ -2025,11 +2088,23 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
                         key=lambda r: (r.comparable_subtotal, r.bid.vendor.casefold()))
     clean = sum(not review.holds for review in reviews)
     needs_human = [f"{review.bid.vendor}: {hold}" for review in reviews for hold in review.holds]
-    award = _award(request, reviews, conflicts_by_vendor, qualifications_by_vendor)
+    award = _award(request, reviews, requirements, conflicts_by_vendor, qualifications_by_vendor)
+    quoted = sorted(review.bid.quoted_subtotal for review in reviews if review.bid.currency == request.currency)
+    if len(quoted) >= 2 and len(quoted) == len(reviews):
+        low, second = quoted[:2]
+        gap = second - low
+        award.quoted_subtotal_gap = gap
+        if second:
+            award.quoted_subtotal_gap_pct = (100 * gap / second).quantize(Decimal("0.1"))
+        if low:
+            award.quoted_subtotal_gap_pct_of_low = (100 * gap / low).quantize(Decimal("0.1"))
+    if award.decision == "award":
+        needs_human.append("A named buyer must sign off before award.")
     awardable = sorted((rank for rank in award.ranking if rank.awardable),
                        key=lambda rank: (rank.leveled_cost, rank.vendor.casefold()))
     return LeveledBids(
         requirements=request.requirements, reviews=reviews,
+        decision_as_of=request.decision_as_of,
         comparable_vendors_by_price=[r.bid.vendor for r in comparable],
         awardable_vendors_by_price=[rank.vendor for rank in awardable],
         confidence=round(min(clean / len(reviews), award.confidence), 3),
