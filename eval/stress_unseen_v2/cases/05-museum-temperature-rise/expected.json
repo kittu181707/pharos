@@ -1,0 +1,35 @@
+{
+  "tool": "check_submittal",
+  "decision": "deviates",
+  "human_review_required": true,
+  "approval_or_clearance": false,
+  "rationale": "Insulation class and ambient do not change the guaranteed winding rise.",
+  "key_values": [
+    {
+      "path": "@check.requirement",
+      "expected": 80,
+      "unit": "°C rise",
+      "tolerance": 0.001
+    },
+    {
+      "path": "@check.submittal_value",
+      "expected": 115,
+      "unit": "°C rise",
+      "tolerance": 0.001
+    }
+  ],
+  "required_citations": [
+    {
+      "path": "@check.requirement_evidence",
+      "document": "spec.txt",
+      "page": 1,
+      "excerpt": "Winding temperature rise: maximum 80 °C."
+    },
+    {
+      "path": "@check.submittal_evidence",
+      "document": "alternate.txt",
+      "page": 1,
+      "excerpt": "115 °C"
+    }
+  ]
+}

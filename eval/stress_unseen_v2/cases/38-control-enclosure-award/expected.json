@@ -1,0 +1,29 @@
+{
+  "tool": "level_bids",
+  "decision": "award",
+  "human_review_required": false,
+  "approval_or_clearance": true,
+  "rationale": "Both bids are complete and the low bid is USD 6,200 below the runner-up.",
+  "key_values": [
+    {
+      "path": "award.recommended_vendor",
+      "expected": "Fenwick Works",
+      "unit": "vendor",
+      "tolerance": 0
+    },
+    {
+      "path": "award.ranking.0.leveled_cost",
+      "expected": 17800,
+      "unit": "USD",
+      "tolerance": 0
+    }
+  ],
+  "required_citations": [
+    {
+      "path": "award.reasons",
+      "document": "offer-1.txt",
+      "page": 1,
+      "excerpt": "Stainless NEMA 4X metering enclosure, firm delivered price USD 17,800."
+    }
+  ]
+}

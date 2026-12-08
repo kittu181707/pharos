@@ -1,0 +1,23 @@
+{
+  "tool": "forecast_lead_time",
+  "decision": "possible_duplicate_observations",
+  "human_review_required": true,
+  "approval_or_clearance": false,
+  "rationale": "Eight database keys reference one proof of delivery; there is one independent outcome.",
+  "key_values": [
+    {
+      "path": "estimate_days",
+      "expected": null,
+      "unit": "calendar days",
+      "tolerance": 0
+    }
+  ],
+  "required_citations": [
+    {
+      "path": "possible_duplicates",
+      "document": "pod-register.csv",
+      "page": 1,
+      "excerpt": null
+    }
+  ]
+}

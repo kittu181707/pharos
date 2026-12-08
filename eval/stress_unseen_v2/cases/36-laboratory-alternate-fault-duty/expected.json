@@ -1,0 +1,22 @@
+{
+  "tool": "screen_consequences",
+  "decision": "needs_engineer",
+  "human_review_required": true,
+  "approval_or_clearance": false,
+  "rationale": "The source impedance and protective-device coordination are not documented. Refer the change to the engineer.",
+  "key_values": [],
+  "required_citations": [
+    {
+      "path": "@finding.requirement_evidence",
+      "document": "spec.txt",
+      "page": 1,
+      "excerpt": "6.00%"
+    },
+    {
+      "path": "@finding.supplier_evidence",
+      "document": "alternate.txt",
+      "page": 1,
+      "excerpt": "4.50%"
+    }
+  ]
+}

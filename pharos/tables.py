@@ -200,7 +200,7 @@ def _row_columns(header: str) -> Optional[list[list]]:
 
 
 _GRID_COLUMNS = [
-    (r"rated (?:power|capacity)", "Rated power", {"kva", "mva"}),
+    (r"(?:rated )?(?:power|capacity)|rating", "Rated power", {"kva", "mva"}),
     (r"rated (?:maximum )?voltage", "Rated voltage", {"kv"}),
     (r"continuous current", "Continuous current", {"a"}),
     (r"main bus(?: rating)?", "Main bus", {"a"}),
@@ -276,9 +276,57 @@ def _grid_row_tables(page: Page) -> list[MultiTable]:
     return out
 
 
+_PIPE_RULE = re.compile(r"^\|?\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)*\|?$")
+
+
+def _pipe_cells(line: str) -> list[str]:
+    return [cell.strip() for cell in line.strip().strip("|").split("|")]
+
+
+def _pipe_row_tables(page: Page) -> list[MultiTable]:
+    """Markdown/pipe tables: a header row, a rule row, then one row per model (or a single data row). Each cell is bound
+    to its own column by position, so the offered model's row supplies its values and no other row does."""
+    out: list[MultiTable] = []
+    lines = [ln.strip() for ln in page.text.splitlines()]
+    i = 0
+    while i + 2 < len(lines):
+        if not (lines[i].startswith("|") and _PIPE_RULE.fullmatch(lines[i + 1]) and "-" in lines[i + 1]):
+            i += 1
+            continue
+        j = i + 2
+        while j < len(lines) and lines[j].startswith("|") and not _PIPE_RULE.fullmatch(lines[j]):
+            j += 1
+        header, body = _pipe_cells(lines[i]), [_pipe_cells(line) for line in lines[i + 2:j]]
+        block = lines[i:j]
+        i = j
+        has_models = bool(re.fullmatch(r"model(?: (?:no\.?|number|id))?|catalog(?:ue)? (?:no\.?|number)|type", header[0], re.I))
+        first = 1 if has_models else 0
+        if not body or (not has_models and len(body) != 1) or len(header) - first < 1:
+            continue
+        cols = [column for cell in header[first:] if (column := _grid_column(cell)) is not None]
+        if len(cols) != len(header) - first or len({label for label, _ in cols}) != len(cols):
+            continue
+        if any(len(row) != len(header) for row in body):
+            continue
+        models = [row[0] for row in body] if has_models else []
+        if any(not _is_header_token(model) or not re.fullmatch(r"[\w./-]+", model) for model in models):
+            continue
+        if len({_norm(model) for model in models}) != len(models):
+            continue
+        raw_rows = [" | ".join(row) for row in body]
+        rows = []
+        for ri, (label, unit) in enumerate(cols):
+            values = [row[first + ri] for row in body]
+            if unit:
+                values = [value if re.fullmatch(r"\d+(?:[.,]\d+)*", value) else "" for value in values]
+            rows.append((label, values, " | ".join([" | ".join(header), *raw_rows]), unit))
+        out.append(MultiTable(page.number, " | ".join(header), models, rows, model_raws=raw_rows, lines=block))
+    return out
+
+
 def find_row_tables(page: Page) -> list[MultiTable]:
     """Catalogue tables with one model per row and a column per parameter, transposed into models-in-columns form."""
-    grids = _grid_row_tables(page)
+    grids = [*_grid_row_tables(page), *_pipe_row_tables(page)]
     covered_lines = {line for table in grids for line in table.lines or []}
     lines = [ln.strip() for ln in page.text.splitlines()]
     out: list[MultiTable] = list(grids)

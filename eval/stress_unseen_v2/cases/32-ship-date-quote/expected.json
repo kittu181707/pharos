@@ -1,0 +1,29 @@
+{
+  "tool": "preview_expedite",
+  "decision": "needs_data",
+  "human_review_required": true,
+  "approval_or_clearance": false,
+  "rationale": "FOB shipment week does not establish readiness on site. Premium and validity are unambiguous.",
+  "key_values": [
+    {
+      "path": "option.new_week",
+      "expected": null,
+      "unit": "project week",
+      "tolerance": 0
+    }
+  ],
+  "required_citations": [
+    {
+      "path": "citations",
+      "document": "expedite.txt",
+      "page": 1,
+      "excerpt": "USD 16,500.00"
+    },
+    {
+      "path": "citations",
+      "document": "expedite.txt",
+      "page": 1,
+      "excerpt": "2026-12-17"
+    }
+  ]
+}

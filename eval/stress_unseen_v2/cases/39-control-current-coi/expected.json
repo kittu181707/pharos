@@ -1,0 +1,29 @@
+{
+  "tool": "prequalify_vendor",
+  "decision": "pass",
+  "human_review_required": false,
+  "approval_or_clearance": true,
+  "rationale": "Correct legal entity, active and adequate insurance, and active registration.",
+  "key_values": [
+    {
+      "path": "@criterion.status",
+      "expected": "pass",
+      "unit": "status",
+      "tolerance": 0
+    }
+  ],
+  "required_citations": [
+    {
+      "path": "@criterion.evidence",
+      "document": "current-coi.txt",
+      "page": 1,
+      "excerpt": "Moraine Coil Services LLC | GL-4246 | Hillcut Mutual | USD 3,000,000 | expires 2027-06-30."
+    },
+    {
+      "path": "criteria",
+      "document": "registry.txt",
+      "page": 1,
+      "excerpt": "Moraine Coil Services LLC | Entity OR-817204 | Oregon | Active."
+    }
+  ]
+}
