@@ -1,0 +1,11 @@
+{
+  "milestone": {"name": "Harbor energization", "install_test_weeks": 9},
+  "order_release_week": 5,
+  "submittal_approval_weeks": 0,
+  "substituted_item": "HX-T1",
+  "substituted_item_label": "transformer",
+  "items": [
+    {"id": "HX-T1", "name": "Harbor transformer", "baseline_arrival_week": 73, "requires": true},
+    {"id": "HX-SW", "name": "Harbor switchgear", "arrival_week": 44, "vendor": "Fictional Inlet Switchgear", "requires": true}
+  ]
+}

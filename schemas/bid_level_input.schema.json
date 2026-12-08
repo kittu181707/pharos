@@ -17,6 +17,19 @@
           "minLength": 1,
           "title": "Quote",
           "type": "string"
+        },
+        "line": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Line"
         }
       },
       "required": [
@@ -90,8 +103,46 @@
           "default": null,
           "title": "Extended Price"
         },
+        "unit_price": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit Price"
+        },
         "evidence": {
           "$ref": "#/$defs/BidEvidence"
+        },
+        "fixed_charge": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourcedCost"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "volume_discount": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VolumeDiscount"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -146,6 +197,39 @@
       "title": "BidRequirement",
       "type": "object"
     },
+    "BuyerAllowance": {
+      "additionalProperties": false,
+      "description": "Buyer-provided allowance used to plug a gap; always cited to a buyer document.",
+      "properties": {
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "amount": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Amount"
+        },
+        "evidence": {
+          "$ref": "#/$defs/BidEvidence"
+        }
+      },
+      "required": [
+        "item_id",
+        "amount",
+        "evidence"
+      ],
+      "title": "BuyerAllowance",
+      "type": "object"
+    },
     "CommercialBid": {
       "additionalProperties": false,
       "properties": {
@@ -189,6 +273,25 @@
           "maxItems": 250,
           "title": "Lines",
           "type": "array"
+        },
+        "terms": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CommercialTerms"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "clauses": {
+          "items": {
+            "$ref": "#/$defs/BidEvidence"
+          },
+          "maxItems": 200,
+          "title": "Clauses",
+          "type": "array"
         }
       },
       "required": [
@@ -201,6 +304,463 @@
         "lines"
       ],
       "title": "CommercialBid",
+      "type": "object"
+    },
+    "CommercialTerms": {
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "$ref": "#/$defs/ScopeBasis"
+        },
+        "basis_evidence": {
+          "$ref": "#/$defs/BidEvidence"
+        },
+        "pricing": {
+          "enum": [
+            "firm",
+            "conditional",
+            "unknown"
+          ],
+          "title": "Pricing",
+          "type": "string"
+        },
+        "pricing_evidence": {
+          "$ref": "#/$defs/BidEvidence"
+        },
+        "exclusions": {
+          "items": {
+            "$ref": "#/$defs/BidEvidence"
+          },
+          "maxItems": 40,
+          "title": "Exclusions",
+          "type": "array"
+        },
+        "payments": {
+          "items": {
+            "$ref": "#/$defs/PaymentMilestone"
+          },
+          "maxItems": 40,
+          "title": "Payments",
+          "type": "array"
+        },
+        "warranty": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WarrantyTerm"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "lifecycle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LifecycleTerms"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "basis",
+        "basis_evidence",
+        "pricing",
+        "pricing_evidence"
+      ],
+      "title": "CommercialTerms",
+      "type": "object"
+    },
+    "ExchangeObservation": {
+      "additionalProperties": false,
+      "properties": {
+        "from_currency": {
+          "pattern": "^[A-Za-z]{3}$",
+          "title": "From Currency",
+          "type": "string"
+        },
+        "to_currency": {
+          "pattern": "^[A-Za-z]{3}$",
+          "title": "To Currency",
+          "type": "string"
+        },
+        "units_per_source_unit": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Units Per Source Unit"
+        },
+        "observed_on": {
+          "format": "date",
+          "title": "Observed On",
+          "type": "string"
+        },
+        "source": {
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "from_currency",
+        "to_currency",
+        "units_per_source_unit",
+        "observed_on",
+        "source"
+      ],
+      "title": "ExchangeObservation",
+      "type": "object"
+    },
+    "LifecycleTerms": {
+      "additionalProperties": false,
+      "properties": {
+        "annual_energy": {
+          "$ref": "#/$defs/SourcedCost"
+        },
+        "annual_maintenance": {
+          "$ref": "#/$defs/SourcedCost"
+        },
+        "annual_other_operation": {
+          "$ref": "#/$defs/SourcedCost"
+        },
+        "end_of_life": {
+          "$ref": "#/$defs/SourcedCost"
+        },
+        "usage_basis": {
+          "minLength": 1,
+          "title": "Usage Basis",
+          "type": "string"
+        }
+      },
+      "required": [
+        "annual_energy",
+        "annual_maintenance",
+        "annual_other_operation",
+        "end_of_life",
+        "usage_basis"
+      ],
+      "title": "LifecycleTerms",
+      "type": "object"
+    },
+    "PaymentMilestone": {
+      "additionalProperties": false,
+      "description": "A payment milestone in one of two complete shapes.\n\nDated, evidenced shape (used by ``CommercialTerms.payments`` and level_bids):\n``due_date``, ``percent``, ``evidence``. Cash-flow planning shape (used by\n``BidCashFlowInput``): ``label``, ``percentage``, ``month_offset``.",
+      "properties": {
+        "due_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Due Date"
+        },
+        "percent": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "maximum": 100.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Percent"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BidEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "label": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "percentage": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 100,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Percentage"
+        },
+        "month_offset": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Month Offset"
+        }
+      },
+      "title": "PaymentMilestone",
+      "type": "object"
+    },
+    "PlanningDiscount": {
+      "additionalProperties": false,
+      "properties": {
+        "annual_rate": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Annual Rate"
+        },
+        "evidence": {
+          "$ref": "#/$defs/BidEvidence"
+        }
+      },
+      "required": [
+        "annual_rate",
+        "evidence"
+      ],
+      "title": "PlanningDiscount",
+      "type": "object"
+    },
+    "ScopeBasis": {
+      "additionalProperties": false,
+      "properties": {
+        "tax": {
+          "enum": [
+            "included",
+            "excluded",
+            "not_applicable"
+          ],
+          "title": "Tax",
+          "type": "string"
+        },
+        "freight": {
+          "enum": [
+            "included",
+            "excluded",
+            "not_applicable"
+          ],
+          "title": "Freight",
+          "type": "string"
+        },
+        "duties": {
+          "enum": [
+            "included",
+            "excluded",
+            "not_applicable"
+          ],
+          "title": "Duties",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tax",
+        "freight",
+        "duties"
+      ],
+      "title": "ScopeBasis",
+      "type": "object"
+    },
+    "SourcedCost": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Amount"
+        },
+        "evidence": {
+          "$ref": "#/$defs/BidEvidence"
+        }
+      },
+      "required": [
+        "amount",
+        "evidence"
+      ],
+      "title": "SourcedCost",
+      "type": "object"
+    },
+    "VolumeDiscount": {
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "const": "all_units_in_this_line",
+          "title": "Basis",
+          "type": "string"
+        },
+        "unit": {
+          "minLength": 1,
+          "title": "Unit",
+          "type": "string"
+        },
+        "evidence": {
+          "$ref": "#/$defs/BidEvidence"
+        },
+        "thresholds": {
+          "items": {
+            "$ref": "#/$defs/VolumeThreshold"
+          },
+          "maxItems": 30,
+          "minItems": 1,
+          "title": "Thresholds",
+          "type": "array"
+        }
+      },
+      "required": [
+        "basis",
+        "unit",
+        "evidence",
+        "thresholds"
+      ],
+      "title": "VolumeDiscount",
+      "type": "object"
+    },
+    "VolumeThreshold": {
+      "additionalProperties": false,
+      "properties": {
+        "minimum_quantity": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Minimum Quantity"
+        },
+        "unit_price": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit Price"
+        },
+        "percentage_discount": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "maximum": 100.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Percentage Discount"
+        },
+        "evidence": {
+          "$ref": "#/$defs/BidEvidence"
+        }
+      },
+      "required": [
+        "minimum_quantity",
+        "evidence"
+      ],
+      "title": "VolumeThreshold",
+      "type": "object"
+    },
+    "WarrantyTerm": {
+      "additionalProperties": false,
+      "properties": {
+        "months": {
+          "maximum": 600,
+          "minimum": 0,
+          "title": "Months",
+          "type": "integer"
+        },
+        "coverage_start": {
+          "minLength": 1,
+          "title": "Coverage Start",
+          "type": "string"
+        },
+        "stated_exclusions": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 40,
+          "title": "Stated Exclusions",
+          "type": "array"
+        },
+        "evidence": {
+          "$ref": "#/$defs/BidEvidence"
+        }
+      },
+      "required": [
+        "months",
+        "coverage_start",
+        "stated_exclusions",
+        "evidence"
+      ],
+      "title": "WarrantyTerm",
       "type": "object"
     }
   },
@@ -219,7 +779,7 @@
       "items": {
         "$ref": "#/$defs/CommercialBid"
       },
-      "maxItems": 20,
+      "maxItems": 50,
       "minItems": 2,
       "title": "Bids",
       "type": "array"
@@ -233,6 +793,92 @@
       "pattern": "^[A-Za-z]{3}$",
       "title": "Currency",
       "type": "string"
+    },
+    "required_basis": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ScopeBasis"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "fx_observations": {
+      "items": {
+        "$ref": "#/$defs/ExchangeObservation"
+      },
+      "maxItems": 200,
+      "title": "Fx Observations",
+      "type": "array"
+    },
+    "fx_max_age_days": {
+      "default": 7,
+      "maximum": 90,
+      "minimum": 0,
+      "title": "Fx Max Age Days",
+      "type": "integer"
+    },
+    "lifecycle_years": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0,
+          "maximum": 50,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Lifecycle Years"
+    },
+    "lifecycle_usage_basis": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Lifecycle Usage Basis"
+    },
+    "planning_discount": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PlanningDiscount"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "allowances": {
+      "items": {
+        "$ref": "#/$defs/BuyerAllowance"
+      },
+      "maxItems": 250,
+      "title": "Allowances",
+      "type": "array"
+    },
+    "award_uncertainty_pct": {
+      "anyOf": [
+        {
+          "maximum": 50.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "default": "3",
+      "title": "Award Uncertainty Pct"
     }
   },
   "required": [

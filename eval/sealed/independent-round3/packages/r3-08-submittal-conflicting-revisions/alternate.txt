@@ -1,0 +1,8 @@
+LARK POWER ELECTRONICS - SUBMITTAL REV A (MODEL LK-1000)
+Rated output: 1000 kVA
+Voltage: 480 V
+Double-conversion efficiency: 96.5 % (Summary Table, Section 1)
+Double-conversion efficiency: 94.8 % (Test Curve Footnote, Section 4)
+Input current THD: 2.5 %
+Battery autonomy: 15 minutes at 100% load (Section 2)
+Battery autonomy: 10 minutes at 100% load (Appendix A)

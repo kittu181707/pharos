@@ -1,0 +1,163 @@
+{
+  "$defs": {
+    "Order": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "family": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Family",
+          "type": "string"
+        },
+        "region": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Region",
+          "type": "string"
+        },
+        "supplier": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Supplier",
+          "type": "string"
+        },
+        "ordered": {
+          "format": "date",
+          "title": "Ordered",
+          "type": "string"
+        },
+        "delivered": {
+          "format": "date",
+          "title": "Delivered",
+          "type": "string"
+        },
+        "observed_at": {
+          "format": "date",
+          "title": "Observed At",
+          "type": "string"
+        },
+        "source": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "quoted_days": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Quoted Days"
+        },
+        "quote_observed_at": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Quote Observed At"
+        }
+      },
+      "required": [
+        "id",
+        "family",
+        "region",
+        "supplier",
+        "ordered",
+        "delivered",
+        "observed_at",
+        "source"
+      ],
+      "title": "Order",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "family": {
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Family",
+      "type": "string"
+    },
+    "region": {
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Region",
+      "type": "string"
+    },
+    "supplier": {
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Supplier",
+      "type": "string"
+    },
+    "as_of": {
+      "format": "date",
+      "title": "As Of",
+      "type": "string"
+    },
+    "history": {
+      "items": {
+        "$ref": "#/$defs/Order"
+      },
+      "maxItems": 3000,
+      "title": "History",
+      "type": "array"
+    },
+    "lookback_days": {
+      "default": 730,
+      "maximum": 3650,
+      "minimum": 30,
+      "title": "Lookback Days",
+      "type": "integer"
+    },
+    "minimum_fit_orders": {
+      "default": 8,
+      "maximum": 1000,
+      "minimum": 3,
+      "title": "Minimum Fit Orders",
+      "type": "integer"
+    },
+    "minimum_supplier_orders": {
+      "default": 8,
+      "maximum": 1000,
+      "minimum": 3,
+      "title": "Minimum Supplier Orders",
+      "type": "integer"
+    },
+    "coverage": {
+      "default": 0.8,
+      "exclusiveMaximum": 0.99,
+      "exclusiveMinimum": 0.5,
+      "title": "Coverage",
+      "type": "number"
+    }
+  },
+  "required": [
+    "family",
+    "region",
+    "supplier",
+    "as_of",
+    "history"
+  ],
+  "title": "Request",
+  "type": "object"
+}

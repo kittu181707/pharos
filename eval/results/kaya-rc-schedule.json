@@ -1,0 +1,52 @@
+{
+  "scope": "Seeded analytical simulation and generated CPU stress, not real-world forecast validation.",
+  "known_distribution": {
+    "support_weeks": [
+      4,
+      8,
+      12,
+      16
+    ],
+    "exact_deadline_probability": 0.5,
+    "deadline_week": 9,
+    "trials": [
+      {
+        "seed": 19,
+        "draws": 2000,
+        "probability_at_deadline": 0.5065,
+        "absolute_error": 0.0065,
+        "p10": 4.0,
+        "p90": 16.0
+      },
+      {
+        "seed": 701,
+        "draws": 2000,
+        "probability_at_deadline": 0.501,
+        "absolute_error": 0.001,
+        "p10": 4.0,
+        "p90": 16.0
+      },
+      {
+        "seed": 935,
+        "draws": 2000,
+        "probability_at_deadline": 0.5,
+        "absolute_error": 0.0,
+        "p10": 4.0,
+        "p90": 16.0
+      }
+    ]
+  },
+  "deterministic_chain": {
+    "tasks": 5000,
+    "expected_completion_week": 1250,
+    "all_five_runs_exact": true,
+    "wall_ms": [
+      98.768,
+      66.126,
+      60.342,
+      48.356,
+      58.45
+    ],
+    "median_wall_ms": 60.342
+  }
+}

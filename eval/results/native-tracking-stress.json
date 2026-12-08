@@ -1,0 +1,62 @@
+{
+  "previous_source_patch_sha256": "62654ffa8b492af44d5776a19f2102f937655499762500ea9fac7cbfa2005ce5",
+  "scope": "Synthetic box trajectories only; no detector or real-world identity ground truth.",
+  "seed": 81,
+  "trials_per_case": 24,
+  "previous": {
+    "irregular_visible": {
+      "clips": 24,
+      "detections": 144,
+      "complete_correct_tracks": 24,
+      "expected_tracks": 24
+    },
+    "similar_parallel": {
+      "clips": 24,
+      "detections": 288,
+      "expected_tracks": 48,
+      "complete_correct_tracks": 8
+    },
+    "ambiguous_crossing": {
+      "clips": 24,
+      "detections": 192,
+      "unsafe_carryovers": 0,
+      "clips_without_carryover": 24,
+      "abstained_at_boundary": 48
+    },
+    "edge_replacement": {
+      "clips": 24,
+      "detections": 48,
+      "unsafe_carryovers": 24,
+      "clips_without_carryover": 0,
+      "abstained_at_boundary": 0
+    }
+  },
+  "current": {
+    "irregular_visible": {
+      "clips": 24,
+      "detections": 144,
+      "complete_correct_tracks": 24,
+      "expected_tracks": 24
+    },
+    "similar_parallel": {
+      "clips": 24,
+      "detections": 288,
+      "complete_correct_tracks": 48,
+      "expected_tracks": 48
+    },
+    "ambiguous_crossing": {
+      "clips": 24,
+      "detections": 192,
+      "unsafe_carryovers": 0,
+      "clips_without_carryover": 24,
+      "abstained_at_boundary": 48
+    },
+    "edge_replacement": {
+      "clips": 24,
+      "detections": 48,
+      "unsafe_carryovers": 0,
+      "clips_without_carryover": 24,
+      "abstained_at_boundary": 0
+    }
+  }
+}

@@ -1,0 +1,8 @@
+SYNTHETIC ACCEPTANCE FIXTURE: INCUMBENT TRANSFORMER SUBMITTAL
+Manufacturer: Fictional Breakwater Electric
+Model: BW-1600
+Rated capacity: 1600 kVA
+Primary voltage: 12470 V
+Secondary voltage: 480 V
+Impedance: 5.75 %
+Winding connection: Dyn11

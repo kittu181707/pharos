@@ -2,6 +2,9 @@
 from pharos.bids import LeveledBids
 from pharos.checks import ArrivalResult, WeightResult
 from pharos.quote_intake import QuotePreview
+from pharos.rc_records import LinkResult
+from pharos.rc_specialists import ForecastResult, ScheduleImportResult
+from pharos.schedule_sim import MonteCarloResult
 from pharos.schedule import DeliveryRiskResult
 from pharos.schemas import (AlternativesResult, CompareResult, DecisionResult, ScreenResult,
                             SubmittalCheck)
@@ -24,11 +27,15 @@ TOOLS = {
     "check_elevator_load": WeightResult,
     "discover_vendors": VendorDiscoveryResult,
     "prequalify_vendor": VendorPrequalification,
+    "forecast_lead_time": ForecastResult,
+    "import_project_schedule": ScheduleImportResult,
+    "simulate_schedule_risk": MonteCarloResult,
+    "link_procurement_records": LinkResult,
 }
 
 
 def test_every_tool_publishes_confidence_and_a_human_handoff():
-    assert len(TOOLS) == 14
+    assert len(TOOLS) == 18
     for name, model in TOOLS.items():
         fields = model.model_fields
         assert "confidence" in fields, name
@@ -37,12 +44,15 @@ def test_every_tool_publishes_confidence_and_a_human_handoff():
         assert "limitations" in fields, name
 
 
-def test_server_instructions_name_every_tool():
-    from pharos.server import INSTRUCTIONS
+def test_server_instructions_name_every_tool(monkeypatch):
+    monkeypatch.setenv("PHAROS_NATIVE_MEDIA", "disabled")
+    from pharos.server import _make_mcp, tool_names
 
-    assert "14 tools" in INSTRUCTIONS
+    server = _make_mcp(protected=True)
+    assert "18 tools" in server.instructions
+    assert set(tool_names(server)) == set(TOOLS)
     for name in TOOLS:
-        assert name in INSTRUCTIONS, name
+        assert name in server.instructions, name
 
 
 def test_every_output_schema_is_exported():
@@ -63,6 +73,10 @@ def test_every_output_schema_is_exported():
         "check_elevator_load": "elevator_load_result",
         "discover_vendors": "vendor_discovery_result",
         "prequalify_vendor": "vendor_prequalification_result",
+        "forecast_lead_time": "forecast_result",
+        "import_project_schedule": "schedule_import_result",
+        "simulate_schedule_risk": "schedule_simulation_result",
+        "link_procurement_records": "record_link_result",
     }
     schemas = Path(__file__).resolve().parents[1] / "schemas"
     for name, stem in schema_files.items():

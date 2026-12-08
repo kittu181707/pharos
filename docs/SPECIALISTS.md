@@ -1,10 +1,10 @@
-# The seven specialist jobs
+# Pharos specialist jobs
 
-Pharos is one product with seven specialist jobs and 14 callable tools. Each tool can be called alone over MCP or HTTP, returns structured JSON, and uses the same evidence contract. A job is not a prompt wrapper: every result is deterministic, source-pinned, and explicit about what it did not assess.
+Pharos is one product with 21 callable tools on the default stdio profile, 25 over HTTP, and 18 on authenticated HTTP; the separately provisioned media profile adds `ingest_jobsite_media` to each (22, 26 and 19 respectively where enabled). The generated per-profile lists are in [`TOOL_REGISTRY.json`](TOOL_REGISTRY.json). Each tool can be called alone over MCP or HTTP, returns structured JSON, and uses the same evidence contract. A job is not a prompt wrapper: every result is deterministic, source-pinned, and explicit about what it did not assess.
 
 ## Shared contract
 
-Every successful output carries:
+Successful procurement and planning outputs use the shared review envelope; media has an explicitly review-only variant:
 
 | Field | Meaning |
 |---|---|
@@ -15,7 +15,7 @@ Every successful output carries:
 
 Every document value also carries document, revision, page and a verbatim quote checked against the page. A page that cannot be read is `could_not_read`, never `not_stated`. A missing value becomes a question, never a guess. No tool approves engineering, awards a contract, verifies a signature, or invents a vendor, product, model, price or date.
 
-**Models, cost and runtime.** The default path is deterministic: zero model calls and **$0 model API fees**. Optional local Qwen proposals are used only to suggest evidence for human review, and every proposed quote must verify verbatim. Each response reports `meta.latency_ms`, `meta.model_calls`, `meta.models_used`, `meta.tokens`, `meta.cost_usd` and `meta.guardrail_log` for that call. Measured wall time was **15.6 ms median / 23.8 ms p95** across 20 fresh cases on the benchmark laptop, excluding MCP transport. The 50-page public-spec probe took about 4.1 s. Local compute is not priced as an API fee.
+**Models, cost and runtime.** The default path is deterministic: zero model calls and **$0 model API fees**. Optional local-model proposals are used only to suggest evidence for human review, and every proposed quote must verify verbatim. Each response reports `meta.latency_ms`, `meta.model_calls`, `meta.models_used`, `meta.tokens`, `meta.cost_usd` and `meta.guardrail_log` for that call. Measured wall time was **15.6 ms median / 23.8 ms p95** across 20 fresh cases on the benchmark laptop, excluding MCP transport. The 50-page public-spec probe took about 4.1 s. Local compute is not priced as an API fee.
 
 ## 1. Compliance review
 
@@ -183,3 +183,16 @@ Answers: which recovery option should the buyer pursue for this target, and who 
 4. `assess_stage_path` supplies the post-handoff path; `estimate_arrival` supplies the quoted window; both feed the same decision.
 
 Every transition keeps the source, the confidence and the open questions. No tool silently upgrades another tool's evidence.
+
+## Release-candidate planning and records
+
+| Tool | Required evidence | The output is not |
+| --- | --- | --- |
+| `forecast_lead_time` | Dated supplied orders and observed outcomes, original source locators, and family/region. It withholds on sparse or duplicated evidence. | A supplier commitment or a market forecast validated on construction records. |
+| `import_project_schedule` | Inline XER or XML, supplied reviewed calendar, and source locator. Returns a source-hashed whole-working-day network or holds. | Any-format or full-fidelity Primavera/MS Project ingestion. |
+| `simulate_schedule_risk` | Typed dependencies, duration assumptions, scenario resources and any deadline source. | Calibrated construction risk or a committed date. |
+| `link_procurement_records` | A declared project scope and source locators. Only exact tag, serial or qualified order-line anchors are used; conflicts are quarantined. | Identity verification or a writeback/merge. |
+
+See the [Track 03 compliance map](TRACK03_COMPLIANCE.md) for
+runtime evidence and gaps. The [optional jobsite media profile](NATIVE_JOB_SITE_MEDIA.md)
+does not enrich a case silently and never establishes the identity of a worker.

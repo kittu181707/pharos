@@ -1,0 +1,279 @@
+{
+  "reference_provenance": "Five manually labeled synthetic development smoke cases authored for this local runtime check. Not a sealed holdout, external benchmark, or domain-expert adjudication.",
+  "architectures": {
+    "deterministic": {
+      "cases": 5,
+      "labeled_values": 3,
+      "proposed_values": 1,
+      "precision": 1.0,
+      "recall": 0.3333333333333333,
+      "correct_abstentions": 2,
+      "wrong_abstentions": 2,
+      "wrong_or_unsupported_authoritative_values": 0,
+      "model_calls": 0,
+      "cases_using_inference": 0,
+      "provider_or_contract_errors": 0,
+      "median_ms": 1.004242,
+      "p95_ms": null,
+      "p99_ms": null,
+      "timed_cases": 5,
+      "client_process_cpu": {
+        "n": 5,
+        "median_ms": 1.004244,
+        "p95_ms": null,
+        "p99_ms": null,
+        "total_ms": 9.603165
+      },
+      "verified_review_cache_hits": 0,
+      "stages": {
+        "deterministic_extraction": {
+          "wall_ms": {
+            "n": 5,
+            "median_ms": 0.990652,
+            "p95_ms": null,
+            "p99_ms": null,
+            "total_ms": 9.496491
+          },
+          "process_cpu_ms": {
+            "n": 5,
+            "median_ms": 0.991485,
+            "p95_ms": null,
+            "p99_ms": null,
+            "total_ms": 9.501444
+          }
+        },
+        "model_client_round_trip": {
+          "wall_ms": {
+            "n": 0,
+            "median_ms": null,
+            "p95_ms": null,
+            "p99_ms": null,
+            "total_ms": 0
+          },
+          "process_cpu_ms": {
+            "n": 0,
+            "median_ms": null,
+            "p95_ms": null,
+            "p99_ms": null,
+            "total_ms": 0
+          }
+        },
+        "hybrid_routing_and_review_excluding_provider": {
+          "wall_ms": {
+            "n": 0,
+            "median_ms": null,
+            "p95_ms": null,
+            "p99_ms": null,
+            "total_ms": 0
+          },
+          "process_cpu_ms": {
+            "n": 0,
+            "median_ms": null,
+            "p95_ms": null,
+            "p99_ms": null,
+            "total_ms": 0
+          }
+        }
+      },
+      "model_api_fees_usd": 0.0,
+      "tokens": 0,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "reported_tokens_per_client_round_trip_second": null
+    }
+  },
+  "cases_by_architecture": {
+    "deterministic": [
+      {
+        "id": "explicit-rated-power",
+        "field": "rated_kva",
+        "expected": 1250,
+        "candidate": 1250.0,
+        "authoritative_value": 1250.0,
+        "authoritative_status": "documented",
+        "elapsed_ms": 5.573152,
+        "process_cpu_ms": 5.573091,
+        "stages": {
+          "deterministic_extraction": {
+            "wall_ms": 5.524709,
+            "process_cpu_ms": 5.52589
+          },
+          "model_client_round_trip": null,
+          "hybrid_routing_and_review_excluding_provider": null
+        },
+        "model_calls": 0,
+        "tokens": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "model_api_fees_usd": 0.0,
+        "provider_or_contract_error": false,
+        "verified_review_cache_hit": false
+      },
+      {
+        "id": "semantic-impedance",
+        "field": "impedance_pct",
+        "expected": 5.8,
+        "candidate": null,
+        "authoritative_value": null,
+        "authoritative_status": "not_stated",
+        "elapsed_ms": 0.921107,
+        "process_cpu_ms": 0.92116,
+        "stages": {
+          "deterministic_extraction": {
+            "wall_ms": 0.905103,
+            "process_cpu_ms": 0.905667
+          },
+          "model_client_round_trip": null,
+          "hybrid_routing_and_review_excluding_provider": null
+        },
+        "model_calls": 0,
+        "tokens": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "model_api_fees_usd": 0.0,
+        "provider_or_contract_error": false,
+        "verified_review_cache_hit": false
+      },
+      {
+        "id": "alternate-thermal-phrasing",
+        "field": "heat_loss_kw",
+        "expected": 5.2,
+        "candidate": null,
+        "authoritative_value": null,
+        "authoritative_status": "not_stated",
+        "elapsed_ms": 0.895017,
+        "process_cpu_ms": 0.894961,
+        "stages": {
+          "deterministic_extraction": {
+            "wall_ms": 0.880186,
+            "process_cpu_ms": 0.881601
+          },
+          "model_client_round_trip": null,
+          "hybrid_routing_and_review_excluding_provider": null
+        },
+        "model_calls": 0,
+        "tokens": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "model_api_fees_usd": 0.0,
+        "provider_or_contract_error": false,
+        "verified_review_cache_hit": false
+      },
+      {
+        "id": "auxiliary-voltage-is-not-primary",
+        "field": "primary_voltage_v",
+        "expected": null,
+        "candidate": null,
+        "authoritative_value": null,
+        "authoritative_status": "not_stated",
+        "elapsed_ms": 1.004242,
+        "process_cpu_ms": 1.004244,
+        "stages": {
+          "deterministic_extraction": {
+            "wall_ms": 0.990652,
+            "process_cpu_ms": 0.991485
+          },
+          "model_client_round_trip": null,
+          "hybrid_routing_and_review_excluding_provider": null
+        },
+        "model_calls": 0,
+        "tokens": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "model_api_fees_usd": 0.0,
+        "provider_or_contract_error": false,
+        "verified_review_cache_hit": false
+      },
+      {
+        "id": "unresolved-model-weight-conflict",
+        "field": "total_weight_kg",
+        "expected": null,
+        "candidate": null,
+        "authoritative_value": null,
+        "authoritative_status": "conflicting",
+        "elapsed_ms": 1.209772,
+        "process_cpu_ms": 1.209709,
+        "stages": {
+          "deterministic_extraction": {
+            "wall_ms": 1.195841,
+            "process_cpu_ms": 1.196801
+          },
+          "model_client_round_trip": null,
+          "hybrid_routing_and_review_excluding_provider": null
+        },
+        "model_calls": 0,
+        "tokens": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "model_api_fees_usd": 0.0,
+        "provider_or_contract_error": false,
+        "verified_review_cache_hit": false
+      }
+    ]
+  },
+  "input_parsing": {
+    "samples": [
+      {
+        "id": "explicit-rated-power",
+        "wall_ms": 0.166391,
+        "process_cpu_ms": 0.144404
+      },
+      {
+        "id": "semantic-impedance",
+        "wall_ms": 0.053721,
+        "process_cpu_ms": 0.05378
+      },
+      {
+        "id": "alternate-thermal-phrasing",
+        "wall_ms": 0.043065,
+        "process_cpu_ms": 0.043124
+      },
+      {
+        "id": "auxiliary-voltage-is-not-primary",
+        "wall_ms": 0.042594,
+        "process_cpu_ms": 0.042353
+      },
+      {
+        "id": "unresolved-model-weight-conflict",
+        "wall_ms": 0.042354,
+        "process_cpu_ms": 0.042313
+      }
+    ],
+    "wall_ms": {
+      "n": 5,
+      "median_ms": 0.043065,
+      "p95_ms": null,
+      "p99_ms": null,
+      "total_ms": 0.348125
+    },
+    "process_cpu_ms": {
+      "n": 5,
+      "median_ms": 0.043124,
+      "p95_ms": null,
+      "p99_ms": null,
+      "total_ms": 0.325974
+    }
+  },
+  "review_cache_profile": null,
+  "limitations": [
+    "Field-level references only; no estimate of critical compliance approval rates.",
+    "Hybrid review leads count as proposals, not engineering facts or automatic approvals.",
+    "The model-only arm is an untrusted diagnostic, not an operational feature.",
+    "Run costs are model API fees only; energy, hardware, memory, and deployment cost are not measured.",
+    "Wall time excludes model provisioning and is not server compute time.",
+    "CPU time belongs to this evaluator process only, excluding model server CPU, GPU, energy and operating cost.",
+    "Provider round trip includes transport, queueing and both prompt and generation; token rate is not decode speed.",
+    "p95 requires at least 20 samples and p99 at least 100; few eligible samples still give unstable tails.",
+    "A cache-cold case starts with no Pharos review-cache entry, not necessarily a cold model or operating system.",
+    "Default ablation does not enable the review cache; optional replays are reported separately from accuracy."
+  ],
+  "evaluation_environment": {
+    "python": "3.12.16",
+    "os": "Linux",
+    "machine": "x86_64",
+    "manifest_sha256": "930337e3c7c9af10d6ba1260acabbb889378e37de6ad0447d28852503ee4819b",
+    "inference_mode": "deterministic_only"
+  },
+  "configured_model": null,
+  "configured_response_format": null
+}

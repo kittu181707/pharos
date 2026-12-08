@@ -1,0 +1,222 @@
+{
+ "source_url": "https://query.wikidata.org/sparql?query=SELECT+%3Fitem+%3FitemLabel+%3Fwebsite+%3FcountryLabel+%3Fprod+%3FprodLabel+WHERE+%7B%0A++VALUES+%3Fprod+%7B+wd%3AQ11658+%7D%0A++%3Fitem+wdt%3AP1056+%3Fprod+.%0A++%3Fitem+wdt%3AP856+%3Fwebsite+.%0A++OPTIONAL+%7B+%3Fitem+wdt%3AP17+%3Fcountry+.+%7D%0A++SERVICE+wikibase%3Alabel+%7B+bd%3AserviceParam+wikibase%3Alanguage+%22en%22.+%7D%0A%7D+LIMIT+200&format=json",
+ "retrieved_at": "2026-12-07T19:42:56+00:00",
+ "response": {
+  "head": {
+   "vars": [
+    "item",
+    "itemLabel",
+    "website",
+    "countryLabel",
+    "prod",
+    "prodLabel"
+   ]
+  },
+  "results": {
+   "bindings": [
+    {
+     "prod": {
+      "type": "uri",
+      "value": "http://www.wikidata.org/entity/Q11658"
+     },
+     "item": {
+      "type": "uri",
+      "value": "http://www.wikidata.org/entity/Q4460097"
+     },
+     "website": {
+      "type": "uri",
+      "value": "http://www.transformator.com.ru"
+     },
+     "itemLabel": {
+      "type": "literal",
+      "value": "Q4460097"
+     },
+     "countryLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "Russia"
+     },
+     "prodLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "transformer"
+     }
+    },
+    {
+     "prod": {
+      "type": "uri",
+      "value": "http://www.wikidata.org/entity/Q11658"
+     },
+     "item": {
+      "type": "uri",
+      "value": "http://www.wikidata.org/entity/Q36878922"
+     },
+     "website": {
+      "type": "uri",
+      "value": "http://www.etd-bez.cz/cz"
+     },
+     "itemLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "ETD Transformátory"
+     },
+     "countryLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "Czech Republic"
+     },
+     "prodLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "transformer"
+     }
+    },
+    {
+     "prod": {
+      "type": "uri",
+      "value": "http://www.wikidata.org/entity/Q11658"
+     },
+     "item": {
+      "type": "uri",
+      "value": "http://www.wikidata.org/entity/Q51745390"
+     },
+     "website": {
+      "type": "uri",
+      "value": "http://telk.com"
+     },
+     "itemLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "Transformers and Electricals Kerala Limited"
+     },
+     "countryLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "India"
+     },
+     "prodLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "transformer"
+     }
+    },
+    {
+     "prod": {
+      "type": "uri",
+      "value": "http://www.wikidata.org/entity/Q11658"
+     },
+     "item": {
+      "type": "uri",
+      "value": "http://www.wikidata.org/entity/Q99767528"
+     },
+     "website": {
+      "type": "uri",
+      "value": "http://www.ewt.com.my/"
+     },
+     "itemLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "EWT Transformer"
+     },
+     "countryLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "Malaysia"
+     },
+     "prodLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "transformer"
+     }
+    },
+    {
+     "prod": {
+      "type": "uri",
+      "value": "http://www.wikidata.org/entity/Q11658"
+     },
+     "item": {
+      "type": "uri",
+      "value": "http://www.wikidata.org/entity/Q137273084"
+     },
+     "website": {
+      "type": "uri",
+      "value": "https://www.rale.ch"
+     },
+     "itemLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "Rale Engineering"
+     },
+     "countryLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "Switzerland"
+     },
+     "prodLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "transformer"
+     }
+    },
+    {
+     "prod": {
+      "type": "uri",
+      "value": "http://www.wikidata.org/entity/Q11658"
+     },
+     "item": {
+      "type": "uri",
+      "value": "http://www.wikidata.org/entity/Q140114856"
+     },
+     "website": {
+      "type": "uri",
+      "value": "https://entogo.ca"
+     },
+     "itemLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "Entogo"
+     },
+     "countryLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "Canada"
+     },
+     "prodLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "transformer"
+     }
+    },
+    {
+     "prod": {
+      "type": "uri",
+      "value": "http://www.wikidata.org/entity/Q11658"
+     },
+     "item": {
+      "type": "uri",
+      "value": "http://www.wikidata.org/entity/Q141994303"
+     },
+     "website": {
+      "type": "uri",
+      "value": "https://www.allis.com.tw/en/"
+     },
+     "itemLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "Allis Electric"
+     },
+     "countryLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "Taiwan"
+     },
+     "prodLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "transformer"
+     }
+    }
+   ]
+  }
+ }
+}

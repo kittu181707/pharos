@@ -1,0 +1,361 @@
+{
+  "$defs": {
+    "CalibrationSource": {
+      "additionalProperties": false,
+      "properties": {
+        "order_id": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Order Id",
+          "type": "string"
+        },
+        "source": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "order_date": {
+          "format": "date",
+          "title": "Order Date",
+          "type": "string"
+        },
+        "outcome_observed_at": {
+          "format": "date",
+          "title": "Outcome Observed At",
+          "type": "string"
+        },
+        "absolute_error_days": {
+          "minimum": 0,
+          "title": "Absolute Error Days",
+          "type": "number"
+        }
+      },
+      "required": [
+        "order_id",
+        "source",
+        "order_date",
+        "outcome_observed_at",
+        "absolute_error_days"
+      ],
+      "title": "CalibrationSource",
+      "type": "object"
+    },
+    "DuplicateSource": {
+      "additionalProperties": false,
+      "properties": {
+        "order_ids": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            }
+          ],
+          "title": "Order Ids",
+          "type": "array"
+        },
+        "source": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "order_ids",
+        "source"
+      ],
+      "title": "DuplicateSource",
+      "type": "object"
+    },
+    "ForecastSource": {
+      "additionalProperties": false,
+      "properties": {
+        "order_id": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Order Id",
+          "type": "string"
+        },
+        "source": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "order_id",
+        "source"
+      ],
+      "title": "ForecastSource",
+      "type": "object"
+    },
+    "RunMeta": {
+      "properties": {
+        "latency_ms": {
+          "default": 0.0,
+          "title": "Latency Ms",
+          "type": "number"
+        },
+        "models_used": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Models Used",
+          "type": "array"
+        },
+        "model_calls": {
+          "default": 0,
+          "title": "Model Calls",
+          "type": "integer"
+        },
+        "guardrail_log": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Guardrail Log",
+          "type": "object"
+        },
+        "tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0,
+          "title": "Tokens"
+        },
+        "cost_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0.0,
+          "title": "Cost Usd"
+        }
+      },
+      "title": "RunMeta",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "meta": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RunMeta"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "confidence_semantics": {
+      "const": "evidence_heuristic",
+      "default": "evidence_heuristic",
+      "description": "If a confidence score is present, it summarizes evidence, not the likelihood of a correct decision.",
+      "title": "Confidence Semantics",
+      "type": "string"
+    },
+    "decision_confidence": {
+      "default": null,
+      "description": "Decision reliability has not been calibrated against independent outcomes.",
+      "title": "Decision Confidence",
+      "type": "null"
+    },
+    "confidence": {
+      "default": 0.0,
+      "description": "Completeness of the supplied evidence for this calculation, not a probability of a business outcome.",
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "confidence_basis": {
+      "default": "No evidence was evaluated.",
+      "title": "Confidence Basis",
+      "type": "string"
+    },
+    "needs_human": {
+      "description": "Items a named human must resolve before relying on this output.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Needs Human",
+      "type": "array"
+    },
+    "limitations": {
+      "description": "What this output does not assess.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Limitations",
+      "type": "array"
+    },
+    "status": {
+      "enum": [
+        "estimated",
+        "estimate_without_interval",
+        "insufficient_comparable_history",
+        "possible_duplicate_observations"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "estimate_days": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Estimate Days"
+    },
+    "interval_days": {
+      "anyOf": [
+        {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Interval Days"
+    },
+    "eligible_orders": {
+      "title": "Eligible Orders",
+      "type": "integer"
+    },
+    "category_median_days": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Category Median Days"
+    },
+    "fit": {
+      "anyOf": [
+        {
+          "enum": [
+            "supplier",
+            "family_region"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Fit"
+    },
+    "interval_target_coverage": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Interval Target Coverage"
+    },
+    "interval_calibration_rows": {
+      "default": 0,
+      "title": "Interval Calibration Rows",
+      "type": "integer"
+    },
+    "interval_candidate_rows": {
+      "default": 0,
+      "title": "Interval Candidate Rows",
+      "type": "integer"
+    },
+    "interval_reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Interval Reason"
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reason"
+    },
+    "source_records": {
+      "items": {
+        "$ref": "#/$defs/ForecastSource"
+      },
+      "title": "Source Records",
+      "type": "array"
+    },
+    "calibration_source_records": {
+      "items": {
+        "$ref": "#/$defs/CalibrationSource"
+      },
+      "title": "Calibration Source Records",
+      "type": "array"
+    },
+    "possible_duplicates": {
+      "items": {
+        "$ref": "#/$defs/DuplicateSource"
+      },
+      "title": "Possible Duplicates",
+      "type": "array"
+    }
+  },
+  "required": [
+    "status",
+    "eligible_orders"
+  ],
+  "title": "ForecastResult",
+  "type": "object"
+}

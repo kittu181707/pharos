@@ -1,0 +1,4 @@
+SYNTHETIC ACCEPTANCE FIXTURE: BUYER RECEIVING AND ROOM SURVEY
+Freight elevator capacity: 3300 kg
+Rigging and handling equipment weight per lift: 300 kg
+Cooling capacity available for this unit: 17 kW

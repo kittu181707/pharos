@@ -1,0 +1,7 @@
+JACKAL GENSETS - SUBMITTAL DATA SHEET (MODEL JK-1500)
+Standby power: 1500 kW
+Voltage: 480Y/277 V
+Frequency: 60 Hz
+Overall width: 225 cm
+Sub-base fuel tank capacity: 3950 L
+Sound pressure at 7 m: 74 dBA

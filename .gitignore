@@ -11,7 +11,7 @@ data/
 !/data/
 /data/*
 !/data/public_docs_manifest.json
-ui/node_modules/
+ui/node_modules
 *.db
 *.egg-info/
 # Prebuilt workbench for the Node-free quickstart.
