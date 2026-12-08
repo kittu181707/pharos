@@ -67,8 +67,11 @@ The full runner reported **PASS** on Windows with Python 3.12.13 at 2026-12-08 1
 | **Frozen unseen stress set v2 (40 cases)** | Development set used to find and fix errors. Archived first run **23/40** exact decisions, zero false approvals. Replay measured at this commit **40/40** exact decisions, **38/40** cases passing all checks, zero false approvals. [Runner](../eval/stress_unseen_v2/run.py) |
 | **30-case sealed holdout** | Archived maintainer record. First run **13/30**, with **3 false approvals**. Used for development after the first run. All three false approvals were fixed. |
 | **40-case sealed batch** | Archived maintainer record. First run **18/40**, with **0 false approvals**. Used for development after the first run. |
+| **Final fresh sealed batch (40 cases)** | Written by an independent author who never saw the code, then frozen with a sha256 manifest. First and only run, at the final code: **25/40** exact decisions, **20/40** cases passing all checks, **0 false approvals**. The 12 misses before the final decision were all false holds (Pharos held a packet that should have cleared). None were false clearances. Not used for development. |
 
-Final fresh sealed batch (40 cases, first and only run): RESULT_PENDING
+Across the three fresh sealed batches (30 + 40 + 40 cases), the last two produced **0 false approvals** on their first run. All three false approvals in the 30-case holdout were fixed before the later batches were written. We report first-run numbers only; replays after fixes are labeled as development.
+
+Buyer walkthrough with one procurement reviewer: [BUYER_WALKTHROUGH.md](BUYER_WALKTHROUGH.md) (qualitative; no time savings claimed).
 
 ## Other archived measurements
 
@@ -79,7 +82,7 @@ Final fresh sealed batch (40 cases, first and only run): RESULT_PENDING
 
 ## Automated tests
 
-Measured at this commit on Windows. Collected 2,419 tests. Full suite: `2323 passed, 96 skipped, 1 warning, 21 subtests passed in 517.40s (0:08:37)`.
+Measured at this commit on Windows. Collected 2,456 tests. Full suite: **2,360 passed, 96 skipped, 0 failed**.
 
 ```powershell
 $env:PYTHONPATH = (Get-Location).Path

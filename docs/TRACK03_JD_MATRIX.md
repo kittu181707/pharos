@@ -74,7 +74,7 @@ This document maps **every requirement line** of the Track 03 & Kaya Grand Chall
 | **Deterministic domain engines (not prompt wrappers)** | Custom PDF/table parser (`pharos/extract.py`, `pharos/tables.py`), unit normalizer (`pharos/units.py`), critical-path & PO-line delivery risk (`pharos/schedule.py`, `pharos/stages.py`), bid leveling (`pharos/bids.py`), and unified contract/handoff layer (`pharos/specialists_extended.py`). | `docs/CALCULATORS.md`, `docs/SPECIALISTS.md` |
 | **Optional local-model verification** | Optional local `qwen2.5:0.5b` via Ollama (`compose.model.yaml`) only *proposes* evidence; every proposed quote is verified verbatim against the source page before acceptance. | `pharos/llm_extract.py`, `docs/PRIVATE_DEPLOYMENT.md` |
 | **Hardware, model, cost & latency** | Measured at this commit. The in-process latency benchmark returned 520/520 schema-valid responses across 26 tools with zero network attempts. The extended benchmark passed 8/8 checks at 793.483 ms p95 across 24 requests, against a 2,500 ms p95 objective. | [Scoreboard measured at this commit](EVALUATION.md#scoreboard-measured-at-this-commit) · [Archived model and deployment measurements](PRIVATE_DEPLOYMENT.md) |
-| **Reproducible automated verification** | Windows collected 2,419 tests at this commit. | [Full Windows suite summary](EVALUATION.md#automated-tests) · [Track 03 contracts](../tests/test_track03_specialist_contracts.py) |
+| **Reproducible automated verification** | Windows collected 2,456 tests at this commit: 2,360 passed, 96 skipped, 0 failed. | [Full Windows suite summary](EVALUATION.md#automated-tests) · [Track 03 contracts](../tests/test_track03_specialist_contracts.py) |
 
 ---
 
