@@ -93,7 +93,7 @@ cat <<MSG
 
 Pharos private stack is up ($mode).
   Workbench : http://127.0.0.1:$HTTP_PORT
-  MCP       : http://127.0.0.1:$MCP_PORT/mcp
+  MCP (loopback, unauthenticated): http://127.0.0.1:$MCP_PORT/mcp
   Health    : http://127.0.0.1:$HTTP_PORT/api/health
 App, MCP and model containers have no route to the internet (network pharos_private is internal).
 Prove it from this checkout:  uv run --locked python scripts/verify_offline.py

@@ -14,7 +14,7 @@ The script pulls the pinned model once, builds the images, starts the stack, wai
 | Service | URL |
 | --- | --- |
 | Workbench | `http://127.0.0.1:8000` |
-| MCP (Streamable HTTP) | `http://127.0.0.1:8808/mcp` |
+| MCP (loopback Streamable HTTP, unauthenticated) | `http://127.0.0.1:8808/mcp` |
 | Health | `http://127.0.0.1:8000/api/health` |
 
 Options: `--rules-only` (`-RulesOnly`) starts the deterministic stack without a model container; `--down` (`-Down`) stops it. If the model cannot be provisioned, the script says so and starts the rules-only stack. Set `PHAROS_LLM_MODEL` to `qwen2.5:1.5b` or `qwen2.5:3b` to use those pinned alternatives; `PHAROS_HTTP_PORT` and `PHAROS_MCP_PORT` change the host ports. The pinned model is `qwen2.5:0.5b` on `ollama/ollama:0.13.5`; the script refuses a pulled model whose Ollama image ID differs from the one measured below.
@@ -25,6 +25,24 @@ The one step that needs the internet is the first model download, which runs in 
 
 `compose.private.yaml` puts the workbench, MCP server and Ollama on a Docker network declared `internal: true`: those containers have no route to the internet. They publish no ports. The only host-facing piece is an nginx TCP gateway bound to `127.0.0.1`, which forwards bytes to the workbench and MCP ports and holds no case data. The containers set `PHAROS_OFFLINE=1` and `PHAROS_EGRESS_BLOCKED=1` (true because of the internal network), and the local model client talks only to the `ollama` service. State lives in a named SQLite volume. The deterministic path uses no model and no cloud key.
 
+## Authenticated specialist profile
+
+The Compose scripts start an unauthenticated loopback MCP endpoint. Set the following environment variables for the separate rules-only authenticated service.
+
+| Setting | Value |
+| --- | --- |
+| `PHAROS_MCP_STATE_DIR` | A durable private directory for per-principal SQLite files. Use mode `0700` on POSIX |
+| `PHAROS_MCP_BEARER_KEYS` | A JSON object mapping principal names to distinct URL-safe bearer keys of at least 43 characters. Generate each key with `python -c "import secrets; print(secrets.token_urlsafe(32))"` and provision it through your secret store |
+| `PHAROS_MCP_TOOL_PERMISSIONS` | Optional JSON object keyed by the same principals, with an array of allowed tool names per principal. For example, `{"buyer":["check_submittal","level_bids"],"planner":["simulate_schedule_risk"]}`. An empty array grants no tools. Omitting the variable grants each principal the full selected profile |
+| `PHAROS_MCP_ALLOWED_HOSTS` | Comma-separated exact Host header names, including ports if present. Configure this for a trusted HTTPS reverse proxy |
+| `PHAROS_NATIVE_MEDIA` | Set `private` to register the inline native media tool in addition to the other specialists, and provision its local backend |
+
+```sh
+uv run --locked pharos-mcp --http --authenticated --specialists --host 127.0.0.1 --port 8808
+```
+
+Clients send `Authorization: Bearer <principal-key>`. The authenticated baseline serves 18 tools and the offline specialist profile serves 24, or 25 with the native media opt-in. Each principal sees and can call the tools granted to their key. The profile accepts inline public vendor recordings and returns `unavailable_offline` when no recording is supplied. Live award and sanctions requests return `UNAVAILABLE_OFFLINE`. Submit transcripts or photo OCR text to `ingest_site_media`, or opt in to bounded inline native media uploads for locally configured backends. Path-based video tracking is confined to the standard local profiles. For deployment-level egress controls, launch the authenticated service on an isolated network. [Generated tool registry](TOOL_REGISTRY.json)
+
 ## Verify offline
 
 ```sh
@@ -33,7 +51,7 @@ make verify-offline        # uv run --locked python scripts/verify_offline.py
 
 `scripts/verify_offline.py` removes cloud keys from the environment, runs inside a fresh network namespace (`unshare --net`; a socket guard is the fallback and is labeled weaker), and checks that outbound DNS and TCP fail, that every labeled check on the bundled sample packages passes, that the MCP suite passes over stdio, and that `check_airgap_readiness` reports READY. It exits non-zero on any failure. `check_airgap_readiness` is ready only when offline mode is on, no cloud key is present, the provider is rules-only or `local`, and `PHAROS_EGRESS_BLOCKED=1` attests the isolation; the environment alone never proves an air gap, which is why the verifier probes the network itself.
 
-Result on the machine below: egress probe failed as required; 5 sample packages, 180 field checks and 30 decision checks passed with 0 model calls; 38 MCP calls passed over stdio; readiness READY; isolation method: network namespace.
+The archived network-namespace run of `scripts/verify_offline.py` blocked the egress probe, passed 180 field checks and 30 decision checks on five bundled packages with zero model calls, and passed 38 MCP calls over stdio. Readiness was READY. In a separate entry point, the independent audit reproduced the scoreboard replay of 41 stdio contract calls across 21 tools. [Evaluation](EVALUATION.md)
 
 ## Hardware
 

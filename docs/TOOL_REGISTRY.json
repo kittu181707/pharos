@@ -307,21 +307,10 @@
       "http": [
         "POST /api/tools/track-site-video"
       ],
-      "input_schema": "schemas/site_video_request.schema.json",
-      "output_schema": "schemas/site_video_result.schema.json",
-      "evidence": "Clip-local tracks support timestamped presence and 2D proximity observations. Rigging availability cites a human-confirmed equipment ID and lift plan for the required capacity.",
-      "human_handoff": "Check capacity, readiness, delivery identity and real-world separation on site. The server operator sets PHAROS_MEDIA_ROOT to a directory of clips callers are authorized to read."
-    },
-    "forecast_lead_time": {
-      "job": "delivery_risk",
-      "mcp": "forecast_lead_time",
-      "http": [
-        "POST /api/tools/forecast-lead-time"
-      ],
-      "input_schema": "schemas/forecast_request.schema.json",
-      "output_schema": "schemas/forecast_result.schema.json",
-      "evidence": "History mode uses completed order outcomes. Explicit market mode uses published lead-time references and reports schedule dependency sources.",
-      "human_handoff": "Confirm supplier timing and reference scope. Site-arrival values require both sourced transit and drawing-approval durations."
+      "input_schema": "SiteVideoRequest with path, optional fps and context",
+      "output_schema": "VideoPipelineResult",
+      "evidence": "Clip-local tracks cite timestamped observations. The server operator sets PHAROS_MEDIA_ROOT to a directory of clips callers are authorized to read.",
+      "human_handoff": "Review the tracks and findings. Availability depends on local OpenCV, MediaPipe and verified model files."
     },
     "ingest_site_media": {
       "job": "change_impact",
@@ -358,8 +347,7 @@
     "link_procurement_records"
   ],
   "extended_specialists": {
-    "note": "Additional Track 03 tools registered on the default HTTP MCP server, and on stdio only with PHAROS_MCP_EXTENDED=1 (never on the authenticated per-principal server). Contract: confidence, needs_human, human_handoff_reason, sources, data, telemetry; model_calls is always 0.",
-    "evaluate_bid_tco_npv": "Cite each operand in sources with input_path (JSON pointer), value, document, page and quote. Data includes input_provenance and derived_dependencies. Caller-stated or default operands yield indicative results with review required.",
+    "note": "Additional Track 03 tools are registered on default HTTP, on stdio with PHAROS_MCP_EXTENDED=1, and with typed payloads on authenticated HTTP with --specialists. Contract: confidence, needs_human, human_handoff_reason, sources, data, telemetry; model_calls is always 0.",
     "tools": [
       "check_standards_and_multilingual",
       "create_adjudication_packet",
@@ -457,7 +445,31 @@
         "recovery_brief",
         "screen_consequences",
         "simulate_schedule_risk"
-      ]
+      ],
+      "launch_flags": [
+        "--http",
+        "--authenticated"
+      ],
+      "tool_permissions": {
+        "assess_delivery_risk": "assess_delivery_risk",
+        "assess_stage_path": "assess_stage_path",
+        "check_elevator_load": "check_elevator_load",
+        "check_submittal": "check_submittal",
+        "compare_substitution": "compare_substitution",
+        "discover_vendors": "discover_vendors",
+        "estimate_arrival": "estimate_arrival",
+        "find_alternatives": "find_alternatives",
+        "forecast_lead_time": "forecast_lead_time",
+        "import_project_schedule": "import_project_schedule",
+        "level_bids": "level_bids",
+        "level_recovery_quote": "level_recovery_quote",
+        "link_procurement_records": "link_procurement_records",
+        "prequalify_vendor": "prequalify_vendor",
+        "preview_expedite": "preview_expedite",
+        "recovery_brief": "recovery_brief",
+        "screen_consequences": "screen_consequences",
+        "simulate_schedule_risk": "simulate_schedule_risk"
+      }
     },
     "stdio_extended": {
       "environment": {
@@ -585,7 +597,164 @@
         "recovery_brief",
         "screen_consequences",
         "simulate_schedule_risk"
-      ]
+      ],
+      "launch_flags": [
+        "--http",
+        "--authenticated"
+      ],
+      "tool_permissions": {
+        "assess_delivery_risk": "assess_delivery_risk",
+        "assess_stage_path": "assess_stage_path",
+        "check_elevator_load": "check_elevator_load",
+        "check_submittal": "check_submittal",
+        "compare_substitution": "compare_substitution",
+        "discover_vendors": "discover_vendors",
+        "estimate_arrival": "estimate_arrival",
+        "find_alternatives": "find_alternatives",
+        "forecast_lead_time": "forecast_lead_time",
+        "import_project_schedule": "import_project_schedule",
+        "ingest_jobsite_media": "ingest_jobsite_media",
+        "level_bids": "level_bids",
+        "level_recovery_quote": "level_recovery_quote",
+        "link_procurement_records": "link_procurement_records",
+        "prequalify_vendor": "prequalify_vendor",
+        "preview_expedite": "preview_expedite",
+        "recovery_brief": "recovery_brief",
+        "screen_consequences": "screen_consequences",
+        "simulate_schedule_risk": "simulate_schedule_risk"
+      }
+    },
+    "authenticated_http_specialists": {
+      "environment": {
+        "PHAROS_NATIVE_MEDIA": "disabled",
+        "PHAROS_MCP_EXTENDED": "0"
+      },
+      "count": 24,
+      "tools": [
+        "assess_delivery_risk",
+        "assess_stage_path",
+        "check_elevator_load",
+        "check_standards_and_multilingual",
+        "check_submittal",
+        "compare_substitution",
+        "create_adjudication_packet",
+        "discover_public_vendors",
+        "discover_vendors",
+        "estimate_arrival",
+        "evaluate_bid_tco_npv",
+        "find_alternatives",
+        "forecast_lead_time",
+        "import_project_schedule",
+        "ingest_site_media",
+        "level_bids",
+        "level_recovery_quote",
+        "link_procurement_records",
+        "prequalify_vendor",
+        "preview_expedite",
+        "recovery_brief",
+        "screen_consequences",
+        "simulate_schedule_risk",
+        "trace_decision_provenance"
+      ],
+      "launch_flags": [
+        "--http",
+        "--authenticated",
+        "--specialists"
+      ],
+      "tool_permissions": {
+        "assess_delivery_risk": "assess_delivery_risk",
+        "assess_stage_path": "assess_stage_path",
+        "check_elevator_load": "check_elevator_load",
+        "check_standards_and_multilingual": "check_standards_and_multilingual",
+        "check_submittal": "check_submittal",
+        "compare_substitution": "compare_substitution",
+        "create_adjudication_packet": "create_adjudication_packet",
+        "discover_public_vendors": "discover_public_vendors",
+        "discover_vendors": "discover_vendors",
+        "estimate_arrival": "estimate_arrival",
+        "evaluate_bid_tco_npv": "evaluate_bid_tco_npv",
+        "find_alternatives": "find_alternatives",
+        "forecast_lead_time": "forecast_lead_time",
+        "import_project_schedule": "import_project_schedule",
+        "ingest_site_media": "ingest_site_media",
+        "level_bids": "level_bids",
+        "level_recovery_quote": "level_recovery_quote",
+        "link_procurement_records": "link_procurement_records",
+        "prequalify_vendor": "prequalify_vendor",
+        "preview_expedite": "preview_expedite",
+        "recovery_brief": "recovery_brief",
+        "screen_consequences": "screen_consequences",
+        "simulate_schedule_risk": "simulate_schedule_risk",
+        "trace_decision_provenance": "trace_decision_provenance"
+      },
+      "network": "offline"
+    },
+    "authenticated_http_specialists_media_enabled": {
+      "environment": {
+        "PHAROS_NATIVE_MEDIA": "private",
+        "PHAROS_MCP_EXTENDED": "0"
+      },
+      "count": 25,
+      "tools": [
+        "assess_delivery_risk",
+        "assess_stage_path",
+        "check_elevator_load",
+        "check_standards_and_multilingual",
+        "check_submittal",
+        "compare_substitution",
+        "create_adjudication_packet",
+        "discover_public_vendors",
+        "discover_vendors",
+        "estimate_arrival",
+        "evaluate_bid_tco_npv",
+        "find_alternatives",
+        "forecast_lead_time",
+        "import_project_schedule",
+        "ingest_jobsite_media",
+        "ingest_site_media",
+        "level_bids",
+        "level_recovery_quote",
+        "link_procurement_records",
+        "prequalify_vendor",
+        "preview_expedite",
+        "recovery_brief",
+        "screen_consequences",
+        "simulate_schedule_risk",
+        "trace_decision_provenance"
+      ],
+      "launch_flags": [
+        "--http",
+        "--authenticated",
+        "--specialists"
+      ],
+      "tool_permissions": {
+        "assess_delivery_risk": "assess_delivery_risk",
+        "assess_stage_path": "assess_stage_path",
+        "check_elevator_load": "check_elevator_load",
+        "check_standards_and_multilingual": "check_standards_and_multilingual",
+        "check_submittal": "check_submittal",
+        "compare_substitution": "compare_substitution",
+        "create_adjudication_packet": "create_adjudication_packet",
+        "discover_public_vendors": "discover_public_vendors",
+        "discover_vendors": "discover_vendors",
+        "estimate_arrival": "estimate_arrival",
+        "evaluate_bid_tco_npv": "evaluate_bid_tco_npv",
+        "find_alternatives": "find_alternatives",
+        "forecast_lead_time": "forecast_lead_time",
+        "import_project_schedule": "import_project_schedule",
+        "ingest_jobsite_media": "ingest_jobsite_media",
+        "ingest_site_media": "ingest_site_media",
+        "level_bids": "level_bids",
+        "level_recovery_quote": "level_recovery_quote",
+        "link_procurement_records": "link_procurement_records",
+        "prequalify_vendor": "prequalify_vendor",
+        "preview_expedite": "preview_expedite",
+        "recovery_brief": "recovery_brief",
+        "screen_consequences": "screen_consequences",
+        "simulate_schedule_risk": "simulate_schedule_risk",
+        "trace_decision_provenance": "trace_decision_provenance"
+      },
+      "network": "offline"
     }
   }
 }

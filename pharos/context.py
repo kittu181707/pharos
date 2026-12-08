@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
@@ -14,6 +15,7 @@ from .schemas import Evidence, FieldValue
 
 ROLES = ("spec", "original", "alternate", "logistics", "schedule")
 RECOVERY_POLICY_GENERATION = b"pharos-recovery-v41-onsite-leadtime\0"
+RULES_ONLY: ContextVar[bool] = ContextVar("pharos_rules_only", default=False)
 
 
 @dataclass
@@ -206,7 +208,7 @@ def build_context(
 ) -> CaseContext:
     facts = dict(facts or {})
     fields: dict[str, dict[str, FieldValue]] = {}
-    llm = llm_extract.client_from_env()
+    llm = None if RULES_ONLY.get() else llm_extract.client_from_env()
     notes: list[str] = []
     for role, doc in docs.items():
         fields[role] = X.extract_document(doc, facts.get("offered_model") if role == "alternate" else None)
