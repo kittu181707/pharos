@@ -103,20 +103,23 @@ configuration on deployment and uses Docker DNS for upstream addresses.
 
 ### Paired hosted comparison
 
-An authorized hosted OpenAI-compatible endpoint is still required for a
-cloud/local comparison. Run the same repository fixtures through both arms
-with the same `--sets`, using the three explicit `PHAROS_BENCH_HOSTED_*`
-variables described by `eval/local_model_benchmark.py --help`:
+Measured on December 8, 2026 with `eval/local_model_benchmark.py --label track03-local-vs-claude --sets samples,track03 --local-provider ollama --local-model qwen2.5:0.5b --hosted`. The report is `eval/results/local_model_benchmark-track03-local-vs-claude.json`.
 
-```sh
-uv run --locked python eval/local_model_benchmark.py --label track03-local-hosted --sets samples,track03 --local-provider ollama --local-model qwen2.5:0.5b --hosted
-```
+- Hardware (from the report): 13th Gen Intel Core i7-1355U, 12 logical CPUs, 15.72 GB RAM, no discrete GPU, Windows 11. The local model ran on CPU through Ollama (about 470 MB resident).
+- Arms: deterministic rules only; rules plus local `qwen2.5:0.5b`; rules plus hosted "Claude Sonnet via Claude Code CLI". No cloud API key was available, so the hosted arm used the operator's Claude subscription through the installed `claude` CLI behind `eval/claude_cli_openai_shim.py` (an evaluation adapter, not a product dependency; each call is logged by prompt hash, not content). Only the public-record and synthetic sample sets were sent.
+- Sets: `samples` (5 packages, 15 documents, 195 labeled field checks) and `track03` (9 packages, 15 documents; decision-level labels only, 50 checks). The benchmark has no repeat option, so every arm ran each set once.
 
-Compare correct labeled fields, accepted review leads, errors, calls, latency
-and fees before claiming parity. This command now exits without writing a
-report if an explicitly requested hosted arm lacks configuration. Use only
-the supplied public-record and synthetic sample sets with an approved hosted
-endpoint; no hosted comparison was run in the Docker rehearsal.
+| Arm | Labeled-field accuracy (samples) | track03 decision checks | Accepted review leads | Rejected proposals | Provider errors | Calls | Median / p95 call latency | Cost |
+|---|---|---|---|---|---|---|---|---|
+| rules only | 194/195 (0.9949) | 50/50 | 0 | 0 | 0 | 0 | n/a | $0 |
+| rules + local qwen2.5:0.5b | 194/195 (0.9949) | 50/50 | 0 | 20 (13 malformed) | 0 | 24 | 7.56 s / 12.06 s | $0 |
+| rules + hosted Claude Sonnet (CLI) | 194/195 (0.9949) | 50/50 | 0 | 2 | 0 | 24 | 7.98 s / 8.53 s | subscription usage, no per-call price |
+
+Total wall time: 192 s for the local arm and 192 s for the hosted arm (3 s rules only). The hosted arm made 24 calls with no failures; the CLI reported 918,157 prompt tokens and 2,423 completion tokens, and the prompt count includes Claude Code's own system overhead, so it is not comparable to the local arm's 10,535 and 2,517.
+
+What this shows: on these sets all three arms scored the same labeled-field accuracy and decision checks, and neither model produced a quote-verified lead that a reviewer could accept. The deterministic rules decided every result. The one labeled field the rules miss is missed in all arms.
+
+What it does not show: the model only proposes leads, and a lead is kept only if its quote is verbatim on the cited page and its number and unit validate; rules remain authoritative, so this run cannot measure any accuracy gain or loss from a model. Zero accepted leads means there is no basis here to rank the two models on gap-filling quality. The sets are small, the p95 values come from 24 calls and are unstable, and the hosted latency includes CLI start-up.
 
 ## Existing details
 

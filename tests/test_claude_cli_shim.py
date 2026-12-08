@@ -29,7 +29,7 @@ def test_success_translation_and_log(tmp_path):
                                      tmp_path / "cwd", log, 5, runner=r)
     assert code == 200 and resp["choices"][0]["message"]["content"] == '{"a": 1}'
     assert resp["usage"]["total_tokens"] == 14 and "latency_s" in resp
-    assert r.seen["cmd"][:2] == ["claude", "-p"] and "--disallowedTools" in r.seen["cmd"]
+    assert r.seen["cmd"][1] == "-p" and "--disallowedTools" in r.seen["cmd"]
     assert "hi" in r.seen["kw"]["input"]
     rec = json.loads(log.read_text().splitlines()[0])
     assert rec["ok"] is True and len(rec["prompt_sha256"]) == 64 and "hi" not in log.read_text()

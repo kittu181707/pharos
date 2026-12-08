@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import shutil
 import subprocess
 import threading
 import time
@@ -54,7 +55,7 @@ def messages_to_prompt(body: dict[str, Any]) -> str:
 
 
 def build_command(model: str = "sonnet") -> list[str]:
-    return ["claude", "-p", "--model", model, "--output-format", "json", "--max-turns", "1",
+    return [shutil.which("claude") or "claude", "-p", "--model", model, "--output-format", "json", "--max-turns", "1",
             "--disallowedTools", DISALLOWED]
 
 
