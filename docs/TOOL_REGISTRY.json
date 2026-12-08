@@ -307,10 +307,21 @@
       "http": [
         "POST /api/tools/track-site-video"
       ],
-      "input_schema": "SiteVideoRequest with path, optional fps and context",
-      "output_schema": "VideoPipelineResult",
-      "evidence": "Clip-local tracks cite timestamped observations. The server operator sets PHAROS_MEDIA_ROOT to a directory of clips callers are authorized to read.",
-      "human_handoff": "Review the tracks and findings. Availability depends on local OpenCV, MediaPipe and verified model files."
+      "input_schema": "schemas/site_video_request.schema.json",
+      "output_schema": "schemas/site_video_result.schema.json",
+      "evidence": "Clip-local tracks support timestamped presence and 2D proximity observations. Rigging availability cites a human-confirmed equipment ID and lift plan for the required capacity.",
+      "human_handoff": "Check capacity, readiness, delivery identity and real-world separation on site. The server operator sets PHAROS_MEDIA_ROOT to a directory of clips callers are authorized to read."
+    },
+    "forecast_lead_time": {
+      "job": "delivery_risk",
+      "mcp": "forecast_lead_time",
+      "http": [
+        "POST /api/tools/forecast-lead-time"
+      ],
+      "input_schema": "schemas/forecast_request.schema.json",
+      "output_schema": "schemas/forecast_result.schema.json",
+      "evidence": "History mode uses completed order outcomes. Explicit market mode uses published lead-time references and reports schedule dependency sources.",
+      "human_handoff": "Confirm supplier timing and reference scope. Site-arrival values require both sourced transit and drawing-approval durations."
     },
     "ingest_site_media": {
       "job": "change_impact",
@@ -348,6 +359,7 @@
   ],
   "extended_specialists": {
     "note": "Additional Track 03 tools registered on the default HTTP MCP server, and on stdio only with PHAROS_MCP_EXTENDED=1 (never on the authenticated per-principal server). Contract: confidence, needs_human, human_handoff_reason, sources, data, telemetry; model_calls is always 0.",
+    "evaluate_bid_tco_npv": "Cite each operand in sources with input_path (JSON pointer), value, document, page and quote. Data includes input_provenance and derived_dependencies. Caller-stated or default operands yield indicative results with review required.",
     "tools": [
       "check_standards_and_multilingual",
       "create_adjudication_packet",

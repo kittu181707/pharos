@@ -1,13 +1,17 @@
 # Lead-time prediction (driver model)
 
-`pharos.forecasting.predict_lead_time` is the single predictor. It reuses the existing history engine
-(`forecast_lead_time`, itself built on `pharos.lead_time_forecast`) and adds a sourced reference table.
-Existing tool names and outputs are unchanged; `LeadTimeForecast` gained an optional `p10_weeks`.
+The `forecast_lead_time` MCP tool and `POST /api/tools/forecast-lead-time` accept two modes.
+The default `history` mode estimates calendar days from completed order outcomes.
+Opt in to `market` with an equipment category, for example
+`{"mode":"market","category":"distribution_transformer","rating_kva":500}`.
+The published reference projection appears in `market_prediction`.
+Python callers of `pharos.forecasting.predict_lead_time` can also supply records for the driver model's
+actual-to-quoted ratio fit.
 
 ## Output
-P10/P50/P90 weeks (never a single point), an on-site week range (`order_week` + range + caller-supplied
-transit and drawing-approval weeks), ranked drivers with effect in weeks and source URLs, a confidence level
-with basis, and `needs_human` / `actionable`. An unquantified driver reports `not_quantified`; nothing is invented.
+The driver model reports P10/P50/P90 weeks, ranked drivers with their sources, and review items.
+It adds transit and drawing-approval weeks to the baseline and `order_week` to project site arrival
+only when both durations have source references. An unquantified driver reports `not_quantified`.
 
 ## Evidence
 - **Supplied history** (at least 8 records in the category and a stated slot): recency-weighted actual/quoted
@@ -24,9 +28,10 @@ with basis, and `needs_human` / `actionable`. An unquantified driver reports `no
   the caller supplies them with a source.
 
 ## Hand-off
-`needs_human` is raised for: fewer than 3 matching reference rows and no usable history; (P90-P10)/P50 above
-1.5; a stated slot outside P10-P90; a quote older than 90 days; a custom design; unsourced transit; and an on-site
-range that excludes transit or drawing approval. The 1.5 and 90-day values are policy thresholds in the data file.
+`schedule_handoff` carries both dependency statuses, supplied durations and sources, and the review items.
+A missing or unsourced transit or drawing-approval duration leaves the site-arrival fields empty.
+Use cited zero durations for dependencies confirmed to add no time. Review thin or wide ranges, outlying or
+stale quotes, and custom designs. Confirm the supplier's timing and the reference range's start and end milestones.
 
 ## Backtest
 `python eval/lead_time_backtest.py [--scms-csv PATH] --out NEW_FILE` writes a new report (it refuses to overwrite).

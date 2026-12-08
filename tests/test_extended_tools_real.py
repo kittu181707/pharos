@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import asyncio
 import json
+from copy import deepcopy
 
 import pytest
 from mcp.server.fastmcp import FastMCP
 
-from pharos.specialists_extended import register_extended_mcp_tools, verify_track03_contracts
+from pharos.specialists_extended import ContractViolationError, register_extended_mcp_tools, verify_track03_contracts
 
 
 def call(tool: str, payload: dict, sources: list | None = None) -> dict:
@@ -45,7 +46,8 @@ def test_npv_and_tco_rank_vendors_with_numbers():
         "tco_parameters": {"evaluation_years": 10, "annual_wacc": 0.0,
                            "no_load_loss_capitalization_per_kw": 5000, "load_loss_capitalization_per_kw": 1000},
     })
-    assert res["status"] == "ok" and res["needs_human"] is False and res["confidence"] >= 0.9
+    assert res["status"] == "needs_human" and res["needs_human"] and res["confidence"] < 0.7
+    assert res["data"]["calculation_basis"] == "indicative"
     npv = res["data"]["cashflow_npv"]
     assert npv["ranked_vendors_by_npv"] == ["Alpha", "Beta"]  # later payments discount to lower PV
     alpha = next(r for r in npv["results"] if r["vendor"] == "Alpha")
@@ -56,7 +58,10 @@ def test_npv_and_tco_rank_vendors_with_numbers():
     totals = {r["vendor"]: float(r["total_tco"]) for r in tco["results"]}
     assert totals == {"Alpha": 970000.0, "Beta": 974000.0}
     assert tco["lowest_tco_vendor"] == "Alpha"
-    assert res["sources"] and all("record_id" in s for s in res["sources"])
+    assert res["sources"] == []
+    assert res["data"]["input_provenance"]["/annual_wacc"] == {
+        "value": 0.10, "status": "caller_stated", "source_index": None,
+    }
 
 
 def test_tco_keeps_caller_sources():
@@ -64,6 +69,55 @@ def test_tco_keeps_caller_sources():
     res = call("evaluate_bid_tco_npv", {
         "tco_bids": [{"vendor": "Alpha", "capex_price": "900000", "currency": "USD"}]}, src)
     assert res["sources"] == src
+    assert res["data"]["input_provenance"]["/tco_bids/0/capex_price"]["status"] == "caller_stated"
+    assert res["data"]["input_provenance"]["/tco_bids/0/no_load_loss_kw"]["status"] == "model_default"
+
+
+def test_npv_tco_accept_value_bound_source_references_and_reject_incomplete_provenance():
+    tco_bid = {"vendor": "Alpha", "currency": "USD", "capex_price": "900000", "no_load_loss_kw": 2,
+               "load_loss_kw": 10, "energy_consumption_kw": 0, "annual_maintenance_cost": "5000",
+               "spares_package_cost": "0", "installation_and_freight_cost": "0"}
+    params = {"evaluation_years": 10, "annual_wacc": 0.1, "no_load_loss_capitalization_per_kw": 5000,
+              "load_loss_capitalization_per_kw": 1000, "electricity_rate_per_kwh": 0,
+              "annual_operating_hours": 8760, "load_factor": 0.75}
+    payload = {"annual_wacc": 0.1, "cashflow_bids": [
+        {"vendor": "Alpha", "total_price": "900000", "currency": "USD",
+         "milestones": ms(("Delivery", 100, 12))}],
+        "tco_bids": [tco_bid], "tco_parameters": params}
+    refs = [
+        ("/annual_wacc", 0.1, "Approved WACC is 10%."),
+        ("/cashflow_bids/0/total_price", "900000", "Price is USD 900,000."),
+        ("/cashflow_bids/0/currency", "USD", "Price is USD 900,000."),
+        ("/cashflow_bids/0/milestones/0/percentage", 100, "100% due at delivery."),
+        ("/cashflow_bids/0/milestones/0/month_offset", 12, "Payment due 12 months after PO."),
+        *((f"/tco_bids/0/{key}", value, f"{key}: {value}") for key, value in tco_bid.items() if key != "vendor"),
+        *((f"/tco_parameters/{key}", value, f"{key}: {value}") for key, value in params.items()),
+    ]
+    srcs = [{"input_path": path, "value": value, "document": "bid-and-cost-basis.pdf", "page": 2, "quote": quote}
+            for path, value, quote in refs]
+    res = call("evaluate_bid_tco_npv", payload, srcs)
+    assert res["status"] == "ok" and not res["needs_human"]
+    data = res["data"]
+    assert data["calculation_basis"] == "source_linked"
+    deps = data["derived_dependencies"]
+    assert set(deps["/cashflow_npv/results/0/npv_total"]) == {r[0] for r in refs[:5]}
+    assert "/tco_bids/0/load_loss_kw" in deps["/tco/results/0/loss_capitalization_cost"]
+    assert "/tco_parameters/annual_wacc" in deps["/tco/results/0/pv_maintenance_cost"]
+
+    wrong = [srcs[0] | {"quote": "Approved WACC is 5%."}, *srcs[1:]]
+    indicative = call("evaluate_bid_tco_npv", payload, wrong)
+    assert indicative["needs_human"] and indicative["data"]["input_provenance"]["/annual_wacc"]["status"] == "caller_stated"
+    with pytest.raises(ContractViolationError, match="require indicative review"):
+        verify_track03_contracts(indicative | {"status": "ok", "confidence": 0.9, "needs_human": False})
+
+    tampered = deepcopy(res)
+    tampered["data"]["input_provenance"]["/annual_wacc"]["source_index"] = 1
+    with pytest.raises(ContractViolationError, match="Invalid source"):
+        verify_track03_contracts(tampered)
+    tampered = deepcopy(res)
+    del tampered["data"]["derived_dependencies"]["/cashflow_npv/results/0/npv_total"]
+    with pytest.raises(ContractViolationError, match="dependency map"):
+        verify_track03_contracts(tampered)
 
 
 def test_tco_invalid_payloads_return_structured_errors():

@@ -10,6 +10,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
+from .forecasting import LeadTimePrediction, LeadTimePredictionRequest, MarketLeadTimeInputs, predict_lead_time
 from .lead_time_forecast import Request as LeadTimeRequest, forecast
 from .schedule_network import Calendar, NetworkRequest
 from .schedule_primavera_xer import XERCalendarReview, import_primavera_xer
@@ -35,8 +36,21 @@ class DuplicateSource(BaseModel, extra="forbid"):
     source: Text
 
 
+class HistoryForecastRequest(LeadTimeRequest):
+    mode: Literal["history"] = "history"
+
+
+class MarketForecastRequest(MarketLeadTimeInputs):
+    mode: Literal["market"]
+
+
+ForecastRequest = HistoryForecastRequest | MarketForecastRequest
+
+
 class ForecastResult(ReviewedOutput):
-    status: Literal["estimated", "estimate_without_interval", "insufficient_comparable_history", "possible_duplicate_observations"]
+    mode: Literal["history", "market"] = "history"
+    status: Literal["estimated", "estimate_without_interval", "insufficient_comparable_history",
+                    "possible_duplicate_observations", "market_range_for_review", "insufficient_market_reference"]
     estimate_days: float | None = None
     interval_days: tuple[int, int] | None = None
     eligible_orders: int
@@ -50,11 +64,20 @@ class ForecastResult(ReviewedOutput):
     source_records: list[ForecastSource] = Field(default_factory=list)
     calibration_source_records: list[CalibrationSource] = Field(default_factory=list)
     possible_duplicates: list[DuplicateSource] = Field(default_factory=list)
+    market_prediction: LeadTimePrediction | None = None
 
 
 @measured
-def forecast_lead_time(request: LeadTimeRequest) -> ForecastResult:
-    """Estimate delivery from matching, already-observed outcomes; provide a range only when supported."""
+def forecast_lead_time(request: ForecastRequest) -> ForecastResult:
+    """Use history by default with observed outcomes, or opt into mode='market' for published reference ranges and a schedule handoff."""
+    if isinstance(request, MarketForecastRequest):
+        prediction = predict_lead_time(LeadTimePredictionRequest(**request.model_dump(exclude={"mode"})))
+        return ForecastResult(
+            mode="market", status="market_range_for_review" if prediction.p50_weeks is not None
+            else "insufficient_market_reference", eligible_orders=0, market_prediction=prediction,
+            confidence_basis=prediction.confidence_basis, limitations=prediction.limitations,
+            needs_human=[*prediction.needs_human, "Confirm the reference timing scope and supplier commitment before using this range."],
+        )
     if len(request.history) > 1000:
         raise ValueError("Provide at most 1,000 history rows to this interface.")
     raw = forecast(request)

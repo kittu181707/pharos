@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import re
+from decimal import Decimal, InvalidOperation
 from typing import Any, Optional
 
 from pydantic import ValidationError
@@ -19,6 +21,7 @@ from .adjudication import (
 )
 from .bids import (
     BidCashFlowInput,
+    BidEvidence,
     BidTCOInput,
     TCOParameters,
     compare_bid_cashflows,
@@ -82,8 +85,89 @@ def _clean_sources(sources: Optional[list[dict[str, Any]]]) -> list[dict[str, An
 
 # --------------------------------------------------------------------------- TCO / NPV
 
+def bid_calculation_dependencies(data: dict[str, Any]) -> dict[str, list[str]]:
+    """Map output JSON pointers to the original operand pointers."""
+    dependencies: dict[str, list[str]] = {}
+    npv_totals: list[str] = []
+    if "cashflow_npv" in data:
+        for i, result in enumerate(data["cashflow_npv"]["results"]):
+            bid = f"/cashflow_bids/{i}"
+            out = f"/cashflow_npv/results/{i}"
+            price = [f"{bid}/total_price", f"{bid}/currency"]
+            payment_terms: list[str] = []
+            dependencies[f"{out}/nominal_total"] = price
+            for j, _ in enumerate(result["milestones"]):
+                terms = f"{bid}/milestones/{j}"
+                percentage, offset = f"{terms}/percentage", f"{terms}/month_offset"
+                payment_terms.extend([percentage, offset])
+                dependencies[f"{out}/milestones/{j}/nominal_amount"] = [*price, percentage]
+                dependencies[f"{out}/milestones/{j}/present_value"] = [*price, percentage, offset, "/annual_wacc"]
+            total = [*price, *payment_terms, "/annual_wacc"]
+            dependencies[f"{out}/npv_total"] = total
+            dependencies[f"{out}/financing_delta"] = total
+            dependencies[f"{out}/weighted_avg_payment_month"] = payment_terms
+            npv_totals.extend(total)
+        dependencies["/cashflow_npv/ranked_vendors_by_npv"] = list(dict.fromkeys(npv_totals))
+
+    if "tco" in data:
+        all_totals: list[str] = []
+        for i, _ in enumerate(data["tco"]["results"]):
+            bid = f"/tco_bids/{i}"
+            out = f"/tco/results/{i}"
+            pv_params = ["/tco_parameters/evaluation_years", "/tco_parameters/annual_wacc"]
+            components = {
+                "capex_component": [f"{bid}/capex_price"],
+                "loss_capitalization_cost": [
+                    f"{bid}/no_load_loss_kw", f"{bid}/load_loss_kw",
+                    "/tco_parameters/no_load_loss_capitalization_per_kw", "/tco_parameters/load_loss_capitalization_per_kw",
+                ],
+                "pv_energy_cost": [
+                    f"{bid}/energy_consumption_kw", "/tco_parameters/annual_operating_hours",
+                    "/tco_parameters/load_factor", "/tco_parameters/electricity_rate_per_kwh", *pv_params,
+                ],
+                "pv_maintenance_cost": [f"{bid}/annual_maintenance_cost", *pv_params],
+                "spares_and_ancillary_cost": [f"{bid}/spares_package_cost", f"{bid}/installation_and_freight_cost"],
+            }
+            currency = f"{bid}/currency"
+            for name, paths in components.items():
+                dependencies[f"{out}/{name}"] = [currency, *paths]
+            total = list(dict.fromkeys([currency, *(path for paths in components.values() for path in paths)]))
+            dependencies[f"{out}/total_tco"] = total
+            all_totals.extend(total)
+        ranking = list(dict.fromkeys(all_totals))
+        dependencies["/tco/ranked_vendors_by_tco"] = ranking
+        dependencies["/tco/lowest_tco_vendor"] = ranking
+        for i, _ in enumerate(data["tco"]["results"]):
+            dependencies[f"/tco/results/{i}/delta_vs_lowest"] = ranking
+    return dependencies
+
+
+def bid_operand_source_matches(source: dict[str, Any], path: str, value: Any) -> bool:
+    """Check the field binding, transcribed value and presence of that value in the cited excerpt."""
+    if source.get("input_path") != path or source.get("source") == "caller_payload":
+        return False
+    try:
+        evidence = BidEvidence.model_validate({key: source[key] for key in BidEvidence.model_fields if key in source})
+        if path.endswith("/currency"):
+            return source.get("value") == value and bool(re.search(rf"\b{re.escape(value)}\b", evidence.quote))
+        number = Decimal(str(value))
+        if not number.is_finite() or Decimal(str(source.get("value"))) != number:
+            return False
+        field = path.rsplit("/", 1)[-1]
+        for token, percent in re.findall(r"(?<![\w.])([+-]?(?:\d[\d,]*(?:\.\d+)?|\.\d+))\s*(%?)", evidence.quote):
+            # WACC and load factor are fractions. Milestone percentages are whole percent units.
+            if percent and field not in {"annual_wacc", "load_factor", "percentage"}:
+                continue
+            scale = 100 if percent and field != "percentage" else 1
+            if Decimal(token.replace(",", "")) / scale == number:
+                return True
+    except (ValidationError, InvalidOperation, TypeError):
+        return False
+    return False
+
+
 def evaluate_bid_tco_npv(payload: dict[str, Any], sources: Optional[list[dict[str, Any]]] = None) -> dict[str, Any]:
-    """Cash-flow NPV (``cashflow_bids`` + ``annual_wacc``) and/or TCO (``tco_bids`` + ``tco_parameters``)."""
+    """Calculate NPV and/or TCO with input citations and derived-value dependencies."""
     name = "evaluate_bid_tco_npv"
     srcs = _clean_sources(sources)
 
@@ -95,21 +179,47 @@ def evaluate_bid_tco_npv(payload: dict[str, Any], sources: Optional[list[dict[st
             raise PharosError(ErrorCode.INVALID_INPUT, "Supply cashflow_bids and/or tco_bids.",
                               field="cashflow_bids", hint="Each bid needs vendor, currency and price/milestone fields.")
         data: dict[str, Any] = {}
-        vendors: list[str] = []
+        operands: dict[str, Any] = {}
+        defaults: set[str] = set()
         if cash is not None:
             if "annual_wacc" not in p:
                 raise PharosError(ErrorCode.INVALID_INPUT, "annual_wacc is required with cashflow_bids.", field="annual_wacc")
             bids = [BidCashFlowInput.model_validate(b) for b in cash]
-            data["cashflow_npv"] = compare_bid_cashflows(bids, float(p["annual_wacc"])).model_dump(mode="json")
-            vendors += [b.vendor for b in bids]
+            wacc = float(p["annual_wacc"])
+            data["cashflow_npv"] = compare_bid_cashflows(bids, wacc).model_dump(mode="json")
+            operands["/annual_wacc"] = wacc
+            for i, bid in enumerate(bids):
+                path = f"/cashflow_bids/{i}"
+                operands[f"{path}/total_price"] = str(bid.total_price)
+                operands[f"{path}/currency"] = bid.currency
+                for j, milestone in enumerate(bid.milestones):
+                    operands[f"{path}/milestones/{j}/percentage"] = milestone.percentage
+                    operands[f"{path}/milestones/{j}/month_offset"] = milestone.month_offset
         if tco is not None:
             params = TCOParameters.model_validate(p.get("tco_parameters") or {})
             bids_t = [BidTCOInput.model_validate(b) for b in tco]
             data["tco"] = rank_bids_by_tco(bids_t, params).model_dump(mode="json")
-            vendors += [b.vendor for b in bids_t]
-        out_sources = srcs or [{"source": "caller_payload", "record_id": f"bid:{v}"} for v in dict.fromkeys(vendors)]
-        return {"specialist": name, "status": "ok", "confidence": 0.95, "needs_human": False,
-                "sources": out_sources, "data": data}
+            for path, model in [("/tco_parameters", params), *((f"/tco_bids/{i}", bid) for i, bid in enumerate(bids_t))]:
+                for key, value in model.model_dump(mode="json", exclude={"vendor"}).items():
+                    operand_path = f"{path}/{key}"
+                    operands[operand_path] = value
+                    if key not in model.model_fields_set:
+                        defaults.add(operand_path)
+        input_provenance = {}
+        for path, value in operands.items():
+            source_index = next((i for i, src in enumerate(srcs) if bid_operand_source_matches(src, path, value)), None)
+            status = "model_default" if path in defaults else "caller_stated" if source_index is None else "source_linked"
+            input_provenance[path] = {"value": value, "status": status,
+                                      "source_index": source_index if status == "source_linked" else None}
+        review = any(row["status"] != "source_linked" for row in input_provenance.values())
+        data.update(input_provenance=input_provenance, derived_dependencies=bid_calculation_dependencies(data),
+                    calculation_basis="indicative" if review else "source_linked",
+                    source_verification="Caller supplied the citations and transcriptions.")
+        return {
+            "specialist": name, "status": "needs_human" if review else "ok", "confidence": 0.6 if review else 0.9,
+            "needs_human": review, "sources": srcs, "data": data,
+            "human_handoff_reason": "Review caller-stated and default operands against their source documents." if review else None,
+        }
 
     return _guarded(name, srcs, run)
 

@@ -39,7 +39,8 @@ def test_reference_range_is_ordered_and_not_a_point():
     p = predict_lead_time(LeadTimePredictionRequest(category="power_transformer", rating_mva=30))
     assert p.method == "reference_table"
     assert p.p10_weeks < p.p50_weeks < p.p90_weeks
-    assert p.on_site_week_range[0] < p.on_site_week_likely < p.on_site_week_range[1]
+    assert p.on_site_week_range is None and p.on_site_week_likely is None
+    assert p.schedule_handoff.missing_dependencies == ["transit", "drawing_approval"]
     assert p.confidence_level == "low" and p.confidence_basis
     assert p.reference_rows_used and all(r["source_url"] and r["access_date"] for r in p.reference_rows_used)
 
@@ -79,9 +80,38 @@ def test_transit_and_drawing_cycles_shift_on_site_range_from_supplied_values():
         category="power_transformer", rating_mva=30, order_week=4, transit_weeks=6, transit_weeks_source="forwarder quote 12",
         drawing_approval_cycles=2, drawing_cycle_weeks=3, drawing_cycle_source="contract cl. 5"))
     assert full.added_weeks_p50 == 12
-    assert full.on_site_week_range[1] == pytest.approx(base.on_site_week_range[1] + 12, abs=0.2)
+    assert base.on_site_week_range is None
+    assert full.on_site_week_range[1] == pytest.approx(base.p90_weeks + 4 + 12, abs=0.2)
+    assert full.schedule_handoff.on_site_week_range == full.on_site_week_range
+    assert full.schedule_handoff.transit.source == "forwarder quote 12"
+    assert full.schedule_handoff.drawing_approval.duration_weeks == 6
     assert full.on_site_excludes == [] and "transit" in full.on_site_includes
     assert "transit" in base.on_site_excludes
+
+
+def test_audited_custom_transformer_with_unsourced_transit_cannot_publish_arrival():
+    p = predict_lead_time(LeadTimePredictionRequest(
+        category="power_transformer", rating_mva=60, voltage_kv=138, custom_design=True, order_week=10,
+        transit_weeks=3, quote_date="2025-09-01", as_of="2026-12-08", quoted_production_weeks=12,
+    ))
+    assert p.method == "reference_table" and p.p50_weeks is not None
+    assert p.delivered_p50_weeks is None and p.on_site_week_range is None and p.on_site_week_likely is None
+    assert not p.actionable and not p.schedule_handoff.actionable
+    assert p.schedule_handoff.unsourced_dependencies == ["transit"]
+    assert p.schedule_handoff.missing_dependencies == ["drawing_approval"]
+    assert p.schedule_handoff.transit.duration_weeks == 3 and p.schedule_handoff.transit.source is None
+    assert any("days old" in reason for reason in p.schedule_handoff.needs_human)
+
+
+@pytest.mark.parametrize("drawing_source", [None, "   "])
+def test_unsourced_drawing_duration_blocks_arrival_even_with_sourced_transit(drawing_source):
+    p = predict_lead_time(LeadTimePredictionRequest(
+        category="power_transformer", rating_mva=30, transit_weeks=0, transit_weeks_source="Local pickup",
+        drawing_approval_cycles=2, drawing_cycle_weeks=3, drawing_cycle_source=drawing_source,
+    ))
+    assert p.schedule_handoff.transit.status == "sourced"
+    assert p.schedule_handoff.unsourced_dependencies == ["drawing_approval"]
+    assert p.delivered_p90_weeks is None and p.schedule_handoff.on_site_week_range is None
 
 
 def test_ranked_drivers_by_absolute_effect_with_unquantified_last():

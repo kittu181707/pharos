@@ -72,14 +72,15 @@ def extended_cases():
 
 
 def extended_business_outcome(name, body):
-    assert body["status"] == "ok" and body["sources"], (name, body)
     data = body["data"]
     if name == "evaluate_bid_tco_npv":
         tco, = data["tco"]["results"]
         npv, = data["cashflow_npv"]["results"]
-        assert float(tco["total_tco"]) == 900000 and not body["needs_human"]
+        assert body["status"] == "needs_human" and body["needs_human"]
+        assert data["calculation_basis"] == "indicative" and float(tco["total_tco"]) == 900000
         assert abs(float(npv["npv_total"]) - 900000 / 1.08) < 0.02
         return {"vendor": tco["vendor"], "tco_usd": tco["total_tco"], "npv_usd": npv["npv_total"]}
+    assert body["status"] == "ok" and body["sources"], (name, body)
     if name == "check_standards_and_multilingual":
         assert not data["findings"] and not body["needs_human"]
         supplier, = data["documents"][1]["standards"]

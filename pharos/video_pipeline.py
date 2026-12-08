@@ -13,7 +13,7 @@ from math import isfinite
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from . import local_vision, vision_tracking
 from .errors import ErrorCode, PharosError
@@ -157,14 +157,25 @@ class VideoTrack(BaseModel):
     evidence: list[TrackEvidence] = Field(default_factory=list)
 
 
+class LiftPlanEvidence(BaseModel, extra="forbid", str_strip_whitespace=True):
+    track_id: str = Field(min_length=1)
+    equipment_id: str = Field(min_length=1)
+    equipment_id_source: str = Field(min_length=1)
+    lift_plan_source: str = Field(min_length=1)
+    confirmed_by: str = Field(min_length=1)
+    planned_capacity_kg: float = Field(gt=0, allow_inf_nan=False)
+    ready: Literal[True]
+
+
 class SiteFinding(BaseModel):
-    kind: Literal["delivery_confirmation", "rigging_available", "safety_flag", "cannot_confirm"]
+    kind: Literal["presence_observation", "rigging_available", "proximity_cue", "cannot_confirm"]
     summary: str
     timestamps: list[str] = Field(default_factory=list)
     track_ids: list[str] = Field(default_factory=list)
     confidence: float = Field(ge=0.0, lt=0.9)
     needs_human: bool
     reason: str | None = None
+    lift_plan_evidence: LiftPlanEvidence | None = None
 
 
 class VideoPipelineResult(BaseModel):
@@ -180,7 +191,7 @@ class VideoPipelineResult(BaseModel):
     findings: list[SiteFinding] = Field(default_factory=list)
     limitations: list[str] = Field(default_factory=lambda: [
         "Detections and clip-local tracks are review leads; never treat model boxes as final safety or delivery sign-off.",
-        "Confidence is capped below 0.9 and safety or missing-vehicle findings require human confirmation.",
+        "Confidence is capped below 0.9. Review proximity cues and vehicle observations on site.",
     ])
 
 
@@ -523,7 +534,7 @@ def _boxes_overlap(
 
 def findings(tracks: list[VideoTrack], context: dict[str, Any] | None = None) -> list[SiteFinding]:
     """Derive cited procurement and site-safety findings from clip tracks."""
-    _ = context or {}
+    context = context or {}
     out: list[SiteFinding] = []
 
     equipment_tracks = [t for t in tracks if t.label in {"equipment", "transformer", "switchgear", "generator", "pallet"}]
@@ -531,36 +542,43 @@ def findings(tracks: list[VideoTrack], context: dict[str, Any] | None = None) ->
     truck_tracks = [t for t in tracks if t.label == "truck"]
     person_tracks = [t for t in tracks if t.label == "person"]
 
-    for eq in equipment_tracks:
+    for eq in equipment_tracks + rigging_tracks + truck_tracks:
         ts_str = _format_ts(eq.first_timestamp)
         conf = min(0.85, 0.55 + 0.05 * min(eq.frame_count, 6))
+        rigging = eq.label in {"forklift", "crane"}
         out.append(
             SiteFinding(
-                kind="delivery_confirmation",
-                summary=f"unit on site at {ts_str}",
-                timestamps=[ts_str, _format_ts(eq.last_timestamp)],
+                kind="presence_observation",
+                summary=f"{eq.label} detected in clip at {ts_str}",
+                timestamps=list(dict.fromkeys([ts_str, _format_ts(eq.last_timestamp)])),
                 track_ids=[eq.id],
                 confidence=round(conf, 3),
                 needs_human=True,
-                reason="Model-detected equipment requires visual confirmation against packing slip/serial.",
+                reason=("Confirm equipment ID, capacity and readiness against the lift plan."
+                        if rigging else "Confirm delivery against the packing slip and equipment identity."),
             )
         )
 
-    if rigging_tracks:
-        ts_list = sorted({_format_ts(t.first_timestamp) for t in rigging_tracks})
-        labels = "/".join(sorted({t.label for t in rigging_tracks}))
-        out.append(
-            SiteFinding(
-                kind="rigging_available",
-                summary=f"{labels} present at {', '.join(ts_list)}",
-                timestamps=ts_list,
-                track_ids=[t.id for t in rigging_tracks],
-                confidence=0.82,
-                needs_human=False,
-            )
-        )
+    required = context.get("required_capacity_kg")
+    if type(required) in (int, float) and 0 < required < float("inf"):
+        try:
+            lift = LiftPlanEvidence.model_validate(context.get("lift_plan_evidence"))
+        except ValidationError:
+            lift = None
+        if lift is not None and lift.planned_capacity_kg >= required:
+            for track in rigging_tracks:
+                if track.id == lift.track_id:
+                    out.append(SiteFinding(
+                        kind="rigging_available",
+                        summary=f"{lift.equipment_id} is recorded as ready for the {required:g} kg lift.",
+                        timestamps=[_format_ts(track.first_timestamp)],
+                        track_ids=[track.id],
+                        confidence=0.82,
+                        needs_human=False,
+                        lift_plan_evidence=lift,
+                    ))
 
-    # Safety check: person overlapping swing/work zone of crane, forklift, or heavy equipment.
+    # A same-frame 2D box comparison provides a proximity cue for site review.
     hazard_tracks = rigging_tracks + equipment_tracks
     for person in person_tracks:
         for hazard in hazard_tracks:
@@ -574,13 +592,13 @@ def findings(tracks: list[VideoTrack], context: dict[str, Any] | None = None) ->
                 unique_ts = sorted(set(overlap_times))
                 out.append(
                     SiteFinding(
-                        kind="safety_flag",
-                        summary=f"person inside swing zone near {hazard.label} at {', '.join(unique_ts)}",
+                        kind="proximity_cue",
+                        summary=f"2D boxes for person and {hazard.label} overlap or are close at {', '.join(unique_ts)}",
                         timestamps=unique_ts,
                         track_ids=[person.id, hazard.id],
                         confidence=0.78,
                         needs_human=True,
-                        reason="Potential safety proximity inside rigging/equipment swing zone; superintendent review required.",
+                        reason="Confirm real-world separation and any work-zone boundaries with the superintendent.",
                     )
                 )
 

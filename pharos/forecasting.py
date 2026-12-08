@@ -472,7 +472,7 @@ def load_reference(path: str | None = None) -> dict[str, Any]:
     return data
 
 
-class LeadTimePredictionRequest(BaseModel):
+class MarketLeadTimeInputs(BaseModel, extra="forbid", allow_inf_nan=False):
     """Equipment line to predict. Unknown drivers are left None and reported as not quantified."""
 
     category: Category
@@ -494,6 +494,9 @@ class LeadTimePredictionRequest(BaseModel):
     drawing_cycle_weeks: float | None = Field(default=None, ge=0)
     drawing_cycle_source: str | None = None
     order_week: int = Field(default=0, ge=0)
+
+
+class LeadTimePredictionRequest(MarketLeadTimeInputs):
     history: list[DeliveryRecord] = Field(default_factory=list, max_length=3000)
     reference_path: str | None = None
 
@@ -504,6 +507,23 @@ class DriverEffect(BaseModel):
     effect_weeks: float | None = None
     basis: str
     sources: list[str] = Field(default_factory=list)
+
+
+class ScheduleDependency(BaseModel):
+    status: Literal["sourced", "missing", "unsourced"]
+    duration_weeks: float | None = None
+    source: str | None = None
+
+
+class LeadTimeScheduleHandoff(BaseModel):
+    transit: ScheduleDependency
+    drawing_approval: ScheduleDependency
+    missing_dependencies: list[str]
+    unsourced_dependencies: list[str]
+    on_site_week_range: tuple[float, float] | None = None
+    on_site_week_likely: float | None = None
+    actionable: bool = False
+    needs_human: list[str] = Field(default_factory=list)
 
 
 class LeadTimePrediction(ToolOutput):
@@ -530,6 +550,7 @@ class LeadTimePrediction(ToolOutput):
     reference_rows_used: list[dict[str, str]] = Field(default_factory=list)
     reference_version: str | None = None
     limitations: list[str] = Field(default_factory=list)
+    schedule_handoff: LeadTimeScheduleHandoff
 
 
 def _quantile(sorted_values: list[float], q: float) -> float:
@@ -580,6 +601,12 @@ def _rank(drivers: list[DriverEffect]) -> list[DriverEffect]:
     quant = sorted((d for d in drivers if d.effect_weeks is not None), key=lambda d: (-abs(d.effect_weeks), d.name))
     rest = sorted((d for d in drivers if d.effect_weeks is None), key=lambda d: (d.status != "check_only", d.name))
     return quant + rest
+
+
+def _schedule_dependency(duration: float | None, source: str | None) -> ScheduleDependency:
+    source = (source or "").strip() or None
+    status = "missing" if duration is None else "sourced" if source else "unsourced"
+    return ScheduleDependency(status=status, duration_weeks=duration, source=source)
 
 
 @measured
@@ -678,32 +705,36 @@ def predict_lead_time(request: LeadTimePredictionRequest) -> LeadTimePrediction:
             needs.append(f"Stated slot of {q:g} weeks is {pos} of the published range; confirm it with the supplier in writing.")
 
     # ---- additive buyer-side items, only from caller-supplied values ----
-    added = 0.0
-    includes, excludes = ["equipment_delivery"], []
-    if req.transit_weeks is not None:
-        added += req.transit_weeks
-        includes.append("transit")
-        drivers.append(DriverEffect(name="transit", status="quantified", effect_weeks=round(req.transit_weeks, 2),
-                                    basis=f"Caller-supplied transit weeks ({req.transit_mode or 'mode not stated'}).",
-                                    sources=[req.transit_weeks_source or "caller-supplied, no source given"]))
-        if not req.transit_weeks_source:
-            needs.append("Transit weeks were supplied without a source; cite the carrier or forwarder quote.")
-    else:
-        excludes.append("transit")
-        drivers.append(DriverEffect(
-            name="transit", status="not_quantified",
-            basis=f"No cited transit time; mode={req.transit_mode}, distance_km={req.transit_distance_km} cannot be converted without a source."))
+    drawing_duration = None
     if req.drawing_approval_cycles is not None and req.drawing_cycle_weeks is not None:
-        extra = req.drawing_approval_cycles * req.drawing_cycle_weeks
-        added += extra
-        includes.append("drawing_approval")
-        drivers.append(DriverEffect(name="drawing_approval_cycles", status="quantified", effect_weeks=round(extra, 2),
-                                    basis=f"{req.drawing_approval_cycles} cycle(s) x {req.drawing_cycle_weeks:g} weeks, caller-supplied.",
-                                    sources=[req.drawing_cycle_source or "caller-supplied, no source given"]))
-    else:
-        excludes.append("drawing_approval")
-        drivers.append(DriverEffect(name="drawing_approval_cycles", status="not_quantified",
-                                    basis="Needs both the cycle count and a cited weeks-per-cycle; no reference source quantifies it."))
+        drawing_duration = req.drawing_approval_cycles * req.drawing_cycle_weeks
+    dependencies = {
+        "transit": _schedule_dependency(req.transit_weeks, req.transit_weeks_source),
+        "drawing_approval": _schedule_dependency(drawing_duration, req.drawing_cycle_source),
+    }
+    missing = [name for name, dep in dependencies.items() if dep.status == "missing"]
+    unsourced = [name for name, dep in dependencies.items() if dep.status == "unsourced"]
+    excludes = missing + unsourced
+    includes = ["equipment_delivery"]
+    added = 0.0
+    for name, basis_text in (
+        ("transit", "Provide transit weeks and a carrier or forwarder reference."),
+        ("drawing_approval", "Provide the cycle count and weeks per cycle with their source."),
+    ):
+        dep = dependencies[name]
+        duration = dep.duration_weeks if dep.status == "sourced" else None
+        drivers.append(DriverEffect(
+            name="drawing_approval_cycles" if name == "drawing_approval" else name,
+            status="not_quantified" if duration is None else "quantified",
+            effect_weeks=round(duration, 2) if duration is not None else None,
+            basis=basis_text if duration is None else "Duration from caller-supplied inputs and reference.",
+            sources=[dep.source] if duration is not None else [],
+        ))
+        if duration is not None:
+            includes.append(name)
+            added += duration
+        else:
+            needs.append(f"{name} duration is {dep.status}. {basis_text}")
 
     # ---- drivers with no cited numeric basis ----
     for name, value, why in (
@@ -736,15 +767,19 @@ def predict_lead_time(request: LeadTimePredictionRequest) -> LeadTimePrediction:
         wide = ratio > policy["wide_range_ratio"]
         if wide:
             needs.append(f"Range is too wide to act on (P10-P90 spans {ratio:.1f}x the median); obtain a dated supplier commitment.")
-        out = dict(p10_weeks=round(p10, 1), p50_weeks=round(p50, 1), p90_weeks=round(p90, 1),
-                   delivered_p10_weeks=round(p10 + added, 1), delivered_p50_weeks=round(p50 + added, 1),
-                   delivered_p90_weeks=round(p90 + added, 1),
-                   on_site_week_range=(round(req.order_week + p10 + added, 1), round(req.order_week + p90 + added, 1)),
-                   on_site_week_likely=round(req.order_week + p50 + added, 1))
-        if excludes:
-            needs.append("On-site range is a lower bound: it excludes " + ", ".join(excludes) + " (no cited values supplied).")
+        out = dict(p10_weeks=round(p10, 1), p50_weeks=round(p50, 1), p90_weeks=round(p90, 1))
+        if not excludes:
+            out.update(
+                delivered_p10_weeks=round(p10 + added, 1), delivered_p50_weeks=round(p50 + added, 1),
+                delivered_p90_weeks=round(p90 + added, 1),
+                on_site_week_range=(round(req.order_week + p10 + added, 1), round(req.order_week + p90 + added, 1)),
+                on_site_week_likely=round(req.order_week + p50 + added, 1),
+            )
         if method == "reference_table" and not size_matched:
             needs.append("Rating or voltage not matched to a reference size class; supply it for a tighter range.")
+    actionable = not thin and not wide and not excludes and not any(
+        n.startswith(("Stated slot", "Quote is", "Custom")) for n in needs
+    )
     return LeadTimePrediction(
         category=req.category, method=method, **out, added_weeks_p50=round(added, 2),
         on_site_includes=includes, on_site_excludes=excludes, drivers=_rank(drivers),
@@ -753,5 +788,10 @@ def predict_lead_time(request: LeadTimePredictionRequest) -> LeadTimePrediction:
         interval_meaning=("In-sample conformal 10th-90th percentile on supplied delivery history." if method == "history_conformal"
                           else "10th-90th percentile of pooled published observations; a spread of the market, not calibrated coverage."
                           if method == "reference_table" else "No interval issued."),
-        actionable=not thin and not wide and not any(n.startswith(("Stated slot", "Quote is", "Custom", "Transit weeks were")) for n in needs), needs_human=needs, reference_rows_used=rows_used,
-        reference_version=ref["version"], limitations=limits)
+        actionable=actionable, needs_human=needs, reference_rows_used=rows_used,
+        reference_version=ref["version"], limitations=limits,
+        schedule_handoff=LeadTimeScheduleHandoff(
+            **dependencies, missing_dependencies=missing, unsourced_dependencies=unsourced,
+            on_site_week_range=out.get("on_site_week_range"), on_site_week_likely=out.get("on_site_week_likely"),
+            actionable=actionable, needs_human=needs,
+        ))

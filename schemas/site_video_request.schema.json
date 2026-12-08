@@ -1,0 +1,31 @@
+{
+  "properties": {
+    "path": {
+      "title": "Path",
+      "type": "string"
+    },
+    "fps": {
+      "default": 2.0,
+      "title": "Fps",
+      "type": "number"
+    },
+    "context": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Context"
+    }
+  },
+  "required": [
+    "path"
+  ],
+  "title": "SiteVideoRequest",
+  "type": "object"
+}

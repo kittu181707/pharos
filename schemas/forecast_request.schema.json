@@ -1,5 +1,336 @@
 {
   "$defs": {
+    "HistoryForecastRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "family": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Family",
+          "type": "string"
+        },
+        "region": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Region",
+          "type": "string"
+        },
+        "supplier": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Supplier",
+          "type": "string"
+        },
+        "as_of": {
+          "format": "date",
+          "title": "As Of",
+          "type": "string"
+        },
+        "history": {
+          "items": {
+            "$ref": "#/$defs/Order"
+          },
+          "maxItems": 3000,
+          "title": "History",
+          "type": "array"
+        },
+        "lookback_days": {
+          "default": 730,
+          "maximum": 3650,
+          "minimum": 30,
+          "title": "Lookback Days",
+          "type": "integer"
+        },
+        "minimum_fit_orders": {
+          "default": 8,
+          "maximum": 1000,
+          "minimum": 3,
+          "title": "Minimum Fit Orders",
+          "type": "integer"
+        },
+        "minimum_supplier_orders": {
+          "default": 8,
+          "maximum": 1000,
+          "minimum": 3,
+          "title": "Minimum Supplier Orders",
+          "type": "integer"
+        },
+        "coverage": {
+          "default": 0.8,
+          "exclusiveMaximum": 0.99,
+          "exclusiveMinimum": 0.5,
+          "title": "Coverage",
+          "type": "number"
+        },
+        "mode": {
+          "const": "history",
+          "default": "history",
+          "title": "Mode",
+          "type": "string"
+        }
+      },
+      "required": [
+        "family",
+        "region",
+        "supplier",
+        "as_of",
+        "history"
+      ],
+      "title": "HistoryForecastRequest",
+      "type": "object"
+    },
+    "MarketForecastRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "enum": [
+            "power_transformer",
+            "gsu_transformer",
+            "distribution_transformer",
+            "mv_switchgear",
+            "hv_circuit_breaker",
+            "other"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "rating_kva": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rating Kva"
+        },
+        "rating_mva": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rating Mva"
+        },
+        "voltage_kv": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Voltage Kv"
+        },
+        "cooling": {
+          "anyOf": [
+            {
+              "enum": [
+                "liquid",
+                "dry"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cooling"
+        },
+        "custom_design": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Custom Design"
+        },
+        "manufacturer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Manufacturer"
+        },
+        "region": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Region"
+        },
+        "quote_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Quote Date"
+        },
+        "as_of": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "As Of"
+        },
+        "quoted_production_weeks": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Quoted Production Weeks"
+        },
+        "transit_mode": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Transit Mode"
+        },
+        "transit_distance_km": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Transit Distance Km"
+        },
+        "transit_weeks": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Transit Weeks"
+        },
+        "transit_weeks_source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Transit Weeks Source"
+        },
+        "drawing_approval_cycles": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Drawing Approval Cycles"
+        },
+        "drawing_cycle_weeks": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Drawing Cycle Weeks"
+        },
+        "drawing_cycle_source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Drawing Cycle Source"
+        },
+        "order_week": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Order Week",
+          "type": "integer"
+        },
+        "mode": {
+          "const": "market",
+          "title": "Mode",
+          "type": "string"
+        }
+      },
+      "required": [
+        "category",
+        "mode"
+      ],
+      "title": "MarketForecastRequest",
+      "type": "object"
+    },
     "Order": {
       "additionalProperties": false,
       "properties": {
@@ -89,75 +420,12 @@
       "type": "object"
     }
   },
-  "additionalProperties": false,
-  "properties": {
-    "family": {
-      "maxLength": 300,
-      "minLength": 1,
-      "title": "Family",
-      "type": "string"
+  "anyOf": [
+    {
+      "$ref": "#/$defs/HistoryForecastRequest"
     },
-    "region": {
-      "maxLength": 300,
-      "minLength": 1,
-      "title": "Region",
-      "type": "string"
-    },
-    "supplier": {
-      "maxLength": 300,
-      "minLength": 1,
-      "title": "Supplier",
-      "type": "string"
-    },
-    "as_of": {
-      "format": "date",
-      "title": "As Of",
-      "type": "string"
-    },
-    "history": {
-      "items": {
-        "$ref": "#/$defs/Order"
-      },
-      "maxItems": 3000,
-      "title": "History",
-      "type": "array"
-    },
-    "lookback_days": {
-      "default": 730,
-      "maximum": 3650,
-      "minimum": 30,
-      "title": "Lookback Days",
-      "type": "integer"
-    },
-    "minimum_fit_orders": {
-      "default": 8,
-      "maximum": 1000,
-      "minimum": 3,
-      "title": "Minimum Fit Orders",
-      "type": "integer"
-    },
-    "minimum_supplier_orders": {
-      "default": 8,
-      "maximum": 1000,
-      "minimum": 3,
-      "title": "Minimum Supplier Orders",
-      "type": "integer"
-    },
-    "coverage": {
-      "default": 0.8,
-      "exclusiveMaximum": 0.99,
-      "exclusiveMinimum": 0.5,
-      "title": "Coverage",
-      "type": "number"
+    {
+      "$ref": "#/$defs/MarketForecastRequest"
     }
-  },
-  "required": [
-    "family",
-    "region",
-    "supplier",
-    "as_of",
-    "history"
-  ],
-  "title": "Request",
-  "type": "object"
+  ]
 }

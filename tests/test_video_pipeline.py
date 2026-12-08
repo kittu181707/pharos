@@ -10,6 +10,7 @@ from pharos import video_pipeline
 from pharos.video_pipeline import (
     DetectResult,
     FrameDetectionResult,
+    VideoTrack,
     decode_video,
     findings,
     run_video_pipeline,
@@ -90,15 +91,37 @@ def test_decode_track_and_findings_with_mocked_detector(tmp_path: Path):
         assert len(tr.evidence) == tr.frame_count
 
     kinds = {f.kind for f in result.findings}
-    assert "delivery_confirmation" in kinds
-    assert "rigging_available" in kinds
-    assert "safety_flag" in kinds
+    assert "presence_observation" in kinds
+    assert "rigging_available" not in kinds
+    cue = next(f for f in result.findings if f.kind == "proximity_cue")
+    assert "2D boxes" in cue.summary and cue.needs_human
     assert "cannot_confirm" in kinds  # no truck in clip
     for f in result.findings:
         assert f.confidence < 0.9
         assert len(f.timestamps) >= 1
-        if f.kind in {"safety_flag", "cannot_confirm"}:
-            assert f.needs_human is True
+        assert f.needs_human is True
+
+
+def test_one_frame_forklift_needs_confirmed_identity_capacity_and_lift_plan():
+    tracks = [VideoTrack(id="track-1", label="forklift", first_timestamp=1, last_timestamp=1,
+                         frame_count=1, max_bbox=(0.1, 0.1, 0.2, 0.3), evidence=[])]
+    context = {"required_capacity_kg": 8000}
+    observed, absent_truck = findings(tracks, context)
+    assert observed.kind == "presence_observation" and observed.needs_human
+    assert observed.track_ids == ["track-1"] and "capacity" in observed.reason and "readiness" in observed.reason
+    assert absent_truck.kind == "cannot_confirm"
+
+    lift = {"track_id": "track-1", "equipment_id": "FLT-12", "equipment_id_source": "Foreman tag check",
+            "lift_plan_source": "Approved lift plan LP-12 p. 4", "confirmed_by": "Lift supervisor",
+            "planned_capacity_kg": 8500, "ready": True}
+    context["lift_plan_evidence"] = lift
+    available = next(f for f in findings(tracks, context) if f.kind == "rigging_available")
+    assert available.track_ids == ["track-1"] and not available.needs_human
+    assert available.lift_plan_evidence.model_dump() == lift
+    for change in ({"track_id": "track-2"}, {"lift_plan_source": ""}, {"equipment_id_source": ""},
+                   {"planned_capacity_kg": 7900}, {"ready": False}):
+        context["lift_plan_evidence"] = lift | change
+        assert all(f.kind != "rigging_available" for f in findings(tracks, context))
 
 
 def test_graceful_unavailable_when_cv2_and_imageio_missing(tmp_path: Path, monkeypatch):
