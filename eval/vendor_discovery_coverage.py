@@ -55,7 +55,7 @@ def _matches_ref(cand_name: str, ref_item: dict[str, Any]) -> bool:
     return False
 
 
-def run_coverage(*, live: bool = False) -> dict[str, Any]:
+def run_coverage(*, live: bool = False, out: Path | None = OUT) -> dict[str, Any]:
     needs = _verify_reference_manifest()
     rows = []
     for need in needs:
@@ -107,8 +107,9 @@ def run_coverage(*, live: bool = False) -> dict[str, Any]:
         "note": "Reference list is team-built from public manufacturer sites and trade directories, not exhaustive.",
         "needs": rows,
     }
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     return summary
 
 

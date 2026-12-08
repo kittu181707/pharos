@@ -415,6 +415,7 @@ UTILITIES = {
     "export_recovery_adjudication.py": "Exports cases for adjudication.",
     "holdout_manifest.py": "Creates or verifies a manifest for a caller-supplied corpus.",
     "sealed/independent-round1/_generate.py": "Generates Round 1 inputs and labels.",
+    "claude_cli_openai_shim.py": "Evaluation adapter that serves the Claude Code CLI as an OpenAI-compatible endpoint for the hosted benchmark arm.",
     "stress_unseen_v2/run.py": "Replays the frozen unseen stress cases through the HTTP API and writes its own report; run it directly.",
 }
 
@@ -509,7 +510,7 @@ def run_inventory(scratch, forecast_csv, *, sealed_free=False, fixture_only=Fals
         from eval.vendor_discovery_coverage import run_coverage
 
         t0 = perf_counter()
-        report = run_coverage(live=False)
+        report = run_coverage(live=False, out=None)  # the scoreboard never rewrites the tracked result
         elapsed = perf_counter() - t0
         total = int(report["total_leads"])
         real = int(report["total_verified_real"])
