@@ -29,7 +29,7 @@ Measured at this commit with native media disabled, the MCP registry lists **21*
 
 | Check | What it shows |
 | --- | --- |
-| [Live workbench](https://pharos-five-delta.vercel.app/) · [Demo video](https://www.youtube.com/watch?v=V7tdCIW-b28) | Inspect page-highlighted citations, apply revisions, level bids, and vet vendors. |
+| [Live workbench](https://pharos-five-delta.vercel.app/) · [Demo video](https://www.youtube.com/watch?v=V7tdCIW-b28) · [Pitch deck](pitch/Pharos_Pitch_Deck.pptx) | Inspect page-highlighted citations, apply revisions, level bids, and vet vendors. |
 | `uv run --locked python scripts/run_all_evals.py --fixture-only --stdout` | Replay utility procurement, schedule simulation, mocked guard controls, default stdio contracts, and recorded discovery. |
 | `uv run --locked python examples/amber_procurement_pipeline.py --out amber-trace.json` | Chain discovery, compliance, bid award, schedule risk, and a recovery brief. [Pipeline](docs/HANDOFF_PIPELINE.md) |
 | `make private` | Start loopback FastAPI and Streamable HTTP MCP with optional local Ollama. [Private deployment and authenticated launch](docs/PRIVATE_DEPLOYMENT.md) |
