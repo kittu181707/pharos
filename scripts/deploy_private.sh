@@ -72,6 +72,8 @@ if [ "$use_model" = 1 ]; then
 fi
 
 docker compose "${files[@]}" up -d --build --remove-orphans
+# Pick up changes to the inline gateway config on redeployment.
+docker compose "${files[@]}" up -d --no-deps --force-recreate gateway
 
 wait_for() { # name, command...
   local name="$1"; shift; local end=$((SECONDS + WAIT_SECONDS))

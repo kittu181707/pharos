@@ -71,12 +71,17 @@ Reproduce the rules-only rows with `make eval-dev eval-milestone` and `pharos-bl
 ### Deployment rehearsal on December 8, 2026
 
 On Windows with Docker Desktop engine 29.9.2, `scripts/deploy_private.ps1`
-started the private workbench, Streamable HTTP MCP and loopback gateway as an
-isolated Compose project. It passed the workbench health and MCP initialize
-probes. The first attempt fell back to rules-only when PowerShell treated
-ordinary Docker provisioning output as a terminating error. The startup
-scripts now check cached and freshly pulled model IDs and await the chosen
-model in the private Ollama service before reporting model-mode readiness.
+started the private workbench, Streamable HTTP MCP, loopback gateway and local
+Ollama as an isolated Compose project. Workbench health, MCP initialize, and
+the Ollama model check passed. The model was `qwen2.5:0.5b` (ID `a8b0c5157701`).
+From inside the workbench container, a short prompt generated three tokens on
+the internal Ollama endpoint and an outbound TCP connection failed. The
+gateway continued to serve both endpoints after the workbench and MCP
+containers were recreated.
+
+The startup scripts verify cached and freshly pulled model IDs and await the
+chosen model before reporting model-mode readiness. The gateway refreshes its
+configuration on deployment and uses Docker DNS for upstream addresses.
 
 ### Paired hosted comparison
 

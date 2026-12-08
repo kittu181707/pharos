@@ -80,6 +80,10 @@ if (-not $RulesOnly) {
 
 docker compose @files up -d --build --remove-orphans
 if ($LASTEXITCODE -ne 0) { throw 'docker compose up failed' }
+# Reload the gateway configuration even if Compose keeps the existing container
+# when the content of its inline config changes.
+docker compose @files up -d --no-deps --force-recreate gateway
+if ($LASTEXITCODE -ne 0) { throw 'docker compose gateway reload failed' }
 
 function Wait-For([string]$Name, [scriptblock]$Probe) {
     $end = (Get-Date).AddSeconds($WaitSeconds)
