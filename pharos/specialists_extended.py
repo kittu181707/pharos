@@ -116,7 +116,7 @@ EXTENDED_SPECIALIST_SPECS: tuple[ExtendedSpecialistSpec, ...] = (
     ExtendedSpecialistSpec(
         name="evaluate_bid_tco_npv",
         route_path="/api/tools/evaluate-bid-tco-npv",
-        description="Evaluate vendor bids using cash-flow NPV, loss-capitalized TCO, and warranty terms.",
+        description="Evaluate TCO and discounted NPV. Cite each operand with input_path (JSON pointer), value, document, page and quote.",
         candidates=(
             ("pharos.extended_adapters", "evaluate_bid_tco_npv"),
             ("pharos.tco_npv", "evaluate_bid_tco_npv"),
@@ -278,9 +278,45 @@ def verify_track03_contracts(result: SpecialistResponse | dict[str, Any]) -> dic
     if not isinstance(raw.get("data"), dict):
         raise ContractViolationError("'data' must be a JSON object/dict.")
 
+    if specialist == "evaluate_bid_tco_npv" and status in {"ok", "needs_human"}:
+        _verify_bid_calculation(raw["data"], sources, status, needs_human)
+
     _scan_for_fabrication(raw.get("data"), "data")
     _scan_for_fabrication(sources, "sources")
     return raw
+
+
+def _verify_bid_calculation(data: dict[str, Any], sources: list[dict[str, Any]], status: str, needs_human: bool) -> None:
+    from .extended_adapters import bid_calculation_dependencies, bid_operand_source_matches
+
+    try:
+        expected = bid_calculation_dependencies(data)
+    except (KeyError, TypeError) as exc:
+        raise ContractViolationError("Invalid bid calculation results.") from exc
+    operands = data.get("input_provenance")
+    if not isinstance(operands, dict) or not any(expected.values()) or data.get("derived_dependencies") != expected:
+        raise ContractViolationError("Bid calculation must provide the dependency map and operand provenance.")
+    if set(operands) != {path for paths in expected.values() for path in paths}:
+        raise ContractViolationError("Bid calculation operand provenance does not cover the derived values.")
+
+    indicative = False
+    for path, operand in operands.items():
+        if not isinstance(operand, dict) or "value" not in operand:
+            raise ContractViolationError(f"Missing value for bid operand {path}.")
+        index = operand.get("source_index")
+        if operand.get("status") == "source_linked":
+            if (type(index) is not int or not 0 <= index < len(sources)
+                    or not bid_operand_source_matches(sources[index], path, operand["value"])):
+                raise ContractViolationError(f"Invalid source for bid operand {path}.")
+        elif operand.get("status") in ("caller_stated", "model_default") and index is None:
+            indicative = True
+        else:
+            raise ContractViolationError(f"Invalid provenance status for bid operand {path}.")
+    if indicative:
+        if data.get("calculation_basis") != "indicative" or status != "needs_human" or not needs_human:
+            raise ContractViolationError("Bid calculations with caller-stated or default operands require indicative review.")
+    elif data.get("calculation_basis") != "source_linked":
+        raise ContractViolationError("Bid calculation must identify its source-linked basis.")
 
 
 def _accepts_payload_sources(fn: Callable[..., Any]) -> bool:

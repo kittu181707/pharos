@@ -39,7 +39,7 @@ from .public_vendor_discovery import PublicVendorDiscoveryResult, PublicVendorRe
 from .site_media_bridge import SiteMediaRecords, SiteMediaRequest, ingest_site_media
 from .video_pipeline import SiteVideoRequest, VideoPipelineResult, track_site_video
 from .rc_records import LinkRequest, LinkResult, link_procurement_records
-from .rc_specialists import (ForecastResult, ScheduleImportRequest, ScheduleImportResult,
+from .rc_specialists import (ForecastRequest, ForecastResult, ScheduleImportRequest, ScheduleImportResult,
                              forecast_lead_time as review_forecast, import_project_schedule)
 from .schedule_sim import MonteCarloResult, ScheduleSimulationRequest, simulate_schedule_risk
 from .schemas import CaseInput, DocumentInput, Role
@@ -372,7 +372,7 @@ def metrics(format: Optional[str] = Query(default=None)) -> Any:
 
 
 @app.post("/api/tools/forecast-lead-time", response_model=ForecastResult)
-def tool_forecast(request: LeadTimeRequest) -> ForecastResult:
+def tool_forecast(request: ForecastRequest) -> ForecastResult:
     try:
         return review_forecast(request)
     except ValueError as exc:

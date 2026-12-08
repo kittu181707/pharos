@@ -7,7 +7,7 @@ Pharos processes local MP4/MOV job-site clips offline to extract timestamped obj
 1. **Frame decoding (`pharos.video_pipeline.decode_video`)**: Samples frames at `fps=2.0` (capped at `240` frames per clip) using `opencv-python-headless` (`cv2`) or `imageio-ffmpeg`. If neither decoder is installed, it returns `status="unavailable"` with install hint `uv sync --extra vision`.
 2. **Offline detection (`pharos.video_pipeline.detect`)**: Runs MediaPipe Tasks `ObjectDetector` (EfficientDet-Lite0) and `PoseLandmarker` (lite) in bounded subprocess batches (`pharos.local_vision.analyze_local_vision_batch`). Model files are verified against their pinned SHA-256 checksums (`VISION_MODEL_MANIFEST`) before inference.
 3. **Clip-local tracking (`pharos.video_pipeline.track_detections`)**: Feeds normalized detections into `pharos.vision_tracking.track_clip_detections` to produce `VideoTrack` summaries (`id`, `label`, `first_timestamp`, `last_timestamp`, `frame_count`, `max_bbox`, and per-frame `TrackEvidence`).
-4. **Procurement & safety findings (`pharos.video_pipeline.findings`)**: Produces structured `SiteFinding` records (`delivery_confirmation`, `rigging_available`, `safety_flag`, `cannot_confirm`) with `MM:SS` timestamps. Confidence is capped strictly below `0.9`, and any safety or missing-vehicle finding sets `needs_human=True`.
+4. **Procurement and site observations (`pharos.video_pipeline.findings`)** produce timestamped `SiteFinding` records. Boxes support `presence_observation` and same-frame `proximity_cue` findings for human review. An unseen truck yields `cannot_confirm`.
 
 ## Enable Locally
 
@@ -34,7 +34,8 @@ Measured on **Intel Core i7-1355U, 16 GB RAM, CPU-only (no GPU)** on a 10-second
 
 - **Review leads only:** Model boxes and clip-local tracks never replace physical serial verification or superintendent safety sign-off.
 - **Clip-local identity:** Track IDs are anonymous and local to one clip; cross-clip re-identification and facial recognition are omitted by design.
-- **Human handoff:** Safety proximity (`person inside swing zone`) and absence of a delivery vehicle (`no delivery vehicle seen in clip`) always set `needs_human=True`.
+- **Rigging availability** requires `context.required_capacity_kg` and `context.lift_plan_evidence`. The evidence identifies the clip's `track_id`, confirmed `equipment_id`, `equipment_id_source`, `lift_plan_source`, `confirmed_by`, `planned_capacity_kg`, and `ready: true`. A plan must meet the required capacity.
+- **Human handoff** covers capacity and readiness on rigging sightings, delivery identity on equipment sightings, and actual work-zone separation on 2D proximity cues.
 
 ## Real job-site footage
 
