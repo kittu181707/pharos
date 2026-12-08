@@ -317,6 +317,35 @@ _SELF = re.compile(r"\b(ONAN|KNAN|OA|AA|self[- ]cooled|natural)\b", re.I)
 
 
 _EXPLICIT_VA = re.compile(rf"^\s*(?:power|volt[- ]ampere) rating\s*[:=]?\s*({NUM})\s*VA\s*$", re.I)
+_COOLING = r"(?:ONAN|ONAF|KNAN|KNAF|OFAF|ODAF|OFWF|OA|FA|AA|AF|self[- ]cooled|natural(?:ly)?[- ]cooled|forced(?:[- ]air)?|fan[- ]cooled)"
+_COOLING_TAIL = re.compile(rf"\s*[(\[]?\s*({_COOLING}(?:\s*[/,]\s*{_COOLING})*)\b", re.I)
+_COOLING_HEAD = re.compile(rf"\b({_COOLING})\b[\s:=\-–(\[]*(?:rating\s*)?[:=]?\s*$", re.I)
+
+
+def _base_kva_rating(s: str) -> Optional[tuple[Optional[str], str]]:
+    """The self-cooled (ONAN/OA/AA) figure of a rating stated for several cooling classes ('1500 kVA ONAN / 2000 kVA
+    ONAF', '1500/2000 kVA ONAN/ONAF'): the base rating is the one a unit is bought on, not the forced-cooled one.
+    None when no cooling class is stated, so the first figure is read as before; ('', '') when only forced ratings are."""
+    matches = list(_KVA_RE.finditer(s))
+    rated: list[tuple[Optional[str], str, str]] = []
+    previous_end = 0
+    for m in matches:
+        figures = [m.group(1), *re.findall(NUM, m.group(2) or "")]
+        tail = _COOLING_TAIL.match(s, m.end())
+        tokens = re.split(r"\s*[/,]\s*", tail.group(1)) if tail else []
+        head = _COOLING_HEAD.search(s[previous_end:m.start()])
+        for index, figure in enumerate(figures):
+            cooling = tokens[index] if len(tokens) == len(figures) else (tokens[0] if tokens and len(figures) == 1 else None)
+            if cooling is None and len(figures) == 1 and head:
+                cooling = head.group(1)
+            rated.append((cooling, figure, m.group(3)))
+        previous_end = tail.end() if tail else m.end()
+    if not any(c for c, _, _ in rated):
+        return None
+    selfs = [(f, u) for c, f, u in rated if c and _SELF.search(c)]
+    if selfs:
+        return selfs[0]
+    return ("", "") if all(c and _FORCED.search(c) for c, _, _ in rated) else None
 
 
 def scan_rated_kva(doc: ParsedDocument) -> list[Cand]:
@@ -333,9 +362,11 @@ def scan_rated_kva(doc: ParsedDocument) -> list[Cand]:
             continue  # A component rating is not the main unit rating.
         mv: Optional[float] = None
         if m:
-            first = U.parse_number(m.group(1))
+            base = _base_kva_rating(s)
+            figure, unit = base if base else (m.group(1), m.group(3))
+            first = U.parse_number(figure) if figure else None
             if first is not None:
-                mv = U.kva_from(first, m.group(3))
+                mv = U.kva_from(first, unit)
         elif labelled:
             first = U.parse_number(labelled.group(2))
             if first is not None:
@@ -493,6 +524,7 @@ _TIER2 = re.compile(rf"[\s:=\-–—.]*({NUM})\b(?!\s*(?:kv|v\b|kva|ohm|Ω|mm|kg
 
 
 _TOL_VALUE = re.compile(r"(?:±|\+/-|\+-|plus or minus)\s*(\d+(?:\.\d+)?)\s*%?", re.I)
+_TOL_POINTS = re.compile(r"\s*(?:%\s*)?(?:percent(?:age)?\s+points?|pct\.?\s*points?|points?|pp|absolute)", re.I)
 
 
 def scan_impedance(doc: ParsedDocument) -> list[Cand]:
@@ -502,6 +534,9 @@ def scan_impedance(doc: ParsedDocument) -> list[Cand]:
             continue
         tol_m = _TOL_VALUE.search(line)
         tol = float(tol_m.group(1)) if tol_m else None
+        tol_pts = None
+        if tol_m and _TOL_POINTS.match(line[tol_m.end():]):
+            tol, tol_pts = None, tol  # "+/-0.5 percentage points" is an absolute band, not a share of the value
         s = clean_line(line)
         for lm in _IMP_LABEL.finditer(s):
             rest = s[lm.end():]
@@ -509,7 +544,7 @@ def scan_impedance(doc: ParsedDocument) -> list[Cand]:
             if m0:
                 n0 = U.parse_number(m0.group(1))
                 if n0 is not None and 0 < n0 <= 30:
-                    out.append(Cand(n0, page, line, "%", qualifier=_qualifier(line), detail={"tolerance_pct": tol}))
+                    out.append(Cand(n0, page, line, "%", qualifier=_qualifier(line), detail={"tolerance_pct": tol, "tolerance_pts": tol_pts}))
                     break
             m1 = _TIER1.match(rest)
             if m1 and re.match(r"\s*[-–—]\s*\d", rest[m1.end():]):
@@ -520,9 +555,9 @@ def scan_impedance(doc: ParsedDocument) -> list[Cand]:
                 if n is None or not (0 < n <= 30 or unit in {"pu", "p.u."}):
                     continue
                 if unit in {"pu", "p.u."}:
-                    out.append(Cand(n * 100.0, page, line, "%", qualifier=_qualifier(line), note="stated in per-unit; converted to %", detail={"tolerance_pct": tol}))
+                    out.append(Cand(n * 100.0, page, line, "%", qualifier=_qualifier(line), note="stated in per-unit; converted to %", detail={"tolerance_pct": tol, "tolerance_pts": tol_pts}))
                 else:
-                    out.append(Cand(n, page, line, "%", qualifier=_qualifier(line), detail={"tolerance_pct": tol}))
+                    out.append(Cand(n, page, line, "%", qualifier=_qualifier(line), detail={"tolerance_pct": tol, "tolerance_pts": tol_pts}))
                 break
             m2 = _TIER2.match(rest)
             if m2:
@@ -531,12 +566,12 @@ def scan_impedance(doc: ParsedDocument) -> list[Cand]:
                     continue
                 if 0 < n < 1:
                     out.append(Cand(n * 100.0, page, line, "%", explicit_unit=False, qualifier=_qualifier(line),
-                                    note="no unit stated; value below 1 read as per-unit", detail={"tolerance_pct": tol}))
+                                    note="no unit stated; value below 1 read as per-unit", detail={"tolerance_pct": tol, "tolerance_pts": tol_pts}))
                     break
                 if 1 <= n <= 30:
                     pct_label = "%" in lm.group(0)
                     out.append(Cand(n, page, line, "%", explicit_unit=pct_label, qualifier=_qualifier(line),
-                                    note=None if pct_label else "no unit stated; read as percent", detail={"tolerance_pct": tol}))
+                                    note=None if pct_label else "no unit stated; read as percent", detail={"tolerance_pct": tol, "tolerance_pts": tol_pts}))
                     break
     return out
 
@@ -1203,7 +1238,9 @@ def scan_short_circuit(doc: ParsedDocument) -> list[Cand]:
 BIL_LABEL = re.compile(r"\b(?:BIL|basic\s+impulse(?:\s+(?:insulation|withstand))?(?:\s+(?:level|rating|voltage))?"
                        r"|(?:lightning\s+)?impulse\s+withstand(?:\s+(?:level|rating|voltage))?)\b", re.I)
 TAP_LABEL = re.compile(r"\btaps?\b", re.I)
-RISE_LABEL = re.compile(r"\btemperature\s+rise\b", re.I)
+RISE_LABEL = re.compile(
+    r"\b(?:(?:average\s+)?winding\s+(?:temperature\s+)?rise|(?:average\s+)?temp(?:erature|\.)?\s+rise|average\s+rise)\b"
+    r"|(?<=\bC)\s+(?:average\s+|winding\s+)*rise\b", re.I)
 CLAUSE_SPLIT = re.compile(r";|(?<!\bStd\.)(?<!\bRev\.)(?<!\bNo\.)(?<!\bEd\.)(?<!\d\?)(?<=[.!?])\s+", re.I)  # "15? kV": a placeholder digit, not a sentence end
 VOLTAGE_CLAUSE_BREAK = re.compile(
     r"[,\t|]\s*(?=(?:(?:minimum|maximum)\s+)?(?:BIL\b|basic\s+impulse\b|impulse\s+withstand\b"
@@ -1229,15 +1266,107 @@ def _lines_with_bil_separated(doc: ParsedDocument) -> Iterable[tuple[int, str]]:
             yield page, clause
 
 
+_BIL_SIDE = re.compile(
+    r"(?<![\w-])(primary|secondary|h\.?v\.?|l\.?v\.?|high[- ](?:side|voltage)|low[- ](?:side|voltage)|line|neutral)"
+    r"(?![\w-])(?!\s*[-–]?\s*to\b)(?:\s+(?:side|winding|terminals?|bushings?|end))?", re.I)
+_BIL_SIDE_NAME = {"primary": "primary", "hv": "primary", "high": "primary", "secondary": "secondary", "lv": "secondary",
+                  "low": "secondary", "line": "line", "neutral": "neutral"}
+_BIL_SIDE_BEFORE = re.compile(r"\s*[:=]?\s*(?:\(\s*)?(?:is\s+|of\s+|at\s+)?")
+_BIL_SIDE_AFTER = re.compile(r"\s*(?:\)\s*)?(?:on\s+the\s+|at\s+the\s+|for\s+the\s+|for\s+|on\s+|at\s+|\(\s*)?")
+_BIL_PAIR_VALUES = re.compile(rf"({NUM})\s*/\s*({NUM})\s*kV\b", re.I)
+_BIL_PAIR_LABEL = re.compile(r"\b(h\.?v\.?|primary|high|line)\s*/\s*(l\.?v\.?|secondary|low|neutral)\b", re.I)
+
+
+def _bil_side_name(token: str) -> str:
+    return _BIL_SIDE_NAME[re.split(r"[\s-]", token.strip().casefold().replace(".", ""))[0]]
+
+
+def _sided_bil(part: str) -> list[tuple[str, re.Match]]:
+    """Bind each BIL figure in a clause to the winding side it names ('95 kV primary, 30 kV secondary'). Empty unless
+    every figure is bound to a side and at least two distinct sides are named."""
+    values = list(_BIL_VALUE.finditer(part))
+    sides = list(_BIL_SIDE.finditer(part))
+    if len(values) < 2 or len(sides) < 2:
+        return []
+    bound = []
+    for value in values:
+        hit = None
+        for side in sides:
+            if side.end() <= value.start() and _BIL_SIDE_BEFORE.fullmatch(part[side.end():value.start()]):
+                hit = side
+        if hit is None:
+            for side in sides:
+                if value.end() <= side.start() and _BIL_SIDE_AFTER.fullmatch(part[value.end():side.start()]):
+                    hit = side
+                    break
+        if hit is None:
+            return []
+        bound.append((_bil_side_name(hit[1]), value))
+    names = {n for n, _ in bound}
+    if len(names) < 2 or (names & {"line", "neutral"} and not {"line", "neutral"} <= names):
+        return []
+    return bound
+
+
+def _paired_bil(part: str) -> list[tuple[str, Optional[float]]]:
+    """'BIL (HV/LV): 95/30 kV' binds the figures to the sides in the order the label names them."""
+    label, pair = _BIL_PAIR_LABEL.search(part), _BIL_PAIR_VALUES.search(part)
+    if not label or not pair or label.start() > pair.start():
+        return []
+    return [(_bil_side_name(label[1]), U.parse_number(pair[1])), (_bil_side_name(label[2]), U.parse_number(pair[2]))]
+
+
+def _single_bil_side(part: str) -> Optional[str]:
+    found = {_bil_side_name(m[1]) for m in _BIL_SIDE.finditer(part)}
+    names = found - {"line", "neutral"}
+    if len(names) == 1 and not found - names:
+        return next(iter(names))
+    if len(found) == 1 and (adjoining := re.search(
+            rf"\b(line|neutral)\b(?:\s+(?:terminal|bushing)s?)?\s+{BIL_LABEL.pattern}|{BIL_LABEL.pattern}\s*\(\s*(line|neutral)\b", part, re.I)):
+        return _bil_side_name(adjoining[1] or adjoining[2])  # 'Neutral BIL: 110 kV', 'BIL (neutral): 110 kV'
+    return None
+
+
+_BIL_WAVESHAPE = re.compile(r"\b\d+(?:\.\d+)?\s*/\s*\d+(?:\.\d+)?\s*(?:µs|μs|us|microseconds?)", re.I)
+_BIL_CONTEXT_BEFORE = re.compile(
+    r"\b(?:for|at|on|per|with|in|rated|nominal|system|class|tested\s+(?:at|to|on)|applies\s+to)\b(?:\s+(?:the|a|an|rated|nominal|system))*\s*$", re.I)
+_BIL_CONTEXT_AFTER = re.compile(r"\s*\)?\s*(?:system|class|nominal|rated\s+voltage)\b", re.I)
+
+
+def _bil_context_values(part: str, values: list[re.Match], labels: list[re.Match]) -> list[re.Match]:
+    """kV figures that only say which system or winding the BIL belongs to ('95 kV for 13.8 kV system voltage'): a
+    figure is context when another figure is bound to the label and this one follows 'for/at/on/per...' or '... class'."""
+    def adjacent(value: re.Match) -> bool:
+        return any(label.end() <= value.start() and re.fullmatch(r"\s*\)?" + _RATING_CONNECTOR, part[label.end():value.start()], re.I)
+                   for label in labels)
+    core = [v for v in values if adjacent(v)]
+    if len(core) != 1:
+        return []
+    return [v for v in values if v is not core[0] and v.start() > core[0].end()
+            and (_BIL_CONTEXT_BEFORE.search(part[core[0].end():v.start()]) or _BIL_CONTEXT_AFTER.match(part[v.end():]))
+            and not _BIL_SIDE.match(part[v.end():].lstrip(" ,(")) ]
+
+
 def scan_bil(doc: ParsedDocument) -> list[Cand]:
     out: list[Cand] = []
     for page, line in _lines(doc):
         if not BIL_LABEL.search(line):
             continue
         for part in rating_clauses(line):
+            quote = part
+            part = _BIL_WAVESHAPE.sub(lambda m: " " * len(m.group(0)), part)
             values = list(_BIL_VALUE.finditer(part))
             labels = list(BIL_LABEL.finditer(part))
             if not values or not labels:
+                continue
+            context = _bil_context_values(part, values, labels)
+            if context:
+                for m in sorted(context, key=lambda m: -m.start()):
+                    part = part[:m.start()] + " " * (m.end() - m.start()) + part[m.end():]
+                values = [v for v in values if v not in context]
+            sided = [(n, U.parse_number(v[1])) for n, v in _sided_bil(part)] or _paired_bil(part)
+            if sided:
+                out.extend(Cand(number, page, quote, "kV", qualifier=_qualifier(quote), detail={"side": name}) for name, number in sided)
                 continue
             bound = any(
                 (label.end() <= value.start()
@@ -1247,7 +1376,8 @@ def scan_bil(doc: ParsedDocument) -> list[Cand]:
             )
             single_value = len(values) == 1 and not _ADDITIONAL_BIL_VALUE.match(part[values[0].end():])
             number = U.parse_number(values[0][1]) if bound and single_value and not _LISTISH.search(part) else None
-            out.append(Cand(number, page, part, "kV", qualifier=_qualifier(part)))
+            side = _single_bil_side(part) if number is not None else None
+            out.append(Cand(number, page, quote, "kV", qualifier=_qualifier(quote), detail={"side": side} if side else None))
     return out
 
 
@@ -1265,8 +1395,15 @@ _TAP_PAIR = re.compile(rf"{_TAP_PREFIX}{_TAP_SIDE}\s*(?:and|,)\s*{_TAP_SIDE}(?:\
 _NO_TAPS = re.compile(r"(?:no\s+taps?(?:\s+(?:furnished|provided|included|required))?"
                       r"|taps?\s*:\s*(?:none|0))[.\s]*", re.I)
 _RATING_LIST_PREFIX = re.compile(r"^(?:[A-Z]\.|\d+(?:\.\d+)*[.)]|[-•])\s+")
-_RISE_VALUE = re.compile(rf"({NUM})\s*(?:°\s*|deg(?:rees?)?\.?\s*)?([CF])\b", re.I)
-_RISE_TAIL = re.compile(r"\s*(?:(?:max(?:imum)?|limit)(?:\s+rise)?|rise)?[.\s]*", re.I)
+_RISE_UNIT = r"(?:°\s*|deg(?:rees?)?\.?\s*)?"
+_RISE_VALUE = re.compile(
+    rf"({NUM})\s*(?:{_RISE_UNIT}[CF]?\s*/\s*({NUM}))?\s*{_RISE_UNIT}([CF])\b", re.I)  # '65 C' or the dual rating '55/65 C'
+_RISE_AMBIENT = re.compile(
+    rf"[,(]?\s*(?:(?:over|above|at|in|with|based\s+on)\s+)?(?:an?\s+)?(?:(?:max(?:imum)?|average)\s+)?ambient"
+    rf"(?:\s+temperature)?(?:\s+of)?\s*[:=]?\s*({NUM})\s*{_RISE_UNIT}C\b\)?"
+    rf"|[,(]?\s*(?:(?:over|above|at|in|with)\s+)?(?:an?\s+)?({NUM})\s*{_RISE_UNIT}C\s+(?:max(?:imum)?\s+)?ambient\)?", re.I)
+_RISE_TAIL = re.compile(
+    r"\s*(?:(?:(?:max(?:imum)?|limit|average|winding|temperature|rise|by\s+resistance|over\s+ambient|above\s+ambient)\b)\s*)*[.\s]*", re.I)
 _OTHER_RISE_BASIS = re.compile(r"\b(?:enclosure|cabinet|surface|(?:top[- ]?)?oil|core|tank|coolant|ambient|hot[- ]?spot)\b", re.I)
 
 
@@ -1353,7 +1490,28 @@ def scan_transformer_taps(doc: ParsedDocument) -> list[Cand]:
     return out
 
 
+_RISE_CONTEXT = re.compile(
+    r"\s*(?:(?:max(?:imum)?|average|winding|rise|temperature)\b\s*)*[,(]?\s*(?:(?:\d[\d.,]*\s*(?:kV|V|kVA|MVA)\b)|(?:at|for|on|with|per|based\s+on|rated|class|unit|transformer|applies\s+to)\b).*",
+    re.I)
+
+
+def _rise_context(rest: str) -> bool:
+    """'65 C at rated 1500 kVA' / '65 C for the 13.8 kV unit': the rest names the unit, not another temperature."""
+    return bool(_RISE_CONTEXT.fullmatch(rest) and not _RISE_VALUE.search(rest)
+                and not _CONDITIONAL_MARKER.search(rest) and not _OPTIONAL_MARKER.search(rest))
+
+
+def _rise_basis(prefix: str) -> str:
+    if re.search(r"hot[- ]?spot", prefix, re.I):
+        return "hot_spot"
+    if re.search(r"oil", prefix, re.I):
+        return "top_oil"
+    return "other" if _OTHER_RISE_BASIS.search(prefix) else "average"
+
+
 def scan_temperature_rise(doc: ParsedDocument) -> list[Cand]:
+    """Average winding rise limits and ratings. A dual rating ('55/65 C') is read at its base (first) figure and keeps
+    both; an ambient the rise is stated over travels with the value; another basis (hot spot, top oil) is tagged."""
     out = []
     for page, line in _lines(doc):
         for raw in CLAUSE_SPLIT.split(line):
@@ -1361,30 +1519,90 @@ def scan_temperature_rise(doc: ParsedDocument) -> list[Cand]:
             label = RISE_LABEL.search(clause)
             if not label or _is_heading(clause):
                 continue
+            detail: dict[str, Any] = {"basis": _rise_basis(clause[:label.start()])}
+            prefix, tail = clause[:label.start()], clause[label.end():]
+            ambient = _RISE_AMBIENT.search(tail) or _RISE_AMBIENT.search(prefix)
+            if ambient:
+                detail["ambient_c"] = U.parse_number(ambient[1] or ambient[2])
+                tail, prefix = _RISE_AMBIENT.sub(" ", tail), _RISE_AMBIENT.sub(" ", prefix)
+            match, rest = None, ""
+            if label.group(0)[:1].isspace():  # value-first form: '65 C rise over 30 C ambient'
+                for m in _RISE_VALUE.finditer(prefix):
+                    match = m
+                if match and not prefix[match.end():].strip() and not _OTHER_RISE_BASIS.search(prefix[:match.start()]):
+                    detail["basis"], rest = _rise_basis(prefix[:match.start()]), tail
+                else:
+                    match = None
+            else:
+                match = _RISE_VALUE.search(tail)
+                if match and detail["basis"] == "average" and re.fullmatch(_RATING_CONNECTOR, tail[:match.start()], re.I):
+                    rest = tail[match.end():]
+                else:
+                    match = None
             value = None
-            tail = clause[label.end():]
-            match = _RISE_VALUE.search(tail)
-            if (match and not _OTHER_RISE_BASIS.search(clause[:label.start()])
-                    and re.fullmatch(_RATING_CONNECTOR, tail[:match.start()], re.I)
-                    and _RISE_TAIL.fullmatch(tail[match.end():])):
-                value = U.parse_number(match[1])
-                if value is not None and match[2].casefold() == "f":
+            if match and (_RISE_TAIL.fullmatch(rest) or _rise_context(rest)):
+                first = U.parse_number(match[1])
+                second = U.parse_number(match[2]) if match[2] else None
+                value = first if second is None or first is None else min(first, second)
+                if second is not None:
+                    detail["dual"] = [first, second]
+                if value is not None and match[3].casefold() == "f":
                     value *= 5 / 9  # A temperature difference has no Fahrenheit offset.
-            out.append(Cand(value, page, clause, "°C", qualifier=_qualifier(clause)))
+            out.append(Cand(value, page, clause, "°C", qualifier=_qualifier(clause), detail=detail))
     return out
 
 
+def _resolve_sided_bil(doc: ParsedDocument, cands: list[Cand]) -> FieldValue:
+    """One BIL per winding side. A side stated twice with different figures, or a figure with no side beside sided
+    ones, cannot be bound and goes to a person."""
+    by_side: dict[str, list[Cand]] = {}
+    for c in cands:
+        by_side.setdefault((c.detail or {}).get("side") or "", []).append(c)
+    named = [side for side in by_side if side]
+    if len(named) <= 1 and all(U.same_number(cands[0].value, c.value, rel=2e-3) for c in cands):
+        resolved = _resolve_numeric("bil_kv", doc, cands)
+        if resolved.status == "documented" and named:
+            resolved.detail = {**(resolved.detail or {}), "side": named[0]}
+        return resolved  # one figure, however many lines restate it
+    if "" in by_side or any(not all(U.same_number(g[0].value, c.value, rel=2e-3) for c in g) for g in by_side.values()):
+        return FieldValue(field="bil_kv", status="conflicting", unit="kV", evidence=_evidence_for(doc, cands), confidence=0.0,
+                          notes=["The BIL figures cannot be bound to one value per winding side; confirm each side."])
+    values = {side: group[0].value for side, group in by_side.items()}
+    bad = [p.number for p in doc.pages if p.status != "ok"]
+    return FieldValue(
+        field="bil_kv", status="documented", unit="kV", qualifier=next((c.qualifier for c in cands if c.qualifier), None),
+        value=next(iter(values.values())) if len(values) == 1 else values,
+        detail={"side": next(iter(values))} if len(values) == 1 else {"sides": sorted(values)},
+        evidence=_evidence_for(doc, cands),
+        confidence=_confidence(cands, doc, corroborated=len({(c.page, c.quote) for c in cands}) > 1),
+        notes=[f"page(s) {bad} could not be read; a contradicting value there would be missed"] if bad else [],
+        unreadable_pages=bad,
+    )
+
+
 def _resolve_labelled_rating(field_name: str, doc: ParsedDocument, cands: list[Cand]) -> FieldValue:
+    if field_name == "temperature_rise_c":
+        # A hot-spot or top-oil rise is another quantity: it never stands in for, or conflicts with, the average winding rise.
+        average = [c for c in cands if (c.detail or {}).get("basis") == "average"]
+        if any(c.value is not None for c in average):
+            cands = average
     if any(c.value is None for c in cands):
         return FieldValue(field=field_name, status="conflicting", unit=FIELD_UNITS.get(field_name),
                           evidence=_evidence_for(doc, cands), confidence=0.0,
                           notes=["Confirm the value and its basis in the cited clause."])
+    if field_name == "bil_kv" and any((c.detail or {}).get("side") for c in cands):
+        return _resolve_sided_bil(doc, cands)
     if field_name == "tap_configuration":
         resolved = _resolve_string(field_name, doc, cands)
         if resolved.status == "documented":
             resolved.qualifier = cands[0].qualifier
         return resolved
-    return _resolve_numeric(field_name, doc, cands)
+    resolved = _resolve_numeric(field_name, doc, cands)
+    if field_name == "temperature_rise_c" and resolved.status == "documented":
+        extra = {key: c.detail[key] for c in cands if c.detail for key in ("ambient_c", "dual") if key in c.detail}
+        if extra:
+            resolved.detail = {**(resolved.detail or {}), **extra}
+    return resolved
 
 
 def scan_nema(doc: ParsedDocument) -> list[Cand]:
@@ -2035,6 +2253,9 @@ def _resolve_numeric_plain(field_name: str, doc: ParsedDocument, cands: list[Can
             detail["tolerance_pct"] = tol
         if rng is not None:
             detail["range"] = rng
+    pts = next((c.detail["tolerance_pts"] for c in cands if isinstance(c.detail, dict) and c.detail.get("tolerance_pts") is not None), None)
+    if pts is not None and field_name == "impedance_pct":
+        detail = {**(detail or {}), "tolerance_pts": pts}
     return FieldValue(
         field=field_name,
         status="documented",
@@ -2523,12 +2744,12 @@ def extract_document(doc: ParsedDocument, offered_model: Optional[str] = None) -
     if doc.role == "logistics":
         return extract_constraints(doc)
     if doc.role in {"spec", "original", "alternate", "library"}:
-        from .tables import apply_model_view, apply_unit_columns
+        from .tables import apply_model_view, apply_property_tables, apply_unit_columns
 
         if doc.role == "spec":
             doc = spec_clause_view(doc)
         doc = revision_marker_view(apply_unit_columns(doc))
-        view = apply_model_view(doc, offered_model or _own_model(doc))
+        view = apply_property_tables(apply_model_view(doc, offered_model or _own_model(doc)))
         fields = extract_equipment(view, offered_model=offered_model)
         if view.role == "alternate" and not view.ambiguous_rows:
             fields["gross_lift_kg"] = _resolve_numeric("gross_lift_kg", view, scan_gross_lift(view))
