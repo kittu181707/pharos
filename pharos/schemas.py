@@ -279,6 +279,13 @@ class ScreenResult(ReviewedOutput):
     findings: list[Finding]
     missing_project_facts: list[str]
     summary: str
+    disposition: Literal["clear", "needs_review", "not_clear"] = Field(
+        default="needs_review",
+        description="clear: every screened constraint is satisfied with cited requirement and supplier evidence and nothing is open "
+                    "(clears the screened constraints only, not unscreened ones); not_clear: a screened constraint is violated; "
+                    "needs_review: anything open, missing or unread.",
+    )
+    cleared_constraints: list[str] = Field(default_factory=list, description="Finding keys cleared with cited evidence.")
 
     review_owner: ClassVar[str] = "buyer_engineer"
 

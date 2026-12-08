@@ -247,6 +247,33 @@ class BuyerAllowance(BaseModel, extra="forbid"):
     evidence: BidEvidence
 
 
+RiskTermCategory = Literal["liability_cap", "consequential_damages", "ld_change", "payment_condition",
+                           "buyer_terms_override", "warranty_reduction"]
+
+
+class AcceptedTerm(BaseModel, extra="forbid"):
+    """A named person's acceptance of one risk-changing commercial term; without it the term blocks automatic award."""
+
+    vendor: Text
+    category: RiskTermCategory
+    accepted_by: Text
+    evidence: BidEvidence | None = None
+
+
+class AlternateDecision(BaseModel, extra="forbid"):
+    """Buyer decision on a bid line quoted with status "alternate" (an add or deduct alternate).
+
+    Accepted alternates are added to (or deducted from) the leveled total before ranking; unaccepted alternates are
+    only listed. ``vendor`` None applies the decision to every bid that quotes ``item_id``.
+    """
+
+    item_id: Text
+    accepted: bool
+    direction: Literal["add", "deduct"] = "add"
+    vendor: Text | None = None
+    evidence: BidEvidence | None = None
+
+
 class BidLevelRequest(BaseModel, extra="forbid"):
     requirements: Annotated[list[BidRequirement], Field(min_length=1, max_length=250)]
     bids: Annotated[list[CommercialBid], Field(min_length=1, max_length=50)]
@@ -260,6 +287,8 @@ class BidLevelRequest(BaseModel, extra="forbid"):
     planning_discount: PlanningDiscount | None = None
     allowances: list[BuyerAllowance] = Field(default_factory=list, max_length=250)
     award_uncertainty_pct: Annotated[Decimal, Field(ge=0, le=50, max_digits=6, decimal_places=3)] = Decimal("3")
+    accepted_terms: list[AcceptedTerm] = Field(default_factory=list, max_length=250)
+    alternates: list[AlternateDecision] = Field(default_factory=list, max_length=250)
 
 
 class LinePricingAudit(BaseModel):
@@ -328,6 +357,8 @@ class AwardRanking(BaseModel):
     repriced_subtotal: Decimal | None
     leveled_cost: Decimal | None
     plug_total: Decimal = Decimal("0")
+    alternates_total: Decimal = Decimal("0")
+    alternates_applied: list[str] = Field(default_factory=list)
     needs_estimate: list[str] = Field(default_factory=list)
     fx: ConvertedPlanningSubtotal | None = None
     risk_score: int = 0
@@ -968,6 +999,90 @@ def _finding(vendor, category, severity, message, evidence, *, item_id=None, blo
                         citations=[_cite(e) for e in ev], item_id=item_id, blocking=blocking, needs_estimate=needs_estimate)
 
 
+
+# Commercial terms that change the buyer's risk. Any hit blocks an automatic award until a person accepts it
+# (request.accepted_terms). Each finding cites the clause that triggered it.
+_RISK_RULES: list[tuple[str, re.Pattern, str]] = [
+    ("liability_cap", re.compile(
+        r"\blimitation of liability\b|\blimit(?:s|ed|ing)?\b[^.;]{0,30}\bliabilit(?:y|ies)\b"
+        r"|\bliabilit(?:y|ies)\b[^.;]{0,60}\b(?:limited|capped|shall not exceed|will not exceed|not to exceed|not exceed)\b"
+        r"|\bcap(?:ped)?\b[^.;]{0,25}\bliabilit(?:y|ies)\b", re.I),
+     "Limitation of liability"),
+    ("consequential_damages", re.compile(
+        r"\b(?:consequential|indirect|incidental|special|punitive)\b[^.;]{0,50}\b(?:damages|loss(?:es)?)\b[^.;]{0,0}", re.I),
+     "Consequential/indirect damages position modified"),
+    ("ld_change", re.compile(
+        r"(?:\bliquidated damages\b|\bLDs?\b)[^.;]*\b(?:cap|capped|limit|limited|maximum|max|not exceed|sole|exclusive|waive[sd]?|"
+        r"not apply|no longer|deleted|removed|excluded|reduced|in lieu)\b"
+        r"|\b(?:no|without|waive[sd]?|delete[sd]?|remove[sd]?)\b[^.;]{0,30}(?:\bliquidated damages\b|\bLDs?\b)", re.I),
+     "Liquidated damages changed or capped"),
+    ("payment_condition", re.compile(
+        r"\bcredit\s+(?:approval|check|review|application)\b|\bsubject to\b[^.;]{0,20}\bcredit\b"
+        r"|\b(?:\d{1,3}(?:\.\d+)?\s*%|non-?refundable)\s+deposit\b|\bdeposit\b[^.;]{0,30}\b(?:required|due|before|prior to|upon|with)\b"
+        r"|\b(?:required|requires)\b[^.;]{0,20}\bdeposit\b|\bpayment (?:in advance|before (?:shipment|delivery|release))\b"
+        r"|\bprepay\w*|\bcash in advance\b|\bpay(?:ment)? in full (?:with|before|prior)\b", re.I),
+     "Payment or credit condition"),
+    ("buyer_terms_override", re.compile(
+        r"\b(?:our|seller'?s|supplier'?s|vendor'?s|company'?s|contractor'?s)\s+(?:standard\s+|general\s+)?"
+        r"(?:terms(?:\s+(?:and|&)\s+conditions)?|conditions\s+of\s+sale)\b[^.;]{0,50}\b(?:apply|applies|govern|governs|prevail|"
+        r"supersede|control|take precedence|shall apply|will apply)\b"
+        r"|\bsubject to\b[^.;]{0,15}\b(?:our|seller'?s|supplier'?s|vendor'?s)\s+(?:standard\s+)?(?:terms|conditions)\b"
+        r"|\bin lieu of\b[^.;]{0,60}\b(?:terms|conditions|purchase order|contract|rfq|specification)\b"
+        r"|\b(?:supersede|override|replace)s?\b[^.;]{0,50}\b(?:buyer'?s|purchaser'?s|customer'?s|your|purchase order|rfq)\b"
+        r"|\bin place of\b[^.;]{0,30}\b(?:buyer'?s|your|purchaser'?s|customer'?s)\b", re.I),
+     "Buyer terms replaced or overridden"),
+    ("warranty_reduction", re.compile(
+        r"\bwarrant\w*\b[^.;]{0,60}\b(?:reduced|shortened|parts only|materials only|excludes? (?:labou?r|installation|field service)|"
+        r"limited to (?:the )?(?:repair|replacement|parts|materials)|void(?:ed)? if|does not cover|not cover)\b"
+        r"|\bdisclaim\w*\b[^.;]{0,40}\bwarrant\w*|\bno (?:express )?warrant(?:y|ies)\b|\bas[- ]is\b"
+        r"|\bin lieu of (?:all |any )?(?:other |express |implied )*warrant\w*", re.I),
+     "Warranty reduced or disclaimed"),
+]
+_RISK_CATEGORIES = {c for c, _, _ in _RISK_RULES}
+_CONSEQ_ACTION = re.compile(
+    r"\b(?:waive[sd]?|exclud\w*|disclaim\w*|not (?:be )?liable|no liability|in no event|release[sd]?|not responsible|"
+    r"limit\w*|shall not|will not)\b", re.I)
+_MONEY_IN_TEXT = re.compile(r"(?:[$€£]|\b(?:usd|eur|gbp|cad)\b)\s*([\d][\d,]*(?:\.\d+)?)\s*(k|m|mm|million|thousand)?", re.I)
+_PCT_OF_CONTRACT = re.compile(
+    r"(\d+(?:\.\d+)?)\s*%\s*(?:of\s+(?:the\s+)?)?(?:total\s+|aggregate\s+)?(?:contract|order|purchase|po\b|price|value|fees?)", re.I)
+
+
+def _cap_reaches_contract_value(clause: str, subtotal: Decimal) -> bool:
+    """True only when the clause states a liability cap at or above the quoted contract value (no inference otherwise)."""
+    m = _PCT_OF_CONTRACT.search(clause)
+    if m:
+        return Decimal(m.group(1)) >= 100
+    m = _MONEY_IN_TEXT.search(clause)
+    if m:
+        amount = Decimal(m.group(1).replace(",", ""))
+        amount *= {"k": 1000, "thousand": 1000, "m": 10**6, "mm": 10**6, "million": 10**6}.get((m.group(2) or "").lower(), 1)
+        return amount >= subtotal
+    return False
+
+
+def _risk_term_hit(category: str, pattern: re.Pattern, clause: str, subtotal: Decimal) -> bool:
+    if not pattern.search(clause):
+        return False
+    if category == "liability_cap":
+        if re.search(r"\b(?:unlimited|uncapped|without limit)\b|\bnot (?:be )?limited\b", clause, re.I):
+            return False
+        return not _cap_reaches_contract_value(clause, subtotal)
+    if category == "ld_change":
+        # A stated cap at or above the customary 10% of contract value is the ordinary LD position (still reported by
+        # the liquidated_damages finding); a smaller or unstated cap, a sole-remedy clause or a waiver changes buyer risk.
+        pct = _PCT.search(clause)
+        only_cap = re.search(r"\b(?:cap|capped|limit|limited|maximum|max|not exceed)\b", clause, re.I) and not re.search(
+            r"\b(?:sole|exclusive|waive[sd]?|not apply|no longer|deleted|removed|excluded|reduced|in lieu|no liquidated|without)\b",
+            clause, re.I)
+        if only_cap and pct and Decimal(pct.group(1)) >= 10:
+            return False
+    if category == "consequential_damages":
+        return bool(_CONSEQ_ACTION.search(clause))
+    if category == "warranty_reduction" and re.search(r"\bas[- ]is\b", clause, re.I) and "warrant" not in clause.casefold():
+        return False
+    return True
+
+
 def _scan_bid_text(bid: CommercialBid, requirements: dict[str, BidRequirement],
                    cell_status: dict[str, str], as_of: date | None = None,
                    freight_priced_by_buyer_basis: bool = False) -> tuple[list[AwardFinding], dict[str, AwardFinding], dict]:
@@ -1024,6 +1139,10 @@ def _scan_bid_text(bid: CommercialBid, requirements: dict[str, BidRequirement],
                     # requirement for a firm or fixed price: either way the quote is not a firm price.
                     blocking = bool(_ESCALATION_UNCAPPED.search(clause) or firm_required)
                 emit(cat, sev, message, ev, blocking=blocking, estimate=estimate)
+            for risk_cat, risk_pattern, risk_label in _RISK_RULES:
+                if _risk_term_hit(risk_cat, risk_pattern, clause, bid.quoted_subtotal):
+                    emit(risk_cat, "high", f"{risk_label} needs acceptance by a person before award: \"{clause}\"",
+                         ev, blocking=True)
             if _EXCLUSION.search(clause) and not _NEGATED_EXCLUSION.search(clause) and not handled_freight:
                 if "warrant" in low:
                     emit("warranty_exclusion", "medium", "Warranty exclusion stated", ev)
@@ -1168,12 +1287,20 @@ def _award(request: BidLevelRequest, reviews: list[BidReview],
     all_findings: list[AwardFinding] = []
     facts_by_vendor: dict[str, dict] = {}
     optimistic: dict[str, Decimal | None] = {}
+    accepted_risk: dict[str, list[str]] = {}
     for rv in reviews:
         bid = rv.bid
         vendor = bid.vendor
         findings = list(conflicts[vendor])
         text_findings, conditions, facts = text_reviews[vendor]
         facts_by_vendor[vendor] = facts
+        for f in text_findings:
+            ok = next((t for t in request.accepted_terms
+                       if t.vendor.casefold() == vendor.casefold() and t.category == f.category), None)
+            if ok and f.blocking and f.category in _RISK_CATEGORIES:
+                f.blocking, f.severity = False, "medium"
+                f.message = f"Accepted by {ok.accepted_by}: {f.message}"
+                accepted_risk.setdefault(vendor, []).append(f"{f.category} accepted by {ok.accepted_by}")
         findings += text_findings
         # arithmetic
         if rv.subtotal_difference:
@@ -1298,16 +1425,42 @@ def _award(request: BidLevelRequest, reviews: list[BidReview],
         for cond in conditions.values():
             if cond not in findings:
                 findings.append(cond)
+        alt_total = Decimal(0)
+        alt_applied: list[str] = []
+        for line in bid.lines:
+            if line.status != "alternate" or line.id in requirements:
+                continue
+            ds = [d for d in request.alternates if d.item_id == line.id
+                  and (d.vendor is None or d.vendor.casefold() == vendor.casefold())]
+            d = next((x for x in ds if x.vendor is not None), ds[0] if ds else None)
+            if d is not None and d.accepted:
+                amt = _to_request_currency(rv, request, line.extended_price) if line.extended_price is not None else None
+                if amt is None:
+                    findings.append(_finding(vendor, "alternate", "high",
+                        f"Alternate {line.id} is accepted by the buyer but has no comparable price: add it before ranking",
+                        [line.evidence], item_id=None, blocking=True, needs_estimate=True))
+                    continue
+                signed = amt if d.direction == "add" else -amt
+                alt_total += signed
+                alt_applied.append(f"{line.id}: {'+' if signed >= 0 else '-'}{abs(signed)} ({d.direction}, accepted)")
+                findings.append(_finding(vendor, "alternate", "low",
+                    f"Accepted {d.direction} alternate {line.id} ({signed} {cur}) is included in the leveled total",
+                    [line.evidence] + ([d.evidence] if d.evidence else [])))
+            else:
+                findings.append(_finding(vendor, "alternate", "low",
+                    f"Alternate {line.id} is listed but not accepted by the buyer, so it is not added to the leveled total",
+                    [line.evidence]))
         base = rv.repriced_subtotal
         base_conv = _to_request_currency(rv, request, base) if base is not None else None
         stated_conv = _to_request_currency(rv, request, bid.quoted_subtotal)
-        cost = base_conv + plug_total if base_conv is not None and not gaps and not conflicts[vendor] else None
-        optimistic[vendor] = (min(base_conv, stated_conv) + plug_total
+        cost = base_conv + plug_total + alt_total if base_conv is not None and not gaps and not conflicts[vendor] else None
+        optimistic[vendor] = (min(base_conv, stated_conv) + plug_total + alt_total
                               if base_conv is not None and stated_conv is not None and not gaps else None)
         needs_est = [f"{g}: no sourced peer price or buyer allowance" for g in gaps] + \
                     [f"{f.category}: {f.message}" for f in findings if f.needs_estimate]
         rankings.append(AwardRanking(rank=0, vendor=vendor, currency=cur, stated_subtotal=bid.quoted_subtotal,
-                                     repriced_subtotal=base, leveled_cost=cost, plug_total=plug_total, needs_estimate=needs_est,
+                                     repriced_subtotal=base, leveled_cost=cost, plug_total=plug_total, alternates_total=alt_total,
+                                     alternates_applied=alt_applied, needs_estimate=needs_est,
                                      fx=rv.converted_planning_subtotal, scope=cells))
         all_findings += findings
 
@@ -1444,11 +1597,44 @@ def _award(request: BidLevelRequest, reviews: list[BidReview],
     label = "TCO" if basis == "tco" else "leveled cost"
     cost_gap = cmp(runner) - lead_cost if runner else None
     within = runner is not None and abs(cost_gap) <= b
+    # Too close to call: the two lowest totals are inside the decision band, or the gap is smaller than the amounts
+    # still open (plugged scope, unpriced tax/freight/scope of unknown size).
+    top = [r for r in (leader, runner) if r is not None]
+    open_items = [f"{r.vendor}: {x}" for r in top for x in r.needs_estimate]
+    open_items += [f"{r.vendor}: plugged scope {', '.join(c.item_id for c in r.scope if c.plug_amount is not None)} "
+                   f"({r.plug_total} {cur})" for r in top if r.plug_total]
+    open_amount = sum((r.plug_total for r in top), Decimal(0))
+    unpriced_floor = (lead_cost * Decimal("0.05")).quantize(_CENT) if any(r.needs_estimate for r in top) else Decimal(0)
+    if runner is not None and (within or abs(cost_gap) <= max(open_amount, unpriced_floor)):
+        why = []
+        if within:
+            why.append(f"the gap to {runner.vendor} ({abs(cost_gap)} {cur}) is inside the {b} {cur} decision band "
+                       f"({request.award_uncertainty_pct}% of cost plus a quarter of plugged scope)")
+        elif runner is not None and abs(cost_gap) <= max(open_amount, unpriced_floor):
+            why.append(f"the gap ({abs(cost_gap)} {cur}) is smaller than the open amounts "
+                       f"({max(open_amount, unpriced_floor)} {cur}, including unpriced items of unknown size)")
+        text = (f"Too close to call given open items: {leader.vendor} {lead_cost} {cur} vs {runner.vendor} {cmp(runner)} {cur}; "
+                + "; ".join(why) + (". Open items: " + "; ".join(open_items) if open_items else "") + ".")
+        add(text, [L.bid.subtotal_evidence, by_vendor[runner.vendor].bid.subtotal_evidence]
+            + [e for f in all_findings if f.vendor in {r.vendor for r in top} and (f.needs_estimate or f.blocking)
+               for e in f.evidence][:4])
+        return AwardRecommendation(
+            decision="no_award_until_resolved",
+            headline=f"No award: too close to call given open items ({leader.vendor} vs {runner.vendor}).",
+            runner_up=runner.vendor, runner_up_reason=f"{runner.vendor} is within the decision band of {leader.vendor}.",
+            no_award_conditions=["Too close to call given open items: " + (", ".join(open_items) or "price gap inside the decision band")],
+            reasons=reasons, ranking=rankings, findings=all_findings, clarifications=clar, currency=cur,
+            comparison_basis=basis, cost_gap=cost_gap, uncertainty_band=b, needs_human=True,
+            needs_human_reasons=["Too close to call given open items" + (": " + "; ".join(open_items) if open_items else "")
+                                 + "; a person must decide on risk, commercial terms and open items."],
+            confidence=0.4, confidence_basis="Price gap is inside the decision band or smaller than the open amounts; the ranking is not decisive.")
     plugs = [c for c in leader.scope if c.plug_amount is not None]
     lf = findings_for(leader.vendor)
     nh: list[str] = []
     if within:
         nh.append(f"Gap to {runner.vendor} ({cost_gap} {cur}) is within the uncertainty band ({b} {cur}); decide on risk and commercial terms.")
+    if accepted_risk.get(leader.vendor):
+        nh.append(f"{leader.vendor} carries risk terms accepted by a person: " + "; ".join(accepted_risk[leader.vendor]) + ".")
     carve_outs = [f for f in lf if f.category == "hidden_exclusion" and f.item_id]
     if carve_outs:
         nh.append(f"{leader.vendor}'s priced text carves out required scope ({'; '.join(f.item_id for f in carve_outs)}): "
@@ -1539,6 +1725,12 @@ _ASK = {
     "ld_difference": "State the liquidated-damages position",
     "warranty_difference": "Confirm warranty length, start trigger and exclusions against the best offer",
     "warranty_exclusion": "Confirm or remove the warranty exclusion",
+    "liability_cap": "Raise the liability cap to at least the contract value, or have a named person accept the cap",
+    "consequential_damages": "Restore the buyer's consequential-damages position, or have a named person accept the waiver",
+    "ld_change": "Restore the buyer's liquidated-damages terms, or have a named person accept the change",
+    "payment_condition": "Remove the credit-approval or deposit condition, or have a named person accept it",
+    "buyer_terms_override": "Withdraw the supplier's terms in lieu of the buyer's terms, or have a named person accept them",
+    "warranty_reduction": "Restore the specified warranty, or have a named person accept the reduction",
 }
 
 

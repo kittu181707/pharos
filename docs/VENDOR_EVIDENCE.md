@@ -49,3 +49,7 @@ evidence; it cannot pass simply because a matching hash was submitted.
 Each result explicitly marks issuer status as not independently vetted. Even
 verified signatures do not prove an issuer's credentials, a signing date,
 certificate validity/revocation, policy binding, or vendor qualification.
+
+## Fail versus hold in pre-qualification
+
+A disqualifier the vendor can cure before award is a hold (`needs_data`) and the finding states the cure: a cancelled or lapsed policy with a replacement binder or policy pending, or an expired certificate or licence with a renewal in progress. A disqualifier with no cure path stays a `fail`: expired with no renewal stated, wrong insured, limit below the requirement, revoked licence, inactive registration. A cure counts only when the cited evidence itself states it; a statement that no renewal or replacement will occur is not a cure.

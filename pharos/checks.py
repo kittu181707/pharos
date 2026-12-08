@@ -174,6 +174,27 @@ def _reference(obs: list[ComparableObservation], earliest: int, latest: int, tra
     ), None
 
 
+def _optimistic_quote(obs: list[ComparableObservation], production: ProductionRange) -> str | None:
+    """Flag a quoted production duration shorter than what comparable delivered orders actually took.
+
+    The reference distribution is the observed actual duration of the comparable orders (nearest-rank P10 and the
+    minimum). A quote whose longest figure is still below that P10, or below the historical minimum, is optimistic.
+    """
+    actual = sorted(o.actual_weeks for o in obs)
+    if len(actual) < MIN_COMPARABLES:
+        return None
+    p10 = actual[max(0, ceil(Fraction(len(actual), 10)) - 1)]
+    longest = production.maximum
+    ids = ", ".join(sorted({o.source for o in obs})[:5])
+    if longest < actual[0]:
+        return (f"Quoted production of {longest} week(s) is below the historical minimum of {actual[0]} weeks across "
+                f"{len(actual)} comparable delivered orders (P10 {p10}; {ids}): optimistic; confirm in writing with the supplier.")
+    if longest < p10:
+        return (f"Quoted production of {longest} week(s) is below the P10 of {p10} weeks for {len(actual)} comparable "
+                f"delivered orders ({ids}): optimistic; confirm in writing with the supplier.")
+    return None
+
+
 def _unique_observations(raw: list[ComparableObservation]) -> tuple[list[ComparableObservation], str | None]:
     unique: dict[str, ComparableObservation] = {}
     mismatches = set()
@@ -226,6 +247,7 @@ def estimate_arrival(
     sources = {"quoted_production_weeks": quoted_production_weeks.source, "transit_weeks": transit_weeks.source}
     observations, duplicate_note = _unique_observations(comparable_observations or [])
     reference, note = _reference(observations, earliest, latest, transit_weeks.value)
+    optimistic = _optimistic_quote(observations, quoted_production_weeks)
     note = " ".join(filter(None, (duplicate_note, note))) or None
     if comparable_observations:
         sources["comparable_observations"] = "; ".join(sorted({o.source for o in comparable_observations}))[:300]
@@ -238,7 +260,8 @@ def estimate_arrival(
             status=status_needed, weeks_after_approval=after_approval, onsite_week_range=None,
             confidence=0.0, confidence_basis="No sourced start week; only elapsed durations can be calculated.",
             reason=f"Request the {what} week to place this interval on the project schedule.", sources=sources, **common,
-            needs_human=[f"Supply the {what} week with a source to place this interval on the project calendar."],
+            needs_human=[f"Supply the {what} week with a source to place this interval on the project calendar.",
+                         *([optimistic] if optimistic else [])],
             limitations=[
                 "Calculates a conditional quote range; it does not predict supplier reliability.",
                 "Calendar time assumes one project week equals one week of production and transit.",
@@ -254,7 +277,7 @@ def estimate_arrival(
         reason=f"{'Approval' if start == 'approval' else 'Order'} week plus quoted production duration plus transit; no other delays included.",
         sources=sources, reference_onsite_week_range=ref_window,
         empirical_forecast=_empirical_forecast(observations, quoted_production_weeks, base + transit_weeks.value), **common,
-        needs_human=[note] if note else [],
+        needs_human=[x for x in (note, optimistic) if x],
         limitations=[
             "Calculates a conditional quote range; it does not predict supplier reliability.",
             "Calendar time assumes one project week equals one week of production and transit.",

@@ -329,4 +329,9 @@ def augment_screen(ctx: Any, screen_res: ScreenResult) -> ScreenResult:
     extra = media_findings(ctx, records)
     needs = list(screen_res.needs_human) + records.needs_human
     needs += [f"{f.title}: {f.follow_up.question}" for f in extra if f.follow_up.question]
-    return screen_res.model_copy(update={"findings": [*screen_res.findings, *extra], "needs_human": needs})
+    from .screen import disposition_for
+
+    findings = [*screen_res.findings, *extra]
+    disposition, cleared = disposition_for(findings, screen_res.missing_project_facts, needs)
+    return screen_res.model_copy(update={"findings": findings, "needs_human": needs,
+                                         "disposition": disposition, "cleared_constraints": cleared})

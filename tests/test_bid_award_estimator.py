@@ -169,7 +169,9 @@ def test_gap_within_uncertainty_needs_human():
         item["extended_price"] = str(price)
         item["evidence"]["quote"] = f"{item['id']}: {price}"
     a = run(raw)
-    assert a.needs_human and any("uncertainty band" in r for r in a.needs_human_reasons)
+    # Inside the decision band the award is held, not recommended with a caveat.
+    assert a.decision == "no_award_until_resolved" and a.recommended_vendor is None
+    assert a.needs_human and any("too close to call given open items" in r.lower() for r in a.needs_human_reasons)
     assert a.cost_gap is not None and abs(a.cost_gap) <= a.uncertainty_band
 
 

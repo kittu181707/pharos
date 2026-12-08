@@ -696,13 +696,30 @@ def predict_lead_time(request: LeadTimePredictionRequest) -> LeadTimePrediction:
     # ---- stated slot ----
     if req.quoted_production_weeks is None:
         drivers.append(DriverEffect(name="stated_production_slot", status="not_quantified", basis="No stated slot supplied."))
-    elif method == "reference_table":
+    else:
         q = req.quoted_production_weeks
-        pos = "below the P10" if q < p10 else "above the P90" if q > p90 else "within the P10-P90"
-        drivers.append(DriverEffect(name="stated_production_slot", status="check_only",
-                                    basis=f"Stated {q:g} weeks is {pos} of range {p10:.0f}-{p90:.0f} weeks.", sources=_src(sized_rows)))
-        if not p10 <= q <= p90:
-            needs.append(f"Stated slot of {q:g} weeks is {pos} of the published range; confirm it with the supplier in writing.")
+        if method == "reference_table":
+            ref_rng = (p10, p50, p90)
+        elif len(sized_rows) >= policy["min_rows_for_reference_range"]:
+            ref_rng = reference_range(sized_rows)
+        else:
+            ref_rng = None
+        hist_min = min((h.actual_weeks for h in history), default=None)
+        row_ids = ", ".join(r["id"] for r in sized_rows[:6])
+        if ref_rng is not None:
+            lo, _, hi = sorted(ref_rng)
+            pos = "below the P10" if q < lo else "above the P90" if q > hi else "within the P10-P90"
+            drivers.append(DriverEffect(name="stated_production_slot", status="check_only",
+                                        basis=f"Stated {q:g} weeks is {pos} of range {lo:.0f}-{hi:.0f} weeks.", sources=_src(sized_rows)))
+            if not lo <= q <= hi:
+                needs.append(f"Stated slot of {q:g} weeks is {pos} of the published range {lo:.0f}-{hi:.0f} weeks "
+                             f"({'optimistic: ' if q < lo else ''}reference rows {row_ids}); confirm it with the supplier in writing.")
+        elif method != "reference_table":
+            drivers.append(DriverEffect(name="stated_production_slot", status="not_quantified",
+                                        basis="No sufficient published reference range to test the stated slot against."))
+        if hist_min is not None and q < hist_min:
+            needs.append(f"Stated slot of {q:g} weeks is below the shortest delivered time in the supplied history "
+                         f"({hist_min:g} weeks over {len(history)} records): optimistic; confirm it with the supplier in writing.")
 
     # ---- additive buyer-side items, only from caller-supplied values ----
     drawing_duration = None

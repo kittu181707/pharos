@@ -1437,9 +1437,66 @@ def _legal_excerpt_binds_record(legal: LegalRecord) -> bool:
     return covered == patterns.keys()
 
 
+# A disqualifier the vendor can cure before award is a hold (needs_data), not a fail. Only these two disqualifiers can
+# be cured by the vendor, and only when the cited evidence itself states the cure is under way:
+#   - an expired certificate, licence or policy with a renewal, reinstatement or replacement in progress;
+#   - a cancelled or lapsed policy with a replacement binder or policy pending.
+# No cure path (expired with no renewal stated, wrong insured, below the required limit, revoked licence, inactive
+# registration, non-renewal declined) stays a fail.
+_CURE_PATH = re.compile(
+    r"\b(?:renewal|replacement|reinstatement|successor|new\s+(?:policy|binder|certificate|licen[cs]e|coverage))\b[^.;]{0,50}?"
+    r"\b(?:pending|in\s+progress|in\s+process|underway|under\s+way|submitted|applied|filed|to\s+follow|expected|requested|"
+    r"being\s+(?:processed|issued|bound|obtained)|will\s+be\s+(?:issued|bound|provided|effective)|binder\s+(?:issued|attached))\b"
+    r"|\bbinder\b[^.;]{0,40}\b(?:pending|to\s+follow|expected|requested|issued|attached)\b"
+    r"|\b(?:has|have)\s+applied\s+for\s+(?:renewal|reinstatement|a\s+replacement)\b"
+    r"|\b(?:renewal|replacement|reinstatement)\s+(?:application|certificate|policy)\s+(?:filed|submitted|requested|pending)\b", re.I)
+_NO_CURE = re.compile(
+    r"\b(?:no|not|never|without|declined|denied|refused|will\s+not|won'?t)\b[^.;]{0,25}\b(?:renew\w*|replac\w*|reinstat\w*|binder)\b", re.I)
+_CURABLE_FINDING = re.compile(r"expired on|not in force", re.I)
+
+
+def _cure_statement(quotes: list[str]) -> str | None:
+    for quote in quotes:
+        flat = " ".join(quote.split())
+        hit = _CURE_PATH.search(flat)
+        if hit and not _NO_CURE.search(flat[max(0, hit.start() - 30):hit.end()]):
+            return hit.group(0).strip()
+    return None
+
+
+def _apply_cure_paths(criteria: list["CriterionResult"], packet) -> None:
+    """Turn a curable disqualifier into a hold that states the cure; leave incurable ones as fail."""
+    for criterion in criteria:
+        if criterion.status not in {"fail", "needs_data"} or "Cure path stated" in criterion.finding:
+            continue
+        kind, _, name = criterion.key.partition(":")
+        records = {"insurance": [r for r in packet.insurance if r.coverage == name],
+                   "license": [r for r in packet.licenses if _jurisdiction_match(name, r.jurisdiction)],
+                   "certification": [r for r in packet.certifications if _matches(name, r.name)]}.get(kind)
+        if records is None:
+            continue
+        if criterion.status == "fail" and not _CURABLE_FINDING.search(criterion.finding):
+            continue
+        if criterion.status == "needs_data" and not any(r.expires_on is not None and r.expires_on < packet.as_of for r in records):
+            continue
+        quotes = [e.quote for e in criterion.evidence] + [r.evidence.quote for r in records]
+        cure = _cure_statement(quotes)
+        if cure is None:
+            continue
+        criterion.status = "needs_data"
+        criterion.confidence = 0.0
+        criterion.finding += (f" Cure path stated in the evidence (\u201c{cure}\u201d): hold the award until the replacement or "
+                              "renewed document is supplied and checked; this is not a fail while the cure is open.")
+
+
 @measured
 def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalification:
-    """Score a supplied vendor packet against licensing, insurance, safety, financial, legal and capacity criteria."""
+    """Score a supplied vendor packet against licensing, insurance, safety, financial, legal and capacity criteria.
+
+    Fail versus hold: a disqualifier the vendor can cure before award (policy cancelled but a replacement binder is
+    pending, certificate expired with renewal in progress) is needs_data with the cure stated; one with no cure path
+    (expired with no renewal, wrong insured, licence revoked, limit below requirement) is fail.
+    """
     packet, req = request.packet, request.requirements
     criteria: list[CriterionResult] = []
     credential_refs: dict[str, tuple[str, str, date]] = {}
@@ -1779,6 +1836,7 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
         criterion = _criterion("sanctions:uk", "Legal · UK sanctions name screening", statuses[list_status], finding, evidence)
         criterion.provenance = "publisher_sanctions_list"
         criteria.append(criterion)
+    _apply_cure_paths(criteria, packet)
     counts = {status: sum(criterion.status == status for criterion in criteria)
               for status in ("pass", "flag", "fail", "needs_data")}
     if not criteria:
