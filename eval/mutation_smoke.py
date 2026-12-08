@@ -48,7 +48,8 @@ def _run_tests(workspace: Path) -> dict:
     report.unlink(missing_ok=True)
     with tempfile.TemporaryFile() as output:
         process = subprocess.run(
-            [sys.executable, "-m", "pytest", "-q", "--junitxml", str(report), *SELECTORS],
+            [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+             "--basetemp", str(workspace / "pytest-tmp"), "--junitxml", str(report), *SELECTORS],
             cwd=workspace, env={**os.environ, "PYTHONPATH": str(workspace), "PYTHONDONTWRITEBYTECODE": "1",
                                 "PYTEST_ADDOPTS": ""},
             stdout=output, stderr=subprocess.STDOUT, timeout=90, check=False,
@@ -75,7 +76,10 @@ def run(root: Path = ROOT) -> dict:
         for name in ("pharos", "tests"):
             shutil.copytree(root / name, workspace / name, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         for name in ("samples", "data", "eval", "examples", "schemas"):
-            (workspace / name).symlink_to(root / name, target_is_directory=True)
+            if os.name == "nt":
+                shutil.copytree(root / name, workspace / name, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+            else:
+                (workspace / name).symlink_to(root / name, target_is_directory=True)
         shutil.copy2(root / "pyproject.toml", workspace / "pyproject.toml")
         baseline = _run_tests(workspace)
         results = []

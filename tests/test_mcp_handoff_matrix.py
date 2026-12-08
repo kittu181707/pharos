@@ -6,6 +6,8 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import httpx
+
+from pharos.mcp_startup import REQUEST_TIMEOUT
 import pytest
 from jsonschema import Draft202012Validator
 from mcp import ClientSession
@@ -21,7 +23,7 @@ def _sample(relative):
 
 @asynccontextmanager
 async def _wire(endpoint):
-    async with httpx.AsyncClient(headers=_headers(KEY_A), timeout=15, trust_env=False) as http:
+    async with httpx.AsyncClient(headers=_headers(KEY_A), timeout=REQUEST_TIMEOUT, trust_env=False) as http:
         async with streamable_http_client(endpoint, http_client=http) as (read, write, _), ClientSession(
             read, write
         ) as session:

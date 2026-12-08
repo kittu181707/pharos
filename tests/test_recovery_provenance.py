@@ -5,8 +5,8 @@ from pathlib import Path
 import subprocess
 import sys
 
-from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
+from mcp import StdioServerParameters
+from pharos.mcp_startup import ready_stdio_session
 import pytest
 
 from pharos.provenance import recovery_lineage
@@ -23,14 +23,12 @@ def decision():
     )
 
     async def run():
-        async with stdio_client(params) as (read, write):
-            async with ClientSession(read, write) as session:
-                await session.initialize()
-                reply = await session.call_tool("recovery_brief", {
-                    "package_dir": "samples/buyer/target-tradeoff", "recovery_target_weeks": 2,
-                })
-                assert not reply.isError, reply.content
-                return DecisionResult.model_validate_json(reply.content[0].text)
+        async with ready_stdio_session(params) as (session, _):
+            reply = await session.call_tool("recovery_brief", {
+                "package_dir": "samples/buyer/target-tradeoff", "recovery_target_weeks": 2,
+            })
+            assert not reply.isError, reply.content
+            return DecisionResult.model_validate_json(reply.content[0].text)
 
     return asyncio.run(run())
 

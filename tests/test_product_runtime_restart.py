@@ -3,11 +3,13 @@ import os
 import socket
 import subprocess
 import sys
-import time
 from contextlib import contextmanager
 from pathlib import Path
 
 import httpx
+
+from pharos.mcp_startup import REQUEST_TIMEOUT
+from server_startup import wait_for_http
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = "acceptance/harbor-transformer"
@@ -21,28 +23,21 @@ def server(db, logs):
         port = sock.getsockname()[1]
     env = {
         k: v for k, v in os.environ.items()
-        if k in {"PATH", "HOME", "LANG", "LC_ALL", "SYSTEMROOT", "WINDIR", "TMPDIR"}
+        if k in {"PATH", "HOME", "LANG", "LC_ALL", "SYSTEMROOT", "WINDIR", "TMPDIR", "TEMP", "TMP"}
     }
     env.update(PHAROS_DB=str(db), PHAROS_LLM_PROVIDER="")
     base = f"http://127.0.0.1:{port}"
-    with logs.open("ab") as log, httpx.Client(base_url=base, trust_env=False, timeout=60.0) as client:
+    with logs.open("ab") as log, httpx.Client(base_url=base, trust_env=False, timeout=REQUEST_TIMEOUT) as client:
         p = subprocess.Popen(
             [sys.executable, "-m", "pharos.api", "--port", str(port)], cwd=ROOT,
             env=env, stdout=log, stderr=subprocess.STDOUT,
         )
         try:
-            for _ in range(300):
-                if p.poll() is not None:
-                    raise RuntimeError(logs.read_text()[-2000:])
-                try:
-                    ready = client.get("/api/health", timeout=0.5)
-                    if ready.is_success:
-                        break
-                except (httpx.ConnectError, httpx.TimeoutException):
-                    pass
-                time.sleep(0.1)
-            else:
-                raise TimeoutError("health check timed out")
+            def probe(http, timeout):
+                response = http.get(f"{base}/api/health", timeout=timeout)
+                return response, response.is_success
+
+            wait_for_http(p, logs, f"{base}/api/health", probe)
             yield client
         finally:
             p.terminate()

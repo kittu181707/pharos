@@ -3,12 +3,14 @@ import os
 import socket
 import subprocess
 import sys
-import time
 
 import httpx
 import pytest
 from mcp import ClientSession
-from mcp.client.streamable_http import streamablehttp_client
+from mcp.client.streamable_http import streamable_http_client
+
+from pharos.mcp_startup import REQUEST_TIMEOUT
+from server_startup import wait_for_mcp
 
 
 def test_cli_streamable_http_roundtrip(tmp_path):
@@ -23,12 +25,11 @@ def test_cli_streamable_http_roundtrip(tmp_path):
     env.pop("PHAROS_MCP_AUTH_TOKEN", None)
     url = f"http://127.0.0.1:{port}/mcp"
 
-    def client_factory(headers=None, timeout=None, auth=None):
-        return httpx.AsyncClient(headers=headers, timeout=timeout, auth=auth, trust_env=False)
-
     async def roundtrip():
-        async with streamablehttp_client(url, httpx_client_factory=client_factory) as (read, write, _):
-            async with ClientSession(read, write) as session:
+        async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT, trust_env=False) as http:
+            async with streamable_http_client(url, http_client=http) as (read, write, _), ClientSession(
+                read, write,
+            ) as session:
                 initialized = await session.initialize()
                 assert initialized.serverInfo.name == "Pharos"
                 listed = await session.list_tools()
@@ -48,21 +49,14 @@ def test_cli_streamable_http_roundtrip(tmp_path):
             env=env, stdout=log, stderr=subprocess.STDOUT,
         )
         try:
-            deadline = time.monotonic() + 60
-            while process.poll() is None and time.monotonic() < deadline:
-                try:
-                    with socket.create_connection(("127.0.0.1", port), timeout=0.2):
-                        break
-                except OSError:
-                    time.sleep(0.05)
-            else:
-                pytest.fail("MCP subprocess did not start")
-            asyncio.run(asyncio.wait_for(roundtrip(), timeout=15))
+            wait_for_mcp(process, log_path, url)
+            asyncio.run(roundtrip())
         except BaseException:
             print(log_path.read_text(encoding="utf-8", errors="replace"))
             raise
         finally:
-            process.terminate()
+            if process.poll() is None:
+                process.terminate()
             try:
                 process.wait(timeout=5)
             except subprocess.TimeoutExpired:

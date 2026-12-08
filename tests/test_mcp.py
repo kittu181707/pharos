@@ -2,8 +2,8 @@ import sys
 import unittest
 from pathlib import Path
 
-from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
+from mcp import StdioServerParameters
+from pharos.mcp_startup import ready_stdio_session
 
 
 class StdioTests(unittest.IsolatedAsyncioTestCase):
@@ -11,8 +11,7 @@ class StdioTests(unittest.IsolatedAsyncioTestCase):
         server = StdioServerParameters(
             command=sys.executable, args=["-m", "pharos.server"], cwd=Path(__file__).resolve().parents[1],
         )
-        async with stdio_client(server) as (reader, writer), ClientSession(reader, writer) as client:
-            await client.initialize()
+        async with ready_stdio_session(server) as (client, _):
             tools = {tool.name: tool for tool in (await client.list_tools()).tools}
             for name in ("estimate_arrival", "check_elevator_load"):
                 self.assertIsNotNone(tools[name].outputSchema)

@@ -5,8 +5,8 @@ import sys
 import unittest
 from pathlib import Path
 
-from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
+from mcp import StdioServerParameters
+from pharos.mcp_startup import ready_stdio_session
 
 ROOT = Path(__file__).resolve().parents[1]
 NO_NET = (
@@ -27,8 +27,7 @@ CSV = "manufacturer,model,rated_kva,winding_config,heat_loss_kw\nAlpha Fictional
 class ServerTools(unittest.IsolatedAsyncioTestCase):
     async def test_specialists_work_offline_through_a_fresh_client(self):
         params = StdioServerParameters(command=sys.executable, args=["-c", NO_NET], cwd=ROOT, env={**os.environ, "PHAROS_DB": ":memory:"})
-        async with stdio_client(params) as (r, w), ClientSession(r, w) as s:
-            await s.initialize()
+        async with ready_stdio_session(params) as (s, _):
             names = {t.name for t in (await s.list_tools()).tools}
             self.assertTrue({"check_submittal", "find_alternatives", "screen_consequences", "assess_delivery_risk", "estimate_arrival", "recovery_brief", "discover_vendors", "prequalify_vendor"} <= names)
             res = await s.call_tool("check_submittal", {"documents": [
@@ -60,8 +59,7 @@ class ServerTools(unittest.IsolatedAsyncioTestCase):
 
     async def test_find_alternatives_without_spec_is_a_tool_error(self):
         params = StdioServerParameters(command=sys.executable, args=["-m", "pharos.server"], cwd=ROOT, env={**os.environ, "PHAROS_DB": ":memory:"})
-        async with stdio_client(params) as (r, w), ClientSession(r, w) as s:
-            await s.initialize()
+        async with ready_stdio_session(params) as (s, _):
             res = await s.call_tool("find_alternatives", {"documents": [{"role": "library", "text": CSV, "name": "lib.csv"}]})
             self.assertTrue(res.isError)
 

@@ -2,8 +2,7 @@
 import asyncio
 from dataclasses import replace
 
-from mcp import ClientSession
-from mcp.client.stdio import stdio_client
+from pharos.mcp_startup import ready_stdio_session
 import pytest
 
 from examples.pharos_procurement_policy_agent import (
@@ -38,8 +37,7 @@ def test_real_mcp_calls_stop_or_advance_by_document_and_availability_evidence():
 ])
 def test_missing_or_malformed_real_mcp_handoff_never_proceeds_as_success(corruption, stage, trace):
     async def run():
-        async with stdio_client(local_stdio_params()) as (reader, writer), ClientSession(reader, writer) as session:
-            await session.initialize()
+        async with ready_stdio_session(local_stdio_params()) as (session, _):
 
             async def injected_handoff(tool, arguments):
                 real = _reply_body(await session.call_tool(tool, arguments))
@@ -74,8 +72,7 @@ def test_availability_for_a_different_model_does_not_unlock_recovery():
     altered = replace(original, offers=(replace(offer, availability_model="Other-SKU"),))
 
     async def run():
-        async with stdio_client(local_stdio_params()) as (reader, writer), ClientSession(reader, writer) as session:
-            await session.initialize()
+        async with ready_stdio_session(local_stdio_params()) as (session, _):
 
             async def dispatch(tool, arguments):
                 return _reply_body(await session.call_tool(tool, arguments))
