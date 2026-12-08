@@ -56,6 +56,14 @@ class DeliveryRiskResult(ToolOutput):
     recovery_target_status: Literal["needs_data", "not_met", "conditional_on_open_items", "met_on_stated_dates"] | None
     latest_handoff_week_for_recovery: int | None
     action_deadline_week: int | None
+    handoff_status: Literal["met", "missed", "unknown"] = Field(
+        default="unknown",
+        description="Required-handoff deadline outcome, independent of relative recovery: the governing scenario "
+                    "(proposed if supplied, else baseline) against required_handoff_week. unknown when the deadline "
+                    "or a complete joint handoff date is missing.")
+    handoff_deadline_week: int | None = None
+    handoff_margin_weeks: int | None = Field(
+        default=None, description="required_handoff_week minus the governing joint handoff week; negative means late.")
     post_handoff_weeks: WeekFact
     required_handoff_week: WeekFact | None
     recovery_target_weeks: WeekFact | None
@@ -68,6 +76,9 @@ class DeliveryRiskResult(ToolOutput):
 
     def review_signals(self):
         out = []
+        if self.handoff_status == "missed":
+            out.append(("hold", f"The required handoff week {self.handoff_deadline_week} is missed by "
+                                f"{-(self.handoff_margin_weeks or 0)} week(s); planner review is required."))
         for name in ("post_handoff_weeks", "required_handoff_week", "recovery_target_weeks"):
             fact = getattr(self, name)
             if fact is not None and fact.source == _STATED_WEEK_SOURCE:
@@ -199,9 +210,14 @@ def assess_delivery_risk(
                 target_status = "conditional_on_open_items"
             else:
                 target_status = "met_on_stated_dates"
+    review: list[str] = []
+    governing = proposed or baseline
+    handoff_status, handoff_margin = "unknown", None
+    if required_handoff_week is not None and governing.handoff_week is not None:
+        handoff_margin = required_handoff_week.value - governing.handoff_week
+        handoff_status = "met" if handoff_margin >= 0 else "missed"
     assessed_dates = list(original.values()) + [line.proposed for line in po_lines if line.proposed is not None]
     settled = sum(date.week is not None and not date.open_conditions for date in assessed_dates)
-    review: list[str] = []
     for label, scenario in (("baseline", baseline), ("proposed", proposed)):
         if scenario is None:
             continue
@@ -222,6 +238,12 @@ def assess_delivery_risk(
                     + ("zero float, no buffer against the deadline; any slip makes it late" if late == 0
                        else f"late by {late} week(s) against the deadline")
                     + f" ({'; '.join(cites)}). Decide on expediting, resequencing or an alternate source.")
+    if handoff_status == "missed":
+        review.append(
+            f"Required handoff week {required_handoff_week.value} ({required_handoff_week.source}) is missed: "
+            f"joint handoff is week {governing.handoff_week}, {-handoff_margin} week(s) late"
+            + (f", even though the recovery target status is {target_status}" if target_status == "met_on_stated_dates" else "")
+            + ". Decide on expediting, resequencing or an alternate source.")
     if recovery_target_weeks is not None and target_status == "needs_data":
         review.append("Supply dated, condition-free readiness records before judging the recovery target.")
     if unsourced:
@@ -234,7 +256,9 @@ def assess_delivery_risk(
         confidence_basis=f"{basis}; not a forecast probability.",
         baseline=baseline, proposed=proposed, potential_recovery_weeks=recovery,
         recovery_target_status=target_status, latest_handoff_week_for_recovery=latest_for_target,
-        action_deadline_week=deadline, post_handoff_weeks=post_handoff_weeks,
+        action_deadline_week=deadline, handoff_status=handoff_status,
+        handoff_deadline_week=required_handoff_week.value if required_handoff_week is not None else None,
+        handoff_margin_weeks=handoff_margin, post_handoff_weeks=post_handoff_weeks,
         required_handoff_week=required_handoff_week, recovery_target_weeks=recovery_target_weeks,
         needs_human=review,
         limitations=[

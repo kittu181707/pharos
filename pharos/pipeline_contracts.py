@@ -1,5 +1,6 @@
 """Typed joins between Amber's MCP results and the next specialist's inputs."""
 
+from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
 
@@ -79,9 +80,25 @@ class DecisionBrief(ReviewedOutput):
     proposed_milestone_week: int | None
     potential_recovery_weeks: int | None
     recovery_target_status: str | None
+    handoff_status: Literal["met", "missed", "unknown"] = "unknown"
+    handoff_deadline_week: int | None = None
+    handoff_margin_weeks: int | None = None
     sources: Annotated[list[dict], Field(min_length=1)]
     runner_up: RunnerUp | None = None
     award_basis: Literal["competitive", "noncompetitive_review"] = "competitive"
+
+
+class AmbiguousRecordHold(ValueError):
+    """Two materially different records share one normalized vendor key; no choice between them is made."""
+
+    def __init__(self, code: Literal["ambiguous_packet", "ambiguous_offer"], key: str, records: list[dict]):
+        names = " and ".join(f"{r['label']} ({r['source']})" for r in records)
+        super().__init__(f"Conflicting {'qualification packets' if code == 'ambiguous_packet' else 'bids'} for vendor "
+                         f"'{key}': {names}. Supply one record, or an explicit selected revision, before the "
+                         "pipeline chooses between them.")
+        self.code = code
+        self.vendor_key = key
+        self.records = records
 
 
 class BidJoinHold(ValueError):
@@ -143,11 +160,43 @@ def step_needs_human(output: dict) -> bool:
 
 
 def _packet_index(packets: list[VendorPacket]) -> dict[str, VendorPacket]:
+    """Join key -> packet. Identical repeats collapse; materially different packets for one key are ambiguous."""
     index: dict[str, VendorPacket] = {}
     for packet in packets:
         for label in (packet.legal_name, packet.legal.legal_name):
-            index.setdefault(vendor_key(label), packet)
+            key = vendor_key(label)
+            held = index.setdefault(key, packet)
+            if held is not packet and held.model_dump(mode="json") != packet.model_dump(mode="json"):
+                raise AmbiguousRecordHold("ambiguous_packet", key, [
+                    {"label": p.legal_name, "source": p.packet_source, "as_of": str(p.as_of)} for p in (held, packet)])
     return index
+
+
+def offer_index(offers: list[OfferRecord]) -> dict[str, OfferRecord]:
+    """Join key -> offer. Identical repeats collapse; materially different bids for one key are ambiguous."""
+    index: dict[str, OfferRecord] = {}
+    for offer in offers:
+        key = vendor_key(offer.bid.vendor)
+        held = index.setdefault(key, offer)
+        if held is not offer and held.model_dump(mode="json") != offer.model_dump(mode="json"):
+            raise AmbiguousRecordHold("ambiguous_offer", key, [
+                {"label": o.bid.vendor, "source": o.bid.subtotal_evidence.document,
+                 "quoted_subtotal": str(o.bid.quoted_subtotal)} for o in (held, offer)])
+    return index
+
+
+def _at_decision_date(packet: VendorPacket, decision_date: date | None) -> VendorPacket:
+    """Evaluate packet expiries (insurance, licences, certificates) at the buyer's decision date when one is given."""
+    if decision_date is None or packet.as_of == decision_date:
+        return packet
+    return packet.model_copy(update={"as_of": decision_date})
+
+
+def packets_after_decision(packets: list[VendorPacket], decision_date: date | None) -> list[str]:
+    """Packets dated after the buyer's decision date describe evidence that did not exist at the decision."""
+    if decision_date is None:
+        return []
+    return [f"{p.legal_name} ({p.packet_source}, as of {p.as_of})" for p in packets if p.as_of > decision_date]
 
 
 def qualification_gaps(output: dict, packets: list[VendorPacket]) -> list[str]:
@@ -158,7 +207,8 @@ def qualification_gaps(output: dict, packets: list[VendorPacket]) -> list[str]:
 
 
 def qualification_inputs(
-    output: dict, packets: list[VendorPacket], policy: PrequalificationRequirements
+    output: dict, packets: list[VendorPacket], policy: PrequalificationRequirements,
+    decision_date: date | None = None,
 ) -> list[tuple[VendorCandidate, PrequalificationRequest]]:
     """Pair each discovered candidate with its packet. A candidate with no packet is omitted; see qualification_gaps."""
     discovery = VendorDiscoveryResult.model_validate(output)
@@ -169,7 +219,7 @@ def qualification_inputs(
     })
     return [
         (candidate, PrequalificationRequest.model_validate({
-            "packet": index[vendor_key(candidate.legal_name)],
+            "packet": _at_decision_date(index[vendor_key(candidate.legal_name)], decision_date),
             "requirements": requirements,
         }))
         for candidate in discovery.candidates
@@ -180,7 +230,7 @@ def qualification_inputs(
 def bid_join(outputs: list[dict], offers: list[OfferRecord]) -> tuple[list[VendorPrequalification], list[str], list[str]]:
     """(passing vendors that bid, passing vendors with no offer, offers from vendors that did not pass or were not qualified)."""
     reviews = [VendorPrequalification.model_validate(output) for output in outputs]
-    offered = {vendor_key(offer.bid.vendor): offer for offer in offers}
+    offered = offer_index(offers)
     passed = [review for review in reviews if review.status == "pass"]
     bidders = [review for review in passed if vendor_key(review.vendor) in offered]
     non_bidders = [review.vendor for review in passed if vendor_key(review.vendor) not in offered]
@@ -192,18 +242,19 @@ def bid_join(outputs: list[dict], offers: list[OfferRecord]) -> tuple[list[Vendo
 def bid_input(
     outputs: list[dict], offers: list[OfferRecord], requirements: list[BidRequirement], currency: str,
     required_basis: ScopeBasis | None = None, package_id: str | None = None,
+    decision_date: date | None = None,
 ) -> BidLevelRequest:
     bidders, non_bidders, unqualified = bid_join(outputs, offers)
     if not bidders:
         raise BidJoinHold("No qualified vendor has a matching bid to level.", non_bidders, unqualified)
-    offered = {vendor_key(offer.bid.vendor): offer.bid for offer in offers}
+    offered = {key: offer.bid for key, offer in offer_index(offers).items()}
     return BidLevelRequest.model_validate({
         "bids": [offered[vendor_key(review.vendor)] for review in bidders],
         "requirements": requirements,
         "currency": currency,
         "required_basis": required_basis,
         "package_id": package_id,
-        "decision_as_of": max((review.as_of for review in bidders), default=None),
+        "decision_as_of": decision_date or max((review.as_of for review in bidders), default=None),
     })
 
 
@@ -308,6 +359,7 @@ def decision_brief(
     risk = DeliveryRiskResult.model_validate(output)
     on_schedule = (
         risk.recovery_target_status == "met_on_stated_dates"
+        and risk.handoff_status != "missed"
         and risk.proposed is not None
         and all(line.action != "seek_earlier_date" for line in risk.proposed.lines_by_urgency)
     )
@@ -327,6 +379,9 @@ def decision_brief(
         "proposed_milestone_week": risk.proposed.milestone_week if risk.proposed else None,
         "potential_recovery_weeks": risk.potential_recovery_weeks,
         "recovery_target_status": risk.recovery_target_status,
+        "handoff_status": risk.handoff_status,
+        "handoff_deadline_week": risk.handoff_deadline_week,
+        "handoff_margin_weeks": risk.handoff_margin_weeks,
         "sources": sources,
         "runner_up": runner_up,
         "award_basis": "noncompetitive_review" if lead.noncompetitive else "competitive",
@@ -346,25 +401,30 @@ def decision_brief(
 
 
 def delivery_step_status(output: dict) -> str:
-    """Delivery-risk step status derived from the deadline margin, naming the recovery target it was judged against.
+    """Delivery-risk step status: the required-handoff outcome (handoff_status) plus the recovery target judgement.
 
-    A recovery target can be met on stated dates while a proposed line still misses the required handoff week; the
-    status must not read "met" in that case.
+    The recovery target can be met on stated dates while the required handoff week is missed; the status then reads
+    not_met and cites the deadline margin from the same structured field the tool returns.
     """
     target = output.get("recovery_target_status") or (output.get("baseline") or {}).get("status")
-    proposed = output.get("proposed")
-    margins = [line.get("margin_to_deadline_weeks") for line in (proposed or {}).get("lines_by_urgency") or []
-               if isinstance(line, dict) and line.get("margin_to_deadline_weeks") is not None]
-    if not margins or output.get("recovery_target_status") is None:
+    handoff, margin = output.get("handoff_status"), output.get("handoff_margin_weeks")
+    if handoff is None:  # result predating the structured field: derive from the per-line deadline margins
+        margins = [line.get("margin_to_deadline_weeks") for line in (output.get("proposed") or {}).get("lines_by_urgency") or []
+                   if isinstance(line, dict) and line.get("margin_to_deadline_weeks") is not None]
+        margin = min(margins, default=None)
+        handoff = "unknown" if margin is None else ("missed" if margin < 0 else "met")
+    output = {**output, "required_handoff_week_value": (output.get("required_handoff_week") or {}).get("value")}
+    if output.get("recovery_target_status") is None and handoff != "missed":
         return str(target)
-    margin = min(margins)
     goal = (output.get("recovery_target_weeks") or {}).get("value")
     recovery = output.get("potential_recovery_weeks")
-    required = (output.get("required_handoff_week") or {}).get("value")
+    required = output.get("handoff_deadline_week", output["required_handoff_week_value"])
     named = f"recovery {recovery} wk vs target {goal} wk" if goal is not None else "recovery target"
-    if margin < 0:
+    if handoff == "missed":
         return (f"not_met: deadline margin {margin} wk"
                 + (f" vs required handoff week {required}" if required is not None else "") + f"; {named}")
+    if handoff == "unknown":
+        return f"{target}: handoff deadline unknown; {named}"
     if target == "met_on_stated_dates":
         return f"met_on_stated_dates: deadline margin {margin} wk; {named}"
     return f"{target}: deadline margin {margin} wk; {named}"
