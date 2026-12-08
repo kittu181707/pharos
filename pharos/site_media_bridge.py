@@ -19,7 +19,7 @@ import base64
 import hashlib
 import re
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, ClassVar, Optional
 
 from pydantic import BaseModel, Field
 
@@ -27,6 +27,7 @@ from . import units as U
 from .multimodal import _parse_technical_text, _parse_transcript_segments
 from .schemas import Evidence, Finding, FollowUp, ScreenResult
 from .errors import ErrorCode, PharosError
+from .review import ReviewEnvelope
 from .telemetry import RunMeta, measured
 
 ROLE = "site_media"
@@ -86,7 +87,7 @@ class SiteMediaFact(BaseModel):
     note: Optional[str] = None
 
 
-class SiteMediaRecords(BaseModel):
+class SiteMediaRecords(ReviewEnvelope):
     meta: RunMeta | None = None
     confidence: float = Field(default=0.0, ge=0.0, le=1.0)
     confidence_basis: str = "Lowest evidence score across review leads; zero when input evidence is insufficient."
@@ -94,6 +95,16 @@ class SiteMediaRecords(BaseModel):
     blockers: list[SiteMediaFact] = Field(default_factory=list)
     needs_human: list[str] = Field(default_factory=list)
     summary: str = ""
+    review_owner: ClassVar[str] = "site_engineer"
+
+    def review_signals(self):
+        out = []
+        if self.blockers:
+            out.append(("hold", f"{len(self.blockers)} media-derived blocker(s) disagree with or restrict the documents."))
+        if not self.facts and not self.blockers:
+            out.append(("abstained", "No usable fact was extracted from the supplied media text."))
+        return out
+
     policy: str = ("Media-derived values are unverified evidence (role site_media). They never override a "
                    "document; a disagreement is routed to a person with both sources cited.")
 

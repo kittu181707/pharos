@@ -4,7 +4,7 @@ from decimal import Decimal
 from fractions import Fraction
 from math import ceil, floor
 from statistics import median
-from typing import Annotated, Literal
+from typing import Annotated, ClassVar, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
@@ -26,6 +26,8 @@ class WeightResult(ReviewedOutput):
     gross_kg: Decimal | None
     reason: str
     sources: dict[str, str]
+    review_owner: ClassVar[str] = "buyer_engineer"
+
 
 
 @measured
@@ -148,6 +150,8 @@ class ArrivalResult(ReviewedOutput):
     reference: ReferenceRange | None = None
     reference_onsite_week_range: tuple[int, int] | None = None
     reference_note: str | None = None
+
+    review_owner: ClassVar[str] = "project_planner"
     empirical_forecast: EmpiricalForecast | None = None
 
 

@@ -15,7 +15,7 @@ import json
 import re
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Annotated, Any, Callable, Literal, Protocol, runtime_checkable
+from typing import Annotated, Any, Callable, ClassVar, Literal, Protocol, runtime_checkable
 
 from pydantic import BaseModel, BeforeValidator, Field, model_validator
 
@@ -508,6 +508,19 @@ class VendorDiscoveryResult(ReviewedOutput):
     excluded: list[ExcludedVendor]
     none_found: bool
     summary: str
+
+    review_owner: ClassVar[str] = "buyer_procurement"
+
+    def review_signals(self):
+        out = []
+        for name in ("public_award_search", "public_us_award_search"):
+            search = getattr(self, name)
+            if search is not None and search.source_status == "unavailable":
+                out.append(("unavailable", f"{name} source was unavailable."))
+        if self.none_found:
+            out.append(("abstained", "No registry entry matched with cited evidence."))
+        return out
+
     notice: str = (
         "A shortlist is not an offer, stock, certification verification or approval. "
         "Every candidate is a registry record to contact and verify."
@@ -1003,6 +1016,20 @@ class VendorPrequalification(ReviewedOutput):
     decision_confidence: None = None
     counts: dict[str, int]
     summary: str
+
+    review_owner: ClassVar[str] = "buyer_procurement"
+
+    def review_signals(self):
+        out = []
+        missing = sum(c.status == "needs_data" for c in self.criteria)
+        if missing:
+            out.append(("missing_evidence", f"{missing} criterion(s) lack supplied evidence."))
+        if self.original_document_checks == "incomplete":
+            out.append(("missing_evidence", "Original document checks are incomplete."))
+        if self.sanctions_screen is not None and self.sanctions_screen.status == "unavailable":
+            out.append(("unavailable", "The sanctions list could not be checked."))
+        return out
+
     notice: str = (
         "Pre-qualification only. Pharos compares supplied packet text with buyer criteria; it does not verify "
         "issuer identity, credential registries or insurance binding, and it never awards a contract."

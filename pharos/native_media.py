@@ -16,7 +16,7 @@ from importlib.util import find_spec
 from pathlib import Path
 from threading import BoundedSemaphore
 from time import monotonic
-from typing import Annotated, Literal
+from typing import Annotated, ClassVar, Literal
 
 from PIL import Image, ImageChops, ImageDraw
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
@@ -170,6 +170,8 @@ class VisualCoverage(BaseModel):
 
 
 class NativeMediaResult(ToolOutput):
+    review_owner: ClassVar[str] = "site_engineer"
+
     status: Literal["needs_human", "needs_data"]
     processing_status: str
     confidence: Literal[0] = 0

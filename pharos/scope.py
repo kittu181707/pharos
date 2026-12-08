@@ -4,7 +4,7 @@ import hashlib
 import re
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
-from typing import Annotated, Literal
+from typing import Annotated, ClassVar, Literal
 
 from pydantic import BaseModel, Field, StrictBool, StringConstraints
 
@@ -59,6 +59,22 @@ class LeveledScope(ToolOutput):
     needs_human: bool
     issues: list[str]
     limitations: list[str] = Field(default_factory=list)
+
+    review_owner: ClassVar[str] = "buyer_procurement"
+
+    def review_signals(self):
+        out = []
+        silent = sum(f.status == "silent" for f in self.findings)
+        if silent:
+            out.append(("missing_evidence", f"{silent} required scope item(s) are not addressed by the quote."))
+        open_rows = sum(f.status in {"excluded", "qualified"} for f in self.findings)
+        if open_rows:
+            out.append(("hold", f"{open_rows} required scope item(s) are excluded or qualified."))
+        if self.unmatched_offers:
+            out.append(("hold", f"{len(self.unmatched_offers)} supplier scope row(s) match no required item."))
+        if self.base_price is None:
+            out.append(("missing_evidence", "No documented base premium."))
+        return out
 
 
 class ScopeRequest(BaseModel):

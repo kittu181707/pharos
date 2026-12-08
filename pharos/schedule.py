@@ -1,6 +1,6 @@
 """Schedule triage for PO lines required at a single joint handoff."""
 
-from typing import Annotated, Literal
+from typing import Annotated, ClassVar, Literal
 
 from pydantic import BaseModel, Field, StrictFloat, StringConstraints
 
@@ -63,6 +63,23 @@ class DeliveryRiskResult(ToolOutput):
     confidence_basis: str
     needs_human: list[str] = Field(default_factory=list)
     limitations: list[str] = Field(default_factory=list)
+
+    review_owner: ClassVar[str] = "project_planner"
+
+    def review_signals(self):
+        out = []
+        for name in ("post_handoff_weeks", "required_handoff_week", "recovery_target_weeks"):
+            fact = getattr(self, name)
+            if fact is not None and fact.source == _STATED_WEEK_SOURCE:
+                out.append(("unsourced_input", f"{name} is caller-stated without a source."))
+        for label, scenario in (("baseline", self.baseline), ("proposed", self.proposed)):
+            if scenario is None:
+                continue
+            if scenario.status == "needs_dates":
+                out.append(("missing_evidence", f"{label} has an undated PO line."))
+            elif scenario.status == "conditional_on_open_items":
+                out.append(("hold", f"{label} dates depend on open conditions."))
+        return out
 
 
 def _joint_handoff(dates: dict[str, ReadyDate]) -> int | None:
