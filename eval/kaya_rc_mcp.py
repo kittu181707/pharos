@@ -27,7 +27,7 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
+from pharos.mcp_startup import ready_stdio_session
 
 from pharos.mcp_source_claim_audit import audit_source_claims
 
@@ -540,8 +540,7 @@ async def run_suite(root: Path, *, include_extensions=True, strict_registry=Fals
                                    cwd=str(root), env=env)
     rows: list[dict] = []
     starting_revision = revision(root)
-    async with stdio_client(server) as (read, write), ClientSession(read, write) as client:
-        initialized = await client.initialize()
+    async with ready_stdio_session(server) as (client, initialized):
         tools = {}
         cursor = None
         while True:

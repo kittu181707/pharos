@@ -5,8 +5,8 @@ from copy import deepcopy
 from decimal import Decimal
 import sys
 
-from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
+from mcp import StdioServerParameters
+from pharos.mcp_startup import ready_stdio_session
 import pytest
 
 from pharos.bids import BidLevelRequest, level_bids
@@ -110,17 +110,15 @@ def test_discovery_refuses_latest_conflicts_in_both_input_orders_and_does_not_br
 
 def test_commercial_and_discovery_through_actual_mcp_stdio():
     async def run():
-        async with stdio_client(StdioServerParameters(command=sys.executable, args=["-m", "pharos.server"])) as (r, w):
-            async with ClientSession(r, w) as client:
-                await client.initialize()
-                bids = await client.call_tool("level_bids", {"request": _commercial()})
-                vendors = await client.call_tool("discover_vendors", _registry())
-                assert not bids.isError, bids.content
-                assert not vendors.isError, vendors.content
-                assert bids.structuredContent["reviews"][0]["discounted_lifecycle"]["amount"] == "1445.91"
-                assert bids.structuredContent["reviews"][0]["discounted_cash_flow"]["sources"][0]["page"] == 2
-                assert bids.structuredContent["reviews"][1]["discounted_lifecycle"] is None
-                assert [c["legal_name"] for c in vendors.structuredContent["candidates"]] == ["Fixture Elbe Supply GmbH"]
-                assert len(vendors.structuredContent["excluded"]) == 2
+        async with ready_stdio_session(StdioServerParameters(command=sys.executable, args=["-m", "pharos.server"])) as (client, _):
+            bids = await client.call_tool("level_bids", {"request": _commercial()})
+            vendors = await client.call_tool("discover_vendors", _registry())
+            assert not bids.isError, bids.content
+            assert not vendors.isError, vendors.content
+            assert bids.structuredContent["reviews"][0]["discounted_lifecycle"]["amount"] == "1445.91"
+            assert bids.structuredContent["reviews"][0]["discounted_cash_flow"]["sources"][0]["page"] == 2
+            assert bids.structuredContent["reviews"][1]["discounted_lifecycle"] is None
+            assert [c["legal_name"] for c in vendors.structuredContent["candidates"]] == ["Fixture Elbe Supply GmbH"]
+            assert len(vendors.structuredContent["excluded"]) == 2
 
     asyncio.run(run())

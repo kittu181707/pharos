@@ -11,8 +11,8 @@ import httpx
 import pytest
 from jsonschema import Draft202012Validator
 from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
 from mcp.client.streamable_http import streamable_http_client
+from pharos.mcp_startup import REQUEST_TIMEOUT, ready_stdio_session
 from test_mcp_disaster_recovery import _server
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,23 +31,23 @@ async def _stdio(database):
            if not key.startswith(("PHAROS_LLM_", "PHAROS_MODEL_"))}
     params = StdioServerParameters(command=sys.executable, args=["-m", "pharos.server"],
                                    cwd=ROOT, env={**env, "PHAROS_DB": str(database)})
-    async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
-        yield session
+    async with ready_stdio_session(params) as connection:
+        yield connection
 
 
 @asynccontextmanager
 async def _http(state, token):
     with _server(state, token) as (_, operator):
         endpoint = str(operator.base_url.join("/mcp"))
-        async with httpx.AsyncClient(headers=operator.headers, trust_env=False, timeout=15) as http:
+        async with httpx.AsyncClient(headers=operator.headers, trust_env=False, timeout=REQUEST_TIMEOUT) as http:
             async with streamable_http_client(endpoint, http_client=http) as (read, write, _), ClientSession(
                 read, write,
             ) as session:
-                yield session
+                yield session, await session.initialize()
 
 
-async def _catalogue(session):
-    assert (await session.initialize()).serverInfo.name == "Pharos"
+async def _catalogue(session, initialized):
+    assert initialized.serverInfo.name == "Pharos"
     registry = {tool.name: tool for tool in (await session.list_tools()).tools}
     for name, output_field in DOCUMENT_TOOLS.items():
         schema = registry[name].outputSchema
@@ -88,8 +88,8 @@ def test_core_procurement_case_has_typed_outputs_on_both_transports(tmp_path, tr
               "revised_documents": [offer("B", 1500)]}
 
     async def run():
-        async with endpoint() as session:
-            catalogue = await _catalogue(session)
+        async with endpoint() as (session, initialized):
+            catalogue = await _catalogue(session, initialized)
             first = await _call(session, catalogue, "recovery_brief", create)
             assert first["version"] == 1
             assert first["requirement_checks"][0]["submittal_value"] == 1250
@@ -100,8 +100,8 @@ def test_core_procurement_case_has_typed_outputs_on_both_transports(tmp_path, tr
             assert result["requirement_checks"][0]["verdict"] == "complies"
             assert result["requirement_checks"][0]["submittal_evidence"][0]["revision"] == "B"
 
-        async with endpoint() as session:
-            catalogue = await _catalogue(session)
+        async with endpoint() as (session, initialized):
+            catalogue = await _catalogue(session, initialized)
             assert await _call(session, catalogue, "recovery_brief", revise) == result
             reloaded = await _call(session, catalogue, "recovery_brief", {"case_id": case})
             assert reloaded["version"] == 2

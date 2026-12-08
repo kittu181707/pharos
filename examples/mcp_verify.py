@@ -10,8 +10,8 @@ import sys
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
-from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
+from mcp import StdioServerParameters
+from pharos.mcp_startup import ready_stdio_session
 
 from pharos.eval_suite import _tool_samples
 from pharos.mcp_source_claim_audit import audit_source_claims
@@ -182,96 +182,94 @@ async def verify(report_path: Path | None = None):
     source_rows = {}
     extended_rows = {}
     business_cases = extended_cases()
-    async with stdio_client(server) as (read, write):
-        async with ClientSession(read, write) as client:
-            await client.initialize()
-            registry = {tool.name: tool for tool in (await client.list_tools()).tools}
-            extended = business_cases.keys()
-            assert set(registry) - extended == fixtures.keys() | additional.keys(), set(registry)
-            assert extended <= set(registry), extended - set(registry)
-            print("Extended Track 03 tools listed:", ", ".join(sorted(extended)))
-            schemas = {name: spec.outputSchema for name, spec in registry.items()}
-            for name in sorted(extended):
-                for scenario, args in (("business", business_cases[name]), ("empty_payload", {"payload": {}})):
-                    response = await client.call_tool(name, args)
-                    assert not response.isError, (name, response.content)
-                    body = response.structuredContent
-                    Draft202012Validator(schemas[name]).validate(body)
-                    assert body["telemetry"]["model_calls"] == 0, name
-                    if scenario == "business":
-                        outcome = extended_business_outcome(name, body)
-                    else:
-                        assert body["status"] == "error" and body["needs_human"], (name, body)
-                        outcome = {"error": body["data"]["error"]}
-                    extended_rows.setdefault(name, {})[scenario] = {
-                        "status": body["status"], "needs_human": body["needs_human"], **outcome,
-                    }
-                print(f"{name}: {json.dumps(extended_rows[name])}")
-            for name, args in fixtures.items():
+    async with ready_stdio_session(server) as (client, _):
+        registry = {tool.name: tool for tool in (await client.list_tools()).tools}
+        extended = business_cases.keys()
+        assert set(registry) - extended == fixtures.keys() | additional.keys(), set(registry)
+        assert extended <= set(registry), extended - set(registry)
+        print("Extended Track 03 tools listed:", ", ".join(sorted(extended)))
+        schemas = {name: spec.outputSchema for name, spec in registry.items()}
+        for name in sorted(extended):
+            for scenario, args in (("business", business_cases[name]), ("empty_payload", {"payload": {}})):
                 response = await client.call_tool(name, args)
                 assert not response.isError, (name, response.content)
-                assert schemas[name] and schemas[name].get("properties"), (name, "No typed output fields")
-                output = response.structuredContent
-                assert isinstance(output, dict), (name, "No native structured result")
-                Draft202012Validator(schemas[name]).validate(output)
-                if "result" in output and "meta" not in output:
-                    output = output["result"]
-                assert has_source_reference(output), (name, "No evidence reference in the sample response")
-                assert 0 <= output["confidence"] <= 1 and output["confidence_basis"], name
-                assert output["confidence_semantics"] == "evidence_heuristic" and output["decision_confidence"] is None, name
-                if name == "level_recovery_quote":
-                    assert isinstance(output["needs_human"], bool), name
-                    assert not output["needs_human"] or output["issues"], name
+                body = response.structuredContent
+                Draft202012Validator(schemas[name]).validate(body)
+                assert body["telemetry"]["model_calls"] == 0, name
+                if scenario == "business":
+                    outcome = extended_business_outcome(name, body)
                 else:
-                    assert isinstance(output["needs_human"], list), name
-                assert output["limitations"], name
-                meta = output["meta"]
-                assert meta["model_calls"] == 0 and meta["cost_usd"] == 0 and not meta["models_used"], (name, meta)
-                assert meta["latency_ms"] >= 0, (name, meta)
-                source_rows[name] = audit_source_claims(name, args, output, ROOT)
-                if name == "forecast_lead_time":
-                    assert output["estimate_days"] == 18 and output["interval_days"] == [18, 18]
-                    assert len(output["source_records"]) == len(history)
-                elif name == "import_project_schedule":
-                    assert output["status"] == "imported_for_review"
-                    assert output["source"]["sha256"] == hashlib.sha256(xml.encode()).hexdigest()
-                    assert output["network"]["activities"][0]["duration"] == 2
-                elif name == "simulate_schedule_risk":
-                    assert output["completion"]["p50"] == 3 and output["prob_on_time"] == 0
-                    assert output["task_sources"] == {"ship": "PO 97 row 2", "finish": "schedule row 8"}
-                elif name == "link_procurement_records":
-                    group, = output["groups"]
-                    assert group["status"] == "review_link" and group["evidence"][0]["value"] == "UPC-24"
-                audit_rows.append({
-                    "tool": name, "passed": True, "nonempty_evidence_reference": True,
-                    "published_output_fields": len(schemas[name]["properties"]),
-                    "native_structured_output_validated": True,
-                    "confidence": output["confidence"], "has_confidence_basis": bool(output["confidence_basis"]),
-                    "has_limitations": bool(output["limitations"]),
-                    "latency_ms": meta["latency_ms"], "model_calls": meta["model_calls"], "model_api_cost_usd": meta["cost_usd"],
-                })
-                print(f"{name}: {meta['latency_ms']} ms, {meta['model_calls']} model calls, USD {meta['cost_usd']}")
-            for name, args in additional.items():
-                response = await client.call_tool(name, args)
-                if name == "track_site_video":
-                    assert response.isError and "PERMISSION_DENIED" in response.content[0].text
-                    continue
-                assert not response.isError, (name, response.content)
-                output = response.structuredContent
-                Draft202012Validator(schemas[name]).validate(output)
-                assert output["meta"]["model_calls"] == 0
-                if name == "discover_public_vendors":
-                    assert output["status"] == "unavailable_offline" and not output["candidates"]
-                else:
-                    assert any(fact["value"] == 900 and fact["file"] == "site.txt" and fact["needs_human"]
-                               for fact in output["facts"])
-            lift = fixtures["check_elevator_load"]
-            response = await client.call_tool("check_elevator_load", lift | {"additional_load_kg": None})
-            assert not response.isError, response.content
-            hold = response.structuredContent or json.loads(response.content[0].text)
-            assert hold["status"] == "needs_data" and hold["gross_kg"] is None and hold["needs_human"], hold
-            response = await client.call_tool("check_elevator_load", lift | {"limit_kg": {}})
-            assert response.isError, "The service accepted an unsourced weight limit."
+                    assert body["status"] == "error" and body["needs_human"], (name, body)
+                    outcome = {"error": body["data"]["error"]}
+                extended_rows.setdefault(name, {})[scenario] = {
+                    "status": body["status"], "needs_human": body["needs_human"], **outcome,
+                }
+            print(f"{name}: {json.dumps(extended_rows[name])}")
+        for name, args in fixtures.items():
+            response = await client.call_tool(name, args)
+            assert not response.isError, (name, response.content)
+            assert schemas[name] and schemas[name].get("properties"), (name, "No typed output fields")
+            output = response.structuredContent
+            assert isinstance(output, dict), (name, "No native structured result")
+            Draft202012Validator(schemas[name]).validate(output)
+            if "result" in output and "meta" not in output:
+                output = output["result"]
+            assert has_source_reference(output), (name, "No evidence reference in the sample response")
+            assert 0 <= output["confidence"] <= 1 and output["confidence_basis"], name
+            assert output["confidence_semantics"] == "evidence_heuristic" and output["decision_confidence"] is None, name
+            if name == "level_recovery_quote":
+                assert isinstance(output["needs_human"], bool), name
+                assert not output["needs_human"] or output["issues"], name
+            else:
+                assert isinstance(output["needs_human"], list), name
+            assert output["limitations"], name
+            meta = output["meta"]
+            assert meta["model_calls"] == 0 and meta["cost_usd"] == 0 and not meta["models_used"], (name, meta)
+            assert meta["latency_ms"] >= 0, (name, meta)
+            source_rows[name] = audit_source_claims(name, args, output, ROOT)
+            if name == "forecast_lead_time":
+                assert output["estimate_days"] == 18 and output["interval_days"] == [18, 18]
+                assert len(output["source_records"]) == len(history)
+            elif name == "import_project_schedule":
+                assert output["status"] == "imported_for_review"
+                assert output["source"]["sha256"] == hashlib.sha256(xml.encode()).hexdigest()
+                assert output["network"]["activities"][0]["duration"] == 2
+            elif name == "simulate_schedule_risk":
+                assert output["completion"]["p50"] == 3 and output["prob_on_time"] == 0
+                assert output["task_sources"] == {"ship": "PO 97 row 2", "finish": "schedule row 8"}
+            elif name == "link_procurement_records":
+                group, = output["groups"]
+                assert group["status"] == "review_link" and group["evidence"][0]["value"] == "UPC-24"
+            audit_rows.append({
+                "tool": name, "passed": True, "nonempty_evidence_reference": True,
+                "published_output_fields": len(schemas[name]["properties"]),
+                "native_structured_output_validated": True,
+                "confidence": output["confidence"], "has_confidence_basis": bool(output["confidence_basis"]),
+                "has_limitations": bool(output["limitations"]),
+                "latency_ms": meta["latency_ms"], "model_calls": meta["model_calls"], "model_api_cost_usd": meta["cost_usd"],
+            })
+            print(f"{name}: {meta['latency_ms']} ms, {meta['model_calls']} model calls, USD {meta['cost_usd']}")
+        for name, args in additional.items():
+            response = await client.call_tool(name, args)
+            if name == "track_site_video":
+                assert response.isError and "PERMISSION_DENIED" in response.content[0].text
+                continue
+            assert not response.isError, (name, response.content)
+            output = response.structuredContent
+            Draft202012Validator(schemas[name]).validate(output)
+            assert output["meta"]["model_calls"] == 0
+            if name == "discover_public_vendors":
+                assert output["status"] == "unavailable_offline" and not output["candidates"]
+            else:
+                assert any(fact["value"] == 900 and fact["file"] == "site.txt" and fact["needs_human"]
+                           for fact in output["facts"])
+        lift = fixtures["check_elevator_load"]
+        response = await client.call_tool("check_elevator_load", lift | {"additional_load_kg": None})
+        assert not response.isError, response.content
+        hold = response.structuredContent or json.loads(response.content[0].text)
+        assert hold["status"] == "needs_data" and hold["gross_kg"] is None and hold["needs_human"], hold
+        response = await client.call_tool("check_elevator_load", lift | {"limit_kg": {}})
+        assert response.isError, "The service accepted an unsourced weight limit."
     print(f"{len(fixtures)}/{len(fixtures)} MCP tool contracts passed.")
     all_claims = [claim for row in source_rows.values() for claim in row["claims"]]
     source_summary = {

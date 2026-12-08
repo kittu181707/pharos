@@ -5,12 +5,13 @@ import secrets
 import socket
 import subprocess
 import sys
-import time
 from contextlib import contextmanager
 
 import httpx
 
+from pharos.mcp_startup import REQUEST_TIMEOUT
 from pharos.persistence import copy_snapshot, verify_checksum
+from server_startup import wait_for_mcp
 
 
 # A stdin pipe works even when the Windows runner has no shared console.
@@ -47,24 +48,18 @@ def _server(state, token):
            "PHAROS_MCP_ALLOWED_HOSTS": f"127.0.0.1:{port}"}
     windows = sys.platform == "win32"
     entrypoint = ["-c", _WINDOWS_SERVER] if windows else ["-m", "pharos.server"]
-    with subprocess.Popen(
+    log_path = state.parent / f"{state.name}-{port}.log"
+    base = f"http://127.0.0.1:{port}"
+    with log_path.open("wb") as log, subprocess.Popen(
         [sys.executable, *entrypoint, "--http", "--authenticated", "--port", str(port)],
         stdin=subprocess.PIPE if windows else None,
-        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=env,
+        stdout=log, stderr=subprocess.STDOUT, env=env,
     ) as proc:
         try:
-            for _ in range(150):
-                if proc.poll() is not None:
-                    raise RuntimeError(f"MCP drill server exited before readiness ({proc.returncode})")
-                try:
-                    with socket.create_connection(("127.0.0.1", port), timeout=0.1):
-                        break
-                except OSError:
-                    time.sleep(0.03)
-            else:
-                raise TimeoutError("MCP drill server did not start.")
+            proc.log_path = log_path
+            wait_for_mcp(proc, log_path, f"{base}/mcp", token)
             with httpx.Client(
-                base_url=f"http://127.0.0.1:{port}", trust_env=False, timeout=10,
+                base_url=base, trust_env=False, timeout=REQUEST_TIMEOUT,
                 headers={"Authorization": f"Bearer {token}",
                          "Accept": "application/json, text/event-stream",
                          "MCP-Protocol-Version": "2025-03-26"},

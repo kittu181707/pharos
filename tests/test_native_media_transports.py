@@ -12,8 +12,8 @@ import sys
 
 import pytest
 from fastapi.testclient import TestClient
-from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
+from mcp import StdioServerParameters
+from pharos.mcp_startup import ready_stdio_session
 
 from pharos.api import app
 from pharos.server import authenticated_http_app
@@ -99,8 +99,7 @@ def test_local_rest_and_stdio_use_real_video_and_speech(monkeypatch, video_sampl
 
     async def perform():
         params = StdioServerParameters(command=sys.executable, args=["-m", "pharos.server"], env=dict(os.environ))
-        async with stdio_client(params) as (r, w), ClientSession(r, w) as session:
-            await session.initialize()
+        async with ready_stdio_session(params) as (session, _):
             assert "ingest_jobsite_media" in {t.name for t in (await session.list_tools()).tools}
             for check, (payload, digest) in zip((_check_video, _check_speech), (video_sample, speech_sample), strict=True):
                 reply = await session.call_tool("ingest_jobsite_media", {"request": payload})

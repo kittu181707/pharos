@@ -194,8 +194,8 @@ def test_mcp_returns_review_for_multilingual_negation_with_verified_native_sourc
     import os
     import sys
 
-    from mcp import ClientSession, StdioServerParameters
-    from mcp.client.stdio import stdio_client
+    from mcp import StdioServerParameters
+    from pharos.mcp_startup import ready_stdio_session
 
     spec = "Data-centre supplier acceptance specification.\nRated power: 1900 kVA"
     candidate = "Ficha del fabricante.\nPotencia nominal: 1900 kVA, no disponible para esta configuración."
@@ -205,8 +205,7 @@ def test_mcp_returns_review_for_multilingual_negation_with_verified_native_sourc
             command=sys.executable, args=["-m", "pharos.server"],
             env={**os.environ, "PHAROS_DB": str(tmp_path / "cases.sqlite"), "PHAROS_LLM_PROVIDER": "none"},
         )
-        async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
-            await session.initialize()
+        async with ready_stdio_session(params) as (session, _):
             result = await session.call_tool("check_submittal", {"documents": [
                 _doc("spec", spec).model_dump(exclude_none=True),
                 _doc("alternate", candidate).model_dump(exclude_none=True),

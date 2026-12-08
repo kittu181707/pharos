@@ -2,6 +2,8 @@
 import asyncio
 
 import httpx
+
+from pharos.mcp_startup import REQUEST_TIMEOUT
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
@@ -27,7 +29,7 @@ def test_actual_stdio_release_surface_and_source_handoffs():
 
 def test_actual_authenticated_release_extensions(protected_endpoint):  # noqa: F811
     async def verify():
-        async with httpx.AsyncClient(headers=_headers(KEY_A), timeout=15, trust_env=False) as http:
+        async with httpx.AsyncClient(headers=_headers(KEY_A), timeout=REQUEST_TIMEOUT, trust_env=False) as http:
             async with streamable_http_client(protected_endpoint, http_client=http) as (read, write, _):
                 async with ClientSession(read, write) as client:
                     assert (await client.initialize()).serverInfo.name == "Pharos"

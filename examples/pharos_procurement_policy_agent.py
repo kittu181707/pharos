@@ -16,8 +16,9 @@ from pathlib import Path
 import sys
 from typing import Any, Awaitable, Callable
 
-from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
+from mcp import StdioServerParameters
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # run from a checkout without installing
+from pharos.mcp_startup import ready_stdio_session  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOL_CONTRACT = "1.0"
@@ -276,8 +277,7 @@ def local_stdio_params() -> StdioServerParameters:
 
 async def run_demo(names):
     params = local_stdio_params()
-    async with stdio_client(params) as (reader, writer), ClientSession(reader, writer) as session:
-        await session.initialize()
+    async with ready_stdio_session(params) as (session, _):
         listed = {tool.name: tool for tool in (await session.list_tools()).tools}
         if any(name not in listed or (listed[name].meta or {}).get("pharos/contractVersion") != TOOL_CONTRACT
                for name in TOOLS):

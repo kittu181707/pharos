@@ -109,7 +109,7 @@ def test_two_authenticated_workers_share_versioned_case_updates_and_replay(tmp_p
 
             _request_shutdown(process_b)
             process_b.wait(timeout=5)
-            assert b"Application shutdown complete" in process_b.stderr.read()
+            assert b"Application shutdown complete" in process_b.log_path.read_bytes()
 
         # An ordinary local worker stop leaves the other service and state usable.
         assert process_b.poll() is not None and process_a.poll() is None

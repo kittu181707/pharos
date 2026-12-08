@@ -5,12 +5,14 @@ import os
 import socket
 import subprocess
 import sys
-import time
 
 import httpx
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 import pytest
+
+from pharos.mcp_startup import REQUEST_TIMEOUT
+from server_startup import wait_for_mcp
 
 KEY_A = "a" * 43
 KEY_B = "b" * 43
@@ -29,34 +31,26 @@ def protected_endpoint(tmp_path):
            "PHAROS_MCP_BEARER_KEYS": json.dumps({"project-a": KEY_A, "project-b": KEY_B}),
            "PHAROS_MCP_ALLOWED_HOSTS": f"127.0.0.1:{port}"}
     url = f"http://127.0.0.1:{port}/mcp"
-    process = subprocess.Popen(
+    log_path = tmp_path / "mcp.log"
+    with log_path.open("wb") as log, subprocess.Popen(
         [sys.executable, "-m", "pharos.server", "--http", "--authenticated", "--port", str(port)],
-        env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
-    )
-    try:
-        for _ in range(100):
-            if process.poll() is not None:
-                pytest.fail(f"MCP process terminated: {process.stderr.read()}")
-            try:
-                with socket.create_connection(("127.0.0.1", port), timeout=0.1):
-                    break
-            except OSError:
-                time.sleep(0.04)
-        else:
-            pytest.fail("MCP process did not start.")
-        yield url
-    finally:
-        process.terminate()
+        env=env, stdout=log, stderr=subprocess.STDOUT,
+    ) as process:
         try:
-            process.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait(timeout=5)
-        process.stderr.close()
+            wait_for_mcp(process, log_path, url, KEY_A)
+            yield url
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=5)
 
 
 def _post(url, **kwargs):
-    with httpx.Client(trust_env=False) as client:
+    with httpx.Client(trust_env=False, timeout=REQUEST_TIMEOUT) as client:
         return client.post(url, **kwargs)
 
 
@@ -108,7 +102,7 @@ def test_distinct_bearer_principals_never_share_a_case_id(protected_endpoint):
 
 def test_sdk_client_negotiates_and_concurrent_calls_stay_isolated(protected_endpoint):
     async def client_work(key, rating):
-        async with httpx.AsyncClient(headers=_headers(key), timeout=10, trust_env=False) as http:
+        async with httpx.AsyncClient(headers=_headers(key), timeout=REQUEST_TIMEOUT, trust_env=False) as http:
             async with streamable_http_client(protected_endpoint, http_client=http) as (r, w, session_id):
                 async with ClientSession(r, w) as session:
                     handshake = await session.initialize()

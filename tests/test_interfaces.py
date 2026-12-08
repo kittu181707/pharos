@@ -12,29 +12,27 @@ sys.path.insert(0, str(ROOT))
 
 
 def test_mcp_lists_tools_and_returns_structured_output():
-    from mcp import ClientSession, StdioServerParameters
-    from mcp.client.stdio import stdio_client
+    from mcp import StdioServerParameters
+    from pharos.mcp_startup import ready_stdio_session
 
     async def go():
         params = StdioServerParameters(command=sys.executable, args=["-m", "pharos.server"], cwd=str(ROOT), env={**os.environ, "PHAROS_DB": ":memory:"})
-        async with stdio_client(params) as (r, w):
-            async with ClientSession(r, w) as s:
-                await s.initialize()
-                names = sorted(t.name for t in (await s.list_tools()).tools)
-                dec = await s.call_tool("recovery_brief", {"package_dir": "samples/dev/dev-01-oakridge", "case_id": "mcp1"})
-                cmp_ = await s.call_tool("compare_substitution", {"case_id": "mcp1"})
-                scr = await s.call_tool("screen_consequences", {"case_id": "mcp1"})
-                quote = await s.call_tool("level_recovery_quote", {
-                    "requirements": [{"id": "freight", "item": "Delivery", "source": "Buyer scope 1"}], "offers": [],
-                })
-                assert quote.structuredContent["findings"][0]["status"] == "silent"
-                assert quote.structuredContent["needs_human"] is True
-                preview = await s.call_tool("preview_expedite", {"request": {
-                    "source": "Vendor quote", "line_id": "T1",
-                    "text": "On-site readiness: Week 77\nExpedite premium: USD 5,000.00\nValid through: 2026-12-06\nConditions: None",
-                }})
-                assert preview.structuredContent["option"]["premium"]["amount"] == 5000
-                return names, json.loads(dec.content[0].text), json.loads(cmp_.content[0].text), json.loads(scr.content[0].text)
+        async with ready_stdio_session(params) as (s, _):
+            names = sorted(t.name for t in (await s.list_tools()).tools)
+            dec = await s.call_tool("recovery_brief", {"package_dir": "samples/dev/dev-01-oakridge", "case_id": "mcp1"})
+            cmp_ = await s.call_tool("compare_substitution", {"case_id": "mcp1"})
+            scr = await s.call_tool("screen_consequences", {"case_id": "mcp1"})
+            quote = await s.call_tool("level_recovery_quote", {
+                "requirements": [{"id": "freight", "item": "Delivery", "source": "Buyer scope 1"}], "offers": [],
+            })
+            assert quote.structuredContent["findings"][0]["status"] == "silent"
+            assert quote.structuredContent["needs_human"] is True
+            preview = await s.call_tool("preview_expedite", {"request": {
+                "source": "Vendor quote", "line_id": "T1",
+                "text": "On-site readiness: Week 77\nExpedite premium: USD 5,000.00\nValid through: 2026-12-06\nConditions: None",
+            }})
+            assert preview.structuredContent["option"]["premium"]["amount"] == 5000
+            return names, json.loads(dec.content[0].text), json.loads(cmp_.content[0].text), json.loads(scr.content[0].text)
 
     names, dec, cmp_, scr = asyncio.run(go())
     assert names == sorted([
@@ -158,29 +156,27 @@ def test_dev_and_milestone_sets_pass_in_full():
 
 def test_milestone_over_mcp_two_unfamiliar_packages_then_a_revised_document():
     """The milestone, through the agent interface: one documented constraint, one genuine unknown, then a revision."""
-    from mcp import ClientSession, StdioServerParameters
-    from mcp.client.stdio import stdio_client
+    from mcp import StdioServerParameters
+    from pharos.mcp_startup import ready_stdio_session
 
     async def call(s, name, args):
         return json.loads((await s.call_tool(name, args)).content[0].text)
 
     async def go():
         params = StdioServerParameters(command=sys.executable, args=["-m", "pharos.server"], cwd=str(ROOT), env={**os.environ, "PHAROS_DB": ":memory:"})
-        async with stdio_client(params) as (r, w):
-            async with ClientSession(r, w) as s:
-                await s.initialize()
-                out = {}
-                # package 1: a documented constraint (the freight elevator), then a revision that splits the load
-                d1 = await call(s, "recovery_brief", {"package_dir": "samples/milestone/m-01-harbor", "case_id": "m1"})
-                scr1 = await call(s, "screen_consequences", {"case_id": "m1"})
-                d1b = await call(s, "recovery_brief", {"case_id": "m1", "revised_documents": [
-                    {"role": "alternate", "path": "samples/milestone/m-01-harbor/alternate_revD.pdf", "revision": "D"}]})
-                # package 2: a genuine unknown (a scanned page), then a readable copy
-                d2 = await call(s, "recovery_brief", {"package_dir": "samples/milestone/m-02-meridian", "case_id": "m2"})
-                d2b = await call(s, "recovery_brief", {"case_id": "m2", "revised_documents": [
-                    {"role": "alternate", "path": "samples/milestone/m-02-meridian/alternate_rev3.pdf", "revision": "3"}]})
-                out.update(d1=d1, scr1=scr1, d1b=d1b, d2=d2, d2b=d2b)
-                return out
+        async with ready_stdio_session(params) as (s, _):
+            out = {}
+            # package 1: a documented constraint (the freight elevator), then a revision that splits the load
+            d1 = await call(s, "recovery_brief", {"package_dir": "samples/milestone/m-01-harbor", "case_id": "m1"})
+            scr1 = await call(s, "screen_consequences", {"case_id": "m1"})
+            d1b = await call(s, "recovery_brief", {"case_id": "m1", "revised_documents": [
+                {"role": "alternate", "path": "samples/milestone/m-01-harbor/alternate_revD.pdf", "revision": "D"}]})
+            # package 2: a genuine unknown (a scanned page), then a readable copy
+            d2 = await call(s, "recovery_brief", {"package_dir": "samples/milestone/m-02-meridian", "case_id": "m2"})
+            d2b = await call(s, "recovery_brief", {"case_id": "m2", "revised_documents": [
+                {"role": "alternate", "path": "samples/milestone/m-02-meridian/alternate_rev3.pdf", "revision": "3"}]})
+            out.update(d1=d1, scr1=scr1, d1b=d1b, d2=d2, d2b=d2b)
+            return out
 
     o = asyncio.run(go())
     labels = {f["key"]: f["label"] for f in o["scr1"]["findings"]}

@@ -8,8 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from judge_commercial_proof import replay as commercial_replay
-from mcp import ClientSession
-from mcp.client.stdio import stdio_client
+from pharos.mcp_startup import ready_stdio_session
 from pharos_procurement_policy_agent import local_stdio_params
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -93,8 +92,7 @@ async def harbor_replay() -> dict[str, Any]:
             for entry in entries
         ]
 
-    async with stdio_client(local_stdio_params()) as (reader, writer), ClientSession(reader, writer) as client:
-        info = await client.initialize()
+    async with ready_stdio_session(local_stdio_params()) as (client, info):
         names = {tool.name for tool in (await client.list_tools()).tools}
         require({"recovery_brief", "check_submittal", "find_alternatives"} <= names, "required MCP tools missing")
 

@@ -3,8 +3,8 @@ import sys
 import unittest
 from pathlib import Path
 
-from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
+from mcp import StdioServerParameters
+from pharos.mcp_startup import ready_stdio_session
 from pydantic import ValidationError
 
 from pharos.checks import WeekFact
@@ -26,8 +26,7 @@ def weeks(value, source):
 class ScheduleFixtureTests(unittest.IsolatedAsyncioTestCase):
     async def test_schedule_fixtures_over_stdio(self):
         server = StdioServerParameters(command=sys.executable, args=["-m", "pharos.server"], cwd=ROOT)
-        async with stdio_client(server) as (reader, writer), ClientSession(reader, writer) as client:
-            await client.initialize()
+        async with ready_stdio_session(server) as (client, _):
             metadata = {tool.name: tool for tool in (await client.list_tools()).tools}
             self.assertIsNotNone(metadata["assess_delivery_risk"].outputSchema)
 

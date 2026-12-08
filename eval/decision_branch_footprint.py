@@ -9,6 +9,7 @@ import hashlib
 import json
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 from types import CodeType
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -90,8 +91,10 @@ def audit(root: Path, source_files: tuple[str, ...], tests: tuple[str, ...], *, 
     try:
         monitoring.register_callback(_TOOL, monitoring.events.BRANCH, branch)
         monitoring.set_events(_TOOL, monitoring.events.BRANCH)
-        with redirect_stdout(sys.stderr):
-            status = int(pytest.main(["-q", *[str(root / t) for t in tests]]))
+        with TemporaryDirectory(prefix="pharos-branch-pytest-") as basetemp, redirect_stdout(sys.stderr):
+            status = int(pytest.main([
+                "-q", "-p", "no:cacheprovider", "--basetemp", basetemp, *[str(root / t) for t in tests],
+            ]))
     finally:
         monitoring.set_events(_TOOL, 0)
         monitoring.register_callback(_TOOL, monitoring.events.BRANCH, None)
