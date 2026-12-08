@@ -37,7 +37,7 @@ PHAROS_LLM_MODEL='your-installed-model' \
 
 Run each installed model and quantization on the same frozen holdout with the same hardware, dependency lock, batch size, and configuration. Keep cold and warm measurements separate. The harness reports deterministic decisions, untrusted model-only candidate values, and hybrid review leads separately. It counts calls, cases requiring inference, provider/contract errors, abstentions, field-level precision/recall, wrong authoritative values, tokens when reported, and median/p95/p99 elapsed time. Without model provisioning, the deterministic arm still runs. The model-only arm cannot be used by application decisions. Automated fixtures verify the harness behavior, not how a real model performs.
 
-**Scope of these local profiles:** Model API fees in explicit local mode are zero. The two measured CPU profiles below verify local model execution on CPU; larger multi-GPU and external expert-adjudicated benchmarks remain separate next milestones.
+**Scope of these local profiles:** Model API fees in explicit local mode are zero. The two archived CPU profiles below verify local model execution on CPU; larger multi-GPU and external expert-adjudicated benchmarks remain separate next milestones.
 
 ### Optional constrained generation
 
@@ -66,4 +66,4 @@ The deterministic control recovered one value and correctly abstained on both ne
 
 Full [local hybrid record](../eval/results/hybrid_local_smoke.json) includes per-case outcomes, hashes, tokens, timings, and comparison notes. To rerun with the same pinned local artifact, start `llama-server -m model.gguf --alias local-eval --host 127.0.0.1 --port 18081 -ngl 0 -t 2 -tb 2 -c 4096 --parallel 1`, set the local provider URL to `http://127.0.0.1:18081/v1` and model to `local-eval`, then run `uv run --locked python -m pharos.hybrid_eval eval/hybrid_local_smoke_cases.json --local` in each response mode. Keep benchmark manifests authorized for local use.
 
-**Separate offline inference check.** The already provisioned llama.cpp b13044 `llama-completion` and SmolLM2 360M Q8_0 ran on two CPU threads in a Linux user/network namespace with no external network route. No server, additional download, or network access was needed for the standalone prompt. It returned the expected sample 5.2 kW value (34 prompt tokens / 138 ms prompt processing; 10 generation steps / 166 ms).
+**Archived offline inference check.** The already provisioned llama.cpp b13044 `llama-completion` and SmolLM2 360M Q8_0 ran on two CPU threads in a Linux user/network namespace with no external network route. No server, additional download, or network access was needed for the standalone prompt. It returned the expected sample 5.2 kW value (34 prompt tokens / 138 ms prompt processing; 10 generation steps / 166 ms).

@@ -36,9 +36,9 @@ Every timing profile carries a sample count. p95 is omitted below 20 samples,
 p99 below 100; short eligible tails remain unstable. The report does not turn a
 team-authored or repeated sample into target hardware evidence.
 
-## Recorded deterministic control
+## Archived deterministic control
 
-[Current report](../eval/results/hybrid_stage_deterministic_smoke.json): five
+[Archived report](../eval/results/hybrid_stage_deterministic_smoke.json): five
 team-authored field cases on Linux x86-64/Python 3.12.16. The median across the
 deterministic arm was 1.00 ms wall and 1.00 ms evaluator CPU; parsing separately
 had a 0.04 ms median. No inference was called or charged; tiny samples correctly
@@ -53,7 +53,7 @@ gaps remain open.
 
 ## Private-deployment measurement (Qwen2.5 on CPU)
 
-Whole-pipeline timings for the rules-only path and Qwen2.5 0.5B, 1.5B and 3B on the bundled sample packages and the Track 03 set, measured on a 4-vCPU, 16 GB, no-GPU Xeon host with Ollama 0.13.5, are in [PRIVATE_DEPLOYMENT.md](PRIVATE_DEPLOYMENT.md#measured-accuracy-and-latency). They use end-to-end wall time and server resident memory, not the stage split above.
+Whole-pipeline timings for the rules-only path and Qwen2.5 0.5B, 1.5B and 3B on the bundled sample packages and the Track 03 set, measured on a 4-vCPU, 16 GB, no-GPU Xeon host with Ollama 0.13.5, are in [PRIVATE_DEPLOYMENT.md](PRIVATE_DEPLOYMENT.md#archived-accuracy-and-latency). They use end-to-end wall time and server resident memory, not the stage split above.
 
 ## Local-model gap filling and benchmark
 
@@ -81,7 +81,7 @@ uv run --locked python eval/local_model_benchmark.py --label qwen05 --sets sampl
   --local-provider ollama --local-model qwen2.5:0.5b
 ```
 
-### Measured results (samples set)
+### Archived results (samples set)
 
 Hardware: Intel Core i7-1355U (12 logical CPUs), 15.7 GB RAM, Intel Iris Xe, no discrete GPU, CPU-only
 inference, Windows 11, Python 3.12.13, Ollama 0.23.0. Five bundled sample packages (`samples/dev`,

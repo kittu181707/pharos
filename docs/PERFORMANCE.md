@@ -1,5 +1,7 @@
 # MCP tool performance
 
+For the extended benchmark SLO and the in-process call count measured at this commit, see the [current scoreboard](EVALUATION.md#scoreboard-measured-at-this-commit). The per-tool timings below are archived.
+
 The reported host was an Intel i7-1355U with 16 GB RAM. The runtime was Windows 11 (Windows-11-10.0.26300-SP0) with Python 3.12.13.
 
 Each tool received 20 sequential calls with its sample payload through FastMCP's in-process dispatcher. Timing includes argument handling, tool execution, and FastMCP output conversion. Registry setup, payload preparation, output schema validation, and transport are outside the timed interval. The first call is included. Case state uses in-memory SQLite.

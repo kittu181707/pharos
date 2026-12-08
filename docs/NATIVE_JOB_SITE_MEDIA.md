@@ -157,7 +157,7 @@ See the `schemas/native_media_*.schema.json` contracts.
 uv run --locked --extra media pytest -q tests/test_local_speech.py tests/test_video_frames.py tests/test_native_media_transports.py
 ```
 
-## Measured speech trade-off
+## Archived speech trade-off
 
 The exact paired team-authored sample inputs and outputs are in
 `eval/results/native-speech-comparison.json`; use
@@ -170,7 +170,7 @@ words and the two Whisper profiles made 0. Base.en still misread technical
 words, including “rigging.” These are small controlled tests, not measured
 accuracy on real crews, accents or jobsite conditions.
 
-## Stress results and limits
+## Archived media stress results and limits
 
 - The seeded box-only benchmark in `eval/results/native-tracking-stress.json`
   ran 96 sample clips against the previous and current tracker.
@@ -257,7 +257,7 @@ are unchanged.
 
 ## Real recordings
 
-Four 30-second public-domain U.S. government clips from Wikimedia Commons (16 kHz mono WAV, extracted via FFmpeg and verified by SHA-256 in `eval/audio_sources.json` / `scripts/fetch_eval_audio.py`) were transcribed locally with `whisper.cpp` (`pywhispercpp` `ggml-base.en` via `scripts/fetch_whisper_model.py`, SHA-256 `a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002`) and passed through `pharos/multimodal.py` `ingest_jobsite_audio` on Intel Core i7-1355U (CPU-only). Full results are recorded in `eval/results/audio_real.json`.
+In the archived audio run, four 30-second public-domain U.S. government clips from Wikimedia Commons (16 kHz mono WAV, extracted via FFmpeg and verified by SHA-256 in `eval/audio_sources.json` / `scripts/fetch_eval_audio.py`) were transcribed locally with `whisper.cpp` (`pywhispercpp` `ggml-base.en` via `scripts/fetch_whisper_model.py`, SHA-256 `a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002`) and passed through `pharos/multimodal.py` `ingest_jobsite_audio` on Intel Core i7-1355U (CPU-only). Full results are recorded in `eval/results/audio_real.json`.
 
 | Clip | Source & license | Segments | RTF (i7-1355U) | Facts / findings |
 | --- | --- | ---: | ---: | --- |

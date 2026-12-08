@@ -1,34 +1,91 @@
 # Evaluation
 
-Labeled scenario replays keep labels outside engine requests. The tracked reports record past runs, and some cohorts require separately provisioned data or backends. [Archived reports](../eval/results/)
+Labeled scenario replays keep expected outcomes outside engine requests. A scenario passes when every labeled check passes. The current scoreboard and the archived evidence include replays of cases used during development.
 
-## Archived scenario replays
+## Scoreboard measured at this commit
 
-| Evaluation | Scenarios | Labeled checks |
-| --- | ---: | ---: |
-| Track 03 public-record set: Newark, Greenville Utilities, Town of Landis and Dothan purchasing records | **9 / 9** | **50 / 50** |
-| Independently authored Round 1 suite | 28 / 29 (96.55%) | 204 / 205 (99.51%) |
-| Public-record Round 2 suite | 11 / 11 | 66 / 66 |
-| Sealed independent Round 3, first run | 3 / 12 | 14 / 30 |
-| Sealed independent Round 3, post-remediation replay | 11 / 12 | 27 / 30 |
-| Utility schedule records | 4 / 4 | 14 / 14 |
+The full runner reported **PASS** on Windows with Python 3.12.13 at 2026-12-08 10:43:34 UTC. The source and case inputs came from `ad7e683125fa5e064d10044429dae89ae499908a`. Deterministic rows that reported model usage returned zero model calls and zero model API fees. [Runner](../scripts/run_all_evals.py) · [Archived reports](../eval/results/)
 
-| Measurement | Cohort and result |
+| Scoreboard row | Cohort and result |
 | --- | --- |
-| Archived Round 1 citation audit | **269 / 269** emitted citations verified by document hash, page and verbatim quote |
-| Archived Round 1 submittal audit | **132** labeled checks, 131 correct and one abstention, with zero false approvals and zero false rejections |
-| Archived manufacturer and publisher PDFs | **32 / 32** field and page checks |
-| Archived UFGS 26 11 16 guide specification | **4 / 4** guide checks |
-| Generated submittal stress, independently repeated | **300 / 300** packages with zero false approvals |
-| Default stdio scoreboard contract replay, independently repeated | **41 / 41** calls across **21** tools, including **17** mapped fixture claims checked |
-| Separate `examples/mcp_verify.py` replay in the independent audit | **18 / 18** baseline checks plus four pairs of extended business and invalid-input cases |
-| In-process tool latency benchmark, independently repeated | **520 / 520** schema-valid responses across **26** tools with zero network attempts. Includes offline vendor and unavailable video responses. Timing excludes MCP transport |
-| Extended benchmark, archived and independently repeated | Archived **8 / 8** checks. Audit **7 / 8** with concurrent work, p95 **5,537.995 ms**, and **8 / 8** in isolation, p95 **2,414.984 ms**, against a **2,500 ms** p95 objective |
-| Automated test inventory | Independent audit collected **1,956** tests and passed its **70 / 70** selection. The archived Windows full run reported **1,861 passed** and **95 skipped** |
+| `public-procurement` | Utility schedule records, **4/4 scenarios** and **14/14** labeled checks. |
+| `independent-round1` | Independently authored Round 1 replay, **28/29 scenarios** and **204/205** labeled checks with 0 false approvals. |
+| `submittal-accuracy-split` | Round 1 submittal labels, **131/132** correct with one abstention. |
+| `blind-outcome-audit` | Round 1 labeled outcomes, **204/205** correct with 0 false approvals. |
+| `citation-audit` | Emitted Round 1 citations verified against source text, **269/269**. |
+| `extended-benchmark` | **8/8** benchmark checks. Latency SLO **PASS**, p95 **793.483 ms** across **24** requests against a **2,500 ms** objective. The full pytest suite was running on the same host. |
+| `bid-level-scale` | **1/1** repeated bid matrix benchmark, with 0 violations across **25** runs of **48** bids against **36** scope lines. |
+| `decision-branch-footprint` | **1,680/3,512** observed conditional bytecode edges in the audited modules (47.84%). |
+| `issue-taxonomy` | **28/29** Round 1 scenarios matched the expected issue taxonomy. |
+| `mcp-stdio` | **41 / 41** calls across **21** tools on the default stdio profile, including **17** mapped fixture claims checked. |
+| `schedule-simulation` | **8/8** assertion-checked schedule simulation runs. |
+| `lead-time-backtest` | **16/17** held-out public electrical quotes scored. One had too little comparison data. P10–P90 covered **11/16** (68.75%) with a **128.71-week** mean width. P50 MAE was **48.8 weeks**. The separate chronological baseline was **51.24 weeks** on the same 16 quotes. [Method](LEAD_TIME_PREDICTION.md#reference-table-backtest) |
+| `tracking-occlusion` | **382/400** seeded box-tracking checks across occlusion, acceleration, and identity controls. |
+| `tracking-stress` | **120/120** seeded box-tracking checks across visibility, parallel motion, crossings, and replacements. |
+| `independent-round2` | Public procurement replay, **11/11 scenarios** and **66/66** labeled checks. |
+| `track03-public-records` | Public purchasing record replay, **9/9 scenarios** and **50/50** labeled checks. |
+| `product-discovery-coverage` | **18/18** expected equivalents across **10** needs, with **0 false matches among 90 candidates**. |
+| `range-guard-controls` | **6/6** assertion-checked guard controls, including **5** injected responses. |
+| `recovery-scope` | **160/160** generated recovery cases, with **20** cases in each of **8** cohorts. |
+| `round1-failure-disposition` | **204/205** current Round 1 labeled checks, compared with the archived failure list using its retained mapping. |
+| `independent-round3` | Post-remediation replay of the original sealed cohort, **11/12 scenarios**, **27/30** labeled checks, 0 false approvals and one false rejection. |
+| `schedule-scale` | **3/3** generated schedule workloads, with **500**, **2,000**, and **4,000** procurement lines. |
+| `submittal-stress` | **300/300** generated submittal packages and **2,400/2,400** labeled checks with 0 false approvals. |
+| `tool-coverage` | **3/25** standard-profile tools with direct labels in the Round 1 cohort. |
+| `tool-latency` | **520 / 520** schema-valid responses across **26** tools, **20** in-process calls per tool, with 0 network attempts. Includes offline vendor and unavailable video responses. |
+| `vendor-discovery-coverage` | **155/155** returned leads verified real across **8** recorded needs, with 0 invented leads. Mean recall **0.308** against a team-built, non-exhaustive reference list. Median returned confidence **0.40**. |
+| `false-approval-checks` | **131/132** Round 1 submittal checks correct, with one abstention, 0 false approvals, and 0 false rejections. Shares execution with the citation audit. |
 
-The independent audit omitted sealed-dependent suites and used the archived results for those cohorts. Round 3 recorded one false approval on the first run and zero in the post-remediation replay. Earlier releases recorded 203/205 Round 1 checks, 10/11 Round 2 scenarios and 65/66 checks, 268/268 Round 1 citations, an MCP replay covering 14/14 tools, and 344 CI tests. The runner reports publisher and UFGS rows as skipped when their pinned PDFs are absent. [Scoreboard](../eval/results/SCOREBOARD.md) · [Round 3 notes](../eval/results/ROUND3_NOTES.md)
+### Scoreboard availability
 
-The archived USAID SCMS walk-forward backtest covered 1,642 held-out health-commodity shipments and measured P10–P90 coverage of 0.7083 before and 0.8246 after calibration. The independent audit reran the electrical reference-table holdout separately, scoring 16 quoted lead-time observations at 0.6875 coverage, 48.8 weeks P50 MAE and 128.71 weeks mean interval width. The pinned SCMS CSV was absent during the audit. [Lead-time prediction](LEAD_TIME_PREDICTION.md)
+- **`catalogue_coverage`** (skipped). A separately compiled publisher reference roster and matching catalogue report are required.
+- **`claude_cli_openai_shim`** (skipped). Evaluation adapter that serves the Claude Code CLI as an OpenAI-compatible endpoint for the hosted benchmark arm.
+- **`decision_calibration`** (skipped). Scoring requires paired probabilities and adjudications. The checkout includes a sample test fixture only.
+- **`export_recovery_adjudication`** (skipped). Exports cases for adjudication.
+- **`forecast-backtest`** (skipped). The pinned USAID SCMS delivery CSV is absent. Supply it with `--forecast-csv`.
+- **`holdout_manifest`** (skipped). Creates or verifies a manifest for a caller-supplied corpus.
+- **`local_model_benchmark`** (skipped). The comparison needs a local model server or a hosted endpoint; its rules-only mode is a baseline, not a scored evaluation.
+- **`mcp_readiness`** (skipped). The HTTP readiness benchmark binds to a network socket.
+- **`mcp_workload`** (skipped). The HTTP workload benchmark binds to a network socket.
+- **`mutation_smoke`** (skipped). The mutation runner writes disposable source copies and invokes pytest with its own cache settings.
+- **`native_live_browser`** (skipped). The browser benchmark needs an authorized body image, browser, and an HTTP listener.
+- **`native_speech_comparison`** (skipped). The comparison requires pinned speech binaries, model weights, and FFmpeg.
+- **`native_speech_stress`** (skipped). The stress run requires a provisioned speech backend and FFmpeg.
+- **`native_vision_batch`** (skipped). The batch run requires pinned vision models and an authorized full-body image.
+- **`guide-specification`** (skipped). The pinned UFGS PDF is absent from `.cache/public_docs`.
+- **`check_v37_live`** (skipped). The live control requires a configured model service.
+- **`scms-walkforward`** (skipped). The pinned USAID SCMS delivery CSV is absent. Supply it with `--forecast-csv`.
+- **`_generate`** (skipped). Generates Round 1 inputs and labels.
+- **`run`** (skipped). Replays the frozen unseen stress cases through the HTTP API and writes its own report; run it directly.
+- **`publisher-pdfs`** (skipped). The pinned publisher PDFs are absent from `.cache/public_docs`.
+
+## Fresh sealed sets and development sets
+
+| Cohort | Result and status |
+| --- | --- |
+| **Round 3 sealed** | Archived first run **3/12** scenarios, **14/30** checks, one false approval. Archived post-remediation replay **11/12** scenarios, **27/30** checks, zero false approvals. [Run notes](../eval/results/ROUND3_NOTES.md) |
+| **Frozen unseen stress set v2 (40 cases)** | Development set used to find and fix errors. Archived first run **23/40** exact decisions, zero false approvals. Replay measured at this commit **40/40** exact decisions, **38/40** cases passing all checks, zero false approvals. [Runner](../eval/stress_unseen_v2/run.py) |
+| **30-case sealed holdout** | Archived maintainer record. First run **13/30**, with **3 false approvals**. Used for development after the first run. All three false approvals were fixed. |
+| **40-case sealed batch** | Archived maintainer record. First run **18/40**, with **0 false approvals**. Used for development after the first run. |
+
+Final fresh sealed batch (40 cases, first and only run): RESULT_PENDING
+
+## Other archived measurements
+
+- Publisher PDFs passed **32/32** field and page checks. The UFGS 26 11 16 guide specification passed **4/4** guide checks. These PDF cohorts were skipped in the current scoreboard because their pinned files were absent. [Publisher PDF report](../eval/results/vendor-pdf-hybrid.json) · [Guide specification report](../eval/results/public-template-regression.json)
+- The USAID SCMS walk-forward backtest covered **1,642** held-out health-commodity shipments. P10–P90 coverage increased from **0.7083** to **0.8246** after calibration. The pinned SCMS CSV was absent for this run. [Lead-time prediction](LEAD_TIME_PREDICTION.md)
+- The separate `examples/mcp_verify.py` audit replay passed **18/18** baseline checks and four extended business/error pairs. [Archived private-deployment evidence](PRIVATE_DEPLOYMENT.md#verify-offline)
+- The paired rules/local/hosted benchmark scored **194/195** sample field checks and **50/50** Track 03 decision checks per arm. [Comparison and per-call times](PRIVATE_DEPLOYMENT.md#paired-hosted-comparison)
+
+## Automated tests
+
+Measured at this commit on Windows. Collected 2,419 tests. Full suite: `2323 passed, 96 skipped, 1 warning, 21 subtests passed in 517.40s (0:08:37)`.
+
+```powershell
+$env:PYTHONPATH = (Get-Location).Path
+& C:/pharos-venvs/int/Scripts/python.exe -m pytest --collect-only -q -p no:cacheprovider --basetemp C:/pharos-venvs/tmp-docs/c
+& C:/pharos-venvs/int/Scripts/python.exe -m pytest -q -p no:cacheprovider --basetemp C:/pharos-venvs/tmp-docs/full
+```
 
 ## Run the scoreboard
 
@@ -38,11 +95,11 @@ uv run --locked python scripts/run_all_evals.py --sealed-free --stdout
 uv run --locked python scripts/run_all_evals.py --stdout
 ```
 
-The fast fixture mode runs the utility procurement replay, schedule simulation, mocked range guard controls and default stdio contract replay using bundled data. The broader sealed-free mode prunes directories named `sealed` before descending into them. Both modes report policy exclusions by evaluation name and identify their thresholds as inapplicable. Add repeatable `--subset` flags to select named evaluations and `--out-dir` to keep the JSON and Markdown reports. The default mode includes sealed evaluations and applies the full set of configured thresholds. The extended benchmark row reports its own SLO outcome and breach details.
+The fast fixture mode runs the utility procurement replay, schedule simulation, mocked range guard controls, default stdio contract replay and recorded vendor and product discovery using bundled data. The broader sealed-free mode prunes directories named `sealed` before descending into them. Both modes report policy exclusions by evaluation name and identify their thresholds as inapplicable. Add repeatable `--subset` flags to select named evaluations and `--out-dir` to keep the JSON and Markdown reports. The default mode includes sealed evaluations and applies the full set of configured thresholds. The extended benchmark row reports its own SLO outcome and breach details.
 
-The [first Track 03 public-record run](../eval/results/blind-track03-public-records-first.json) was 7 / 9 scenarios and 47 / 50 checks; the 9 / 9 row is the replay of the same inputs after fixes.
+The archived [first Track 03 public-record run](../eval/results/blind-track03-public-records-first.json) was 7 / 9 scenarios and 47 / 50 checks; the 9 / 9 row is the replay of the same inputs after fixes.
 
-Reports: [Track 03 public records](../eval/results/blind-track03-public-records-contract-regression.json) · [Round 1](../eval/results/blind-independent-round1-contract-regression.json) · [Round 2](../eval/results/blind-independent-round2-contract-regression.json) · [Citation audit](../eval/results/blind-procurement-evidence-verified.json) · [Publisher PDFs](../eval/results/vendor-pdf-hybrid.json) · [Guide specification](../eval/results/public-template-regression.json)
+Archived reports are available for [Track 03 public records](../eval/results/blind-track03-public-records-contract-regression.json) · [Round 1](../eval/results/blind-independent-round1-contract-regression.json) · [Round 2](../eval/results/blind-independent-round2-contract-regression.json) · [Citation audit](../eval/results/blind-procurement-evidence-verified.json) · [Publisher PDFs](../eval/results/vendor-pdf-hybrid.json) · [Guide specification](../eval/results/public-template-regression.json)
 
 ## How the sets are built
 
@@ -52,18 +109,6 @@ Reports: [Track 03 public records](../eval/results/blind-track03-public-records-
 - **Citation audit.** Every citation in the Round 1 replay is re-read from the source document and matched on hash, role, revision, page and text.
 
 Labels are kept outside every tool request. The evaluator checks that the prepared inputs and the engine source do not change while a set is scored.
-
-## Speed and cost
-
-| Path | Median time | Model calls | Third-party fees |
-| --- | --- | --- | --- |
-| Default deterministic engine, bundled package | **15.6 ms** per tool call (23.8 ms p95) | 0 | **$0** |
-| 50-page public specification | 4.1 s | 0 | **$0** |
-| Optional local Qwen2.5 0.5B review | 10.74 s per PDF | 3 calls, 2,075 tokens across three PDFs | **$0** |
-| Widened public vendor discovery (8 needs, recorded fixtures) | 155/155 real leads (0 invented), mean recall 0.308 vs. team-built non-exhaustive reference list, median confidence 0.40 | 0 | **$0** |
-| Widened product equivalents (`find_alternatives`, 10 needs across 4 classes) | 18/18 expected equivalents found (1.000 recall, 0 false matches across 90 candidates) | 0 | **$0** |
-
-Every response reports its own latency, model calls, tokens and fees.
 
 ## Reproduce
 

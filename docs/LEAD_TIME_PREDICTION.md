@@ -42,10 +42,10 @@ A missing or unsourced transit or drawing-approval duration leaves the site-arri
 Use cited zero durations for dependencies confirmed to add no time. Review thin or wide ranges, outlying or
 stale quotes, and custom designs. Confirm the supplier's timing and the reference range's start and end milestones.
 
-## Backtest
+## Reference-table backtest
 `python eval/lead_time_backtest.py [--scms-csv PATH] --out NEW_FILE` writes a new report (it refuses to overwrite).
 Results: `eval/results/lead_time_driver_backtest_2026-12.json`.
-- Reference table, whole-source-group leave-out on 16 public bid/procurement observations: P10-P90 coverage
+- The archived JSON and the replay measured at this commit use whole-source-group leave-out on 16 public bid/procurement observations: P10-P90 coverage
   **0.6875** against 0.80 nominal, P50 MAE 48.8 weeks, mean interval width 128.7 weeks. The table is a market
   spread, not a calibrated interval, and N is small.
 - Naive comparator (chronological, training-only: median of same-category rows observed strictly before each scored row,
@@ -59,7 +59,7 @@ Results: `eval/results/lead_time_driver_backtest_2026-12.json`.
 
 Method references: Bent Flyvbjerg, [*From Nobel Prize to Project Management: Getting Risks Right*](https://www.pmi.org/learning/library/nobel-project-management-reference-class-forecasting-8068), describes forecasting from comparable past outcomes. Anastasios N. Angelopoulos and Stephen Bates, [*A Gentle Introduction to Conformal Prediction and Distribution-Free Uncertainty Quantification*](https://arxiv.org/abs/2107.07511), describe split conformal calibration. The chronological SCMS replay below reports observed coverage; it does not establish a coverage guarantee for new construction orders.
 
-This backtest validates the interval calibration. It does not measure point accuracy. On this dataset the scheduled date alone is a strong point estimate: its MAE is 0.075 weeks, against 0.171 weeks for the P50. Pharos therefore reports the P10–P90 band and its measured coverage, and keeps the scheduled or quoted date as the point reference. Calibration widens the band: the mean P10–P90 width goes from 0.34 to 0.70 weeks to reach 0.82 coverage.
+The archived SCMS run measures interval calibration on held-out health-commodity shipments. On this dataset the scheduled date alone is a strong point estimate: its MAE is 0.075 weeks, against 0.171 weeks for the P50. Pharos therefore reports the P10–P90 band and its measured coverage, and keeps the scheduled or quoted date as the point reference. Calibration widens the band: the mean P10–P90 width goes from 0.34 to 0.70 weeks to reach 0.82 coverage.
 
 
 - **Data source:** USAID *Supply Chain Shipment Pricing Data* (`SCMS_Delivery_History_Dataset.csv`, **US Government public domain**; pinned in [`eval/scms_source.json`](../eval/scms_source.json), reproducible via `scripts/fetch_scms.py`).
