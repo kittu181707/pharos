@@ -44,6 +44,7 @@ class OfferRecord(BaseModel):
 class ComparableLead(BaseModel):
     bid: CommercialBid
     comparable_subtotal: Decimal
+    noncompetitive: bool = False
 
 
 class RunnerUp(BaseModel):
@@ -80,6 +81,21 @@ class DecisionBrief(ReviewedOutput):
     recovery_target_status: str | None
     sources: Annotated[list[dict], Field(min_length=1)]
     runner_up: RunnerUp | None = None
+    award_basis: Literal["competitive", "noncompetitive_review"] = "competitive"
+
+
+class BidJoinHold(ValueError):
+    """Qualified vendors and offers cannot be joined into a bid set; carries the unjoined vendor names."""
+
+    def __init__(self, reason: str, non_bidders: list[str] | None = None, unqualified_bids: list[str] | None = None):
+        super().__init__(reason)
+        self.non_bidders = non_bidders or []
+        self.unqualified_bids = unqualified_bids or []
+
+
+def vendor_key(name: str | None) -> str:
+    """Stable join key for a vendor label: case, spacing and trailing punctuation do not make a different vendor."""
+    return " ".join((name or "").casefold().replace(",", " ").split()).rstrip(". ")
 
 
 _CLEAN_STATUSES = {"complies", "pass", "candidates_found", "comparable_bids", "met_on_stated_dates", "award", "ok"}
@@ -104,7 +120,9 @@ def output_holds(output: dict) -> list[str]:
     if isinstance(award, dict):
         holds += [str(condition) for condition in award.get("no_award_conditions") or []]
         holds += [str(f.get("message")) for f in award.get("findings") or [] if isinstance(f, dict) and f.get("blocking")]
-        if award.get("decision") not in {None, "award"}:
+        if award.get("decision") == "noncompetitive_review":
+            holds.append("single bid: noncompetitive sign-off required")
+        elif award.get("decision") not in {None, "award"}:
             holds.append(f"award decision: {award.get('decision')}")
     status = output.get("status")
     if isinstance(status, str) and status not in _CLEAN_STATUSES:
@@ -124,37 +142,68 @@ def step_needs_human(output: dict) -> bool:
     return bool(output.get("needs_human")) or bool(output_holds(output))
 
 
+def _packet_index(packets: list[VendorPacket]) -> dict[str, VendorPacket]:
+    index: dict[str, VendorPacket] = {}
+    for packet in packets:
+        for label in (packet.legal_name, packet.legal.legal_name):
+            index.setdefault(vendor_key(label), packet)
+    return index
+
+
+def qualification_gaps(output: dict, packets: list[VendorPacket]) -> list[str]:
+    """Discovered candidates for which no qualification packet was supplied (joined by normalized legal name)."""
+    discovery = VendorDiscoveryResult.model_validate(output)
+    index = _packet_index(packets)
+    return [c.legal_name for c in discovery.candidates if vendor_key(c.legal_name) not in index]
+
+
 def qualification_inputs(
     output: dict, packets: list[VendorPacket], policy: PrequalificationRequirements
 ) -> list[tuple[VendorCandidate, PrequalificationRequest]]:
+    """Pair each discovered candidate with its packet. A candidate with no packet is omitted; see qualification_gaps."""
     discovery = VendorDiscoveryResult.model_validate(output)
-    by_vendor = {packet.legal_name: packet for packet in packets}
+    index = _packet_index(packets)
     requirements = PrequalificationRequirements.model_validate({
         **policy.model_dump(),
         "required_category": discovery.request.category,
     })
     return [
         (candidate, PrequalificationRequest.model_validate({
-            "packet": by_vendor.get(candidate.legal_name),
+            "packet": index[vendor_key(candidate.legal_name)],
             "requirements": requirements,
         }))
         for candidate in discovery.candidates
+        if vendor_key(candidate.legal_name) in index
     ]
+
+
+def bid_join(outputs: list[dict], offers: list[OfferRecord]) -> tuple[list[VendorPrequalification], list[str], list[str]]:
+    """(passing vendors that bid, passing vendors with no offer, offers from vendors that did not pass or were not qualified)."""
+    reviews = [VendorPrequalification.model_validate(output) for output in outputs]
+    offered = {vendor_key(offer.bid.vendor): offer for offer in offers}
+    passed = [review for review in reviews if review.status == "pass"]
+    bidders = [review for review in passed if vendor_key(review.vendor) in offered]
+    non_bidders = [review.vendor for review in passed if vendor_key(review.vendor) not in offered]
+    in_bid = {vendor_key(review.vendor) for review in bidders}
+    unqualified = [offer.bid.vendor for offer in offers if vendor_key(offer.bid.vendor) not in in_bid]
+    return bidders, non_bidders, unqualified
 
 
 def bid_input(
     outputs: list[dict], offers: list[OfferRecord], requirements: list[BidRequirement], currency: str,
-    required_basis: ScopeBasis | None = None,
+    required_basis: ScopeBasis | None = None, package_id: str | None = None,
 ) -> BidLevelRequest:
-    reviews = [VendorPrequalification.model_validate(output) for output in outputs]
-    by_vendor = {offer.bid.vendor: offer.bid for offer in offers}
-    passed = [review for review in reviews if review.status == "pass"]
+    bidders, non_bidders, unqualified = bid_join(outputs, offers)
+    if not bidders:
+        raise BidJoinHold("No qualified vendor has a matching bid to level.", non_bidders, unqualified)
+    offered = {vendor_key(offer.bid.vendor): offer.bid for offer in offers}
     return BidLevelRequest.model_validate({
-        "bids": [by_vendor.get(review.vendor) for review in passed],
+        "bids": [offered[vendor_key(review.vendor)] for review in bidders],
         "requirements": requirements,
         "currency": currency,
         "required_basis": required_basis,
-        "decision_as_of": max((review.as_of for review in passed), default=None),
+        "package_id": package_id,
+        "decision_as_of": max((review.as_of for review in bidders), default=None),
     })
 
 
@@ -188,7 +237,7 @@ def submittal_input(
                    key=lambda r: r.bid.quoted_subtotal)
     blockers = [f for f in award.findings if f.vendor == cheapest.bid.vendor and f.blocking]
     cheaper_excluded = cheapest.bid.vendor not in awardable
-    if award.decision != "award" or award.no_award_conditions or cheaper_excluded:
+    if award.decision not in {"award", "noncompetitive_review"} or award.no_award_conditions or cheaper_excluded:
         details = [*cheapest.holds, *(f.message for f in blockers)] if cheaper_excluded else []
         reason = "Resolve award conditions before technical review. " + " ".join(dict.fromkeys(
             [*(f"{cheapest.bid.vendor}: {detail}" for detail in details), *award.no_award_conditions]
@@ -207,7 +256,8 @@ def submittal_input(
         raise SubmittalHold(reason.rstrip(), runner_up)
     if not eligible:
         raise SubmittalHold("No commercially eligible bid remains for technical review.")
-    lead = ComparableLead.model_validate(eligible[0].model_dump())
+    lead = ComparableLead.model_validate({**eligible[0].model_dump(),
+                                          "noncompetitive": award.decision == "noncompetitive_review"})
     offer = OfferRecord.model_validate(next((offer for offer in offers if offer.bid == lead.bid), None))
     return lead, SubmittalInput(documents=[spec, offer.submittal], offered_model=offer.offered_model)
 
@@ -261,7 +311,7 @@ def decision_brief(
         and risk.proposed is not None
         and all(line.action != "seek_earlier_date" for line in risk.proposed.lines_by_urgency)
     )
-    open_items = bool(review_items or risk.needs_human or output_holds(output) or any(
+    open_items = bool(review_items or lead.noncompetitive or risk.needs_human or output_holds(output) or any(
         count for verdict, count in checked.counts.items() if verdict != "complies"))
     decision_confidence = min([risk.confidence, *confidences])
     if open_items:
@@ -279,6 +329,7 @@ def decision_brief(
         "recovery_target_status": risk.recovery_target_status,
         "sources": sources,
         "runner_up": runner_up,
+        "award_basis": "noncompetitive_review" if lead.noncompetitive else "competitive",
         "confidence": decision_confidence,
         "confidence_basis": (
             "Minimum evidence confidence across the specialist steps, capped at "
@@ -286,7 +337,34 @@ def decision_brief(
             "Step confidence measures evidence completeness; it is not a probability of a good decision or on-time delivery."
         ),
         "needs_human": list(dict.fromkeys([*review_items, *risk.needs_human,
+            *(["Single eligible bid: no competitive price comparison exists. A buyer must sign off on a noncompetitive award."]
+              if lead.noncompetitive else []),
             "Buyer and engineering reviewers must confirm the proposed offer and readiness date before award.",
         ])),
         "limitations": ["Compares the supplied sample evidence and schedule scenarios."],
     })
+
+
+def delivery_step_status(output: dict) -> str:
+    """Delivery-risk step status derived from the deadline margin, naming the recovery target it was judged against.
+
+    A recovery target can be met on stated dates while a proposed line still misses the required handoff week; the
+    status must not read "met" in that case.
+    """
+    target = output.get("recovery_target_status") or (output.get("baseline") or {}).get("status")
+    proposed = output.get("proposed")
+    margins = [line.get("margin_to_deadline_weeks") for line in (proposed or {}).get("lines_by_urgency") or []
+               if isinstance(line, dict) and line.get("margin_to_deadline_weeks") is not None]
+    if not margins or output.get("recovery_target_status") is None:
+        return str(target)
+    margin = min(margins)
+    goal = (output.get("recovery_target_weeks") or {}).get("value")
+    recovery = output.get("potential_recovery_weeks")
+    required = (output.get("required_handoff_week") or {}).get("value")
+    named = f"recovery {recovery} wk vs target {goal} wk" if goal is not None else "recovery target"
+    if margin < 0:
+        return (f"not_met: deadline margin {margin} wk"
+                + (f" vs required handoff week {required}" if required is not None else "") + f"; {named}")
+    if target == "met_on_stated_dates":
+        return f"met_on_stated_dates: deadline margin {margin} wk; {named}"
+    return f"{target}: deadline margin {margin} wk; {named}"

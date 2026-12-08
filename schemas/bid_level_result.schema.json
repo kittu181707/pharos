@@ -273,12 +273,20 @@
     "AwardRecommendation": {
       "properties": {
         "decision": {
+          "description": "award: competitive recommendation. noncompetitive_review: one clean bid, human-gated, no price competition. no_award_until_resolved: holds remain.",
           "enum": [
             "award",
+            "noncompetitive_review",
             "no_award_until_resolved"
           ],
           "title": "Decision",
           "type": "string"
+        },
+        "competitive": {
+          "default": true,
+          "description": "False when only one bid was compared (no price competition).",
+          "title": "Competitive",
+          "type": "boolean"
         },
         "headline": {
           "title": "Headline",

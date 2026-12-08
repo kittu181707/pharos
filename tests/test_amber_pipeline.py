@@ -149,23 +149,24 @@ def test_amber_withholds_blocked_leader_and_cites_fallback(blocker, tmp_path, mo
         assert not any(step["tool"] == "check_submittal" for step in trace["steps"])
         return
     runner = brief["runner_up"]
+    if blocker == "technical":
+        assert runner is None  # the selected fallback is never its own runner-up
+        checked = [step for step in trace["steps"] if step["tool"] == "check_submittal"]
+        assert [s["inputs"]["offered_model"] for s in checked] == [cheapest["offered_model"], fallback["offered_model"]]
+        assert brief["vendor"] == fallback["bid"]["vendor"]
+        assert any(bid["vendor"] in item and "heat_loss_kw" in item for item in brief["needs_human"])
+        return
     assert runner["vendor"] == fallback["bid"]["vendor"]
     assert runner["comparable_subtotal"] == fallback["bid"]["quoted_subtotal"]
     assert bid["vendor"] in runner["reason"]
     assert fallback["bid"]["subtotal_evidence"] in runner["evidence"]
     assert any(quote in source["quote"] for source in runner["evidence"])
-    if blocker == "technical":
-        checked = [step for step in trace["steps"] if step["tool"] == "check_submittal"]
-        assert [s["inputs"]["offered_model"] for s in checked] == [cheapest["offered_model"], fallback["offered_model"]]
-        assert brief["vendor"] == fallback["bid"]["vendor"]
-        assert "heat_loss_kw" in runner["reason"]
-    else:
-        assert brief["status"] == "commercial_hold" and quote in trace["hold"]
-        assert not any(step["tool"] in {"check_submittal", "assess_delivery_risk"} for step in trace["steps"])
-        leveled = next(step["output"] for step in trace["steps"] if step["tool"] == "level_bids")
-        data = SamplePackage.model_validate(raw)
-        with pytest.raises(SubmittalHold, match="Resolve award conditions"):
-            submittal_input(leveled, data.offers, data.spec, required_basis=data.required_basis)
+    assert brief["status"] == "commercial_hold" and quote in trace["hold"]
+    assert not any(step["tool"] in {"check_submittal", "assess_delivery_risk"} for step in trace["steps"])
+    leveled = next(step["output"] for step in trace["steps"] if step["tool"] == "level_bids")
+    data = SamplePackage.model_validate(raw)
+    with pytest.raises(SubmittalHold, match="Resolve award conditions"):
+        submittal_input(leveled, data.offers, data.spec, required_basis=data.required_basis)
 
 
 def test_brief_confidence_is_capped_and_steps_report_evidence_confidence(tmp_path):

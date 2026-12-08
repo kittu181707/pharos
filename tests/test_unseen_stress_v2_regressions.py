@@ -220,7 +220,7 @@ def _levelled(bids, requirement="Supply one pump skid.", item_id="skid", item="p
 def test_single_clean_bid_is_reviewed_without_any_price_ranking_claim():
     result = _levelled([_bid()])
     award = result.award
-    assert award.decision == "award" and award.needs_human
+    assert award.decision == "noncompetitive_review" and award.needs_human
     assert award.runner_up is None and award.cost_gap is None
     text = " ".join([award.headline, *(reason.text for reason in award.reasons), *award.needs_human_reasons])
     assert "lowest" not in text.casefold().replace("no price ranking or lowest-price claim", "")
@@ -272,5 +272,5 @@ def test_api_accepts_a_single_bid():
         "bids": [_bid()], "decision_as_of": date(2026, 9, 15), "currency": "USD"}).model_dump(mode="json")
     response = TestClient(app).post("/api/tools/level-bids", json=payload)
     assert response.status_code == 200, response.text
-    assert response.json()["award"]["decision"] == "award"
+    assert response.json()["award"]["decision"] == "noncompetitive_review"
     assert TestClient(app).post("/api/tools/level-bids", json={**payload, "bids": []}).status_code == 422
