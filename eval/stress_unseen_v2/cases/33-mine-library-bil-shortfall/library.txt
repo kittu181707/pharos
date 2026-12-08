@@ -1,0 +1,4 @@
+Alder Shelf catalog
+Manufacturer: Alder Shelf
+Model: AS-77
+Primary BIL: 95 kV.

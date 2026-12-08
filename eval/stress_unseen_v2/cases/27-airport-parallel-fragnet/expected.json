@@ -1,0 +1,45 @@
+{
+  "tool": "assess_stage_path",
+  "decision": "calculated",
+  "human_review_required": false,
+  "approval_or_clearance": false,
+  "rationale": "Cable pull, test, then utility witness make seven weeks. The concurrent two-week rigging branch has two weeks of float.",
+  "key_values": [
+    {
+      "path": "weeks_after_handoff",
+      "expected": 7,
+      "unit": "weeks",
+      "tolerance": 0
+    },
+    {
+      "path": "critical_stage_ids",
+      "expected": [
+        "cable",
+        "test",
+        "utility"
+      ],
+      "unit": "activity IDs",
+      "tolerance": 0
+    },
+    {
+      "path": "stages[id=rig].float_weeks",
+      "expected": 2,
+      "unit": "weeks",
+      "tolerance": 0
+    }
+  ],
+  "required_citations": [
+    {
+      "path": "stages[id=test]",
+      "document": "fragnet.csv",
+      "page": 1,
+      "excerpt": null
+    },
+    {
+      "path": "stages[id=utility]",
+      "document": "fragnet.csv",
+      "page": 1,
+      "excerpt": null
+    }
+  ]
+}

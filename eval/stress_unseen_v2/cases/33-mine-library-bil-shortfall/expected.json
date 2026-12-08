@@ -1,0 +1,35 @@
+{
+  "tool": "find_alternatives",
+  "decision": "falls_short",
+  "human_review_required": true,
+  "approval_or_clearance": false,
+  "rationale": "The buyer supplied one model. Its explicit 95 kV impulse rating is below 125 kV.",
+  "key_values": [
+    {
+      "path": "@check.submittal_value",
+      "expected": 95,
+      "unit": "kV",
+      "tolerance": 0
+    },
+    {
+      "path": "none_supported",
+      "expected": true,
+      "unit": "boolean",
+      "tolerance": 0
+    }
+  ],
+  "required_citations": [
+    {
+      "path": "@check.requirement_evidence",
+      "document": "spec.txt",
+      "page": 1,
+      "excerpt": "125 kV"
+    },
+    {
+      "path": "@check.submittal_evidence",
+      "document": "library.txt",
+      "page": 1,
+      "excerpt": "95 kV"
+    }
+  ]
+}

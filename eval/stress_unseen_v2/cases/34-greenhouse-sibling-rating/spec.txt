@@ -1,0 +1,2 @@
+Buyout package 26 12 00
+Transformer rating: minimum 2000 kVA.

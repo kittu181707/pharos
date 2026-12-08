@@ -1,0 +1,35 @@
+{
+  "tool": "check_submittal",
+  "decision": "deviates",
+  "human_review_required": true,
+  "approval_or_clearance": false,
+  "rationale": "Nominal primary voltage and impulse withstand are separate attributes.",
+  "key_values": [
+    {
+      "path": "@check.requirement",
+      "expected": 95,
+      "unit": "kV",
+      "tolerance": 0.001
+    },
+    {
+      "path": "@check.submittal_value",
+      "expected": 75,
+      "unit": "kV",
+      "tolerance": 0.001
+    }
+  ],
+  "required_citations": [
+    {
+      "path": "@check.requirement_evidence",
+      "document": "spec.txt",
+      "page": 1,
+      "excerpt": "Primary BIL: minimum 95 kV."
+    },
+    {
+      "path": "@check.submittal_evidence",
+      "document": "alternate.txt",
+      "page": 1,
+      "excerpt": "75 kV"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "tool": "find_alternatives",
+  "decision": "falls_short",
+  "human_review_required": true,
+  "approval_or_clearance": false,
+  "rationale": "The targeted model is SV-91. The other model can qualify and its rating cannot be applied to SV-91.",
+  "key_values": [
+    {
+      "path": "@check.submittal_value",
+      "expected": 1500,
+      "unit": "kVA",
+      "tolerance": 0
+    }
+  ],
+  "required_citations": [
+    {
+      "path": "@check.submittal_evidence",
+      "document": "library.txt",
+      "page": 2,
+      "excerpt": "1500 kVA"
+    }
+  ]
+}

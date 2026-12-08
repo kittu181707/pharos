@@ -1,0 +1,35 @@
+{
+  "tool": "assess_delivery_risk",
+  "decision": "needs_dates",
+  "human_review_required": true,
+  "approval_or_clearance": false,
+  "rationale": "A required custom relay with an unconfirmed release prevents a dated joint handoff, despite a dated GIS.",
+  "key_values": [
+    {
+      "path": "proposed.handoff_week",
+      "expected": null,
+      "unit": "project week",
+      "tolerance": 0
+    },
+    {
+      "path": "proposed.milestone_week",
+      "expected": null,
+      "unit": "project week",
+      "tolerance": 0
+    },
+    {
+      "path": "proposed.lines_by_urgency[id=RLY].action",
+      "expected": "request_ready_date",
+      "unit": "action",
+      "tolerance": 0
+    }
+  ],
+  "required_citations": [
+    {
+      "path": "proposed.lines_by_urgency[id=RLY].ready",
+      "document": "relay-mail.txt",
+      "page": 1,
+      "excerpt": null
+    }
+  ]
+}
