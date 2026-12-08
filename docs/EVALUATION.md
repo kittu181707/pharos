@@ -60,6 +60,7 @@ Labels are kept outside every tool request. The evaluator checks that the prepar
 | Default deterministic engine, bundled package | **15.6 ms** per tool call (23.8 ms p95) | 0 | **$0** |
 | 50-page public specification | 4.1 s | 0 | **$0** |
 | Optional local Qwen2.5 0.5B review | 10.74 s per PDF | 3 calls, 2,075 tokens across three PDFs | **$0** |
+| Widened public vendor discovery (8 needs, recorded fixtures) | 155/155 real leads (0 invented), mean recall 0.308 vs. team-built non-exhaustive reference list, median confidence 0.40 | 0 | **$0** |
 
 Every response reports its own latency, model calls, tokens and fees.
 

@@ -1,0 +1,175 @@
+{
+  "mode": "offline_recorded_fixtures",
+  "needs_count": 8,
+  "total_leads": 155,
+  "total_verified_real": 155,
+  "total_invented": 0,
+  "mean_recall": 0.308,
+  "median_confidence": 0.4,
+  "note": "Reference list is team-built from public manufacturer sites and trade directories, not exhaustive.",
+  "needs": [
+    {
+      "id": "tx-liquid-transformer",
+      "category": "liquid-filled distribution transformer",
+      "region": "Texas",
+      "leads_returned": 11,
+      "leads_verified_real": 11,
+      "invented_count": 0,
+      "reference_count": 7,
+      "reference_matched": [
+        "Niagara Transformer",
+        "General Transformer Corporation",
+        "Schneider Electric"
+      ],
+      "recall": 0.429,
+      "median_confidence": 0.4,
+      "share_needing_human": 1.0,
+      "sources_ok": [
+        "Wikidata SPARQL",
+        "Wikidata Widened SPARQL",
+        "OSM Nominatim",
+        "Manufacturer catalogue (default publisher)",
+        "GLEIF LEI"
+      ]
+    },
+    {
+      "id": "de-mv-switchgear",
+      "category": "medium-voltage switchgear",
+      "region": "Germany",
+      "leads_returned": 25,
+      "leads_verified_real": 25,
+      "invented_count": 0,
+      "reference_count": 5,
+      "reference_matched": [
+        "Siemens",
+        "ABB",
+        "W\u00f6hner GmbH & Co. KG"
+      ],
+      "recall": 0.6,
+      "median_confidence": 0.4,
+      "share_needing_human": 1.0,
+      "sources_ok": [
+        "Wikidata SPARQL",
+        "Wikidata Widened SPARQL",
+        "OSM Nominatim"
+      ]
+    },
+    {
+      "id": "in-diesel-generator",
+      "category": "diesel generator",
+      "region": "India",
+      "leads_returned": 16,
+      "leads_verified_real": 16,
+      "invented_count": 0,
+      "reference_count": 3,
+      "reference_matched": [
+        "Cummins"
+      ],
+      "recall": 0.333,
+      "median_confidence": 0.4,
+      "share_needing_human": 1.0,
+      "sources_ok": [
+        "Wikidata SPARQL",
+        "Wikidata Widened SPARQL",
+        "OSM Nominatim",
+        "Manufacturer catalogue (generac)"
+      ]
+    },
+    {
+      "id": "my-ups",
+      "category": "UPS",
+      "region": "Malaysia",
+      "leads_returned": 14,
+      "leads_verified_real": 14,
+      "invented_count": 0,
+      "reference_count": 5,
+      "reference_matched": [
+        "Schneider Electric"
+      ],
+      "recall": 0.2,
+      "median_confidence": 0.4,
+      "share_needing_human": 1.0,
+      "sources_ok": [
+        "Wikidata Widened SPARQL",
+        "OSM Nominatim"
+      ]
+    },
+    {
+      "id": "us-busway",
+      "category": "busway",
+      "region": "US Midwest",
+      "leads_returned": 25,
+      "leads_verified_real": 25,
+      "invented_count": 0,
+      "reference_count": 5,
+      "reference_matched": [
+        "Eaton",
+        "ABB"
+      ],
+      "recall": 0.4,
+      "median_confidence": 0.4,
+      "share_needing_human": 1.0,
+      "sources_ok": [
+        "Wikidata Widened SPARQL",
+        "OSM Nominatim"
+      ]
+    },
+    {
+      "id": "ca-dry-transformer",
+      "category": "dry-type transformer",
+      "region": "Canada",
+      "leads_returned": 14,
+      "leads_verified_real": 14,
+      "invented_count": 0,
+      "reference_count": 4,
+      "reference_matched": [
+        "Marcus Transformer",
+        "Delta Transformers"
+      ],
+      "recall": 0.5,
+      "median_confidence": 0.4,
+      "share_needing_human": 1.0,
+      "sources_ok": [
+        "Wikidata SPARQL",
+        "Wikidata Widened SPARQL",
+        "OSM Nominatim",
+        "Manufacturer catalogue (default publisher)",
+        "GLEIF LEI"
+      ]
+    },
+    {
+      "id": "az-electrical-subcontractor",
+      "category": "electrical subcontractor",
+      "region": "Phoenix, Arizona",
+      "leads_returned": 25,
+      "leads_verified_real": 25,
+      "invented_count": 0,
+      "reference_count": 4,
+      "reference_matched": [],
+      "recall": 0.0,
+      "median_confidence": 0.2,
+      "share_needing_human": 1.0,
+      "sources_ok": [
+        "Wikidata Widened SPARQL",
+        "OSM Nominatim"
+      ]
+    },
+    {
+      "id": "uk-cable-tray",
+      "category": "cable tray",
+      "region": "United Kingdom",
+      "leads_returned": 25,
+      "leads_verified_real": 25,
+      "invented_count": 0,
+      "reference_count": 5,
+      "reference_matched": [],
+      "recall": 0.0,
+      "median_confidence": 0.4,
+      "share_needing_human": 1.0,
+      "sources_ok": [
+        "Wikidata Widened SPARQL",
+        "OSM Nominatim"
+      ]
+    }
+  ]
+}

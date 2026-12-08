@@ -1,0 +1,417 @@
+{
+  "source_url": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Transformer&page%5Bsize%5D=3",
+  "retrieved_at": "2026-12-08T06:50:02+00:00",
+  "response": {
+    "meta": {
+      "goldenCopy": {
+        "publishDate": "2026-12-08T00:00:00Z"
+      },
+      "pagination": {
+        "currentPage": 1,
+        "perPage": 3,
+        "from": 1,
+        "to": 3,
+        "total": 54,
+        "lastPage": 18
+      }
+    },
+    "links": {
+      "first": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Transformer&page%5Bnumber%5D=1&page%5Bsize%5D=3",
+      "next": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Transformer&page%5Bnumber%5D=2&page%5Bsize%5D=3",
+      "last": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Transformer&page%5Bnumber%5D=18&page%5Bsize%5D=3"
+    },
+    "data": [
+      {
+        "type": "lei-records",
+        "id": "335800IYLJBXYLFEEI09",
+        "attributes": {
+          "lei": "335800IYLJBXYLFEEI09",
+          "entity": {
+            "legalName": {
+              "name": "NK TRANSFORMER",
+              "language": "en"
+            },
+            "otherNames": [],
+            "transliteratedOtherNames": [],
+            "legalAddress": {
+              "language": "en",
+              "addressLines": [
+                "KHASRA NO.2370/7, NON RIICO, KALADERA, CHOMU, JAIPUR, JAIPUR, RAJASTHAN, CHOMU JAIPUR"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "JAIPUR",
+              "region": "IN-RJ",
+              "country": "IN",
+              "postalCode": "303801"
+            },
+            "headquartersAddress": {
+              "language": "en",
+              "addressLines": [
+                "KHASRA NO.2370/7, NON RIICO, KALADERA, CHOMU, JAIPUR, JAIPUR, RAJASTHAN, CHOMU JAIPUR"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "JAIPUR",
+              "region": "IN-RJ",
+              "country": "IN",
+              "postalCode": "303801"
+            },
+            "registeredAt": {
+              "id": "RA000754",
+              "other": null
+            },
+            "registeredAs": "08DELPK8135J1Z0",
+            "jurisdiction": "IN",
+            "category": "SOLE_PROPRIETOR",
+            "legalForm": {
+              "id": "4QIE",
+              "other": null
+            },
+            "associatedEntity": {
+              "lei": null,
+              "name": null
+            },
+            "status": "ACTIVE",
+            "expiration": {
+              "date": null,
+              "reason": null
+            },
+            "successorEntity": {
+              "lei": null,
+              "name": null
+            },
+            "successorEntities": [],
+            "creationDate": "1982-03-17T18:30:00Z",
+            "subCategory": null,
+            "otherAddresses": [],
+            "eventGroups": []
+          },
+          "registration": {
+            "initialRegistrationDate": "2025-11-14T07:15:39Z",
+            "lastUpdateDate": "2026-10-30T08:21:39Z",
+            "status": "ISSUED",
+            "nextRenewalDate": "2027-11-14T07:15:39Z",
+            "managingLou": "335800FVH4MOKZS9VH40",
+            "corroborationLevel": "FULLY_CORROBORATED",
+            "validatedAt": {
+              "id": "RA000754",
+              "other": null
+            },
+            "validatedAs": "08DELPK8135J1Z0",
+            "otherValidationAuthorities": []
+          },
+          "bic": null,
+          "mic": null,
+          "ocid": null,
+          "qcc": null,
+          "gem": null,
+          "permid": null,
+          "spglobal": [
+            "1970716133"
+          ],
+          "conformityFlag": "CONFORMING"
+        },
+        "relationships": {
+          "managing-lou": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/335800IYLJBXYLFEEI09/managing-lou"
+            }
+          },
+          "lei-issuer": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/335800IYLJBXYLFEEI09/lei-issuer"
+            }
+          },
+          "field-modifications": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/335800IYLJBXYLFEEI09/field-modifications"
+            }
+          },
+          "direct-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/335800IYLJBXYLFEEI09/direct-parent-reporting-exception"
+            }
+          },
+          "ultimate-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/335800IYLJBXYLFEEI09/ultimate-parent-reporting-exception"
+            }
+          }
+        },
+        "links": {
+          "self": "https://api.gleif.org/api/v1/lei-records/335800IYLJBXYLFEEI09"
+        }
+      },
+      {
+        "type": "lei-records",
+        "id": "894500KMX8333XMGLM93",
+        "attributes": {
+          "lei": "894500KMX8333XMGLM93",
+          "entity": {
+            "legalName": {
+              "name": "PHOTON TRANSFORMER",
+              "language": "en"
+            },
+            "otherNames": [],
+            "transliteratedOtherNames": [],
+            "legalAddress": {
+              "language": "en",
+              "addressLines": [
+                "KHASRA NO. 202/2, MUKTAINAGAR ROAD, BHOTA PHATA, ICHHAPUR"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "BURHANPUR",
+              "region": null,
+              "country": "IN",
+              "postalCode": "450445"
+            },
+            "headquartersAddress": {
+              "language": "en",
+              "addressLines": [
+                "KHASRA NO. 202/2, MUKTAINAGAR ROAD, BHOTA PHATA, ICHHAPUR"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "BURHANPUR",
+              "region": null,
+              "country": "IN",
+              "postalCode": "450445"
+            },
+            "registeredAt": {
+              "id": "RA000754",
+              "other": null
+            },
+            "registeredAs": "23BJKPJ9238B1ZC",
+            "jurisdiction": "IN",
+            "category": "SOLE_PROPRIETOR",
+            "legalForm": {
+              "id": "4QIE",
+              "other": null
+            },
+            "associatedEntity": {
+              "lei": null,
+              "name": null
+            },
+            "status": "ACTIVE",
+            "expiration": {
+              "date": null,
+              "reason": null
+            },
+            "successorEntity": {
+              "lei": null,
+              "name": null
+            },
+            "successorEntities": [],
+            "creationDate": "2020-05-31T21:00:00Z",
+            "subCategory": null,
+            "otherAddresses": [],
+            "eventGroups": []
+          },
+          "registration": {
+            "initialRegistrationDate": "2025-08-26T11:06:49Z",
+            "lastUpdateDate": "2026-08-26T17:02:41Z",
+            "status": "LAPSED",
+            "nextRenewalDate": "2026-08-26T11:06:50Z",
+            "managingLou": "529900F6BNUR3RJ2WH29",
+            "corroborationLevel": "FULLY_CORROBORATED",
+            "validatedAt": {
+              "id": "RA000754",
+              "other": null
+            },
+            "validatedAs": "23BJKPJ9238B1ZC",
+            "otherValidationAuthorities": []
+          },
+          "bic": null,
+          "mic": null,
+          "ocid": null,
+          "qcc": null,
+          "gem": null,
+          "permid": null,
+          "spglobal": [
+            "1958402970"
+          ],
+          "conformityFlag": "NON_CONFORMING"
+        },
+        "relationships": {
+          "managing-lou": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/894500KMX8333XMGLM93/managing-lou"
+            }
+          },
+          "lei-issuer": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/894500KMX8333XMGLM93/lei-issuer"
+            }
+          },
+          "field-modifications": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/894500KMX8333XMGLM93/field-modifications"
+            }
+          },
+          "direct-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/894500KMX8333XMGLM93/direct-parent-reporting-exception"
+            }
+          },
+          "ultimate-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/894500KMX8333XMGLM93/ultimate-parent-reporting-exception"
+            }
+          }
+        },
+        "links": {
+          "self": "https://api.gleif.org/api/v1/lei-records/894500KMX8333XMGLM93"
+        }
+      },
+      {
+        "type": "lei-records",
+        "id": "98450056B64FA008E428",
+        "attributes": {
+          "lei": "98450056B64FA008E428",
+          "entity": {
+            "legalName": {
+              "name": "VISHAL TRANSFORMER",
+              "language": "en"
+            },
+            "otherNames": [
+              {
+                "name": "AMIT KUMAR SOMANI",
+                "language": "en",
+                "type": "TRADING_OR_OPERATING_NAME"
+              }
+            ],
+            "transliteratedOtherNames": [],
+            "legalAddress": {
+              "language": "en",
+              "addressLines": [
+                "Plot No. 411, Urla Industrial Area, Urla"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": "c/o Vishal Transformer",
+              "city": "Raipur",
+              "region": "IN-CG",
+              "country": "IN",
+              "postalCode": "492003"
+            },
+            "headquartersAddress": {
+              "language": "en",
+              "addressLines": [
+                "Plot No. 411, Urla Industrial Area, Urla"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": "c/o Vishal Transformer",
+              "city": "Raipur",
+              "region": "IN-CG",
+              "country": "IN",
+              "postalCode": "492003"
+            },
+            "registeredAt": {
+              "id": "RA000900",
+              "other": null
+            },
+            "registeredAs": "UDYAM-CG-14-0009231",
+            "jurisdiction": "IN",
+            "category": "SOLE_PROPRIETOR",
+            "legalForm": {
+              "id": "4QIE",
+              "other": null
+            },
+            "associatedEntity": {
+              "lei": null,
+              "name": null
+            },
+            "status": "ACTIVE",
+            "expiration": {
+              "date": null,
+              "reason": null
+            },
+            "successorEntity": {
+              "lei": null,
+              "name": null
+            },
+            "successorEntities": [],
+            "creationDate": "2003-12-21T00:00:00Z",
+            "subCategory": null,
+            "otherAddresses": [],
+            "eventGroups": []
+          },
+          "registration": {
+            "initialRegistrationDate": "2025-03-07T10:02:00Z",
+            "lastUpdateDate": "2026-03-07T12:53:50Z",
+            "status": "ISSUED",
+            "nextRenewalDate": "2027-03-07T10:02:01Z",
+            "managingLou": "529900T8BM49AURSDO55",
+            "corroborationLevel": "FULLY_CORROBORATED",
+            "validatedAt": {
+              "id": "RA000900",
+              "other": null
+            },
+            "validatedAs": "UDYAM-CG-14-0009231",
+            "otherValidationAuthorities": [
+              {
+                "validatedAt": {
+                  "id": "RA000754"
+                },
+                "validatedAs": "22APXPS0072A1Z1"
+              },
+              {
+                "validatedAt": {
+                  "id": "RA001095"
+                },
+                "validatedAs": "APXPS0072A"
+              }
+            ]
+          },
+          "bic": null,
+          "mic": null,
+          "ocid": null,
+          "qcc": null,
+          "gem": null,
+          "permid": null,
+          "spglobal": [
+            "1934421140"
+          ],
+          "conformityFlag": "CONFORMING"
+        },
+        "relationships": {
+          "managing-lou": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/98450056B64FA008E428/managing-lou"
+            }
+          },
+          "lei-issuer": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/98450056B64FA008E428/lei-issuer"
+            }
+          },
+          "field-modifications": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/98450056B64FA008E428/field-modifications"
+            }
+          },
+          "direct-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/98450056B64FA008E428/direct-parent-reporting-exception"
+            }
+          },
+          "ultimate-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/98450056B64FA008E428/ultimate-parent-reporting-exception"
+            }
+          }
+        },
+        "links": {
+          "self": "https://api.gleif.org/api/v1/lei-records/98450056B64FA008E428"
+        }
+      }
+    ]
+  }
+}

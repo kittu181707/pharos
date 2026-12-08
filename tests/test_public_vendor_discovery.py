@@ -20,12 +20,56 @@ def _load(name):
     return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
 
 
+def _fetch_all(url):
+    for path in FIXTURES.glob("*.json"):
+        data = _load(path.name)
+        if data.get("source_url") == url:
+            return json.dumps(data["response"]).encode(), data["retrieved_at"]
+    raise OSError("no recording for " + url)
+
+
 def _fetch(url):
     for path in FIXTURES.glob("wikidata_*.json"):
         data = _load(path.name)
         if data["source_url"] == url:
             return json.dumps(data["response"]).encode(), data["retrieved_at"]
     raise OSError("no recording for " + url)
+
+
+def test_widened_categories_gleif_osm_dedupe_and_scoring_factors(monkeypatch):
+    monkeypatch.delenv("SAM_API_KEY", raising=False)
+    for cat in ("ups", "busway", "cable_tray"):
+        res = discover_public_vendors(PublicVendorRequest(category=cat, max_candidates=25), fetch=_fetch_all, catalogue=_catalogue)
+        assert res.status == "candidates_found"
+        assert res.candidates
+        for c in res.candidates:
+            assert c.scoring_factors
+            assert all(f.source_url.startswith("https://") and f.retrieved_at for f in c.scoring_factors)
+
+    # Regional OSM electrical subcontractor lead without product-class evidence stays < 0.5 confidence
+    sub = discover_public_vendors(
+        PublicVendorRequest(category="electrical subcontractor", region="Phoenix, Arizona", max_candidates=25),
+        fetch=_fetch_all,
+        catalogue=_catalogue,
+    )
+    assert sub.status == "candidates_found"
+    assert any(s.kind == "osm_nominatim" for c in sub.candidates for s in c.sources)
+    for c in sub.candidates:
+        if not any(s.kind in ("wikidata_entity", "manufacturer_catalogue_page") for s in c.sources):
+            assert c.confidence < 0.5
+            assert any("No product-class evidence" in n for n in c.needs_human)
+
+    # Dedupe & GLEIF enrichment check on transformer
+    tx = discover_public_vendors(
+        PublicVendorRequest(category="transformer", region="United States", max_candidates=25),
+        fetch=_fetch_all,
+        catalogue=_catalogue,
+    )
+    gleif_enriched = [c for c in tx.candidates if c.lei]
+    assert gleif_enriched
+    assert any(s.kind == "gleif_lei" for s in gleif_enriched[0].sources)
+    assert any(f.factor == "gleif_active_entity" for f in gleif_enriched[0].scoring_factors)
+    assert all(s.source != "SAM.gov Entity API" for s in tx.sources)
 
 
 def _catalogue(category, publisher):
@@ -80,11 +124,11 @@ def test_thin_evidence_needs_human_and_region_mismatch_flagged():
 
 def test_no_invented_companies():
     allowed = set()
-    for name in ("wikidata_transformer.json", "wikidata_switchgear.json", "wikidata_generator.json"):
-        allowed |= {b["itemLabel"]["value"] for b in _load(name)["response"]["results"]["bindings"]}
+    for path in FIXTURES.glob("wikidata_*.json"):
+        allowed |= {b["itemLabel"]["value"] for b in _load(path.name)["response"]["results"]["bindings"]}
     for name in ("catalogue_schneider_transformer.json", "catalogue_generac_generator.json"):
         allowed |= {_load(name)["response"]["publisher"]}
-    for category in ("transformer", "switchgear", "generator"):
+    for category in ("transformer", "switchgear", "generator", "ups", "busway", "cable_tray", "electrical_subcontractor"):
         for cand in run(category=category, max_candidates=50).candidates:
             assert cand.legal_name in allowed
 

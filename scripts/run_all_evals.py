@@ -461,7 +461,7 @@ SEALED_RUNS = {
     "independent-round1", "independent-round2", "independent-round3", "track03-public-records",
     "citation-audit", "export_recovery_adjudication", "local_model_benchmark", *SUBSET_DEPENDENCIES,
 }
-FIXTURE_RUNS = {"public-procurement", "schedule-simulation", "range-guard-controls", "mcp-stdio"}
+FIXTURE_RUNS = {"public-procurement", "schedule-simulation", "range-guard-controls", "mcp-stdio", "vendor-discovery-coverage"}
 
 
 @dataclass(frozen=True)
@@ -505,6 +505,31 @@ def run_inventory(scratch, forecast_csv, *, sealed_free=False, fixture_only=Fals
         audit["report"], telemetry = procurement_audit(EVAL / "sealed/independent-round1")
         return citation_score(audit["report"], telemetry)
 
+    def vendor_coverage_score() -> dict:
+        from eval.vendor_discovery_coverage import run_coverage
+
+        t0 = perf_counter()
+        report = run_coverage(live=False)
+        elapsed = perf_counter() - t0
+        total = int(report["total_leads"])
+        real = int(report["total_verified_real"])
+        invented = int(report["total_invented"])
+        return {
+            "cases": total,
+            "passed": real,
+            "accuracy": (real / total) if total else 0.0,
+            "citation_coverage": 1.0 if total == real else 0.0,
+            "false_approvals": invented,
+            "model_calls": 0,
+            "cost_usd": 0.0,
+            "runtime_seconds": elapsed,
+            "details": {
+                "needs": report["needs_count"],
+                "mean_recall": report["mean_recall"],
+                "median_confidence": report["median_confidence"],
+            },
+        }
+
     runners = local_runners() | {
         "prepare_round2.py": ("independent-round2", lambda: prepared("independent-round2")),
         "prepare_track03.py": ("track03-public-records", lambda: prepared("track03-public-records")),
@@ -523,6 +548,7 @@ def run_inventory(scratch, forecast_csv, *, sealed_free=False, fixture_only=Fals
         "public_template_probe.py": ("guide-specification", template_score),
         "vendor_pdf_probe.py": ("publisher-pdfs", vendor_score),
         "run_round3.py": ("independent-round3", round3_score),
+        "vendor_discovery_coverage.py": ("vendor-discovery-coverage", vendor_coverage_score),
         "round1_failure_disposition.py": ("round1-failure-disposition", lambda: round1_disposition(reports, scratch)),
     }
     modules = sorted(path.relative_to(EVAL).as_posix()

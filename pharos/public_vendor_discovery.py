@@ -33,8 +33,18 @@ from urllib.request import Request, urlopen
 
 from pydantic import BaseModel, Field, model_validator
 
+from .record_linking import normalize_vendor
 from .scope import Text
 from .telemetry import ReviewedOutput, measured
+from .vendor_sources import (
+    WIDENED_PRODUCT_CLASSES,
+    lookup_gleif_entities,
+    lookup_sam_entities,
+    query_nominatim_vendors,
+    query_osm_vendors,
+    sparql_widened_url,
+    widened_wikidata_records,
+)
 from .vendors import MatchedClaim, VendorClaim, VendorRegistryEntry
 
 SPARQL_ENDPOINT = "https://query.wikidata.org/sparql"
@@ -51,10 +61,15 @@ PRODUCT_CLASSES: dict[str, dict[str, Any]] = {
     "transformer": {"qids": ["Q11658"], "catalogue": [None]},
     "switchgear": {"qids": ["Q1273786"], "catalogue": []},
     "generator": {"qids": ["Q131502", "Q1753139"], "catalogue": ["generac"]},
+    "ups": {"qids": [], "catalogue": []},
+    "busway": {"qids": [], "catalogue": []},
+    "cable_tray": {"qids": [], "catalogue": []},
+    "electrical_subcontractor": {"qids": [], "catalogue": []},
 }
 CATEGORY_ALIASES = {
     "transformer": "transformer", "transformers": "transformer",
     "liquid filled transformer": "transformer", "oil filled transformer": "transformer",
+    "liquid filled distribution transformer": "transformer",
     "power transformer": "transformer", "distribution transformer": "transformer",
     "pad mounted transformer": "transformer", "dry type transformer": "transformer",
     "switchgear": "switchgear", "medium voltage switchgear": "switchgear",
@@ -62,6 +77,12 @@ CATEGORY_ALIASES = {
     "generator": "generator", "generators": "generator", "generator set": "generator",
     "generating set": "generator", "genset": "generator", "diesel generator": "generator",
     "standby generator": "generator", "diesel generator set": "generator",
+    "ups": "ups", "uninterruptible power supply": "ups", "uninterruptible power system": "ups",
+    "busway": "busway", "busduct": "busway", "bus duct": "busway", "busbar": "busway",
+    "cable tray": "cable_tray", "cable trays": "cable_tray", "cable ladder": "cable_tray",
+    "electrical subcontractor": "electrical_subcontractor",
+    "electrical contractor": "electrical_subcontractor",
+    "electrician": "electrical_subcontractor",
 }
 # Qualifiers that Wikidata's class-level statements cannot confirm.
 SUBTYPE_TERMS = ("liquid filled", "oil filled", "dry type", "pad mounted", "medium voltage",
@@ -131,9 +152,26 @@ class PublicVendorRequest(BaseModel, extra="forbid"):
 
 class PublicSource(BaseModel):
     url: str = Field(pattern=r"^https://[^\s]+$", max_length=2000)
-    kind: Literal["wikidata_entity", "wikidata_sparql_query", "manufacturer_catalogue_page", "manufacturer_catalogue_index"]
+    kind: Literal[
+        "wikidata_entity",
+        "wikidata_sparql_query",
+        "wikidata_widened_sparql",
+        "manufacturer_catalogue_page",
+        "manufacturer_catalogue_index",
+        "gleif_lei",
+        "osm_overpass",
+        "osm_nominatim",
+        "sam_gov",
+    ]
     retrieved_at: str = Field(description="UTC retrieval timestamp of the response this URL names.")
     sha256: str | None = Field(default=None, description="Hash of the retrieved bytes where the lookup recorded one.")
+
+
+class ScoringFactor(BaseModel):
+    factor: str
+    delta: float
+    source_url: str = Field(pattern=r"^https://[^\s]+$", max_length=2000)
+    retrieved_at: str
 
 
 class PublicVendorCandidate(BaseModel):
@@ -141,10 +179,13 @@ class PublicVendorCandidate(BaseModel):
     legal_name: str
     website: str | None = None
     wikidata_id: str | None = None
+    lei: str | None = None
+    entity_status: str | None = None
     region: list[str] = Field(default_factory=list)
     region_match: bool | None = Field(default=None, description="None when the request named no region or the source gave none.")
     sources: list[PublicSource] = Field(min_length=1)
-    matched_capabilities: list[MatchedClaim] = Field(min_length=1)
+    matched_capabilities: list[MatchedClaim] = Field(default_factory=list)
+    scoring_factors: list[ScoringFactor] = Field(default_factory=list)
     confidence: float = Field(ge=0, le=1)
     confidence_basis: str
     needs_human: list[str] = Field(default_factory=list)
@@ -284,7 +325,7 @@ def _matches_catalogue_snapshot(snapshot: RecordedVendorResponse, category: str)
 
 def _http_get(url: str) -> tuple[bytes, str]:
     """Bounded GET with a short Retry-After-aware retry for public rate limits."""
-    request = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/sparql-results+json"})
+    request = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/sparql-results+json, application/json"})
     for attempt in range(3):
         try:
             with urlopen(request, timeout=30) as response:
@@ -369,28 +410,91 @@ def _region_match(requested: str | None, countries: list[str]) -> bool | None:
     if not requested or not countries:
         return None
     want = _country(requested)
-    return any(_country(c) == want for c in countries)
+    subregion_country = {
+        "texas": "united states",
+        "phoenix, arizona": "united states",
+        "phoenix arizona": "united states",
+        "phoenix": "united states",
+        "us midwest": "united states",
+    }
+    want_country = subregion_country.get(want, want)
+    return any(_country(c) in {want, want_country} for c in countries)
 
 
-def _confidence(*, wikidata: bool, catalogue: bool, website: bool, region: bool | None) -> tuple[float, str]:
-    score, parts = 0.0, []
-    if catalogue:
+def _domain(website: str | None) -> str | None:
+    if not website:
+        return None
+    host = urlsplit(website).netloc.casefold()
+    if host.startswith("www."):
+        host = host[4:]
+    return host or None
+
+
+def _company_key(name: str, website: str | None = None, existing_domains: dict[str, str] | None = None) -> str:
+    dom = _domain(website)
+    if dom and existing_domains and dom in existing_domains:
+        return existing_domains[dom]
+    return normalize_vendor(name) or _norm(name)
+
+
+def _score_candidate(
+    *,
+    wikidata_src: PublicSource | None,
+    catalogue_src: PublicSource | None,
+    gleif_src: PublicSource | None,
+    gleif_active: bool,
+    sam_src: PublicSource | None,
+    website_src: PublicSource | None,
+    region: bool | None,
+    region_src: PublicSource | None,
+    independent_sources: int,
+) -> tuple[float, str, list[ScoringFactor]]:
+    score, parts, factors = 0.0, [], []
+    has_product_evidence = bool(catalogue_src or wikidata_src)
+    if catalogue_src:
         score += 0.45
         parts.append("+0.45 manufacturer's own catalogue lists a product in the category")
-    if wikidata:
+        factors.append(ScoringFactor(factor="catalogue_product", delta=0.45,
+                                     source_url=catalogue_src.url, retrieved_at=catalogue_src.retrieved_at))
+    if wikidata_src:
         score += 0.30
-        parts.append("+0.30 Wikidata states the company produces the product class")
-        if website:
-            score += 0.10
-            parts.append("+0.10 official website recorded")
-    if catalogue and wikidata:
+        parts.append("+0.30 Wikidata states the company produces the product class or industry")
+        factors.append(ScoringFactor(factor="wikidata_product_or_industry", delta=0.30,
+                                     source_url=wikidata_src.url, retrieved_at=wikidata_src.retrieved_at))
+    if gleif_src and gleif_active:
+        score += 0.15
+        parts.append("+0.15 GLEIF confirms active legal entity")
+        factors.append(ScoringFactor(factor="gleif_active_entity", delta=0.15,
+                                     source_url=gleif_src.url, retrieved_at=gleif_src.retrieved_at))
+    if sam_src:
         score += 0.10
-        parts.append("+0.10 two independent public records agree")
-    if region:
+        parts.append("+0.10 SAM.gov active US federal registration")
+        factors.append(ScoringFactor(factor="sam_active_entity", delta=0.10,
+                                     source_url=sam_src.url, retrieved_at=sam_src.retrieved_at))
+    if website_src:
+        score += 0.10
+        parts.append("+0.10 official website recorded")
+        factors.append(ScoringFactor(factor="official_website", delta=0.10,
+                                     source_url=website_src.url, retrieved_at=website_src.retrieved_at))
+    if independent_sources >= 2 and (catalogue_src or wikidata_src or gleif_src):
+        ref = catalogue_src or wikidata_src or gleif_src
+        assert ref is not None
+        score += 0.10
+        parts.append("+0.10 two or more independent public records agree")
+        factors.append(ScoringFactor(factor="multi_source_agreement", delta=0.10,
+                                     source_url=ref.url, retrieved_at=ref.retrieved_at))
+    if region and region_src:
         score += 0.10
         parts.append("+0.10 structured country matches the requested region")
-    score = min(score, 0.65)
-    return round(score, 2), "; ".join(parts) + ". Capped at 0.65: public records do not evidence ratings, capacity, certification or availability."
+        factors.append(ScoringFactor(factor="region_match", delta=0.10,
+                                     source_url=region_src.url, retrieved_at=region_src.retrieved_at))
+    if not has_product_evidence:
+        score = min(score, 0.45)
+        cap_note = "Capped below 0.50: no product-class evidence; verify product scope before relying on this company."
+    else:
+        score = min(score, 0.65)
+        cap_note = "Capped at 0.65: public records do not evidence ratings, capacity, certification or availability."
+    return round(score, 2), ("; ".join(parts) + ". " if parts else "") + cap_note, factors
 
 
 def _claim(value: str, quote: str, url: str, retrieved_at: str) -> MatchedClaim:
@@ -589,16 +693,55 @@ def discover_public_vendors(request: PublicVendorRequest, *, fetch: Fetch | None
     statuses: list[SourceStatus] = []
     companies: dict[str, dict] = {}
     getter = fetch if offline else fetch or _http_get
-    url = sparql_url(spec["qids"])
-    try:
-        if getter is None:
-            raise OSError("No offline Wikidata recording supplied.")
-        body, got_at = getter(url)
-        companies = _wikidata_records(body, url, got_at, dropped)
-        statuses.append(SourceStatus(source="Wikidata SPARQL", status="ok", url=url, retrieved_at=got_at,
-                                     detail=f"{len(companies)} labelled companies with an official website or product statement."))
-    except (OSError, ValueError, URLError) as exc:
-        statuses.append(SourceStatus(source="Wikidata SPARQL", status="unavailable", url=url, detail=f"Lookup failed: {type(exc).__name__}."))
+    if spec["qids"]:
+        url = sparql_url(spec["qids"])
+        try:
+            if getter is None:
+                raise OSError("No offline Wikidata recording supplied.")
+            body, got_at = getter(url)
+            companies = _wikidata_records(body, url, got_at, dropped)
+            statuses.append(SourceStatus(source="Wikidata SPARQL", status="ok", url=url, retrieved_at=got_at,
+                                         detail=f"{len(companies)} labelled companies with an official website or product statement."))
+        except (OSError, ValueError, URLError) as exc:
+            statuses.append(SourceStatus(source="Wikidata SPARQL", status="unavailable", url=url, detail=f"Lookup failed: {type(exc).__name__}."))
+
+    widened_spec = WIDENED_PRODUCT_CLASSES.get(resolved)
+    widened_companies: dict[str, dict] = {}
+    if widened_spec and getter is not None and not has_snapshot:
+        w_url = sparql_widened_url(widened_spec["qids"], widened_spec["industry_qids"])
+        try:
+            w_body, w_at = getter(w_url)
+            raw_dropped: list[dict[str, Any]] = []
+            widened_companies = widened_wikidata_records(w_body, w_url, w_at, raw_dropped)
+            for dr in raw_dropped:
+                dropped.append(DroppedRecord(**dr))
+            statuses.append(SourceStatus(source="Wikidata Widened SPARQL", status="ok", url=w_url, retrieved_at=w_at,
+                                         detail=f"{len(widened_companies)} labelled companies across subclasses/industry."))
+        except (OSError, ValueError, URLError) as exc:
+            if not (offline and fetch is not None):
+                statuses.append(SourceStatus(source="Wikidata Widened SPARQL", status="unavailable", url=w_url,
+                                             detail=f"Lookup failed: {type(exc).__name__}."))
+
+    osm_records: list[dict[str, Any]] = []
+    if request.region and getter is not None and not has_snapshot:
+        try:
+            osm_records, osm_url, osm_at = query_nominatim_vendors(resolved, request.region, getter)
+            if osm_url:
+                statuses.append(SourceStatus(source="OSM Nominatim", status="ok", url=osm_url, retrieved_at=osm_at,
+                                             detail=f"{len(osm_records)} regional records."))
+        except (OSError, ValueError, URLError) as exc:
+            if not (offline and fetch is not None):
+                statuses.append(SourceStatus(source="OSM Nominatim", status="unavailable", detail=f"Lookup failed: {type(exc).__name__}."))
+        if not osm_records:
+            try:
+                ov_records, ov_url, ov_at = query_osm_vendors(resolved, request.region, getter)
+                if ov_url:
+                    osm_records.extend(ov_records)
+                    statuses.append(SourceStatus(source="OSM Overpass", status="ok", url=ov_url, retrieved_at=ov_at,
+                                                 detail=f"{len(ov_records)} regional industrial records."))
+            except (OSError, ValueError, URLError) as exc:
+                if not (offline and fetch is not None):
+                    statuses.append(SourceStatus(source="OSM Overpass", status="unavailable", detail=f"Lookup failed: {type(exc).__name__}."))
 
     reports: list[dict] = []
     if request.use_manufacturer_catalogue and spec["catalogue"]:
@@ -632,16 +775,51 @@ def discover_public_vendors(request: PublicVendorRequest, *, fetch: Fetch | None
             **snapshot_info, **base)
 
     built: dict[str, dict] = {}
-    for qid, c in companies.items():
-        url_e = ENTITY_URL.format(qid=qid)
-        claims = [_claim(f"Produces {product}",
-                         f'Wikidata {qid} "{c["name"]}": product or material produced (P1056) = {product} ({pq})',
-                         url_e, c["retrieved_at"]) for pq, product in c["claims"].items()]
-        built[_norm(c["name"])] = {
-            "name": c["name"], "website": c["websites"][0] if c["websites"] else None, "qid": qid, "countries": c["countries"],
-            "sources": [PublicSource(url=url_e, kind="wikidata_entity", retrieved_at=c["retrieved_at"]),
-                        PublicSource(url=c["query_url"], kind="wikidata_sparql_query", retrieved_at=c["retrieved_at"])],
-            "claims": claims, "wikidata": True, "catalogue": False}
+    domain_index: dict[str, str] = {}
+
+    def _register_domain(key: str, website: str | None) -> None:
+        dom = _domain(website)
+        if dom and dom not in domain_index:
+            domain_index[dom] = key
+
+    def _add_wikidata_batch(batch: dict[str, dict], query_kind: Literal["wikidata_sparql_query", "wikidata_widened_sparql"]) -> None:
+        for qid, c in batch.items():
+            url_e = ENTITY_URL.format(qid=qid)
+            website = c["websites"][0] if c["websites"] else None
+            key = _company_key(c["name"], website, domain_index)
+            claims = [_claim(f"Produces {product}",
+                             f'Wikidata {qid} "{c["name"]}": product or industry = {product} ({pq})',
+                             url_e, c["retrieved_at"]) for pq, product in c["claims"].items()]
+            entry = built.setdefault(key, {
+                "name": c["name"], "website": website, "qid": qid, "lei": None, "entity_status": None,
+                "countries": [], "sources": [], "claims": [], "source_kinds": set(),
+                "wikidata_src": None, "catalogue_src": None, "gleif_src": None, "sam_src": None,
+            })
+            if not entry["website"] and website:
+                entry["website"] = website
+            if not entry["qid"]:
+                entry["qid"] = qid
+            _register_domain(key, entry["website"])
+            for country in c["countries"]:
+                if country not in entry["countries"]:
+                    entry["countries"].append(country)
+            e_src = PublicSource(url=url_e, kind="wikidata_entity", retrieved_at=c["retrieved_at"])
+            q_src = PublicSource(url=c["query_url"], kind=query_kind, retrieved_at=c["retrieved_at"])
+            for s in (e_src, q_src):
+                if not any(existing.url == s.url for existing in entry["sources"]):
+                    entry["sources"].append(s)
+            if entry["wikidata_src"] is None:
+                entry["wikidata_src"] = e_src
+            entry["source_kinds"].add("wikidata")
+            existing_quotes = {cl.quote for cl in entry["claims"]}
+            for cl in claims:
+                if cl.quote not in existing_quotes:
+                    entry["claims"].append(cl)
+                    existing_quotes.add(cl.quote)
+
+    _add_wikidata_batch(companies, "wikidata_sparql_query")
+    _add_wikidata_batch(widened_companies, "wikidata_widened_sparql")
+
     for report in [*reports, *indexed_reports]:
         for product in report.get("products", []):
             brand = report.get("publisher") or product.get("brand")
@@ -649,23 +827,142 @@ def discover_public_vendors(request: PublicVendorRequest, *, fetch: Fetch | None
             if not (brand and isinstance(purl, str) and purl.startswith("https://") and title and product.get("retrieved_at")):
                 dropped.append(DroppedRecord(name=brand, source_url=purl, reason="Catalogue record lacked a name, https source URL, title or retrieval time."))
                 continue
-            entry = built.setdefault(_norm(brand), {
-                "name": brand, "website": None, "qid": None, "countries": [report.get("market") or ""], "sources": [],
-                "claims": [], "wikidata": False, "catalogue": False})
-            entry["catalogue"] = True
+            key = _company_key(brand, purl, domain_index)
+            entry = built.setdefault(key, {
+                "name": brand, "website": None, "qid": None, "lei": None, "entity_status": None,
+                "countries": [report.get("market") or ""], "sources": [], "claims": [], "source_kinds": set(),
+                "wikidata_src": None, "catalogue_src": None, "gleif_src": None, "sam_src": None,
+            })
+            entry["source_kinds"].add("catalogue")
+            c_src = PublicSource(url=purl, kind="manufacturer_catalogue_page", retrieved_at=product["retrieved_at"],
+                                 sha256=product.get("source_sha256"))
             if not any(s.url == purl for s in entry["sources"]):
-                entry["sources"].append(PublicSource(url=purl, kind="manufacturer_catalogue_page", retrieved_at=product["retrieved_at"],
-                                                     sha256=product.get("source_sha256")))
+                entry["sources"].append(c_src)
+            if entry["catalogue_src"] is None:
+                entry["catalogue_src"] = c_src
             entry["claims"].append(_claim(f"Lists {resolved} product {product.get('model')}"
-                                          + (f" (brand {product['brand']})" if product.get("brand") and product["brand"] != brand else ""), title, purl, product["retrieved_at"]))
+                                          + (f" (brand {product['brand']})" if product.get("brand") and product["brand"] != brand else ""),
+                                          title, purl, product["retrieved_at"]))
+
+    for rec in osm_records:
+        name = rec.get("name")
+        surl = rec.get("source_url")
+        if not (name and isinstance(surl, str) and surl.startswith("https://") and rec.get("retrieved_at")):
+            dropped.append(DroppedRecord(name=name, source_url=surl, reason="OSM record lacked a name, https source URL or retrieval time."))
+            continue
+        key = _company_key(name, rec.get("website"), domain_index)
+        entry = built.setdefault(key, {
+            "name": name, "website": rec.get("website"), "qid": None, "lei": None, "entity_status": None,
+            "countries": [], "sources": [], "claims": [], "source_kinds": set(),
+            "wikidata_src": None, "catalogue_src": None, "gleif_src": None, "sam_src": None,
+        })
+        if not entry["website"] and rec.get("website"):
+            entry["website"] = rec["website"]
+        _register_domain(key, entry["website"])
+        if rec.get("country") and rec["country"] not in entry["countries"]:
+            entry["countries"].append(rec["country"])
+        o_kind: Literal["osm_nominatim", "osm_overpass"] = "osm_nominatim" if "nominatim" in (rec.get("query_url") or "") else "osm_overpass"
+        o_src = PublicSource(url=surl, kind=o_kind, retrieved_at=rec["retrieved_at"])
+        if not any(s.url == surl for s in entry["sources"]):
+            entry["sources"].append(o_src)
+        entry["source_kinds"].add("osm")
+        if resolved == "electrical_subcontractor":
+            entry["claims"].append(_claim(
+                f"Regional {rec.get('tag_label', 'electrical')} record",
+                f"OpenStreetMap {surl}: '{name}' ({rec.get('tag_label', 'electrical')}) in {rec.get('city') or rec.get('country')}",
+                surl, rec["retrieved_at"],
+            ))
+
+    if getter is not None and not has_snapshot:
+        kw_map = {
+            "transformer": "Transformer",
+            "switchgear": "Switchgear",
+            "generator": "Generator",
+            "electrical_subcontractor": "Electric",
+        }
+        kw = kw_map.get(resolved)
+        if kw:
+            kw_hits, _ = lookup_gleif_entities([kw], getter, max_queries=1)
+            for _, g in kw_hits.items():
+                key = _company_key(g["legal_name"], None, domain_index)
+                entry = built.setdefault(key, {
+                    "name": g["legal_name"], "website": None, "qid": None, "lei": g["lei"], "entity_status": g["entity_status"],
+                    "countries": [], "sources": [], "claims": [], "source_kinds": set(),
+                    "wikidata_src": None, "catalogue_src": None, "gleif_src": None, "sam_src": None,
+                })
+                entry["lei"] = g["lei"]
+                entry["entity_status"] = g["entity_status"]
+                if g.get("country") and g["country"] not in entry["countries"]:
+                    entry["countries"].append(g["country"])
+                g_src = PublicSource(url=g["record_url"], kind="gleif_lei", retrieved_at=g["retrieved_at"])
+                if not any(s.url == g_src.url for s in entry["sources"]):
+                    entry["sources"].append(g_src)
+                entry["gleif_src"] = g_src
+                if g["entity_status"] == "ACTIVE":
+                    entry["source_kinds"].add("gleif")
+
+    if built and getter is not None and not has_snapshot:
+        candidate_names = [e["name"] for e in list(built.values())[:8]]
+        gleif_hits, gleif_notes = lookup_gleif_entities(candidate_names, getter, max_queries=8)
+        ok_gleif = sum(1 for n in gleif_notes if n["status"] == "ok" and "LEI " in n["detail"])
+        if gleif_notes and (any(n["status"] == "ok" for n in gleif_notes) or not (offline and fetch is not None)):
+            statuses.append(SourceStatus(
+                source="GLEIF LEI",
+                status="ok" if any(n["status"] == "ok" for n in gleif_notes) else "unavailable",
+                detail=f"{ok_gleif} active/matched legal entities checked across {len(gleif_notes)} queries.",
+            ))
+        for raw_name, g in gleif_hits.items():
+            key = _company_key(raw_name, None, domain_index)
+            entry = built.get(key)
+            if entry is None:
+                continue
+            entry["lei"] = g["lei"]
+            entry["entity_status"] = g["entity_status"]
+            if g.get("country") and g["country"] not in entry["countries"]:
+                entry["countries"].append(g["country"])
+            g_src = PublicSource(url=g["record_url"], kind="gleif_lei", retrieved_at=g["retrieved_at"])
+            if not any(s.url == g_src.url for s in entry["sources"]):
+                entry["sources"].append(g_src)
+            entry["gleif_src"] = g_src
+            if g["entity_status"] == "ACTIVE":
+                entry["source_kinds"].add("gleif")
+
+        sam_hits, sam_status = lookup_sam_entities(candidate_names, getter, max_queries=5)
+        if sam_status != "skipped":
+            statuses.append(SourceStatus(source="SAM.gov Entity API", status="ok", detail=f"{len(sam_hits)} active US registrations."))
+            for raw_name, sm in sam_hits.items():
+                key = _company_key(raw_name, None, domain_index)
+                entry = built.get(key)
+                if entry:
+                    s_src = PublicSource(url=sm["url"], kind="sam_gov", retrieved_at=sm["retrieved_at"])
+                    if not any(s.url == s_src.url for s in entry["sources"]):
+                        entry["sources"].append(s_src)
+                    entry["sam_src"] = s_src
+                    entry["source_kinds"].add("sam")
 
     candidates: list[PublicVendorCandidate] = []
     for key, e in built.items():
+        valid_sources = [s for s in e["sources"] if s.url.startswith("https://")]
+        if not e["name"] or not valid_sources:
+            dropped.append(DroppedRecord(name=e.get("name"), source_url=e["sources"][0].url if e["sources"] else None,
+                                         reason="Candidate lacked a readable name or https source URL."))
+            continue
         countries = [c for c in e["countries"] if c]
         if countries == ["US"]:
             countries = ["United States"]
         match = _region_match(request.region, countries)
-        confidence, basis = _confidence(wikidata=e["wikidata"], catalogue=e["catalogue"], website=bool(e["website"]), region=match)
+        ref_src = e["catalogue_src"] or e["wikidata_src"] or e["gleif_src"] or valid_sources[0]
+        confidence, basis, factors = _score_candidate(
+            wikidata_src=e["wikidata_src"],
+            catalogue_src=e["catalogue_src"],
+            gleif_src=e["gleif_src"],
+            gleif_active=(e.get("entity_status") == "ACTIVE"),
+            sam_src=e["sam_src"],
+            website_src=ref_src if e["website"] else None,
+            region=match,
+            region_src=ref_src if match else None,
+            independent_sources=len(e["source_kinds"]),
+        )
         needs = []
         if request.ratings:
             needs.append("Public records do not evidence the requested ratings (" + ", ".join(request.ratings) + "); obtain a datasheet or quote.")
@@ -675,20 +972,34 @@ def discover_public_vendors(request: PublicVendorRequest, *, fetch: Fetch | None
             needs.append(f"Recorded country ({', '.join(countries)}) differs from requested region {request.region!r}; confirm service reach.")
         if request.region and match is None:
             needs.append("No structured country on the public record; confirm the region of supply.")
-        if not (e["wikidata"] and e["catalogue"]):
+        if len(e["source_kinds"]) < 2:
             needs.append("Single public record; confirm the company independently before outreach.")
+        if e.get("entity_status") and e["entity_status"] != "ACTIVE":
+            needs.append(f"GLEIF entity status is {e['entity_status']}; confirm active legal standing.")
+        if not (e["wikidata_src"] or e["catalogue_src"]):
+            needs.append("No product-class evidence; verify product scope before relying on this company.")
         if confidence < 0.5:
             needs.append("Evidence is thin (confidence below 0.5): a person must verify before relying on this company.")
         claims = e["claims"][:6]
+        registry_claims = claims or [
+            _claim(
+                f"Public entity record ({valid_sources[0].kind})",
+                f"Public record {valid_sources[0].url} names {e['name']}; verify product scope.",
+                valid_sources[0].url,
+                valid_sources[0].retrieved_at,
+            )
+        ]
         location = ", ".join(countries) or "Not stated in the public record"
         entry = VendorRegistryEntry(
             legal_name=e["name"], website=e["website"], location=location, categories=[resolved],
             capabilities=[VendorClaim(value=c.value, quote=c.quote, source_url=c.source_url, retrieved_at=c.retrieved_at,
-                                      subject=e["name"]) for c in claims],
-            source_url=e["sources"][0].url, retrieved_at=e["sources"][0].retrieved_at[:10])
+                                      subject=e["name"]) for c in registry_claims],
+            source_url=valid_sources[0].url, retrieved_at=valid_sources[0].retrieved_at[:10])
         candidates.append(PublicVendorCandidate(
-            rank=1, legal_name=e["name"], website=e["website"], wikidata_id=e["qid"], region=countries, region_match=match,
-            sources=e["sources"], matched_capabilities=claims, confidence=confidence, confidence_basis=basis,
+            rank=1, legal_name=e["name"], website=e["website"], wikidata_id=e["qid"],
+            lei=e["lei"], entity_status=e["entity_status"], region=countries, region_match=match,
+            sources=valid_sources, matched_capabilities=claims, scoring_factors=factors,
+            confidence=confidence, confidence_basis=basis,
             needs_human=needs, registry_entry=entry, bid_vendor_label=e["name"]))
     candidates.sort(key=lambda c: (c.region_match is not True and request.region is not None, -c.confidence, -len(c.sources), c.legal_name.casefold()))
     candidates = candidates[:request.max_candidates]
