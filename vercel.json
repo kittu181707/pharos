@@ -6,5 +6,21 @@
       "excludeFiles": "{tests/**,eval/**,examples/**,scripts/**,docs/**,blind/**,data/**,.cache/**,.venv/**,.submission-assets/**}",
       "maxDuration": 60
     }
+  },
+  "git": {
+    "deploymentEnabled": {
+      "merge/*": false,
+      "trial/*": false,
+      "fix/*": false,
+      "feat/*": false,
+      "eval/*": false,
+      "integration/*": false,
+      "release/*": false,
+      "rc/*": false,
+      "upgrade/*": false,
+      "port/*": false,
+      "docs/*": false,
+      "ui/*": false
+    }
   }
 }
