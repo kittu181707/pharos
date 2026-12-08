@@ -1,0 +1,74 @@
+{
+  "source_url": "https://nominatim.openstreetmap.org/search?q=transformer+Texas&format=jsonv2&addressdetails=1&extratags=1&limit=15",
+  "retrieved_at": "2026-12-08T06:51:48+00:00",
+  "response": [
+    {
+      "place_id": 431567097,
+      "licence": "Data \u00a9 OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+      "osm_type": "way",
+      "osm_id": 1575566674,
+      "lat": "30.2308976",
+      "lon": "-97.6138625",
+      "category": "building",
+      "type": "service",
+      "place_rank": 30,
+      "importance": 4.1084153505714774e-05,
+      "addresstype": "building",
+      "name": "Transformer",
+      "display_name": "Transformer, Tesla Road, Tesla Gigafactory Texas, Travis County, Texas, 78725, United States",
+      "address": {
+        "building": "Transformer",
+        "road": "Tesla Road",
+        "industrial": "Tesla Gigafactory Texas",
+        "county": "Travis County",
+        "state": "Texas",
+        "ISO3166-2-lvl4": "US-TX",
+        "postcode": "78725",
+        "country": "United States",
+        "country_code": "us"
+      },
+      "extratags": {
+        "building": "service"
+      },
+      "boundingbox": [
+        "30.2308708",
+        "30.2309243",
+        "-97.6139319",
+        "-97.6137932"
+      ]
+    },
+    {
+      "place_id": 318228611,
+      "licence": "Data \u00a9 OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+      "osm_type": "way",
+      "osm_id": 843695980,
+      "lat": "31.0769076",
+      "lon": "-97.3375491",
+      "category": "landuse",
+      "type": "industrial",
+      "place_rank": 24,
+      "importance": 0.08006267719539174,
+      "addresstype": "industrial",
+      "name": "Sunbelt Transformer",
+      "display_name": "Sunbelt Transformer, 1922, Temple, Bell County, Texas, 76504, United States",
+      "address": {
+        "industrial": "Sunbelt Transformer",
+        "house_number": "1922",
+        "city": "Temple",
+        "county": "Bell County",
+        "state": "Texas",
+        "ISO3166-2-lvl4": "US-TX",
+        "postcode": "76504",
+        "country": "United States",
+        "country_code": "us"
+      },
+      "extratags": null,
+      "boundingbox": [
+        "31.0754158",
+        "31.0780230",
+        "-97.3393035",
+        "-97.3358685"
+      ]
+    }
+  ]
+}

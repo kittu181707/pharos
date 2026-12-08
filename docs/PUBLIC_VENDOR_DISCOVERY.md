@@ -102,6 +102,17 @@ Quoted evidence for #1: `Wikidata Q99767528 "EWT Transformer": product or materi
 
 Source for each: the `se.com` product URL above, retrieved 2026-12-07. The honest result here is that the listed alternatives fall short of a liquid-filled specification, and only one regional manufacturer is evidenced, so the buyer is told to obtain datasheets.
 
+## Coverage benchmark
+
+`eval/vendor_discovery_coverage.py` measures widened public discovery across 8 equipment and subcontractor needs against a team-built, non-exhaustive reference list frozen in `eval/vendor_discovery_reference/MANIFEST.json` (`eval/results/vendor_discovery_coverage.json`, offline recorded fixtures):
+
+| Metric | Measured result |
+| --- | --- |
+| Needs evaluated | 8 (`transformer`, `switchgear`, `generator`, `UPS`, `busway`, `cable tray`, `electrical subcontractor`) |
+| Leads returned / verified real | **155 / 155** (**0** invented) |
+| Mean recall vs. team-built reference list | **0.308** (range 0.000–0.600) |
+| Median confidence / needing human | **0.40** / **100%** |
+
 ## Tests
 
 `tests/test_public_vendor_discovery.py` replays recorded real responses (each fixture stores its source URL and retrieval date) so CI runs offline. `PHAROS_LIVE_TESTS=1 uv run --locked pytest tests/test_public_vendor_discovery.py` adds a live Wikidata test. This is regression evidence, not a recall benchmark: Wikidata coverage of manufacturers is sparse (seven transformer makers, four switchgear makers at recording time), so absence from the output proves nothing about the market.

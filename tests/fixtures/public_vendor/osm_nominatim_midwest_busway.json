@@ -1,0 +1,5 @@
+{
+  "source_url": "https://nominatim.openstreetmap.org/search?q=busway+US+Midwest&format=jsonv2&addressdetails=1&extratags=1&limit=15",
+  "retrieved_at": "2026-12-08T06:51:58+00:00",
+  "response": []
+}

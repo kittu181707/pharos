@@ -1,0 +1,396 @@
+{
+  "source_url": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Electric&page%5Bsize%5D=3",
+  "retrieved_at": "2026-12-08T06:50:06+00:00",
+  "response": {
+    "meta": {
+      "goldenCopy": {
+        "publishDate": "2026-12-08T00:00:00Z"
+      },
+      "pagination": {
+        "currentPage": 1,
+        "perPage": 3,
+        "from": 1,
+        "to": 3,
+        "total": 1625,
+        "lastPage": 542
+      }
+    },
+    "links": {
+      "first": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Electric&page%5Bnumber%5D=1&page%5Bsize%5D=3",
+      "next": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Electric&page%5Bnumber%5D=2&page%5Bsize%5D=3",
+      "last": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Electric&page%5Bnumber%5D=542&page%5Bsize%5D=3"
+    },
+    "data": [
+      {
+        "type": "lei-records",
+        "id": "969500K4GJBROAGJTI81",
+        "attributes": {
+          "lei": "969500K4GJBROAGJTI81",
+          "entity": {
+            "legalName": {
+              "name": "SATYS ELECTRIC",
+              "language": "fr"
+            },
+            "otherNames": [],
+            "transliteratedOtherNames": [],
+            "legalAddress": {
+              "language": "fr",
+              "addressLines": [
+                "14 RUE DE L'INDUSTRIE"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "ORGELET",
+              "region": "FR-39",
+              "country": "FR",
+              "postalCode": "39270"
+            },
+            "headquartersAddress": {
+              "language": "fr",
+              "addressLines": [
+                "14 RUE DE L'INDUSTRIE"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "ORGELET",
+              "region": "FR-39",
+              "country": "FR",
+              "postalCode": "39270"
+            },
+            "registeredAt": {
+              "id": "RA000189",
+              "other": null
+            },
+            "registeredAs": "130129992",
+            "jurisdiction": "FR",
+            "category": "GENERAL",
+            "legalForm": {
+              "id": "6CHY",
+              "other": null
+            },
+            "associatedEntity": {
+              "lei": null,
+              "name": null
+            },
+            "status": "ACTIVE",
+            "expiration": {
+              "date": null,
+              "reason": null
+            },
+            "successorEntity": {
+              "lei": null,
+              "name": null
+            },
+            "successorEntities": [],
+            "creationDate": "2026-09-09T22:00:00Z",
+            "subCategory": null,
+            "otherAddresses": [],
+            "eventGroups": []
+          },
+          "registration": {
+            "initialRegistrationDate": "2026-11-23T21:02:16Z",
+            "lastUpdateDate": "2026-11-23T23:07:04Z",
+            "status": "ISSUED",
+            "nextRenewalDate": "2027-11-23T05:11:54Z",
+            "managingLou": "969500Q2MA9VBQ8BG884",
+            "corroborationLevel": "FULLY_CORROBORATED",
+            "validatedAt": {
+              "id": "RA000189",
+              "other": null
+            },
+            "validatedAs": "130129992",
+            "otherValidationAuthorities": []
+          },
+          "bic": null,
+          "mic": null,
+          "ocid": null,
+          "qcc": null,
+          "gem": null,
+          "permid": null,
+          "spglobal": [
+            "2033474218"
+          ],
+          "conformityFlag": "CONFORMING"
+        },
+        "relationships": {
+          "managing-lou": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/969500K4GJBROAGJTI81/managing-lou"
+            }
+          },
+          "lei-issuer": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/969500K4GJBROAGJTI81/lei-issuer"
+            }
+          },
+          "field-modifications": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/969500K4GJBROAGJTI81/field-modifications"
+            }
+          },
+          "direct-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/969500K4GJBROAGJTI81/direct-parent-reporting-exception"
+            }
+          },
+          "ultimate-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/969500K4GJBROAGJTI81/ultimate-parent-reporting-exception"
+            }
+          }
+        },
+        "links": {
+          "self": "https://api.gleif.org/api/v1/lei-records/969500K4GJBROAGJTI81"
+        }
+      },
+      {
+        "type": "lei-records",
+        "id": "969500ZBIKXDUSKLI738",
+        "attributes": {
+          "lei": "969500ZBIKXDUSKLI738",
+          "entity": {
+            "legalName": {
+              "name": "HYDRO ELECTRIC",
+              "language": "fr"
+            },
+            "otherNames": [],
+            "transliteratedOtherNames": [],
+            "legalAddress": {
+              "language": "fr",
+              "addressLines": [
+                "MOULINS DE WELFERDING"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "SARREGUEMINES",
+              "region": "FR-57",
+              "country": "FR",
+              "postalCode": "57200"
+            },
+            "headquartersAddress": {
+              "language": "fr",
+              "addressLines": [
+                "MOULINS DE WELFERDING"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "SARREGUEMINES",
+              "region": "FR-57",
+              "country": "FR",
+              "postalCode": "57200"
+            },
+            "registeredAt": {
+              "id": "RA000189",
+              "other": null
+            },
+            "registeredAs": "432492536",
+            "jurisdiction": "FR",
+            "category": "GENERAL",
+            "legalForm": {
+              "id": "V9QP",
+              "other": null
+            },
+            "associatedEntity": {
+              "lei": null,
+              "name": null
+            },
+            "status": "ACTIVE",
+            "expiration": {
+              "date": null,
+              "reason": null
+            },
+            "successorEntity": {
+              "lei": null,
+              "name": null
+            },
+            "successorEntities": [],
+            "creationDate": "2000-07-12T22:00:00Z",
+            "subCategory": null,
+            "otherAddresses": [],
+            "eventGroups": []
+          },
+          "registration": {
+            "initialRegistrationDate": "2026-11-09T21:04:25Z",
+            "lastUpdateDate": "2026-11-09T23:06:31Z",
+            "status": "ISSUED",
+            "nextRenewalDate": "2027-11-09T08:39:10Z",
+            "managingLou": "969500Q2MA9VBQ8BG884",
+            "corroborationLevel": "FULLY_CORROBORATED",
+            "validatedAt": {
+              "id": "RA000189",
+              "other": null
+            },
+            "validatedAs": "432492536",
+            "otherValidationAuthorities": []
+          },
+          "bic": null,
+          "mic": null,
+          "ocid": "fr/432492536",
+          "qcc": "QFRKEC9WCQ",
+          "gem": null,
+          "permid": "6000324349",
+          "spglobal": null,
+          "conformityFlag": "CONFORMING"
+        },
+        "relationships": {
+          "managing-lou": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/969500ZBIKXDUSKLI738/managing-lou"
+            }
+          },
+          "lei-issuer": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/969500ZBIKXDUSKLI738/lei-issuer"
+            }
+          },
+          "field-modifications": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/969500ZBIKXDUSKLI738/field-modifications"
+            }
+          },
+          "direct-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/969500ZBIKXDUSKLI738/direct-parent-reporting-exception"
+            }
+          },
+          "ultimate-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/969500ZBIKXDUSKLI738/ultimate-parent-reporting-exception"
+            }
+          }
+        },
+        "links": {
+          "self": "https://api.gleif.org/api/v1/lei-records/969500ZBIKXDUSKLI738"
+        }
+      },
+      {
+        "type": "lei-records",
+        "id": "3358009KWY3CNE2VJ168",
+        "attributes": {
+          "lei": "3358009KWY3CNE2VJ168",
+          "entity": {
+            "legalName": {
+              "name": "AMPS ELECTRIC",
+              "language": "en"
+            },
+            "otherNames": [],
+            "transliteratedOtherNames": [],
+            "legalAddress": {
+              "language": "en",
+              "addressLines": [
+                "1/2370, MOTHER TERESA STREET, SIVANTHI ADHITHAN NAGAR, RED HILLS"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "CHENNAI",
+              "region": "IN-TN",
+              "country": "IN",
+              "postalCode": "600052"
+            },
+            "headquartersAddress": {
+              "language": "en",
+              "addressLines": [
+                "1/2370, MOTHER TERESA STREET, SIVANTHI ADHITHAN NAGAR, RED HILLS"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "CHENNAI",
+              "region": "IN-TN",
+              "country": "IN",
+              "postalCode": "600052"
+            },
+            "registeredAt": {
+              "id": "RA000754",
+              "other": null
+            },
+            "registeredAs": "33ABRFA1288J1Z5",
+            "jurisdiction": "IN",
+            "category": "GENERAL",
+            "legalForm": {
+              "id": "A0PS",
+              "other": null
+            },
+            "associatedEntity": {
+              "lei": null,
+              "name": null
+            },
+            "status": "ACTIVE",
+            "expiration": {
+              "date": null,
+              "reason": null
+            },
+            "successorEntity": {
+              "lei": null,
+              "name": null
+            },
+            "successorEntities": [],
+            "creationDate": "2020-02-27T18:30:00Z",
+            "subCategory": null,
+            "otherAddresses": [],
+            "eventGroups": []
+          },
+          "registration": {
+            "initialRegistrationDate": "2026-10-27T13:25:46Z",
+            "lastUpdateDate": "2026-10-27T13:25:46Z",
+            "status": "ISSUED",
+            "nextRenewalDate": "2027-10-26T18:30:00Z",
+            "managingLou": "335800FVH4MOKZS9VH40",
+            "corroborationLevel": "FULLY_CORROBORATED",
+            "validatedAt": {
+              "id": "RA000754",
+              "other": null
+            },
+            "validatedAs": "33ABRFA1288J1Z5",
+            "otherValidationAuthorities": []
+          },
+          "bic": null,
+          "mic": null,
+          "ocid": null,
+          "qcc": null,
+          "gem": null,
+          "permid": "6000507231",
+          "spglobal": [
+            "2028196290"
+          ],
+          "conformityFlag": "CONFORMING"
+        },
+        "relationships": {
+          "managing-lou": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/3358009KWY3CNE2VJ168/managing-lou"
+            }
+          },
+          "lei-issuer": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/3358009KWY3CNE2VJ168/lei-issuer"
+            }
+          },
+          "field-modifications": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/3358009KWY3CNE2VJ168/field-modifications"
+            }
+          },
+          "direct-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/3358009KWY3CNE2VJ168/direct-parent-reporting-exception"
+            }
+          },
+          "ultimate-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/3358009KWY3CNE2VJ168/ultimate-parent-reporting-exception"
+            }
+          }
+        },
+        "links": {
+          "self": "https://api.gleif.org/api/v1/lei-records/3358009KWY3CNE2VJ168"
+        }
+      }
+    ]
+  }
+}
