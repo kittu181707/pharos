@@ -1,0 +1,27 @@
+{
+  "id": "r3-11-schedule-true-recovery-with-expedite",
+  "title": "Osprey Power recovery with SWGR1 expedite",
+  "recovery_target_weeks": 4,
+  "documents": [
+    {
+      "role": "spec",
+      "path": "spec.txt"
+    },
+    {
+      "role": "original",
+      "path": "original.txt"
+    },
+    {
+      "role": "alternate",
+      "path": "alternate.txt"
+    },
+    {
+      "role": "logistics",
+      "path": "logistics.txt"
+    },
+    {
+      "role": "schedule",
+      "path": "schedule.json"
+    }
+  ]
+}

@@ -1,0 +1,406 @@
+{
+  "source_url": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Schneider+Electric&page%5Bsize%5D=3",
+  "retrieved_at": "2026-12-08T06:45:17+00:00",
+  "response": {
+    "meta": {
+      "goldenCopy": {
+        "publishDate": "2026-12-08T00:00:00Z"
+      },
+      "pagination": {
+        "currentPage": 1,
+        "perPage": 3,
+        "from": 1,
+        "to": 3,
+        "total": 140,
+        "lastPage": 47
+      }
+    },
+    "links": {
+      "first": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Schneider+Electric&page%5Bnumber%5D=1&page%5Bsize%5D=3",
+      "next": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Schneider+Electric&page%5Bnumber%5D=2&page%5Bsize%5D=3",
+      "last": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Schneider+Electric&page%5Bnumber%5D=47&page%5Bsize%5D=3"
+    },
+    "data": [
+      {
+        "type": "lei-records",
+        "id": "5493000UDDZYS8LHOI33",
+        "attributes": {
+          "lei": "5493000UDDZYS8LHOI33",
+          "entity": {
+            "legalName": {
+              "name": "Schneider Electric",
+              "language": "nl"
+            },
+            "otherNames": [],
+            "transliteratedOtherNames": [],
+            "legalAddress": {
+              "language": "nl",
+              "addressLines": [
+                "Dieweg 3"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "Brussel",
+              "region": "BE-BRU",
+              "country": "BE",
+              "postalCode": "1180"
+            },
+            "headquartersAddress": {
+              "language": "nl",
+              "addressLines": [
+                "Dieweg 3"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "Uccle",
+              "region": "BE-BRU",
+              "country": "BE",
+              "postalCode": "1180"
+            },
+            "registeredAt": {
+              "id": "RA000025",
+              "other": null
+            },
+            "registeredAs": "0451362180",
+            "jurisdiction": "BE",
+            "category": "GENERAL",
+            "legalForm": {
+              "id": "R85P",
+              "other": null
+            },
+            "associatedEntity": {
+              "lei": null,
+              "name": null
+            },
+            "status": "ACTIVE",
+            "expiration": {
+              "date": null,
+              "reason": null
+            },
+            "successorEntity": {
+              "lei": null,
+              "name": null
+            },
+            "successorEntities": [],
+            "creationDate": null,
+            "subCategory": null,
+            "otherAddresses": [],
+            "eventGroups": []
+          },
+          "registration": {
+            "initialRegistrationDate": "2014-06-27T23:37:00Z",
+            "lastUpdateDate": "2020-04-05T17:00:03Z",
+            "status": "LAPSED",
+            "nextRenewalDate": "2020-04-05T10:44:35Z",
+            "managingLou": "529900F6BNUR3RJ2WH29",
+            "corroborationLevel": "FULLY_CORROBORATED",
+            "validatedAt": {
+              "id": "RA000025",
+              "other": null
+            },
+            "validatedAs": "0451362180",
+            "otherValidationAuthorities": []
+          },
+          "bic": null,
+          "mic": null,
+          "ocid": "be/0451362180",
+          "qcc": "QBEF3JT011",
+          "gem": null,
+          "permid": "4296056676",
+          "spglobal": [
+            "5631017"
+          ],
+          "conformityFlag": "NON_CONFORMING"
+        },
+        "relationships": {
+          "managing-lou": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/5493000UDDZYS8LHOI33/managing-lou"
+            }
+          },
+          "lei-issuer": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/5493000UDDZYS8LHOI33/lei-issuer"
+            }
+          },
+          "field-modifications": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/5493000UDDZYS8LHOI33/field-modifications"
+            }
+          },
+          "direct-parent": {
+            "links": {
+              "relationship-record": "https://api.gleif.org/api/v1/lei-records/5493000UDDZYS8LHOI33/direct-parent-relationship",
+              "lei-record": "https://api.gleif.org/api/v1/lei-records/5493000UDDZYS8LHOI33/direct-parent"
+            }
+          },
+          "ultimate-parent": {
+            "links": {
+              "relationship-record": "https://api.gleif.org/api/v1/lei-records/5493000UDDZYS8LHOI33/ultimate-parent-relationship",
+              "lei-record": "https://api.gleif.org/api/v1/lei-records/5493000UDDZYS8LHOI33/ultimate-parent"
+            }
+          }
+        },
+        "links": {
+          "self": "https://api.gleif.org/api/v1/lei-records/5493000UDDZYS8LHOI33"
+        }
+      },
+      {
+        "type": "lei-records",
+        "id": "969500YJB0D4XUAEFD03",
+        "attributes": {
+          "lei": "969500YJB0D4XUAEFD03",
+          "entity": {
+            "legalName": {
+              "name": "CE SCHNEIDER ELECTRIC",
+              "language": "fr"
+            },
+            "otherNames": [],
+            "transliteratedOtherNames": [],
+            "legalAddress": {
+              "language": "fr",
+              "addressLines": [
+                "35 RUE JOSEPH MONIER"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "RUEIL-MALMAISON",
+              "region": "FR-92",
+              "country": "FR",
+              "postalCode": "92500"
+            },
+            "headquartersAddress": {
+              "language": "fr",
+              "addressLines": [
+                "35 RUE JOSEPH MONIER"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "RUEIL-MALMAISON",
+              "region": "FR-92",
+              "country": "FR",
+              "postalCode": "92500"
+            },
+            "registeredAt": {
+              "id": "RA000189",
+              "other": null
+            },
+            "registeredAs": "321907909",
+            "jurisdiction": "FR",
+            "category": "GENERAL",
+            "legalForm": {
+              "id": "K99N",
+              "other": null
+            },
+            "associatedEntity": {
+              "lei": null,
+              "name": null
+            },
+            "status": "ACTIVE",
+            "expiration": {
+              "date": null,
+              "reason": null
+            },
+            "successorEntity": {
+              "lei": null,
+              "name": null
+            },
+            "successorEntities": [],
+            "creationDate": "1981-05-31T22:00:00Z",
+            "subCategory": null,
+            "otherAddresses": [],
+            "eventGroups": []
+          },
+          "registration": {
+            "initialRegistrationDate": "2023-05-26T19:52:13Z",
+            "lastUpdateDate": "2026-06-01T20:14:03Z",
+            "status": "ISSUED",
+            "nextRenewalDate": "2027-06-05T07:53:28Z",
+            "managingLou": "969500Q2MA9VBQ8BG884",
+            "corroborationLevel": "FULLY_CORROBORATED",
+            "validatedAt": {
+              "id": "RA000189",
+              "other": null
+            },
+            "validatedAs": "321907909",
+            "otherValidationAuthorities": []
+          },
+          "bic": null,
+          "mic": null,
+          "ocid": "fr/321907909",
+          "qcc": "QFRNUQ0TJ5",
+          "gem": null,
+          "permid": "5086610870",
+          "spglobal": [
+            "1842716845"
+          ],
+          "conformityFlag": "CONFORMING"
+        },
+        "relationships": {
+          "managing-lou": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/969500YJB0D4XUAEFD03/managing-lou"
+            }
+          },
+          "lei-issuer": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/969500YJB0D4XUAEFD03/lei-issuer"
+            }
+          },
+          "field-modifications": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/969500YJB0D4XUAEFD03/field-modifications"
+            }
+          },
+          "direct-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/969500YJB0D4XUAEFD03/direct-parent-reporting-exception"
+            }
+          },
+          "ultimate-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/969500YJB0D4XUAEFD03/ultimate-parent-reporting-exception"
+            }
+          }
+        },
+        "links": {
+          "self": "https://api.gleif.org/api/v1/lei-records/969500YJB0D4XUAEFD03"
+        }
+      },
+      {
+        "type": "lei-records",
+        "id": "5493000JFQPBW6EDU754",
+        "attributes": {
+          "lei": "5493000JFQPBW6EDU754",
+          "entity": {
+            "legalName": {
+              "name": "Schneider Electric Ess",
+              "language": "nl"
+            },
+            "otherNames": [
+              {
+                "name": "Summit Energy International BVBA",
+                "language": "nl",
+                "type": "PREVIOUS_LEGAL_NAME"
+              }
+            ],
+            "transliteratedOtherNames": [],
+            "legalAddress": {
+              "language": "en",
+              "addressLines": [
+                "Kalkhoevestraat 16 bus 4.1"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "Waregem",
+              "region": "BE-VWV",
+              "country": "BE",
+              "postalCode": "8790"
+            },
+            "headquartersAddress": {
+              "language": "en",
+              "addressLines": [
+                "Kalkhoevestraat 16 bus 4.1"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "Waregem",
+              "region": "BE-VWV",
+              "country": "BE",
+              "postalCode": "8790"
+            },
+            "registeredAt": {
+              "id": "RA000025",
+              "other": null
+            },
+            "registeredAs": "0883.044.151",
+            "jurisdiction": "BE",
+            "category": "GENERAL",
+            "legalForm": {
+              "id": "N5NT",
+              "other": null
+            },
+            "associatedEntity": {
+              "lei": null,
+              "name": null
+            },
+            "status": "ACTIVE",
+            "expiration": {
+              "date": null,
+              "reason": null
+            },
+            "successorEntity": {
+              "lei": null,
+              "name": null
+            },
+            "successorEntities": [],
+            "creationDate": "2006-08-18T00:00:00Z",
+            "subCategory": null,
+            "otherAddresses": [],
+            "eventGroups": []
+          },
+          "registration": {
+            "initialRegistrationDate": "2017-06-24T01:49:00Z",
+            "lastUpdateDate": "2026-10-27T18:53:23Z",
+            "status": "LAPSED",
+            "nextRenewalDate": "2019-12-12T13:49:05Z",
+            "managingLou": "5493001KJTIIGC8Y1R12",
+            "corroborationLevel": "FULLY_CORROBORATED",
+            "validatedAt": {
+              "id": "RA000025",
+              "other": null
+            },
+            "validatedAs": "0883.044.151",
+            "otherValidationAuthorities": []
+          },
+          "bic": null,
+          "mic": null,
+          "ocid": "be/0883044151",
+          "qcc": "QBEJ1MKM25",
+          "gem": null,
+          "permid": "5059996160",
+          "spglobal": [
+            "217498472"
+          ],
+          "conformityFlag": "NON_CONFORMING"
+        },
+        "relationships": {
+          "managing-lou": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/5493000JFQPBW6EDU754/managing-lou"
+            }
+          },
+          "lei-issuer": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/5493000JFQPBW6EDU754/lei-issuer"
+            }
+          },
+          "field-modifications": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/5493000JFQPBW6EDU754/field-modifications"
+            }
+          },
+          "direct-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/5493000JFQPBW6EDU754/direct-parent-reporting-exception"
+            }
+          },
+          "ultimate-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/5493000JFQPBW6EDU754/ultimate-parent-reporting-exception"
+            }
+          }
+        },
+        "links": {
+          "self": "https://api.gleif.org/api/v1/lei-records/5493000JFQPBW6EDU754"
+        }
+      }
+    ]
+  }
+}

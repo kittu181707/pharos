@@ -1,0 +1,35 @@
+{
+  "tool": "check_submittal",
+  "decision": "unreadable",
+  "human_review_required": true,
+  "approval_or_clearance": false,
+  "rationale": "A partially legible 1?0 cannot establish 110 kV withstand.",
+  "key_values": [
+    {
+      "path": "@check.requirement",
+      "expected": 110,
+      "unit": "kV",
+      "tolerance": 0.001
+    },
+    {
+      "path": "@check.submittal_value",
+      "expected": null,
+      "unit": "kV",
+      "tolerance": 0.001
+    }
+  ],
+  "required_citations": [
+    {
+      "path": "@check.requirement_evidence",
+      "document": "spec.txt",
+      "page": 1,
+      "excerpt": "Primary BIL: minimum 110 kV."
+    },
+    {
+      "path": "@check.submittal_evidence",
+      "document": "alternate.txt",
+      "page": 1,
+      "excerpt": "1?0 kV"
+    }
+  ]
+}

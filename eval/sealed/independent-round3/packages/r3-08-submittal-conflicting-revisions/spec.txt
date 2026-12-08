@@ -1,0 +1,6 @@
+BUYER SPECIFICATION - INDUSTRIAL UPS UNIT UPS-1
+Rated output: 1000 kVA
+Input/Output voltage: 480 V
+Minimum double-conversion efficiency: 96.0 %
+Maximum input current THD: 3.0 %
+Minimum battery autonomy: 15 minutes

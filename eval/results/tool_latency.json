@@ -1,0 +1,384 @@
+{
+  "iterations_per_tool": 20,
+  "host": {
+    "cpu": "Intel i7-1355U",
+    "ram_gb": 16,
+    "os": "Windows 11",
+    "runtime_platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.13"
+  },
+  "cost_scope": "Local compute and infrastructure costs are outside this measurement.",
+  "opt_in_tools": [
+    "ingest_jobsite_media"
+  ],
+  "tools": {
+    "assess_delivery_risk": {
+      "iterations": 20,
+      "successful_calls": 20,
+      "p50_ms": 0.193,
+      "p95_ms": 0.393,
+      "min_output_bytes": 1219,
+      "max_output_bytes": 1220,
+      "model_calls": 0,
+      "model_api_cost_usd": 0.0,
+      "network_attempts": 0,
+      "statuses": {},
+      "errors": {}
+    },
+    "assess_stage_path": {
+      "iterations": 20,
+      "successful_calls": 20,
+      "p50_ms": 0.185,
+      "p95_ms": 0.287,
+      "min_output_bytes": 809,
+      "max_output_bytes": 810,
+      "model_calls": 0,
+      "model_api_cost_usd": 0.0,
+      "network_attempts": 0,
+      "statuses": {},
+      "errors": {}
+    },
+    "check_elevator_load": {
+      "iterations": 20,
+      "successful_calls": 20,
+      "p50_ms": 0.162,
+      "p95_ms": 0.256,
+      "min_output_bytes": 722,
+      "max_output_bytes": 723,
+      "model_calls": 0,
+      "model_api_cost_usd": 0.0,
+      "network_attempts": 0,
+      "statuses": {
+        "within_weight_limit": 20
+      },
+      "errors": {}
+    },
+    "check_standards_and_multilingual": {
+      "iterations": 20,
+      "successful_calls": 20,
+      "p50_ms": 1.93,
+      "p95_ms": 2.382,
+      "min_output_bytes": 835,
+      "max_output_bytes": 836,
+      "model_calls": 0,
+      "model_api_cost_usd": 0.0,
+      "network_attempts": 0,
+      "statuses": {
+        "needs_data": 20
+      },
+      "errors": {}
+    },
+    "check_submittal": {
+      "iterations": 20,
+      "successful_calls": 20,
+      "p50_ms": 37.284,
+      "p95_ms": 44.84,
+      "min_output_bytes": 3790,
+      "max_output_bytes": 3791,
+      "model_calls": 0,
+      "model_api_cost_usd": 0.0,
+      "network_attempts": 0,
+      "statuses": {},
+      "errors": {}
+    },
+    "compare_substitution": {
+      "iterations": 20,
+      "successful_calls": 20,
+      "p50_ms": 33.281,
+      "p95_ms": 42.999,
+      "min_output_bytes": 20373,
+      "max_output_bytes": 20374,
+      "model_calls": 0,
+      "model_api_cost_usd": 0.0,
+      "network_attempts": 0,
+      "statuses": {},
+      "errors": {}
+    },
+    "create_adjudication_packet": {
+      "iterations": 20,
+      "successful_calls": 20,
+      "p50_ms": 0.797,
+      "p95_ms": 1.227,
+      "min_output_bytes": 3964,
+      "max_output_bytes": 3965,
+      "model_calls": 0,
+      "model_api_cost_usd": 0.0,
+      "network_attempts": 0,
+      "statuses": {
+        "ok": 20
+      },
+      "errors": {}
+    },
+    "discover_public_vendors": {
+      "iterations": 20,
+      "successful_calls": 20,
+      "p50_ms": 0.362,
+      "p95_ms": 0.929,
+      "min_output_bytes": 928,
+      "max_output_bytes": 929,
+      "model_calls": 0,
+      "model_api_cost_usd": 0.0,
+      "network_attempts": 0,
+      "statuses": {
+        "unavailable_offline": 20
+      },
+      "errors": {}
+    },
+    "discover_vendors": {
+      "iterations": 20,
+      "successful_calls": 20,
+      "p50_ms": 2.942,
+      "p95_ms": 4.245,
+      "min_output_bytes": 8506,
+      "max_output_bytes": 8507,
+      "model_calls": 0,
+      "model_api_cost_usd": 0.0,
+      "network_attempts": 0,
+      "statuses": {
+        "candidates_found": 20
+      },
+      "errors": {}
+    },
+    "estimate_arrival": {
+      "iterations": 20,
+      "successful_calls": 20,
+      "p50_ms": 0.442,
+      "p95_ms": 2.002,
+      "min_output_bytes": 1115,
+      "max_output_bytes": 1115,
+      "model_calls": 0,
+      "model_api_cost_usd": 0.0,
+      "network_attempts": 0,
+      "statuses": {
+        "conditional_on_quoted_terms": 20
+      },
+      "errors": {}
+    },
+    "evaluate_bid_tco_npv": {
+      "iterations": 20,
+      "successful_calls": 20,
+      "p50_ms": 0.68,
+      "p95_ms": 1.359,
+      "min_output_bytes": 873,
+      "max_output_bytes": 874,
+      "model_calls": 0,
+      "model_api_cost_usd": 0.0,
+      "network_attempts": 0,
+      "statuses": {
+        "ok": 20
+      },
+      "errors": {}
+    },
+    "find_alternatives": {
+      "iterations": 20,
+      "successful_calls": 20,
+      "p50_ms": 41.611,
+      "p95_ms": 53.023,
+      "min_output_bytes": 3098,
+      "max_output_bytes": 3099,
+      "model_calls": 0,
+      "model_api_cost_usd": 0.0,
+      "network_attempts": 0,
+      "statuses": {},
+      "errors": {}
+    },
+    "forecast_lead_time": {
+      "iterations": 20,
+      "successful_calls": 20,
+      "p50_ms": 1.31,
+      "p95_ms": 3.099,
+      "min_output_bytes": 5487,
+      "max_output_bytes": 5488,
+      "model_calls": 0,
+      "model_api_cost_usd": 0.0,
+      "network_attempts": 0,
+      "statuses": {
+        "estimated": 20
+      },
+      "errors": {}
+    },
+    "import_project_schedule": {
+      "iterations": 20,
+      "successful_calls": 20,
+      "p50_ms": 1.624,
+      "p95_ms": 2.784,
+      "min_output_bytes": 1577,
+      "max_output_bytes": 1579,
+      "model_calls": 0,
+      "model_api_cost_usd": 0.0,
+      "network_attempts": 0,
+      "statuses": {
+        "imported_for_review": 20
+      },
+      "errors": {}
+    },
+    "ingest_jobsite_media": {
+      "iterations": 20,
+      "successful_calls": 20,
+      "p50_ms": 2.106,
+      "p95_ms": 4.38,
+      "min_output_bytes": 1512,
+      "max_output_bytes": 1514,
+      "model_calls": 0,
+      "model_api_cost_usd": 0.0,
+      "network_attempts": 0,
+      "statuses": {
+        "needs_human": 20
+      },
+      "errors": {}
+    },
+    "ingest_site_media": {
+      "iterations": 20,
+      "successful_calls": 20,
+      "p50_ms": 0.469,
+      "p95_ms": 1.006,
+      "min_output_bytes": 840,
+      "max_output_bytes": 842,
+      "model_calls": 0,
+      "model_api_cost_usd": 0.0,
+      "network_attempts": 0,
+      "statuses": {},
+      "errors": {}
+    },
+    "level_bids": {
+      "iterations": 20,
+      "successful_calls": 20,
+      "p50_ms": 2.723,
+      "p95_ms": 4.153,
+      "min_output_bytes": 15189,
+      "max_output_bytes": 15190,
+      "model_calls": 0,
+      "model_api_cost_usd": 0.0,
+      "network_attempts": 0,
+      "statuses": {},
+      "errors": {}
+    },
+    "level_recovery_quote": {
+      "iterations": 20,
+      "successful_calls": 20,
+      "p50_ms": 0.529,
+      "p95_ms": 0.622,
+      "min_output_bytes": 1026,
+      "max_output_bytes": 1028,
+      "model_calls": 0,
+      "model_api_cost_usd": 0.0,
+      "network_attempts": 0,
+      "statuses": {},
+      "errors": {}
+    },
+    "link_procurement_records": {
+      "iterations": 20,
+      "successful_calls": 20,
+      "p50_ms": 0.758,
+      "p95_ms": 0.878,
+      "min_output_bytes": 1574,
+      "max_output_bytes": 1575,
+      "model_calls": 0,
+      "model_api_cost_usd": 0.0,
+      "network_attempts": 0,
+      "statuses": {},
+      "errors": {}
+    },
+    "prequalify_vendor": {
+      "iterations": 20,
+      "successful_calls": 20,
+      "p50_ms": 2.768,
+      "p95_ms": 5.376,
+      "min_output_bytes": 5928,
+      "max_output_bytes": 5930,
+      "model_calls": 0,
+      "model_api_cost_usd": 0.0,
+      "network_attempts": 0,
+      "statuses": {
+        "pass_with_flags": 20
+      },
+      "errors": {}
+    },
+    "preview_expedite": {
+      "iterations": 20,
+      "successful_calls": 20,
+      "p50_ms": 0.461,
+      "p95_ms": 0.73,
+      "min_output_bytes": 2385,
+      "max_output_bytes": 2386,
+      "model_calls": 0,
+      "model_api_cost_usd": 0.0,
+      "network_attempts": 0,
+      "statuses": {
+        "ready_for_review": 20
+      },
+      "errors": {}
+    },
+    "recovery_brief": {
+      "iterations": 20,
+      "successful_calls": 20,
+      "p50_ms": 46.576,
+      "p95_ms": 61.946,
+      "min_output_bytes": 19785,
+      "max_output_bytes": 19786,
+      "model_calls": 0,
+      "model_api_cost_usd": 0.0,
+      "network_attempts": 0,
+      "statuses": {},
+      "errors": {}
+    },
+    "screen_consequences": {
+      "iterations": 20,
+      "successful_calls": 20,
+      "p50_ms": 50.02,
+      "p95_ms": 71.661,
+      "min_output_bytes": 2632,
+      "max_output_bytes": 2634,
+      "model_calls": 0,
+      "model_api_cost_usd": 0.0,
+      "network_attempts": 0,
+      "statuses": {},
+      "errors": {}
+    },
+    "simulate_schedule_risk": {
+      "iterations": 20,
+      "successful_calls": 20,
+      "p50_ms": 0.866,
+      "p95_ms": 1.432,
+      "min_output_bytes": 1652,
+      "max_output_bytes": 1653,
+      "model_calls": 0,
+      "model_api_cost_usd": 0.0,
+      "network_attempts": 0,
+      "statuses": {
+        "needs_human": 20
+      },
+      "errors": {}
+    },
+    "trace_decision_provenance": {
+      "iterations": 20,
+      "successful_calls": 20,
+      "p50_ms": 0.831,
+      "p95_ms": 1.482,
+      "min_output_bytes": 2380,
+      "max_output_bytes": 2381,
+      "model_calls": 0,
+      "model_api_cost_usd": 0.0,
+      "network_attempts": 0,
+      "statuses": {
+        "ok": 20
+      },
+      "errors": {}
+    },
+    "track_site_video": {
+      "iterations": 20,
+      "successful_calls": 20,
+      "p50_ms": 3.64,
+      "p95_ms": 5.708,
+      "min_output_bytes": 569,
+      "max_output_bytes": 570,
+      "model_calls": 0,
+      "model_api_cost_usd": 0.0,
+      "network_attempts": 0,
+      "statuses": {
+        "unavailable": 20
+      },
+      "errors": {}
+    }
+  }
+}

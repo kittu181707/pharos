@@ -1,0 +1,1081 @@
+{
+  "$defs": {
+    "BodyPoint": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "x": {
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "title": "Y",
+          "type": "number"
+        },
+        "visibility": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Visibility"
+        }
+      },
+      "required": [
+        "name",
+        "x",
+        "y"
+      ],
+      "title": "BodyPoint",
+      "type": "object"
+    },
+    "FrameEvidence": {
+      "properties": {
+        "source_sha256": {
+          "title": "Source Sha256",
+          "type": "string"
+        },
+        "frame_sha256": {
+          "title": "Frame Sha256",
+          "type": "string"
+        },
+        "width": {
+          "title": "Width",
+          "type": "integer"
+        },
+        "height": {
+          "title": "Height",
+          "type": "integer"
+        },
+        "frame_index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame Index"
+        },
+        "timestamp_sec": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timestamp Sec"
+        },
+        "timestamp_ticks": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timestamp Ticks"
+        },
+        "timestamp_time_base": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timestamp Time Base"
+        },
+        "ocr_status": {
+          "title": "Ocr Status",
+          "type": "string"
+        },
+        "ocr_orientation_correction_degrees": {
+          "default": 0,
+          "enum": [
+            0,
+            90,
+            180,
+            270
+          ],
+          "title": "Ocr Orientation Correction Degrees",
+          "type": "integer"
+        },
+        "objects_status": {
+          "title": "Objects Status",
+          "type": "string"
+        },
+        "pose_status": {
+          "title": "Pose Status",
+          "type": "string"
+        },
+        "object_model_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Object Model Sha256"
+        },
+        "pose_model_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pose Model Sha256"
+        },
+        "text_boxes": {
+          "items": {
+            "$ref": "#/$defs/LocalizedText"
+          },
+          "title": "Text Boxes",
+          "type": "array"
+        },
+        "text_region_statuses": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Text Region Statuses",
+          "type": "array"
+        },
+        "object_boxes": {
+          "items": {
+            "$ref": "#/$defs/LocalizedObject"
+          },
+          "title": "Object Boxes",
+          "type": "array"
+        },
+        "body_poses": {
+          "items": {
+            "$ref": "#/$defs/PoseEvidence"
+          },
+          "title": "Body Poses",
+          "type": "array"
+        },
+        "withheld_poses": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Withheld Poses",
+          "type": "integer"
+        },
+        "withheld_objects": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Withheld Objects",
+          "type": "integer"
+        },
+        "annotated_preview_base64": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Annotated Preview Base64"
+        },
+        "annotated_preview_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Annotated Preview Sha256"
+        }
+      },
+      "required": [
+        "source_sha256",
+        "frame_sha256",
+        "width",
+        "height",
+        "ocr_status",
+        "objects_status",
+        "pose_status"
+      ],
+      "title": "FrameEvidence",
+      "type": "object"
+    },
+    "LocalizedObject": {
+      "properties": {
+        "category": {
+          "title": "Category",
+          "type": "string"
+        },
+        "box": {
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Box",
+          "type": "array"
+        },
+        "engine_score": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Engine Score",
+          "type": "number"
+        },
+        "track_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Track Id"
+        },
+        "association": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Association"
+        }
+      },
+      "required": [
+        "category",
+        "box",
+        "engine_score"
+      ],
+      "title": "LocalizedObject",
+      "type": "object"
+    },
+    "LocalizedText": {
+      "properties": {
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "box": {
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Box",
+          "type": "array"
+        },
+        "engine_score": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Engine Score",
+          "type": "number"
+        },
+        "line": {
+          "title": "Line",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "box",
+        "engine_score",
+        "line"
+      ],
+      "title": "LocalizedText",
+      "type": "object"
+    },
+    "MediaObservation": {
+      "properties": {
+        "source_sha256": {
+          "title": "Source Sha256",
+          "type": "string"
+        },
+        "method": {
+          "enum": [
+            "pocketsphinx",
+            "whisper.cpp",
+            "tesseract"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "source_text_verified": {
+          "const": false,
+          "default": false,
+          "title": "Source Text Verified",
+          "type": "boolean"
+        },
+        "start_sec": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Start Sec"
+        },
+        "end_sec": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End Sec"
+        },
+        "frame_index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame Index"
+        },
+        "frame_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame Sha256"
+        },
+        "critical_readback_required": {
+          "default": false,
+          "title": "Critical Readback Required",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "source_sha256",
+        "method",
+        "text"
+      ],
+      "title": "MediaObservation",
+      "type": "object"
+    },
+    "MediaSource": {
+      "properties": {
+        "filename": {
+          "title": "Filename",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "audio",
+            "video",
+            "photo"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "frame_index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame Index"
+        },
+        "frame_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame Sha256"
+        }
+      },
+      "required": [
+        "filename",
+        "sha256",
+        "kind"
+      ],
+      "title": "MediaSource",
+      "type": "object"
+    },
+    "PoseEvidence": {
+      "properties": {
+        "landmarks": {
+          "items": {
+            "$ref": "#/$defs/BodyPoint"
+          },
+          "title": "Landmarks",
+          "type": "array"
+        },
+        "corroboration": {
+          "enum": [
+            "not_checked",
+            "object_detector_person_box"
+          ],
+          "title": "Corroboration",
+          "type": "string"
+        },
+        "object_box_index": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Object Box Index"
+        },
+        "anonymous_track_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Anonymous Track Id"
+        }
+      },
+      "required": [
+        "landmarks",
+        "corroboration"
+      ],
+      "title": "PoseEvidence",
+      "type": "object"
+    },
+    "Review": {
+      "description": "Whether a person must look at this result before it is relied on.",
+      "properties": {
+        "required": {
+          "description": "True when the tool abstains, holds, has missing, conflicting or unreadable evidence, relies on unsourced inputs, reports an error, or its confidence is below the threshold.",
+          "title": "Required",
+          "type": "boolean"
+        },
+        "reason": {
+          "description": "Why a person must decide, or why no handoff is open.",
+          "title": "Reason",
+          "type": "string"
+        },
+        "owner": {
+          "description": "Role that resolves the open items (static routing role for the tool).",
+          "title": "Owner",
+          "type": "string"
+        },
+        "next_call": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Existing next step reported by the tool, when it names one.",
+          "title": "Next Call"
+        },
+        "triggers": {
+          "description": "Machine-readable reasons review is required.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Triggers",
+          "type": "array"
+        },
+        "confidence_threshold": {
+          "default": 0.7,
+          "title": "Confidence Threshold",
+          "type": "number"
+        }
+      },
+      "required": [
+        "required",
+        "reason",
+        "owner"
+      ],
+      "title": "Review",
+      "type": "object"
+    },
+    "RunMeta": {
+      "properties": {
+        "latency_ms": {
+          "default": 0.0,
+          "title": "Latency Ms",
+          "type": "number"
+        },
+        "models_used": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Models Used",
+          "type": "array"
+        },
+        "model_calls": {
+          "default": 0,
+          "title": "Model Calls",
+          "type": "integer"
+        },
+        "guardrail_log": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Guardrail Log",
+          "type": "object"
+        },
+        "tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0,
+          "title": "Tokens"
+        },
+        "cost_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0.0,
+          "title": "Cost Usd"
+        }
+      },
+      "title": "RunMeta",
+      "type": "object"
+    },
+    "SiteMediaFact": {
+      "properties": {
+        "fact_id": {
+          "title": "Fact Id",
+          "type": "string"
+        },
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        },
+        "source_kind": {
+          "title": "Source Kind",
+          "type": "string"
+        },
+        "source_id": {
+          "title": "Source Id",
+          "type": "string"
+        },
+        "file": {
+          "title": "File",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "region": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Region"
+        },
+        "timestamp_start": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timestamp Start"
+        },
+        "timestamp_end": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timestamp End"
+        },
+        "speaker": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Speaker"
+        },
+        "quote": {
+          "title": "Quote",
+          "type": "string"
+        },
+        "confidence": {
+          "title": "Confidence",
+          "type": "number"
+        },
+        "needs_human": {
+          "default": true,
+          "title": "Needs Human",
+          "type": "boolean"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        }
+      },
+      "required": [
+        "fact_id",
+        "field",
+        "value",
+        "source_kind",
+        "source_id",
+        "file",
+        "sha256",
+        "quote",
+        "confidence"
+      ],
+      "title": "SiteMediaFact",
+      "type": "object"
+    },
+    "VisualCoverage": {
+      "properties": {
+        "sampled_frames": {
+          "title": "Sampled Frames",
+          "type": "integer"
+        },
+        "sample_span_sec": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Sample Span Sec"
+        },
+        "longest_sample_gap_sec": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Longest Sample Gap Sec"
+        },
+        "visual_discontinuity_frames": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Visual Discontinuity Frames",
+          "type": "array"
+        },
+        "anonymous_track_count": {
+          "default": 0,
+          "title": "Anonymous Track Count",
+          "type": "integer"
+        },
+        "tracked_detections": {
+          "default": 0,
+          "title": "Tracked Detections",
+          "type": "integer"
+        },
+        "detections_without_track_id": {
+          "default": 0,
+          "title": "Detections Without Track Id",
+          "type": "integer"
+        },
+        "source_width": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Width"
+        },
+        "source_height": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Height"
+        },
+        "sampling_profile": {
+          "anyOf": [
+            {
+              "enum": [
+                "timeline",
+                "tracking"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sampling Profile"
+        }
+      },
+      "required": [
+        "sampled_frames",
+        "sample_span_sec",
+        "longest_sample_gap_sec"
+      ],
+      "title": "VisualCoverage",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "review": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Review"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Handoff derived from this result: required is true whenever a person must decide before reliance."
+    },
+    "meta": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RunMeta"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "confidence_semantics": {
+      "const": "evidence_heuristic",
+      "default": "evidence_heuristic",
+      "description": "If a confidence score is present, it summarizes evidence, not the likelihood of a correct decision.",
+      "title": "Confidence Semantics",
+      "type": "string"
+    },
+    "decision_confidence": {
+      "default": null,
+      "description": "Decision reliability has not been calibrated against independent outcomes.",
+      "title": "Decision Confidence",
+      "type": "null"
+    },
+    "status": {
+      "enum": [
+        "needs_human",
+        "needs_data"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "processing_status": {
+      "title": "Processing Status",
+      "type": "string"
+    },
+    "confidence": {
+      "const": 0,
+      "default": 0,
+      "title": "Confidence",
+      "type": "integer"
+    },
+    "needs_human": {
+      "const": true,
+      "default": true,
+      "title": "Needs Human",
+      "type": "boolean"
+    },
+    "authoritative_use": {
+      "const": false,
+      "default": false,
+      "title": "Authoritative Use",
+      "type": "boolean"
+    },
+    "sources": {
+      "items": {
+        "$ref": "#/$defs/MediaSource"
+      },
+      "title": "Sources",
+      "type": "array"
+    },
+    "observations": {
+      "items": {
+        "$ref": "#/$defs/MediaObservation"
+      },
+      "title": "Observations",
+      "type": "array"
+    },
+    "nameplate_facts": {
+      "items": {
+        "$ref": "#/$defs/SiteMediaFact"
+      },
+      "title": "Nameplate Facts",
+      "type": "array"
+    },
+    "human_handoff_reason": {
+      "title": "Human Handoff Reason",
+      "type": "string"
+    },
+    "frame_preview_base64": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Frame Preview Base64"
+    },
+    "duration_sec": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Duration Sec"
+    },
+    "duration_source": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Duration Source"
+    },
+    "visual_evidence": {
+      "items": {
+        "$ref": "#/$defs/FrameEvidence"
+      },
+      "title": "Visual Evidence",
+      "type": "array"
+    },
+    "visual_sampling_policy": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Visual Sampling Policy"
+    },
+    "visual_coverage": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/VisualCoverage"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "track_scope": {
+      "anyOf": [
+        {
+          "const": "anonymous_within_this_clip_only",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Track Scope"
+    },
+    "speech_engine": {
+      "anyOf": [
+        {
+          "enum": [
+            "pocketsphinx",
+            "whisper.cpp"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Speech Engine"
+    },
+    "speech_model_version": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Speech Model Version"
+    }
+  },
+  "required": [
+    "status",
+    "processing_status",
+    "human_handoff_reason",
+    "review"
+  ],
+  "title": "NativeMediaResult",
+  "type": "object"
+}

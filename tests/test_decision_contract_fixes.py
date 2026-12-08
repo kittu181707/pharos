@@ -9,7 +9,16 @@ Values and names are invented; they mirror only the shape of the public-records 
 """
 from __future__ import annotations
 
-from helpers import run
+import base64
+import io
+
+import pytest
+from helpers import docs, run
+from pypdf import PdfWriter
+
+from pharos import core
+from pharos.schemas import CaseInput, DocumentInput
+from pharos.store import Store
 
 TX_SPEC = "Bid 77-12 item 3. Four 150 kVA pad-mount transformers. Rated capacity: not less than 150 kVA."
 TX_ORIGINAL = ("Vendor: Harlow Electric Supply\nRated capacity: 150 kVA.\n"
@@ -63,6 +72,36 @@ def test_missing_impedance_still_blocks_when_the_original_documents_it():
     assert not any(c.lower().startswith("verify before release") for c in result.conditions)
 
 
+@pytest.mark.parametrize("reference_issue", ["conflicting values", "could not read"])
+def test_missing_alternate_impedance_holds_purchase_when_reference_is_unresolved(reference_issue):
+    documents = docs(spec=TX_SPEC, alternate=TX_ALTERNATE)
+    if reference_issue == "conflicting values":
+        original = TX_ORIGINAL + "\nImpedance (%Z): 2.10 %\nImpedance (%Z): 5.00 %"
+        documents.extend(docs(original=original))
+    else:
+        pdf = PdfWriter()
+        pdf.add_blank_page(width=100, height=100)
+        content = io.BytesIO()
+        pdf.write(content)
+        documents.append(DocumentInput(role="original", name="original.pdf",
+                                       content_base64=base64.b64encode(content.getvalue()).decode("ascii")))
+
+    result = core.decide_and_ask(CaseInput(
+        documents=documents,
+        project_facts={"schedule": _schedule("TX-9", "150 kVA transformer lot", 28, 20, 850)},
+        recovery_target_weeks=9,
+    ), Store(":memory:"))
+
+    assert result.buyer_action == "ask" and result.buyer_plan_id is None
+    assert result.schedule_answer == "conditional"
+    assert result.best_schedule_plan is not None
+    assert result.best_schedule_plan.recovery_weeks_conservative == 11
+    finding, = _impedance_findings(result)
+    assert finding.label == "needs_engineer" and reference_issue in finding.summary
+    assert finding.follow_up.question in result.engineer_questions
+    assert result.next_call == {"party": "Engineer of record", "why": finding.follow_up.question}
+
+
 def test_compliance_held_substitute_is_reported_for_schedule_only():
     result, _ = run(alt=SG_ALTERNATE, spec=SG_SPEC, original=SG_ORIGINAL,
                     schedule=_schedule("SG-2", "Switchgear lot", 24, 13, 21000), target=11)
@@ -83,3 +122,12 @@ def test_compliance_held_substitute_is_reported_for_schedule_only():
     assert result.next_call is not None
     assert "requirements" in result.next_call["why"].lower()
     assert "lead time" not in result.next_call["why"].lower()
+
+
+def test_unscheduled_in_stock_offer_asks_for_committed_on_site_delivery():
+    result, _ = run(alt="Vendor: Ridgeway Supply\nStatus: in stock.\nRated capacity: 150 kVA.",
+                    spec=TX_SPEC, original=TX_ORIGINAL,
+                    schedule=_schedule("TX-9", "150 kVA transformer lot", 28, 20, 850), target=9)
+    assert result.buyer_action == "ask"
+    assert result.next_call and "committed on-site delivery date" in result.next_call["why"]
+    assert "order placement or from approved drawings" in result.next_call["why"]

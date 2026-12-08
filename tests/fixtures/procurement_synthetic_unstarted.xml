@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Project xmlns="http://schemas.microsoft.com/project">
+  <GUID>11111111-2222-4333-8444-555555555555</GUID>
+  <Name>Pharos synthetic revision fixture</Name>
+  <ScheduleFromStart>1</ScheduleFromStart>
+  <StartDate>2026-12-07T08:00:00</StartDate>
+  <MinutesPerDay>480</MinutesPerDay>
+  <CalendarUID>1</CalendarUID>
+  <Calendars><Calendar><UID>1</UID><Name>Reviewed week</Name></Calendar></Calendars>
+  <Tasks>
+    <Task><UID>0</UID><Summary>1</Summary><Name>Project Summary</Name></Task>
+    <Task>
+      <UID>12</UID><GUID>{21111111-2222-4333-8444-555555555555}</GUID>
+      <Name>Release reviewed purchase order</Name><Duration>PT16H0M0S</Duration><DurationFormat>7</DurationFormat>
+    </Task>
+    <Task>
+      <UID>27</UID><GUID>31111111-2222-4333-8444-555555555555</GUID>
+      <Name>Check split shipments</Name><Duration>PT8H0M0S</Duration><DurationFormat>7</DurationFormat>
+      <PredecessorLink><PredecessorUID>12</PredecessorUID><Type>1</Type><LinkLag>0</LinkLag></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>39</UID><GUID>41111111-2222-4333-8444-555555555555</GUID>
+      <Name>Inspect stage A</Name><Duration>PT8H0M0S</Duration><DurationFormat>7</DurationFormat>
+    </Task>
+  </Tasks>
+</Project>

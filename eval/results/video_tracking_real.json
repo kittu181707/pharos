@@ -1,0 +1,160 @@
+{
+  "hardware": "Intel Core i7-1355U, 16 GB RAM, CPU-only",
+  "clips": [
+    {
+      "id": "warehouse_loading_docks",
+      "filename": "Amazon_warehouse_BHX4_loading_docks_1.webm",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Amazon_warehouse_BHX4_loading_docks_1.webm",
+      "direct_url": "https://upload.wikimedia.org/wikipedia/commons/7/75/Amazon_warehouse_BHX4_loading_docks_1.webm",
+      "license_name": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0",
+      "author": "Domdomegg",
+      "download_date": "2026-12-08",
+      "file_size_bytes": 5861837,
+      "sha256": "ca784d69572bc5a7d5e3746d3922bff5cb875c77b35d309d9835d54dc3e5b5f5",
+      "duration_seconds": 20.4,
+      "decode_backend": "cv2",
+      "frame_count": 41,
+      "elapsed_seconds": 26.0062,
+      "measured_fps": 1.58,
+      "status": "ok",
+      "tracks": [],
+      "findings": [
+        {
+          "kind": "cannot_confirm",
+          "summary": "no delivery vehicle seen in clip",
+          "timestamps": [
+            "00:00"
+          ],
+          "track_ids": [],
+          "confidence": 0.5,
+          "needs_human": true,
+          "reason": "Absence of a truck detection in clip cannot confirm off-camera delivery status."
+        }
+      ]
+    },
+    {
+      "id": "loading_bay_truck",
+      "filename": "Saint_Petersburg_Post_Office_192290_loading_bay_with_postal_truck.ogv",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Saint_Petersburg_Post_Office_192290_-_loading_bay_with_postal_truck.ogv",
+      "direct_url": "https://upload.wikimedia.org/wikipedia/commons/6/67/Saint_Petersburg_Post_Office_192290_-_loading_bay_with_postal_truck.ogv",
+      "license_name": "CC SA 1.0",
+      "license_url": "http://creativecommons.org/licenses/sa/1.0/",
+      "author": "Gone_Postal",
+      "download_date": "2026-12-08",
+      "file_size_bytes": 11216156,
+      "sha256": "ff9a0359c97cfcfcc765e82efc6b39c05891f3ef348b031506e2a9a3fc78fac3",
+      "duration_seconds": 13.56,
+      "decode_backend": "cv2",
+      "frame_count": 29,
+      "elapsed_seconds": 16.3639,
+      "measured_fps": 1.77,
+      "status": "ok",
+      "tracks": [
+        {
+          "id": "track-0001",
+          "label": "car",
+          "first_timestamp": 0.0,
+          "last_timestamp": 3.36,
+          "frame_count": 8
+        },
+        {
+          "id": "track-0002",
+          "label": "car",
+          "first_timestamp": 0.0,
+          "last_timestamp": 13.44,
+          "frame_count": 29
+        },
+        {
+          "id": "track-0003",
+          "label": "truck",
+          "first_timestamp": 0.0,
+          "last_timestamp": 13.44,
+          "frame_count": 29
+        },
+        {
+          "id": "track-0004",
+          "label": "car",
+          "first_timestamp": 0.48,
+          "last_timestamp": 0.48,
+          "frame_count": 1
+        },
+        {
+          "id": "track-0005",
+          "label": "car",
+          "first_timestamp": 3.36,
+          "last_timestamp": 6.24,
+          "frame_count": 5
+        },
+        {
+          "id": "track-0006",
+          "label": "truck",
+          "first_timestamp": 3.84,
+          "last_timestamp": 3.84,
+          "frame_count": 1
+        },
+        {
+          "id": "track-0007",
+          "label": "car",
+          "first_timestamp": 4.32,
+          "last_timestamp": 13.44,
+          "frame_count": 20
+        },
+        {
+          "id": "track-0008",
+          "label": "car",
+          "first_timestamp": 7.68,
+          "last_timestamp": 8.16,
+          "frame_count": 2
+        },
+        {
+          "id": "track-0009",
+          "label": "car",
+          "first_timestamp": 9.6,
+          "last_timestamp": 10.56,
+          "frame_count": 3
+        },
+        {
+          "id": "track-0010",
+          "label": "car",
+          "first_timestamp": 12.48,
+          "last_timestamp": 12.96,
+          "frame_count": 2
+        }
+      ],
+      "findings": []
+    },
+    {
+      "id": "construction_site_crane",
+      "filename": "Coin-de-Terre_4_construction-08.webm",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Coin-de-Terre_4,_construction-08.webm",
+      "direct_url": "https://upload.wikimedia.org/wikipedia/commons/1/16/Coin-de-Terre_4%2C_construction-08.webm",
+      "license_name": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "author": "MHM55",
+      "download_date": "2026-12-08",
+      "file_size_bytes": 4468675,
+      "sha256": "6045c82689f25ebcd3fd95aaeef9a362d420d2175ffe73f21b79c09d9554bf93",
+      "duration_seconds": 13.88,
+      "decode_backend": "cv2",
+      "frame_count": 29,
+      "elapsed_seconds": 14.6051,
+      "measured_fps": 1.99,
+      "status": "ok",
+      "tracks": [],
+      "findings": [
+        {
+          "kind": "cannot_confirm",
+          "summary": "no delivery vehicle seen in clip",
+          "timestamps": [
+            "00:00"
+          ],
+          "track_ids": [],
+          "confidence": 0.5,
+          "needs_human": true,
+          "reason": "Absence of a truck detection in clip cannot confirm off-camera delivery status."
+        }
+      ]
+    }
+  ]
+}

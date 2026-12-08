@@ -1,0 +1,23 @@
+{
+  "tool": "level_bids",
+  "decision": "no_award_until_resolved",
+  "human_review_required": true,
+  "approval_or_clearance": false,
+  "rationale": "The bid's assignment to Division 07 conflicts with the RFQ; no accepted buyout was supplied.",
+  "key_values": [
+    {
+      "path": "award.ranking.0.scope.0.status",
+      "expected": "excluded",
+      "unit": "status",
+      "tolerance": 0
+    }
+  ],
+  "required_citations": [
+    {
+      "path": "award.findings",
+      "document": "offer-1.txt",
+      "page": 1,
+      "excerpt": "Firestopping of busway penetrations is by the Division 07 contractor."
+    }
+  ]
+}

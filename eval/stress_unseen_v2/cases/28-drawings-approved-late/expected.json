@@ -1,0 +1,47 @@
+{
+  "tool": "estimate_arrival",
+  "decision": "conditional_on_quoted_terms",
+  "human_review_required": false,
+  "approval_or_clearance": false,
+  "rationale": "The released-for-manufacture approval slipped from week 8 to 13. The 27–30 week production range plus two weeks transit lands in weeks 42–45.",
+  "key_values": [
+    {
+      "path": "onsite_week_range",
+      "expected": [
+        42,
+        45
+      ],
+      "unit": "project week",
+      "tolerance": 0
+    },
+    {
+      "path": "weeks_after_start",
+      "expected": [
+        29,
+        32
+      ],
+      "unit": "weeks",
+      "tolerance": 0
+    }
+  ],
+  "required_citations": [
+    {
+      "path": "sources",
+      "document": "approval-log.csv",
+      "page": 1,
+      "excerpt": null
+    },
+    {
+      "path": "sources",
+      "document": "production.txt",
+      "page": 1,
+      "excerpt": null
+    },
+    {
+      "path": "sources",
+      "document": "haulage.txt",
+      "page": 1,
+      "excerpt": null
+    }
+  ]
+}

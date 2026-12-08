@@ -1,0 +1,23 @@
+{
+  "id": "r3-10-schedule-undated-clock-trap",
+  "title": "Nightjar undated EXW schedule trap",
+  "recovery_target_weeks": 4,
+  "documents": [
+    {
+      "role": "spec",
+      "path": "spec.txt"
+    },
+    {
+      "role": "original",
+      "path": "original.txt"
+    },
+    {
+      "role": "alternate",
+      "path": "alternate.txt"
+    },
+    {
+      "role": "schedule",
+      "path": "schedule.json"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+BUYER SPECIFICATION - DRY-TYPE TRANSFORMER T-101
+Rated capacity: 2500 kVA
+Primary voltage: 13800 V
+Secondary voltage: 480Y/277 V
+BIL: 95 kV
+Winding material: Copper windings required
+Maximum sound level: 62 dBA
+Maximum overall height: 2600 mm

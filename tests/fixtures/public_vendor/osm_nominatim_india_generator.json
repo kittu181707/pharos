@@ -1,0 +1,111 @@
+{
+  "source_url": "https://nominatim.openstreetmap.org/search?q=generator+India&format=jsonv2&addressdetails=1&extratags=1&limit=15",
+  "retrieved_at": "2026-12-08T06:51:52+00:00",
+  "response": [
+    {
+      "place_id": 426978390,
+      "licence": "Data \u00a9 OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+      "osm_type": "node",
+      "osm_id": 14141890616,
+      "lat": "9.6568050",
+      "lon": "76.5355858",
+      "category": "amenity",
+      "type": "fixme",
+      "place_rank": 30,
+      "importance": 5.657206073086164e-05,
+      "addresstype": "amenity",
+      "name": "Power Generator",
+      "display_name": "Power Generator, nalpathimala road, Munduvelippadi, Athirampuzha, Ettumanoor, Kottayam, Kerala, 686631, India",
+      "address": {
+        "amenity": "Power Generator",
+        "road": "nalpathimala road",
+        "quarter": "Munduvelippadi",
+        "suburb": "Athirampuzha",
+        "town": "Ettumanoor",
+        "county": "Kottayam",
+        "state_district": "Kottayam",
+        "state": "Kerala",
+        "ISO3166-2-lvl4": "IN-KL",
+        "postcode": "686631",
+        "country": "India",
+        "country_code": "in"
+      },
+      "extratags": {
+        "check_date": "2026-09-02",
+        "fixme:type": "generator"
+      },
+      "boundingbox": [
+        "9.6567550",
+        "9.6568550",
+        "76.5355358",
+        "76.5356358"
+      ]
+    },
+    {
+      "place_id": 247740727,
+      "licence": "Data \u00a9 OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+      "osm_type": "way",
+      "osm_id": 494912036,
+      "lat": "22.6251543",
+      "lon": "75.7902687",
+      "category": "landuse",
+      "type": "industrial",
+      "place_rank": 24,
+      "importance": 0.08006174181734947,
+      "addresstype": "industrial",
+      "name": "iim indore power generator",
+      "display_name": "iim indore power generator, Pigdambar, Pigdamber, Rau Tahsil, Indore, Madhya Pradesh, India",
+      "address": {
+        "industrial": "iim indore power generator",
+        "city_district": "Pigdambar",
+        "village": "Pigdamber",
+        "county": "Rau Tahsil",
+        "state_district": "Indore",
+        "state": "Madhya Pradesh",
+        "ISO3166-2-lvl4": "IN-MP",
+        "country": "India",
+        "country_code": "in"
+      },
+      "extratags": {
+        "power": "plant"
+      },
+      "boundingbox": [
+        "22.6250406",
+        "22.6252679",
+        "75.7900609",
+        "75.7904764"
+      ]
+    },
+    {
+      "place_id": 248435745,
+      "licence": "Data \u00a9 OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+      "osm_type": "way",
+      "osm_id": 655105066,
+      "lat": "18.8025441",
+      "lon": "74.3073821",
+      "category": "landuse",
+      "type": "industrial",
+      "place_rank": 24,
+      "importance": 0.08003995193408099,
+      "addresstype": "industrial",
+      "name": "Cummins Generator Technologies",
+      "display_name": "Cummins Generator Technologies, Shirur, Pune, Maharashtra, India",
+      "address": {
+        "industrial": "Cummins Generator Technologies",
+        "county": "Shirur",
+        "state_district": "Pune",
+        "state": "Maharashtra",
+        "ISO3166-2-lvl4": "IN-MH",
+        "country": "India",
+        "country_code": "in"
+      },
+      "extratags": null,
+      "boundingbox": [
+        "18.8007782",
+        "18.8040396",
+        "74.3064702",
+        "74.3085462"
+      ]
+    }
+  ]
+}

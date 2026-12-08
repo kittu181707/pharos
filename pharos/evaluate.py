@@ -256,7 +256,7 @@ def print_report(name: str, results: list[dict[str, Any]], summary: dict[str, An
 
 
 def main(argv: Optional[list[str]] = None) -> int:
-    ap = argparse.ArgumentParser(prog="pharos-eval", description="Evaluate Pharos on the synthetic sample packages.")
+    ap = argparse.ArgumentParser(prog="pharos-eval", description="Evaluate Pharos on the bundled sample packages.")
     ap.add_argument("--set", default="dev", choices=["dev", "milestone", "final", "all"])
     ap.add_argument("--out", help="write full JSON results here")
     ap.add_argument("--rerun-final", action="store_true", help="allow re-running the final hold-out (this breaks the hold-out; disclose it)")

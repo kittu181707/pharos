@@ -1,0 +1,159 @@
+{
+  "requirements": [
+    {
+      "id": "SWGR-1",
+      "item": "15 kV metal-clad switchgear lineup",
+      "quantity": 1,
+      "unit": "lot",
+      "evidence": {
+        "document": "RFP_Scope.pdf",
+        "page": 1,
+        "quote": "SWGR-1: 1 lot 15 kV metal-clad switchgear lineup."
+      }
+    },
+    {
+      "id": "XFRM-1",
+      "item": "2500 kVA dry-type transformer",
+      "quantity": 1,
+      "unit": "ea",
+      "evidence": {
+        "document": "RFP_Scope.pdf",
+        "page": 1,
+        "quote": "XFRM-1: 1 ea 2500 kVA dry-type transformer."
+      }
+    }
+  ],
+  "decision_as_of": "2026-12-01",
+  "currency": "USD",
+  "fx_observations": [
+    {
+      "from_currency": "EUR",
+      "to_currency": "USD",
+      "units_per_source_unit": "1.08",
+      "observed_on": "2026-11-30",
+      "source": "ECB reference rate 2026-11-30"
+    }
+  ],
+  "bids": [
+    {
+      "vendor": "Gannet Power Equipment",
+      "currency": "EUR",
+      "quoted_subtotal": "210000",
+      "subtotal_evidence": {
+        "document": "Gannet_Bid.pdf",
+        "page": 1,
+        "quote": "Total lump sum: EUR 210,000."
+      },
+      "valid_through": "2026-12-31",
+      "validity_evidence": {
+        "document": "Gannet_Bid.pdf",
+        "page": 2,
+        "quote": "Valid through 2026-12-31."
+      },
+      "terms": {
+        "basis": {
+          "tax": "included",
+          "freight": "included",
+          "duties": "included"
+        },
+        "basis_evidence": {
+          "document": "Gannet_Bid.pdf",
+          "page": 2,
+          "quote": "All taxes, freight to site, and duties included."
+        },
+        "pricing": "firm",
+        "pricing_evidence": {
+          "document": "Gannet_Bid.pdf",
+          "page": 2,
+          "quote": "Firm lump-sum pricing."
+        }
+      },
+      "lines": [
+        {
+          "id": "SWGR-1",
+          "status": "included",
+          "quantity": 1,
+          "unit": "lot",
+          "extended_price": "125000",
+          "evidence": {
+            "document": "Gannet_Bid.pdf",
+            "page": 1,
+            "quote": "SWGR-1: 1 lot @ EUR 125,000."
+          }
+        },
+        {
+          "id": "XFRM-1",
+          "status": "included",
+          "quantity": 1,
+          "unit": "ea",
+          "extended_price": "85000",
+          "evidence": {
+            "document": "Gannet_Bid.pdf",
+            "page": 1,
+            "quote": "XFRM-1: 1 ea @ EUR 85,000."
+          }
+        }
+      ]
+    },
+    {
+      "vendor": "Harrier Switchgear Ltd.",
+      "currency": "USD",
+      "quoted_subtotal": "240000",
+      "subtotal_evidence": {
+        "document": "Harrier_Bid.pdf",
+        "page": 1,
+        "quote": "Total lump sum: USD 240,000."
+      },
+      "valid_through": "2026-12-31",
+      "validity_evidence": {
+        "document": "Harrier_Bid.pdf",
+        "page": 2,
+        "quote": "Valid through 2026-12-31."
+      },
+      "terms": {
+        "basis": {
+          "tax": "included",
+          "freight": "included",
+          "duties": "included"
+        },
+        "basis_evidence": {
+          "document": "Harrier_Bid.pdf",
+          "page": 2,
+          "quote": "All taxes, freight to site, and duties included."
+        },
+        "pricing": "firm",
+        "pricing_evidence": {
+          "document": "Harrier_Bid.pdf",
+          "page": 2,
+          "quote": "Firm lump-sum pricing."
+        }
+      },
+      "lines": [
+        {
+          "id": "SWGR-1",
+          "status": "included",
+          "quantity": 1,
+          "unit": "lot",
+          "extended_price": "142000",
+          "evidence": {
+            "document": "Harrier_Bid.pdf",
+            "page": 1,
+            "quote": "SWGR-1: 1 lot @ USD 142,000."
+          }
+        },
+        {
+          "id": "XFRM-1",
+          "status": "included",
+          "quantity": 1,
+          "unit": "ea",
+          "extended_price": "98000",
+          "evidence": {
+            "document": "Harrier_Bid.pdf",
+            "page": 1,
+            "quote": "XFRM-1: 1 ea @ USD 98,000."
+          }
+        }
+      ]
+    }
+  ]
+}

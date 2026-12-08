@@ -1,0 +1,600 @@
+{
+  "$defs": {
+    "Activity": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "duration": {
+          "description": "Whole working days; zero is a milestone at the working start boundary.",
+          "maximum": 3660,
+          "minimum": 0,
+          "title": "Duration",
+          "type": "integer"
+        },
+        "source": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "predecessors": {
+          "items": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Predecessors",
+          "type": "array"
+        },
+        "release": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Earliest calendar date; move to the next working day if needed.",
+          "title": "Release"
+        },
+        "resource_demand": {
+          "additionalProperties": {
+            "maximum": 1000000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "maxProperties": 100,
+          "propertyNames": {
+            "maxLength": 200,
+            "minLength": 1
+          },
+          "title": "Resource Demand",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "duration",
+        "source"
+      ],
+      "title": "Activity",
+      "type": "object"
+    },
+    "Calendar": {
+      "additionalProperties": false,
+      "properties": {
+        "weekdays": {
+          "items": {
+            "maximum": 6,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "minItems": 1,
+          "title": "Weekdays",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "shutdowns": {
+          "items": {
+            "format": "date",
+            "type": "string"
+          },
+          "title": "Shutdowns",
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "title": "Calendar",
+      "type": "object"
+    },
+    "Change": {
+      "additionalProperties": false,
+      "properties": {
+        "activity": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Activity",
+          "type": "string"
+        },
+        "duration": {
+          "anyOf": [
+            {
+              "maximum": 3660,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duration"
+        },
+        "release": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Release"
+        },
+        "source": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "activity",
+        "source"
+      ],
+      "title": "Change",
+      "type": "object"
+    },
+    "Delay": {
+      "additionalProperties": false,
+      "description": "An explicit shared event can add work to one or more linked activities.",
+      "properties": {
+        "activities": {
+          "items": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Activities",
+          "type": "array"
+        },
+        "days": {
+          "maximum": 3660,
+          "minimum": 0,
+          "title": "Days",
+          "type": "integer"
+        },
+        "source": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "activities",
+        "days",
+        "source"
+      ],
+      "title": "Delay",
+      "type": "object"
+    },
+    "ImportSource": {
+      "additionalProperties": false,
+      "properties": {
+        "filename": {
+          "title": "Filename",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "calendar_source": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Calendar Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "filename",
+        "sha256",
+        "calendar_source"
+      ],
+      "title": "ImportSource",
+      "type": "object"
+    },
+    "NetworkRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "project_start": {
+          "format": "date",
+          "title": "Project Start",
+          "type": "string"
+        },
+        "calendar": {
+          "$ref": "#/$defs/Calendar"
+        },
+        "activities": {
+          "items": {
+            "$ref": "#/$defs/Activity"
+          },
+          "maxItems": 20000,
+          "minItems": 1,
+          "title": "Activities",
+          "type": "array"
+        },
+        "plans": {
+          "items": {
+            "$ref": "#/$defs/Plan"
+          },
+          "maxItems": 20,
+          "title": "Plans",
+          "type": "array"
+        },
+        "required_finish": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Latest acceptable exclusive finish boundary, not an inclusive end-of-day deadline. Compare to finish_boundary without snapping this date to a working day. Lateness is measured in calendar days.",
+          "title": "Required Finish"
+        },
+        "risk_cases": {
+          "items": {
+            "$ref": "#/$defs/RiskCase"
+          },
+          "maxItems": 20,
+          "title": "Risk Cases",
+          "type": "array"
+        },
+        "resources": {
+          "items": {
+            "$ref": "#/$defs/ResourceCapacity"
+          },
+          "maxItems": 100,
+          "title": "Resources",
+          "type": "array"
+        }
+      },
+      "required": [
+        "project_start",
+        "activities"
+      ],
+      "title": "NetworkRequest",
+      "type": "object"
+    },
+    "Plan": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/Change"
+          },
+          "title": "Changes",
+          "type": "array"
+        },
+        "delays": {
+          "items": {
+            "$ref": "#/$defs/Delay"
+          },
+          "title": "Delays",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "Plan",
+      "type": "object"
+    },
+    "ResourceCapacity": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "units": {
+          "maximum": 1000000,
+          "minimum": 1,
+          "title": "Units",
+          "type": "integer"
+        },
+        "source": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "units",
+        "source"
+      ],
+      "title": "ResourceCapacity",
+      "type": "object"
+    },
+    "Review": {
+      "description": "Whether a person must look at this result before it is relied on.",
+      "properties": {
+        "required": {
+          "description": "True when the tool abstains, holds, has missing, conflicting or unreadable evidence, relies on unsourced inputs, reports an error, or its confidence is below the threshold.",
+          "title": "Required",
+          "type": "boolean"
+        },
+        "reason": {
+          "description": "Why a person must decide, or why no handoff is open.",
+          "title": "Reason",
+          "type": "string"
+        },
+        "owner": {
+          "description": "Role that resolves the open items (static routing role for the tool).",
+          "title": "Owner",
+          "type": "string"
+        },
+        "next_call": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Existing next step reported by the tool, when it names one.",
+          "title": "Next Call"
+        },
+        "triggers": {
+          "description": "Machine-readable reasons review is required.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Triggers",
+          "type": "array"
+        },
+        "confidence_threshold": {
+          "default": 0.7,
+          "title": "Confidence Threshold",
+          "type": "number"
+        }
+      },
+      "required": [
+        "required",
+        "reason",
+        "owner"
+      ],
+      "title": "Review",
+      "type": "object"
+    },
+    "RiskCase": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/Change"
+          },
+          "title": "Changes",
+          "type": "array"
+        },
+        "delays": {
+          "items": {
+            "$ref": "#/$defs/Delay"
+          },
+          "title": "Delays",
+          "type": "array"
+        },
+        "probability": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "maximum": 1.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Probability"
+        },
+        "probability_source": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Probability Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "probability",
+        "probability_source"
+      ],
+      "title": "RiskCase",
+      "type": "object"
+    },
+    "RunMeta": {
+      "properties": {
+        "latency_ms": {
+          "default": 0.0,
+          "title": "Latency Ms",
+          "type": "number"
+        },
+        "models_used": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Models Used",
+          "type": "array"
+        },
+        "model_calls": {
+          "default": 0,
+          "title": "Model Calls",
+          "type": "integer"
+        },
+        "guardrail_log": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Guardrail Log",
+          "type": "object"
+        },
+        "tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0,
+          "title": "Tokens"
+        },
+        "cost_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0.0,
+          "title": "Cost Usd"
+        }
+      },
+      "title": "RunMeta",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "review": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Review"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Handoff derived from this result: required is true whenever a person must decide before reliance."
+    },
+    "meta": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RunMeta"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "confidence_semantics": {
+      "const": "evidence_heuristic",
+      "default": "evidence_heuristic",
+      "description": "If a confidence score is present, it summarizes evidence, not the likelihood of a correct decision.",
+      "title": "Confidence Semantics",
+      "type": "string"
+    },
+    "decision_confidence": {
+      "default": null,
+      "description": "Decision reliability has not been calibrated against independent outcomes.",
+      "title": "Decision Confidence",
+      "type": "null"
+    },
+    "confidence": {
+      "default": 0.0,
+      "description": "Completeness of the supplied evidence for this calculation, not a probability of a business outcome.",
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "confidence_basis": {
+      "default": "No evidence was evaluated.",
+      "title": "Confidence Basis",
+      "type": "string"
+    },
+    "needs_human": {
+      "description": "Items a named human must resolve before relying on this output.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Needs Human",
+      "type": "array"
+    },
+    "limitations": {
+      "description": "What this output does not assess.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Limitations",
+      "type": "array"
+    },
+    "status": {
+      "enum": [
+        "imported_for_review",
+        "unsupported_or_invalid"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "source": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ImportSource"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "network": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/NetworkRequest"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "status",
+    "review"
+  ],
+  "title": "ScheduleImportResult",
+  "type": "object"
+}

@@ -1,0 +1,27 @@
+{
+  "id": "r3-12-e2e-elevator-blocker-and-rigging",
+  "title": "Peregrine 2000 kVA end-to-end with elevator blocker",
+  "recovery_target_weeks": 4,
+  "documents": [
+    {
+      "role": "spec",
+      "path": "spec.txt"
+    },
+    {
+      "role": "original",
+      "path": "original.txt"
+    },
+    {
+      "role": "alternate",
+      "path": "alternate.txt"
+    },
+    {
+      "role": "logistics",
+      "path": "logistics.txt"
+    },
+    {
+      "role": "schedule",
+      "path": "schedule.json"
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "tool": "check_submittal",
+  "decision": "deviates",
+  "human_review_required": true,
+  "approval_or_clearance": false,
+  "rationale": "Upper bound is 6.18125%Z. 6.19%Z is outside the specified relative tolerance.",
+  "key_values": [
+    {
+      "path": "@check.requirement",
+      "expected": 5.75,
+      "unit": "%Z",
+      "tolerance": 0.001
+    },
+    {
+      "path": "@check.submittal_value",
+      "expected": 6.19,
+      "unit": "%Z",
+      "tolerance": 0.001
+    }
+  ],
+  "required_citations": [
+    {
+      "path": "@check.requirement_evidence",
+      "document": "spec.txt",
+      "page": 1,
+      "excerpt": "Impedance: 5.75% with a tolerance of +/- 7.5% of the stated value."
+    },
+    {
+      "path": "@check.submittal_evidence",
+      "document": "alternate.txt",
+      "page": 1,
+      "excerpt": "6.19%"
+    }
+  ]
+}

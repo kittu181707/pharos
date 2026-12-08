@@ -1,0 +1,107 @@
+[
+  {
+    "id": "tx-liquid-transformer",
+    "category": "liquid-filled distribution transformer",
+    "region": "United States",
+    "subregion": "Texas",
+    "ratings": {"rated_kva": 2500, "cooling": "liquid-filled"},
+    "reference_vendors": [
+      {"name": "Eaton", "aliases": ["Eaton Corporation", "Cooper Power Systems"], "source_url": "https://www.eaton.com/"},
+      {"name": "Prolec GE", "aliases": ["Prolec", "GE Prolec"], "source_url": "https://www.prolec.energy/"},
+      {"name": "Howard Industries", "aliases": ["Howard Power Solutions"], "source_url": "https://www.howard-ind.com/"},
+      {"name": "Niagara Transformer", "aliases": ["Niagara Transformer Corp"], "source_url": "https://www.niagaratransformer.com/"},
+      {"name": "VanTran Industries", "aliases": ["VanTran"], "source_url": "https://www.vantran.com/"},
+      {"name": "General Transformer Corporation", "aliases": ["General Transformer"], "source_url": "https://www.generaltransformer.com/"},
+      {"name": "Schneider Electric", "aliases": ["Square D"], "source_url": "https://www.se.com/"}
+    ]
+  },
+  {
+    "id": "de-mv-switchgear",
+    "category": "medium-voltage switchgear",
+    "region": "Germany",
+    "ratings": {"voltage_kv": 15},
+    "reference_vendors": [
+      {"name": "Siemens", "aliases": ["Siemens AG", "Siemens Energy"], "source_url": "https://www.siemens.com/"},
+      {"name": "ABB", "aliases": ["ABB Ltd", "ABB AG"], "source_url": "https://www.abb.com/"},
+      {"name": "Schneider Electric", "aliases": ["Schneider Electric GmbH"], "source_url": "https://www.se.com/"},
+      {"name": "Wöhner GmbH & Co. KG", "aliases": ["Wöhner", "Wohner"], "source_url": "https://www.woehner.de/"},
+      {"name": "Ormazabal", "aliases": ["Ormazabal GmbH"], "source_url": "https://www.ormazabal.com/"}
+    ]
+  },
+  {
+    "id": "in-diesel-generator",
+    "category": "diesel generator",
+    "region": "India",
+    "ratings": {"rated_kw": 2000, "fuel": "diesel"},
+    "reference_vendors": [
+      {"name": "Cummins", "aliases": ["Cummins India", "Cummins Power Generation"], "source_url": "https://www.cummins.com/"},
+      {"name": "Kirloskar Oil Engines", "aliases": ["Kirloskar", "KOEL"], "source_url": "https://www.kirloskaroilengines.com/"},
+      {"name": "Caterpillar", "aliases": ["Cat", "Caterpillar Inc."], "source_url": "https://www.cat.com/"}
+    ]
+  },
+  {
+    "id": "my-ups",
+    "category": "UPS",
+    "region": "Malaysia",
+    "ratings": {},
+    "reference_vendors": [
+      {"name": "Schneider Electric", "aliases": ["APC", "APC by Schneider Electric"], "source_url": "https://www.se.com/"},
+      {"name": "Vertiv", "aliases": ["Emerson Network Power"], "source_url": "https://www.vertiv.com/"},
+      {"name": "Eaton", "aliases": ["Eaton Corporation"], "source_url": "https://www.eaton.com/"},
+      {"name": "Delta Electronics", "aliases": ["Delta"], "source_url": "https://www.deltaww.com/"},
+      {"name": "Riello UPS", "aliases": ["Riello Elettronica"], "source_url": "https://www.riello-ups.com/"}
+    ]
+  },
+  {
+    "id": "us-busway",
+    "category": "busway",
+    "region": "United States",
+    "subregion": "US Midwest",
+    "ratings": {},
+    "reference_vendors": [
+      {"name": "Eaton", "aliases": ["Cutler-Hammer", "Eaton Corporation"], "source_url": "https://www.eaton.com/"},
+      {"name": "Schneider Electric", "aliases": ["Square D"], "source_url": "https://www.se.com/"},
+      {"name": "Siemens", "aliases": ["Siemens Industry", "Siemens AG"], "source_url": "https://www.siemens.com/"},
+      {"name": "ABB", "aliases": ["ABB Ltd"], "source_url": "https://www.abb.com/"},
+      {"name": "Universal Electric", "aliases": ["Starline", "Universal Electric Corporation"], "source_url": "https://www.starlinepower.com/"}
+    ]
+  },
+  {
+    "id": "ca-dry-transformer",
+    "category": "dry-type transformer",
+    "region": "Canada",
+    "ratings": {"cooling": "dry-type"},
+    "reference_vendors": [
+      {"name": "Hammond Power Solutions", "aliases": ["HPS"], "source_url": "https://www.hammondpowersolutions.com/"},
+      {"name": "Rex Power Magnetics", "aliases": ["Rex Power"], "source_url": "https://www.rexpowermagnetics.com/"},
+      {"name": "Marcus Transformer", "aliases": ["Marcus"], "source_url": "https://www.marcustransformer.com/"},
+      {"name": "Delta Transformers", "aliases": ["Delta Transformer"], "source_url": "https://www.xfo.com/"}
+    ]
+  },
+  {
+    "id": "az-electrical-subcontractor",
+    "category": "electrical subcontractor",
+    "region": "United States",
+    "subregion": "Phoenix, Arizona",
+    "ratings": {},
+    "reference_vendors": [
+      {"name": "Wilson Electric", "aliases": ["Wilson Electric Services Corp"], "source_url": "https://www.wilsonelectric.net/"},
+      {"name": "Corbins", "aliases": ["Corbins Electric"], "source_url": "https://www.corbins.com/"},
+      {"name": "Rosendin", "aliases": ["Rosendin Electric"], "source_url": "https://www.rosendin.com/"},
+      {"name": "Helix Electric", "aliases": ["Helix"], "source_url": "https://www.helixelectric.com/"}
+    ]
+  },
+  {
+    "id": "uk-cable-tray",
+    "category": "cable tray",
+    "region": "United Kingdom",
+    "ratings": {},
+    "reference_vendors": [
+      {"name": "Legrand", "aliases": ["Swifts", "Cablofil"], "source_url": "https://www.legrand.co.uk/"},
+      {"name": "Unitrunk", "aliases": ["Unitrunk Ltd"], "source_url": "https://www.unitrunk.co.uk/"},
+      {"name": "Marshall-Tufflex", "aliases": ["Marshall Tufflex"], "source_url": "https://www.marshall-tufflex.com/"},
+      {"name": "Niedax", "aliases": ["Niedax Group"], "source_url": "https://www.niedax.com/"},
+      {"name": "OBO Bettermann", "aliases": ["OBO"], "source_url": "https://www.obo-bettermann.com/"}
+    ]
+  }
+]

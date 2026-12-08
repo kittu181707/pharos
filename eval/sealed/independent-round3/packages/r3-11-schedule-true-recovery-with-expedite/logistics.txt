@@ -1,0 +1,5 @@
+SITE LOGISTICS LIMITS
+Freight elevator capacity: 3600 kg
+Door width: 2400 mm
+Door height: 2600 mm
+Overhead clearance: 3000 mm

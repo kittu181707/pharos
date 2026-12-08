@@ -1,0 +1,35 @@
+{
+  "tool": "check_submittal",
+  "decision": "deviates",
+  "human_review_required": true,
+  "approval_or_clearance": false,
+  "rationale": "Only the selected GT-20S row applies.",
+  "key_values": [
+    {
+      "path": "@check.requirement",
+      "expected": 2500,
+      "unit": "kVA",
+      "tolerance": 0.001
+    },
+    {
+      "path": "@check.submittal_value",
+      "expected": 2000,
+      "unit": "kVA",
+      "tolerance": 0.001
+    }
+  ],
+  "required_citations": [
+    {
+      "path": "@check.requirement_evidence",
+      "document": "spec.txt",
+      "page": 1,
+      "excerpt": "Transformer rating: minimum 2500 kVA."
+    },
+    {
+      "path": "@check.submittal_evidence",
+      "document": "alternate.txt",
+      "page": 1,
+      "excerpt": "GT-20S | 2000"
+    }
+  ]
+}

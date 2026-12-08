@@ -124,6 +124,62 @@
       "title": "ReadyDate",
       "type": "object"
     },
+    "Review": {
+      "description": "Whether a person must look at this result before it is relied on.",
+      "properties": {
+        "required": {
+          "description": "True when the tool abstains, holds, has missing, conflicting or unreadable evidence, relies on unsourced inputs, reports an error, or its confidence is below the threshold.",
+          "title": "Required",
+          "type": "boolean"
+        },
+        "reason": {
+          "description": "Why a person must decide, or why no handoff is open.",
+          "title": "Reason",
+          "type": "string"
+        },
+        "owner": {
+          "description": "Role that resolves the open items (static routing role for the tool).",
+          "title": "Owner",
+          "type": "string"
+        },
+        "next_call": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Existing next step reported by the tool, when it names one.",
+          "title": "Next Call"
+        },
+        "triggers": {
+          "description": "Machine-readable reasons review is required.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Triggers",
+          "type": "array"
+        },
+        "confidence_threshold": {
+          "default": 0.7,
+          "title": "Confidence Threshold",
+          "type": "number"
+        }
+      },
+      "required": [
+        "required",
+        "reason",
+        "owner"
+      ],
+      "title": "Review",
+      "type": "object"
+    },
     "RunMeta": {
       "properties": {
         "latency_ms": {
@@ -260,6 +316,18 @@
     }
   },
   "properties": {
+    "review": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Review"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Handoff derived from this result: required is true whenever a person must decide before reliance."
+    },
     "meta": {
       "anyOf": [
         {
@@ -270,6 +338,19 @@
         }
       ],
       "default": null
+    },
+    "confidence_semantics": {
+      "const": "evidence_heuristic",
+      "default": "evidence_heuristic",
+      "description": "If a confidence score is present, it summarizes evidence, not the likelihood of a correct decision.",
+      "title": "Confidence Semantics",
+      "type": "string"
+    },
+    "decision_confidence": {
+      "default": null,
+      "description": "Decision reliability has not been calibrated against independent outcomes.",
+      "title": "Decision Confidence",
+      "type": "null"
     },
     "baseline": {
       "$ref": "#/$defs/Scenario"
@@ -334,6 +415,42 @@
       ],
       "title": "Action Deadline Week"
     },
+    "handoff_status": {
+      "default": "unknown",
+      "description": "Required-handoff deadline outcome, independent of relative recovery: the governing scenario (proposed if supplied, else baseline) against required_handoff_week. unknown when the deadline or a complete joint handoff date is missing.",
+      "enum": [
+        "met",
+        "missed",
+        "unknown"
+      ],
+      "title": "Handoff Status",
+      "type": "string"
+    },
+    "handoff_deadline_week": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Handoff Deadline Week"
+    },
+    "handoff_margin_weeks": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "required_handoff_week minus the governing joint handoff week; negative means late.",
+      "title": "Handoff Margin Weeks"
+    },
     "post_handoff_weeks": {
       "$ref": "#/$defs/WeekFact"
     },
@@ -358,7 +475,7 @@
       ]
     },
     "confidence": {
-      "description": "Fraction of required readiness facts that are dated and have no open conditions.",
+      "description": "Readiness completeness adjusted for unsourced week inputs.",
       "maximum": 1,
       "minimum": 0,
       "title": "Confidence",
@@ -394,7 +511,8 @@
     "required_handoff_week",
     "recovery_target_weeks",
     "confidence",
-    "confidence_basis"
+    "confidence_basis",
+    "review"
   ],
   "title": "DeliveryRiskResult",
   "type": "object"

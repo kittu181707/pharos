@@ -148,9 +148,26 @@ def test_open_items_turn_yes_into_only_if():
 
 def test_unresolved_blocker_is_potential_recovery_not_promise():
     res, _ = run(original=ORIG_SAME, spec=SPEC.replace("5.75", "5.00"), logistics="Freight elevator capacity: 2,000 kg\nGeneral notes: synthetic.", schedule=switchgear(60), target=12)
-    assert res.answer == "only_if"
-    assert "potential recovery, not a promised saving" in res.substitute_headline
+    # A conclusive physical blocker with no cited alternative route must not be reported as a conditional
+    # recovery: the old only_if was unsafe because it credited weeks the site cannot receive.
+    assert res.answer == "no" and res.substitute_answer == "no"
+    assert "potential recovery only" in res.substitute_headline and "not credited" in res.substitute_headline
     assert "unknown" in res.cost_note.lower()
+    assert res.milestone.conservative_recoverable_weeks == 0
+
+
+def test_over_limit_elevator_without_alternative_cites_both_numbers_and_is_not_viable():
+    alt = BASE_ALT.replace("Heaviest shipping section: 3,000 kg", "Heaviest shipping section: 4,300 kg")
+    log = LOG.replace("3,600", "4,000")
+    res, _ = run(alt=alt, original=ORIG_SAME, spec=SPEC.replace("5.75", "5.00"), logistics=log, schedule=switchgear(60), target=12)
+    assert res.answer == "no" and res.buyer_action != "switch"
+    assert "4,000 kg" in res.headline and ("4,300 kg" in res.headline or "4,600 kg" in res.headline)
+    assert not any(o["eligible_for_recommendation"] for o in res.options if o["type"] == "substitute")
+    # the same lift with a cited crane route stays conditional, not blocked
+    sched = switchgear(60)
+    sched["alternate_routes"] = [{"description": "mobile crane", "ready_week": 40, "source": "Quote C-1"}]
+    res, _ = run(alt=alt, original=ORIG_SAME, spec=SPEC.replace("5.75", "5.00"), logistics=log, schedule=sched, target=12)
+    assert res.answer in {"yes", "only_if"}
 
 
 def test_dated_alternative_route_is_counted():
@@ -258,11 +275,11 @@ def test_revised_document_updates_the_same_decision_with_a_diff():
     log = "Freight elevator capacity: 3,600 kg\nRigging and handling equipment weight per lift: 300 kg\nGeneral notes: synthetic delivery plan."
     heavy = BASE_ALT.replace("Heaviest shipping section: 3,000 kg", "Heaviest shipping section: 4,100 kg")
     first, _ = run(alt=heavy, original=ORIG_SAME, spec=SPEC.replace("5.75", "5.00"), logistics=log, schedule=switchgear(60), target=12, store=st, case_id="rev")
-    assert labels(first)["weight:elevator"] == "conclusive" and first.answer == "only_if"
+    assert labels(first)["weight:elevator"] == "conclusive" and first.answer == "no"
     second = core.decide_and_ask(CaseInput(case_id="rev", revised_documents=[DocumentInput(role="alternate", text=BASE_ALT.replace("Revision: A", "Revision: B"), name="alt_revB.txt", revision="B")]), st)
     assert second.version == 2 and second.diff.from_version == 1
     assert {"key": "weight:elevator", "title": second.diff.changed[0]["title"], "from": "conclusive", "to": "cleared"} == second.diff.changed[0]
-    assert second.answer == "yes" and second.diff.answer_before == "only_if"
+    assert second.answer == "yes" and second.diff.answer_before == "no"
     assert len(second.history) == 2
     revs = st.document_revisions("rev")
     assert [r["role"] for r in revs].count("alternate") == 2  # both revisions kept, nothing overwritten

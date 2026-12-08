@@ -37,8 +37,20 @@
         },
         "verified": {
           "default": true,
+          "description": "Exact local document quote verification, not source or issuer authentication.",
           "title": "Verified",
           "type": "boolean"
+        },
+        "provenance_kind": {
+          "default": "local_document_quote",
+          "description": "Derived evidence provenance; hashing a caller assertion does not independently validate it.",
+          "enum": [
+            "caller_assertion",
+            "local_document_quote",
+            "unverified_document_quote"
+          ],
+          "title": "Provenance Kind",
+          "type": "string"
         }
       },
       "required": [
@@ -193,6 +205,62 @@
       "title": "FollowUp",
       "type": "object"
     },
+    "Review": {
+      "description": "Whether a person must look at this result before it is relied on.",
+      "properties": {
+        "required": {
+          "description": "True when the tool abstains, holds, has missing, conflicting or unreadable evidence, relies on unsourced inputs, reports an error, or its confidence is below the threshold.",
+          "title": "Required",
+          "type": "boolean"
+        },
+        "reason": {
+          "description": "Why a person must decide, or why no handoff is open.",
+          "title": "Reason",
+          "type": "string"
+        },
+        "owner": {
+          "description": "Role that resolves the open items (static routing role for the tool).",
+          "title": "Owner",
+          "type": "string"
+        },
+        "next_call": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Existing next step reported by the tool, when it names one.",
+          "title": "Next Call"
+        },
+        "triggers": {
+          "description": "Machine-readable reasons review is required.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Triggers",
+          "type": "array"
+        },
+        "confidence_threshold": {
+          "default": 0.7,
+          "title": "Confidence Threshold",
+          "type": "number"
+        }
+      },
+      "required": [
+        "required",
+        "reason",
+        "owner"
+      ],
+      "title": "Review",
+      "type": "object"
+    },
     "RunMeta": {
       "properties": {
         "latency_ms": {
@@ -249,6 +317,18 @@
     }
   },
   "properties": {
+    "review": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Review"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Handoff derived from this result: required is true whenever a person must decide before reliance."
+    },
     "meta": {
       "anyOf": [
         {
@@ -259,6 +339,19 @@
         }
       ],
       "default": null
+    },
+    "confidence_semantics": {
+      "const": "evidence_heuristic",
+      "default": "evidence_heuristic",
+      "description": "If a confidence score is present, it summarizes evidence, not the likelihood of a correct decision.",
+      "title": "Confidence Semantics",
+      "type": "string"
+    },
+    "decision_confidence": {
+      "default": null,
+      "description": "Decision reliability has not been calibrated against independent outcomes.",
+      "title": "Decision Confidence",
+      "type": "null"
     },
     "confidence": {
       "default": 0.0,
@@ -318,12 +411,32 @@
     "summary": {
       "title": "Summary",
       "type": "string"
+    },
+    "disposition": {
+      "default": "needs_review",
+      "description": "clear: every screened constraint is satisfied with cited requirement and supplier evidence and nothing is open (clears the screened constraints only, not unscreened ones); not_clear: a screened constraint is violated; needs_review: anything open, missing or unread.",
+      "enum": [
+        "clear",
+        "needs_review",
+        "not_clear"
+      ],
+      "title": "Disposition",
+      "type": "string"
+    },
+    "cleared_constraints": {
+      "description": "Finding keys cleared with cited evidence.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Cleared Constraints",
+      "type": "array"
     }
   },
   "required": [
     "findings",
     "missing_project_facts",
-    "summary"
+    "summary",
+    "review"
   ],
   "title": "ScreenResult",
   "type": "object"

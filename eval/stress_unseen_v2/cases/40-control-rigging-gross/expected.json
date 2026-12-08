@@ -1,0 +1,29 @@
+{
+  "tool": "check_elevator_load",
+  "decision": "within_weight_limit",
+  "human_review_required": false,
+  "approval_or_clearance": true,
+  "rationale": "The witnessed gross of 3,500 kg includes the trolley and rigging. It is below the documented 4,000 kg limit.",
+  "key_values": [
+    {
+      "path": "gross_kg",
+      "expected": 3500,
+      "unit": "kg",
+      "tolerance": 0
+    }
+  ],
+  "required_citations": [
+    {
+      "path": "sources",
+      "document": "weigh-ticket.txt",
+      "page": 1,
+      "excerpt": null
+    },
+    {
+      "path": "sources",
+      "document": "lift-plate.txt",
+      "page": 1,
+      "excerpt": null
+    }
+  ]
+}

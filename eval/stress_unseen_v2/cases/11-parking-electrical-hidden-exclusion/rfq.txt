@@ -1,0 +1,1 @@
+Include startup and relay injection testing in base.

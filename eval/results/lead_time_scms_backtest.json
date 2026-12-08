@@ -1,0 +1,257 @@
+{
+  "dataset": "USAID Supply Chain Shipment Pricing Data (SCMS)",
+  "license": "US Government public domain",
+  "csv_sha256": "918b992dd3e8d4b64d2a727b2c4ea607603d0c58f19484e73f7b78528c6a8673",
+  "eligible_shipments": 4235,
+  "holdout_start": "2013-01-01",
+  "evaluated_shipments": 1642,
+  "nominal_coverage": 0.8,
+  "overall": {
+    "n": 1642,
+    "before_coverage": 0.7083,
+    "before_p50_mae_weeks": 0.1706,
+    "before_mean_width_weeks": 0.3447,
+    "after_coverage": 0.8246,
+    "after_p50_mae_weeks": 0.1706,
+    "after_mean_width_weeks": 0.7034,
+    "baseline_scheduled_mae_weeks": 0.0754
+  },
+  "by_product_group": {
+    "ARV": {
+      "n": 1086,
+      "before_coverage": 0.6805,
+      "before_p50_mae_weeks": 0.1425,
+      "before_mean_width_weeks": 0.1567,
+      "after_coverage": 0.8554,
+      "after_p50_mae_weeks": 0.1425,
+      "after_mean_width_weeks": 0.696,
+      "baseline_scheduled_mae_weeks": 0.0455
+    },
+    "HRDT": {
+      "n": 549,
+      "before_coverage": 0.7596,
+      "before_p50_mae_weeks": 0.2274,
+      "before_mean_width_weeks": 0.7143,
+      "after_coverage": 0.7614,
+      "after_p50_mae_weeks": 0.2274,
+      "after_mean_width_weeks": 0.7062,
+      "baseline_scheduled_mae_weeks": 0.1356
+    },
+    "ANTM": {
+      "n": 7,
+      "before_coverage": 1,
+      "before_p50_mae_weeks": 0.0809,
+      "before_mean_width_weeks": 0.5277,
+      "after_coverage": 1,
+      "after_p50_mae_weeks": 0.0809,
+      "after_mean_width_weeks": 1.649,
+      "baseline_scheduled_mae_weeks": 0.0
+    }
+  },
+  "by_shipment_mode": {
+    "Air": {
+      "n": 1295,
+      "before_coverage": 0.7707,
+      "before_p50_mae_weeks": 0.1587,
+      "before_mean_width_weeks": 0.4205,
+      "after_coverage": 0.8286,
+      "after_p50_mae_weeks": 0.1587,
+      "after_mean_width_weeks": 0.6943,
+      "baseline_scheduled_mae_weeks": 0.0955
+    },
+    "Truck": {
+      "n": 240,
+      "before_coverage": 0.325,
+      "before_p50_mae_weeks": 0.3018,
+      "before_mean_width_weeks": 0.034,
+      "after_coverage": 0.7542,
+      "after_p50_mae_weeks": 0.3018,
+      "after_mean_width_weeks": 0.786,
+      "baseline_scheduled_mae_weeks": 0.0
+    },
+    "Ocean": {
+      "n": 89,
+      "before_coverage": 0.7865,
+      "before_p50_mae_weeks": 0.0229,
+      "before_mean_width_weeks": 0.1481,
+      "after_coverage": 0.9326,
+      "after_p50_mae_weeks": 0.0229,
+      "after_mean_width_weeks": 0.7477,
+      "baseline_scheduled_mae_weeks": 0.0
+    },
+    "Air Charter": {
+      "n": 18,
+      "before_coverage": 0.9444,
+      "before_p50_mae_weeks": 0.0083,
+      "before_mean_width_weeks": 0.0101,
+      "after_coverage": 0.9444,
+      "after_p50_mae_weeks": 0.0083,
+      "after_mean_width_weeks": 0.0435,
+      "baseline_scheduled_mae_weeks": 0.0079
+    }
+  },
+  "by_vendor_top8": {
+    "Orgenics, Ltd": {
+      "n": 292,
+      "before_coverage": 0.7158,
+      "before_p50_mae_weeks": 0.3396,
+      "before_mean_width_weeks": 1.107,
+      "after_coverage": 0.6781,
+      "after_p50_mae_weeks": 0.3396,
+      "after_mean_width_weeks": 0.7885,
+      "baseline_scheduled_mae_weeks": 0.2025
+    },
+    "HETERO LABS LIMITED": {
+      "n": 192,
+      "before_coverage": 0.6875,
+      "before_p50_mae_weeks": 0.0858,
+      "before_mean_width_weeks": 0.1287,
+      "after_coverage": 0.8542,
+      "after_p50_mae_weeks": 0.0858,
+      "after_mean_width_weeks": 0.7444,
+      "baseline_scheduled_mae_weeks": 0.0565
+    },
+    "Aurobindo Pharma Limited": {
+      "n": 179,
+      "before_coverage": 0.8603,
+      "before_p50_mae_weeks": 0.0808,
+      "before_mean_width_weeks": 0.1387,
+      "after_coverage": 0.838,
+      "after_p50_mae_weeks": 0.0808,
+      "after_mean_width_weeks": 0.5,
+      "baseline_scheduled_mae_weeks": 0.0599
+    },
+    "ABBVIE LOGISTICS (FORMERLY ABBOTT LOGISTICS BV)": {
+      "n": 166,
+      "before_coverage": 0.7771,
+      "before_p50_mae_weeks": 0.0618,
+      "before_mean_width_weeks": 0.2531,
+      "after_coverage": 0.9458,
+      "after_p50_mae_weeks": 0.0618,
+      "after_mean_width_weeks": 0.6828,
+      "baseline_scheduled_mae_weeks": 0.0181
+    },
+    "PHARMACY DIRECT": {
+      "n": 150,
+      "before_coverage": 0.0533,
+      "before_p50_mae_weeks": 0.4764,
+      "before_mean_width_weeks": -0.0252,
+      "after_coverage": 0.6333,
+      "after_p50_mae_weeks": 0.4764,
+      "after_mean_width_weeks": 1.1976,
+      "baseline_scheduled_mae_weeks": 0.0
+    },
+    "Trinity Biotech, Plc": {
+      "n": 142,
+      "before_coverage": 0.8873,
+      "before_p50_mae_weeks": 0.0167,
+      "before_mean_width_weeks": 0.112,
+      "after_coverage": 0.8732,
+      "after_p50_mae_weeks": 0.0167,
+      "after_mean_width_weeks": 0.5159,
+      "baseline_scheduled_mae_weeks": 0.0
+    },
+    "MYLAN LABORATORIES LTD (FORMERLY MATRIX LABORATORIES)": {
+      "n": 137,
+      "before_coverage": 0.7591,
+      "before_p50_mae_weeks": 0.2001,
+      "before_mean_width_weeks": 0.1871,
+      "after_coverage": 0.9124,
+      "after_p50_mae_weeks": 0.2001,
+      "after_mean_width_weeks": 0.8153,
+      "baseline_scheduled_mae_weeks": 0.1575
+    },
+    "S. BUYS WHOLESALER": {
+      "n": 85,
+      "before_coverage": 0.7765,
+      "before_p50_mae_weeks": 0.0103,
+      "before_mean_width_weeks": 0.1245,
+      "after_coverage": 0.9529,
+      "after_p50_mae_weeks": 0.0103,
+      "after_mean_width_weeks": 0.0962,
+      "baseline_scheduled_mae_weeks": 0.0
+    }
+  },
+  "by_country_top8": {
+    "South Africa": {
+      "n": 236,
+      "before_coverage": 0.3136,
+      "before_p50_mae_weeks": 0.3065,
+      "before_mean_width_weeks": 0.0289,
+      "after_coverage": 0.75,
+      "after_p50_mae_weeks": 0.3065,
+      "after_mean_width_weeks": 0.7959,
+      "baseline_scheduled_mae_weeks": 0.0
+    },
+    "Vietnam": {
+      "n": 227,
+      "before_coverage": 0.7004,
+      "before_p50_mae_weeks": 0.1755,
+      "before_mean_width_weeks": 0.1335,
+      "after_coverage": 0.8811,
+      "after_p50_mae_weeks": 0.1755,
+      "after_mean_width_weeks": 0.7446,
+      "baseline_scheduled_mae_weeks": 0.141
+    },
+    "Haiti": {
+      "n": 191,
+      "before_coverage": 0.8115,
+      "before_p50_mae_weeks": 0.0507,
+      "before_mean_width_weeks": 0.2117,
+      "after_coverage": 0.9267,
+      "after_p50_mae_weeks": 0.0507,
+      "after_mean_width_weeks": 0.8416,
+      "baseline_scheduled_mae_weeks": 0.0105
+    },
+    "Uganda": {
+      "n": 117,
+      "before_coverage": 0.8889,
+      "before_p50_mae_weeks": 0.0668,
+      "before_mean_width_weeks": 0.5782,
+      "after_coverage": 0.8889,
+      "after_p50_mae_weeks": 0.0668,
+      "after_mean_width_weeks": 0.6031,
+      "baseline_scheduled_mae_weeks": 0.0147
+    },
+    "Congo, DRC": {
+      "n": 107,
+      "before_coverage": 0.8505,
+      "before_p50_mae_weeks": 0.101,
+      "before_mean_width_weeks": 0.361,
+      "after_coverage": 0.8224,
+      "after_p50_mae_weeks": 0.101,
+      "after_mean_width_weeks": 0.5088,
+      "baseline_scheduled_mae_weeks": 0.0387
+    },
+    "Nigeria": {
+      "n": 98,
+      "before_coverage": 0.5612,
+      "before_p50_mae_weeks": 0.411,
+      "before_mean_width_weeks": 0.3786,
+      "after_coverage": 0.5918,
+      "after_p50_mae_weeks": 0.411,
+      "after_mean_width_weeks": 0.4509,
+      "baseline_scheduled_mae_weeks": 0.3892
+    },
+    "South Sudan": {
+      "n": 97,
+      "before_coverage": 0.7423,
+      "before_p50_mae_weeks": 0.1813,
+      "before_mean_width_weeks": 0.5849,
+      "after_coverage": 0.8247,
+      "after_p50_mae_weeks": 0.1813,
+      "after_mean_width_weeks": 0.9328,
+      "baseline_scheduled_mae_weeks": 0.081
+    },
+    "C\u00f4te d'Ivoire": {
+      "n": 78,
+      "before_coverage": 0.6923,
+      "before_p50_mae_weeks": 0.153,
+      "before_mean_width_weeks": 0.5611,
+      "after_coverage": 0.7564,
+      "after_p50_mae_weeks": 0.153,
+      "after_mean_width_weeks": 0.5406,
+      "baseline_scheduled_mae_weeks": 0.0
+    }
+  }
+}

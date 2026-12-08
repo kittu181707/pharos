@@ -1,0 +1,14 @@
+{
+  "id": "r3-06-submittal-denies-compliance",
+  "title": "Ibis Transformers 2500 kVA submittal",
+  "documents": [
+    {
+      "role": "spec",
+      "path": "spec.txt"
+    },
+    {
+      "role": "alternate",
+      "path": "alternate.txt"
+    }
+  ]
+}

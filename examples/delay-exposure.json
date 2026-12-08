@@ -5,9 +5,9 @@
     "due_week": 91,
     "amount": 25000,
     "currency": "USD",
-    "source": "Synthetic example contract: USD 25,000 per late project week after energization is due at week 91; no cap or grace period."
+    "source": "Sample contract: USD 25,000 per late project week after energization is due at week 91; no cap or grace period."
   },
   "schedule": {
-    "substitution_cost": {"amount": 30000, "currency": "USD", "source": "Synthetic example quote: USD 30,000 total substitution premium."}
+    "substitution_cost": {"amount": 30000, "currency": "USD", "source": "Sample quote: USD 30,000 total substitution premium."}
   }
 }
