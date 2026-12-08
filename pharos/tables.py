@@ -685,3 +685,124 @@ def apply_unit_columns(doc: ParsedDocument) -> ParsedDocument:
         return doc
     notes.append("tables with a Unit column were read row by row" + ("; the Offered column was used, not the Standard one" if any("Offered" in (q or "") or "offered" in (q or "").lower() for q in qmap.values()) else ""))
     return doc.model_copy(update={"pages": pages, "quote_map": qmap, "table_notes": notes})
+
+
+# ----------------------------------------------------------------------------- property tables
+# "Parameter | Value" pipe or aligned-space tables, "Item | Required | Offered" tables and header-banded tables whose
+# value columns are winding sides become ordinary 'Label: value unit' lines; the original rows stay the citation.
+_PROP_HEAD = re.compile(
+    r"^(?:parameter|item|characteristic|description|property|attribute|specification|data|particulars)s?\b", re.I)
+_OFFERED_COL = re.compile(r"offered|proposed|submitted|supplied|quoted|bid\b|actual|guaranteed|this\s+project|manufacturer", re.I)
+_SPEC_COL = re.compile(r"required|requirement|specified|spec(?:ification)?\b|minimum|maximum|limit|standard|baseline|buyer|design\s+basis", re.I)
+_SIDE_COL = re.compile(
+    r"^(?:primary|secondary|h\.?v\.?|l\.?v\.?|high|low|line|neutral)(?:[\s-]+(?:side|winding|terminals?|bushings?|voltage))?$", re.I)
+_SIDE_WORD = {"primary": "primary", "hv": "primary", "high": "primary", "secondary": "secondary", "lv": "secondary",
+              "low": "secondary", "line": "line", "neutral": "neutral"}
+_LABEL_UNIT = re.compile(r"^(.*?)\s*(?:\(\s*([^)\d][^)]{0,5})\s*\)|,\s*(kVA|MVA|kV|V|%|kW|W|kg|mm|A|kA|Hz|°\s*C|deg\s*C))\s*:?$", re.I)
+_VALUE_NUMBER = re.compile(r"^[<>≤≥~]?\s*\d[\d.,]*$")
+_TABLE_BLANK = re.compile(r"^(?:|[-–—]+|n/?a|none|not stated|tbd)$", re.I)
+_BIL_ROW = re.compile(r"\b(?:bil|basic\s+impulse|impulse\s+withstand)\b", re.I)
+
+
+def _property_cells(line: str) -> list[str]:
+    if "|" in line:
+        return _pipe_cells(line)
+    return [cell.strip() for cell in re.split(r"\s{2,}|\t", line.strip())]
+
+
+def _is_rule(line: str) -> bool:
+    return bool(_PIPE_RULE.fullmatch(line.strip()) or re.fullmatch(r"[-=_+| ]{3,}", line.strip())) and "-" in line + "="
+
+
+def apply_property_tables(doc: ParsedDocument) -> ParsedDocument:
+    if doc.role not in {"spec", "original", "alternate", "library"}:
+        return doc
+    qmap, notes, pages, changed = dict(doc.quote_map), list(doc.table_notes), [], False
+    for pg in doc.pages:
+        if pg.status != "ok":
+            pages.append(pg)
+            continue
+        lines = pg.text.split("\n")
+        out: list[str] = []
+        i = 0
+        page_changed = False
+        while i < len(lines):
+            head = _property_cells(lines[i].strip()) if lines[i].strip() else []
+            if not (len(head) >= 2 and _PROP_HEAD.match(head[0]) and not any(_VALUE_NUMBER.match(c) for c in head[1:])):
+                out.append(lines[i])
+                i += 1
+                continue
+            j = i + 1
+            header_rows, header_raw = [head], [lines[i].strip()]
+            while j < len(lines) and lines[j].strip() and (_is_rule(lines[j]) or (
+                    (cells := _property_cells(lines[j].strip()))[0] == "" and len(cells) >= 2
+                    and not any(re.search(r"\d", c) for c in cells))):
+                if not _is_rule(lines[j]):
+                    header_rows.append(_property_cells(lines[j].strip()))
+                    header_raw.append(lines[j].strip())
+                j += 1
+            width = max(len(r) for r in header_rows)
+            names = [" ".join(r[k] for r in header_rows if k < len(r) and r[k]) for k in range(width)]
+            side_cols = [k for k in range(1, width) if _SIDE_COL.fullmatch(names[k].strip())]
+            if len(side_cols) >= 2 and len(side_cols) == width - 1:
+                mode, pick = "sides", side_cols
+            else:
+                value_cols = list(range(1, width))
+                if doc.role == "spec":
+                    pool = [k for k in value_cols if _SPEC_COL.search(names[k])] or value_cols
+                else:
+                    pool = [k for k in value_cols if _OFFERED_COL.search(names[k])] or (value_cols if len(value_cols) == 1 else [])
+                mode, pick = "offered", pool
+                if len(pick) != 1:
+                    out.extend(lines[i:j])
+                    i = j
+                    continue
+            rows_end = j
+            converted: list[str] = []
+            while rows_end < len(lines) and lines[rows_end].strip():
+                raw = lines[rows_end].strip()
+                if _is_rule(raw):
+                    rows_end += 1
+                    continue
+                cells = _property_cells(raw)
+                if len(cells) < 2 or (cells[0] == "" and not any(cells)):
+                    break
+                label, unit = cells[0].rstrip(":").strip(), ""
+                if (lu := _LABEL_UNIT.match(label)):
+                    label, unit = lu[1].strip(), (lu[2] or lu[3]).strip()
+                syn = None
+                if label and mode == "offered" and pick[0] < len(cells) and not _TABLE_BLANK.fullmatch(cells[pick[0]]):
+                    value = cells[pick[0]]
+                    syn = f"{label}: {value}" + (f" {unit}" if unit and _VALUE_NUMBER.match(value) else "")
+                elif label and mode == "sides" and _BIL_ROW.search(label):
+                    parts = []
+                    for k in pick:
+                        word = _SIDE_WORD[re.split(r"[\s-]", names[k].strip().casefold().replace(".", ""))[0]]
+                        if k < len(cells) and _VALUE_NUMBER.match(cells[k]):
+                            parts.append(f"{cells[k]} {unit or 'kV'} {word}")
+                    syn = f"{label}: " + ", ".join(parts) if len(parts) >= 2 else None
+                elif label and mode == "sides":
+                    figures = {cells[k] for k in pick if k < len(cells)}
+                    if len(figures) == 1 and _VALUE_NUMBER.match(next(iter(figures))):
+                        syn = f"{label}: {next(iter(figures))}" + (f" {unit}" if unit else "")  # one figure for every side
+                if syn:
+                    converted.append(syn)
+                    qmap[syn] = " | ".join([*header_raw, raw])
+                    page_changed = True
+                else:
+                    converted.append(lines[rows_end])
+                rows_end += 1
+            out.extend(lines[i:j])
+            out.extend(converted)
+            i = rows_end
+        if page_changed:
+            changed = True
+            note = f"p.{pg.number}: a Parameter/Value table was read row by row"
+            if note not in notes:
+                notes.append(note)
+            pages.append(pg.model_copy(update={"text": "\n".join(out), "raw_text": pg.raw_text or pg.text}))
+        else:
+            pages.append(pg)
+    if not changed:
+        return doc
+    return doc.model_copy(update={"pages": pages, "quote_map": qmap, "table_notes": notes})

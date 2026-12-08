@@ -194,6 +194,38 @@ def voltage_basis_view(spec: FieldValue, alt: FieldValue) -> tuple[FieldValue, b
                                    "detail": {**(alt.detail or {}), "compare_spec_value": converted}}), True
 
 
+def _bil_sides(fv: FieldValue) -> dict:
+    if isinstance(fv.value, dict):
+        return dict(fv.value)
+    return {(fv.detail or {}).get("side"): fv.value}
+
+
+def _sided_bil_deviation(spec: FieldValue, alt: FieldValue) -> Optional[bool]:
+    """Compare BIL per winding side. A figure is judged only against the same side's offered figure; a side that cannot
+    be bound stays open, but a proven shortfall on any side is still a deviation."""
+    required, offered = _bil_sides(spec), _bil_sides(alt)
+    if len(required) == 1 and len(offered) == 1:
+        (rs, rv), (os_, ov) = next(iter(required.items())), next(iter(offered.items()))
+        if rs and os_ and rs != os_:
+            return None  # a primary requirement against a secondary figure
+        required, offered = {None: rv}, {None: ov}
+    open_side = False
+    for side, figure in required.items():
+        if side not in offered:
+            open_side = True
+            continue
+        got = offered[side]
+        if not isinstance(figure, (int, float)) or not isinstance(got, (int, float)):
+            open_side = True
+            continue
+        if spec.qualifier == "max":
+            if got > figure and not U.same_number(got, figure, rel=1e-3):
+                return True
+        elif got < figure and not U.same_number(got, figure, rel=1e-3):
+            return True
+    return None if open_side else False
+
+
 def spec_deviation(spec: FieldValue, alt: FieldValue) -> Optional[bool]:
     """True when the alternate breaks a documented spec requirement; None when it cannot be judged."""
     if spec.status != "documented" or alt.status != "documented":
@@ -222,6 +254,12 @@ def spec_deviation(spec: FieldValue, alt: FieldValue) -> Optional[bool]:
                 return True
         return False
     s, a = spec.value, alt.value
+    if spec.field == "temperature_rise_c":
+        sa, aa = (spec.detail or {}).get("ambient_c"), (alt.detail or {}).get("ambient_c")
+        if sa is not None and aa is not None and not U.same_number(sa, aa, rel=1e-3):
+            return None  # a rise over one ambient is not the rise over another
+    if spec.field == "bil_kv" and (isinstance(s, dict) or isinstance(a, dict) or (spec.detail or {}).get("side") or (alt.detail or {}).get("side")):
+        return _sided_bil_deviation(spec, alt)
     if spec.field == "tap_configuration":
         for direction in ("above", "below"):
             if a[direction] < s[direction] or (spec.qualifier != "min" and a[direction] != s[direction]):
@@ -254,6 +292,9 @@ def spec_deviation(spec: FieldValue, alt: FieldValue) -> Optional[bool]:
                                       (spec.field in MAX_DEFAULT_QUANTITY_FIELDS or spec.field == "temperature_rise_c")):
             return a > s and not U.same_number(a, s, rel=1e-3)
         if spec.field == "impedance_pct":
+            pts = (spec.detail or {}).get("tolerance_pts") if isinstance(spec.detail, dict) else None
+            if pts is not None:
+                return not (s - pts - 1e-9 <= a <= s + pts + 1e-9)
             tol = (spec.detail or {}).get("tolerance_pct") if isinstance(spec.detail, dict) else None
             if tol is not None:
                 return not (s * (1 - tol / 100.0) - 1e-9 <= a <= s * (1 + tol / 100.0) + 1e-9)
@@ -376,6 +417,10 @@ def _basis(spec: FieldValue) -> str:
             step = v.get(f"{direction}_step_pct")
             directions.append(f"{v[direction]}" + (f" at {U.fmt(step)}%" if step is not None else "") + f" {direction}")
         return ("At least " if spec.qualifier == "min" else "") + " and ".join(directions) + " nominal"
+    if spec.field == "bil_kv" and isinstance(v, dict):
+        names = {"primary": "primary (HV)", "secondary": "secondary (LV)", "line": "line", "neutral": "neutral"}
+        return ("; ".join(f"{U.fmt(figure)} {u} {names.get(side, side)}" for side, figure in v.items())
+                + " (each side is compared with the offered figure for that side; read as minimums)")
     rng = (spec.detail or {}).get("range") if isinstance(spec.detail, dict) else None
     if rng and len(rng) == 2:
         lo, hi = sorted(rng)
@@ -389,6 +434,11 @@ def _basis(spec: FieldValue) -> str:
     if spec.field in CAPABILITY_FIELDS:
         return f"at least {val} (an unqualified capability requirement is read as a minimum)"
     tol = (spec.detail or {}).get("tolerance_pct") if isinstance(spec.detail, dict) else None
+    pts = (spec.detail or {}).get("tolerance_pts") if isinstance(spec.detail, dict) else None
+    if pts is not None:
+        return f"{val} within +/-{U.fmt(pts)} percentage points ({U.fmt(v - pts)}-{U.fmt(v + pts)} %)"
+    if tol is not None and isinstance(v, (int, float)):
+        return f"{val} within +/-{U.fmt(tol)} % of the value ({U.fmt(v * (1 - tol / 100))}-{U.fmt(v * (1 + tol / 100))} {u})".replace("  ", " ")
     return f"{val}" + (f" within +/-{U.fmt(tol)} %" if tol is not None else " (exact)")
 
 
@@ -537,6 +587,13 @@ _TOLERANCE_OR_LOAD_POINT = re.compile(
     r"(?:±|\+/-)\s*" + NUM + r"\s*%?|\b(?:at|@)\s*" + NUM + r"\s*(?:%|m|ft|feet|metres?|meters?)(?![\w²³/])", re.I)
 
 
+_CONTEXT_QUANTITY = re.compile(
+    rf"(?:\b(?:at|on|for|per|based\s+on|referred\s+to|with|and)\s+(?:an?\s+|the\s+)?(?:rated\s+|nominal\s+|system\s+)?{NUM}\s*(?:kV|V|kVA|MVA)\b"
+    rf"(?:\s+(?:base|system(?:\s+voltage)?|class|winding|unit|primary|secondary|rating|load))?"
+    rf"|\(\s*{NUM}\s*(?:kV|V)\s*(?:class|system)?\s*\)"
+    rf"|[,(]\s*{NUM}\s*(?:kV|V|kVA|MVA)\s+(?:unit|transformer|class|system|winding|base)\b)", re.I)
+
+
 def _rating_kinds(clause: str) -> set[str]:
     """Kinds of rated quantity a buyer clause states (a numeric requirement), ignoring tolerances and load points."""
     def kinds_of(text: str) -> set[str]:
@@ -623,7 +680,12 @@ def unassessed_requirements(spec_doc, assessed: list) -> list:
         partly evaluated, e.g. frequency read from 'Voltage: 480Y/277 V, 60 Hz', is not covered)."""
         text = norm_ws(clause).casefold()
         done = {kind for p, quote, kind in evaluated_kinds if p == page and (text in quote or quote in text)}
-        return _rating_kinds(clause) - done
+        kinds = _rating_kinds(clause)
+        if done & {"bil_kv", "temperature_rise_c", "percentage"}:
+            # '5.75 % at 1500 kVA and 13.8 kV', 'BIL 95 kV (13.8 kV class)': a base or system named only to say what the
+            # evaluated figure refers to is not a further requirement.
+            kinds = _rating_kinds(_CONTEXT_QUANTITY.sub(" ", clause)) | (kinds - {"voltage", "apparent power"})
+        return kinds - done
 
     def limit_already_evaluated(page: int, clause: str) -> bool:
         """A bare numeric limit sharing a line with an evaluated requirement is covered when that requirement
