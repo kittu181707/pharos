@@ -43,6 +43,7 @@ from .context import RULES_ONLY
 from .errors import ErrorCode, PharosError
 from .ingest import DocumentLimitError, InvalidDocumentContent
 from .input_guards import SubmittalInputError
+from .review import error_review
 from .native_media import configured_media_mode, ingest_jobsite_media
 from .quote_intake import preview_expedite
 from .rc_records import link_procurement_records
@@ -97,7 +98,8 @@ def format_error(code: str, message: str, action: str, *, retryable: bool = Fals
                  details: Optional[dict[str, Any]] = None) -> dict[str, Any]:
     """Standard actionable error payload shared by tool errors and HTTP middleware."""
     return {"error": {"code": code, "message": message, "action": action, "retryable": retryable,
-                      "details": details or {}, "server_version": MCP_SERVER_VERSION}}
+                      "details": details or {}, "server_version": MCP_SERVER_VERSION,
+                      "review": error_review(code, action)}}
 
 
 class StructuredToolError(ValueError):
@@ -141,6 +143,7 @@ def _protected_error(code: str, message: str, action: str, *, retry_not_started:
                 "code": code, "action": action,
                 "safeToRetryWithoutRechecking": retry_not_started,
             },
+            "pharos/review": error_review(code, action),
         },
     )
 
@@ -242,6 +245,10 @@ class _DefaultMCP(FastMCP):
                 code, message = ErrorCode.INVALID_INPUT, str(cause)
             elif isinstance(cause, PharosError):
                 code, message = cause.code, cause.message
+            elif type(cause) is ValueError:
+                # A tool's own rejection of unusable input (for example a cyclic stage list): keep its text and
+                # add the actionable error contract, including the review handoff.
+                code, message = ErrorCode.INVALID_INPUT, str(cause)
             else:
                 raise
             raise ToolError(json.dumps(format_error(code, message, "Review the tool inputs and retry."))) from None

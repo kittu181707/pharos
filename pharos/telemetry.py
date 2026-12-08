@@ -8,6 +8,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from .review import ReviewEnvelope
+
 
 class RunMeta(BaseModel):
     latency_ms: float = 0.0
@@ -18,7 +20,7 @@ class RunMeta(BaseModel):
     cost_usd: float | None = 0.0  # model API fees only; unknown if any call lacks a reported fee
 
 
-class ToolOutput(BaseModel):
+class ToolOutput(ReviewEnvelope):
     meta: RunMeta | None = None  # absent on historical records
     confidence_semantics: Literal["evidence_heuristic"] = Field(
         default="evidence_heuristic",

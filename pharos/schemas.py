@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Literal, Optional
+from typing import Any, ClassVar, Literal, Optional
 
 from pydantic import BaseModel, Field, PrivateAttr, model_validator
 
@@ -155,6 +155,19 @@ class SubmittalCheck(ReviewedOutput):
     table_warnings: list[str] = Field(default_factory=list)
     summary: str
 
+    review_owner: ClassVar[str] = "buyer_engineer"
+
+    def review_signals(self):
+        out = []
+        for verdict, code in (("missing", "missing_evidence"), ("unreadable", "unreadable_evidence"),
+                              ("conflicting", "conflicting_evidence"), ("needs_review", "hold")):
+            n = self.counts.get(verdict, 0)
+            if n:
+                out.append((code, f"{n} requirement(s) are {verdict}."))
+        if not self.requirements:
+            out.append(("abstained", "No requirement could be evaluated."))
+        return out
+
 
 CandidateVerdict = Literal["supported", "needs_confirmation", "falls_short"]
 
@@ -188,6 +201,13 @@ class AlternativesResult(ToolOutput):
     candidates: list[Candidate]
     none_supported: bool
     summary: str
+
+    review_owner: ClassVar[str] = "buyer_procurement"
+
+    def review_signals(self):
+        if self.none_supported:
+            return [("abstained", "No library candidate is supported by the evidence; nothing is proposed.")]
+        return []
     notice: str = ("A library listing is not stock, an offer or a certified equivalent. Candidates are proposals to verify: "
                    "each needs a supplier submittal for the exact configuration, checked with check_submittal.")
 
@@ -219,6 +239,19 @@ class CompareResult(ReviewedOutput):
     supplier_gaps: list[SupplierGap]
     summary: str
 
+    review_owner: ClassVar[str] = "buyer_engineer"
+
+    def review_signals(self):
+        code = {"not_stated": "missing_evidence", "could_not_read": "unreadable_evidence", "conflicting": "conflicting_evidence"}
+        out = []
+        for status, c in code.items():
+            n = sum(g.status == status for g in self.supplier_gaps)
+            if n:
+                out.append((c, f"{n} compared field(s) are {status} in the submittal."))
+        if not self.fields:
+            out.append(("abstained", "No field could be compared."))
+        return out
+
 
 class FollowUp(BaseModel):
     kind: Literal["vendor", "engineer", "readable_copy", "route", "none"]
@@ -246,6 +279,20 @@ class ScreenResult(ReviewedOutput):
     findings: list[Finding]
     missing_project_facts: list[str]
     summary: str
+
+    review_owner: ClassVar[str] = "buyer_engineer"
+
+    def review_signals(self):
+        out = []
+        for label, code in (("needs_engineer", "hold"), ("not_stated", "missing_evidence"), ("could_not_read", "unreadable_evidence")):
+            n = sum(f.label == label for f in self.findings)
+            if n:
+                out.append((code, f"{n} finding(s) are {label}."))
+        if self.missing_project_facts:
+            out.append(("missing_evidence", f"{len(self.missing_project_facts)} project fact(s) are missing."))
+        if not self.findings:
+            out.append(("abstained", "No constraint finding could be evaluated."))
+        return out
 
 
 class MilestoneResult(BaseModel):
@@ -385,6 +432,19 @@ class DecisionResult(ToolOutput):
     recommendation: Optional[str] = None
     recommended_option_id: Optional[str] = Field(default=None, description="Priced expedite or combined option under review; null for keep and substitute paths. Not authorization to buy.")
     buyer_action: Literal["ask", "keep", "switch", "expedite", "switch_and_expedite"] = "ask"
+
+    def review_signals(self):
+        out = []
+        if self.buyer_action == "ask":
+            out.append(("hold", "buyer_action is ask: the decision is handed to a person."))
+        for verdict, code in (("missing", "missing_evidence"), ("unreadable", "unreadable_evidence"),
+                              ("conflicting", "conflicting_evidence"), ("needs_review", "hold")):
+            n = sum(c.verdict == verdict for c in self.requirement_checks)
+            if n:
+                out.append((code, f"{n} requirement check(s) are {verdict}."))
+        if self.missing_project_facts:
+            out.append(("missing_evidence", f"{len(self.missing_project_facts)} project fact(s) are missing."))
+        return out
     arrival: Optional[dict[str, Any]] = None
     stage_path: StagePlan | None = None
     documents: list[DocumentRef] = Field(default_factory=list)

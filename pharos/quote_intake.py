@@ -5,7 +5,7 @@ import hashlib
 import re
 from datetime import date
 from decimal import Decimal
-from typing import Annotated, Any, Iterable, Literal, Mapping
+from typing import Annotated, Any, ClassVar, Iterable, Literal, Mapping
 
 from pydantic import BaseModel, Field, StringConstraints
 
@@ -67,6 +67,8 @@ class QuotePreview(ReviewedOutput):
     citations: dict[str, QuoteCitation]
     issues: dict[str, str]
     option: dict | None
+    review_owner: ClassVar[str] = "buyer_procurement"
+
 
 
 class CitedQuoteCost(BaseModel):

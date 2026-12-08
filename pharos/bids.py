@@ -6,11 +6,12 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal, ROUND_DOWN, ROUND_HALF_EVEN, localcontext
 from fractions import Fraction
 from statistics import median
-from typing import Annotated, Literal
+from typing import Annotated, ClassVar, Literal
 
 from pydantic import BaseModel, Field, model_serializer, model_validator
 
 from .scope import Currency, ExtractedCommercialTerms, Text, _parse_date_flexible
+from .review import CONFIDENCE_CAP_UNSETTLED
 from .telemetry import ReviewedOutput, measured
 
 Money = Annotated[Decimal, Field(ge=0, max_digits=16, decimal_places=2)]
@@ -373,6 +374,22 @@ class LeveledBids(ReviewedOutput):
     awardable_vendors_by_price: list[str] = Field(
         description="Commercially cleared vendors ordered by leveled cost. See award for the recommendation and any decision-wide hold.")
     award: AwardRecommendation | None = None
+
+    review_owner: ClassVar[str] = "buyer_procurement"
+
+    def review_signals(self):
+        out = []
+        held = sum(bool(review.holds) for review in self.reviews)
+        if held:
+            out.append(("hold", f"{held} of {len(self.reviews)} bid(s) carry a commercial hold."))
+        if self.award is None:
+            out.append(("abstained", "No award recommendation was produced."))
+        elif self.award.decision == "no_award_until_resolved":
+            out.append(("hold", "No award until the listed conditions are resolved."))
+        elif self.award.needs_human:
+            out.append(("open_items", "The recommended award needs human sign-off."))
+        return out
+
     notice: str = "Transcribed bid evidence. Planning plugs require confirmation and cannot qualify a bid for award."
 
 
@@ -1468,7 +1485,8 @@ def _award(request: BidLevelRequest, reviews: list[BidReview],
         decision="award", headline=f"Recommend award to {leader.vendor} at {lead_cost} {cur} leveled" + (" (human sign-off needed)." if nh else "."),
         recommended_vendor=leader.vendor, runner_up=runner.vendor if runner else None, runner_up_reason=rr, reasons=reasons,
         ranking=rankings, findings=all_findings, clarifications=clar, currency=cur, comparison_basis=basis, cost_gap=cost_gap,
-        uncertainty_band=b, needs_human=bool(nh), needs_human_reasons=nh, confidence=round(max(0.2, min(0.95, conf)), 2),
+        uncertainty_band=b, needs_human=bool(nh), needs_human_reasons=nh,
+        confidence=round(max(0.2, min(CONFIDENCE_CAP_UNSETTLED if nh else 0.95, conf)), 2),
         confidence_basis=(f"Start 0.95; {len(plugs)} plugged item(s), {high} high finding(s) on the leader"
                           + (", gap within the uncertainty band" if within else "") + (", unpriced gaps" if leader.needs_estimate else "")
                           + (", no runner-up" if runner is None else "") + f"; {sum(len(v) for v in clar.values())} open clarification(s)."))
@@ -1646,9 +1664,10 @@ def level_bids(request: BidLevelRequest) -> LeveledBids:
         requirements=request.requirements, reviews=reviews,
         comparable_vendors_by_price=[r.bid.vendor for r in comparable],
         awardable_vendors_by_price=[rank.vendor for rank in awardable],
-        confidence=round(clean / len(reviews), 3),
+        confidence=round(min(clean / len(reviews), award.confidence), 3),
         confidence_basis=(
-            f"{clean}/{len(reviews)} bids reconcile arithmetic, currency, validity and required scope without a hold; "
+            f"{clean}/{len(reviews)} bids reconcile arithmetic, currency, validity and required scope without a hold, "
+            f"limited by the award confidence ({award.confidence}); "
             "the price comparison applies only to the comparable subset."
         ),
         needs_human=needs_human + [f"Award: {m}" for m in (award.needs_human_reasons if award else [])],

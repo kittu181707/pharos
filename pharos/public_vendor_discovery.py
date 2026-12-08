@@ -26,7 +26,7 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path, PureWindowsPath
-from typing import Annotated, Any, Callable, Literal
+from typing import Annotated, Any, Callable, ClassVar, Literal
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
@@ -197,6 +197,8 @@ class SourceStatus(BaseModel):
 
 
 class PublicVendorDiscoveryResult(ReviewedOutput):
+    review_owner: ClassVar[str] = "buyer_procurement"
+
     status: Literal["candidates_found", "none_found", "unavailable_offline", "source_unavailable",
                     "unsupported_category", "invalid_snapshot"]
     message: str

@@ -6,7 +6,7 @@ An identifier-only link is a reviewable lead, not a record merge.
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, ClassVar, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
@@ -106,6 +106,18 @@ class RecordGroup(BaseModel, extra="forbid"):
 class LinkResult(ReviewedOutput):
     scope: Text
     groups: list[RecordGroup]
+
+    review_owner: ClassVar[str] = "project_planner"
+
+    def review_signals(self):
+        out = []
+        for status, code in (("conflict", "conflicting_evidence"), ("unlinked", "missing_evidence")):
+            n = sum(g.status == status for g in self.groups)
+            if n:
+                out.append((code, f"{n} record group(s) are {status}."))
+        if not self.groups:
+            out.append(("abstained", "No record group could be formed."))
+        return out
 
 
 @measured

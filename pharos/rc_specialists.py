@@ -6,7 +6,7 @@ import base64
 import binascii
 from datetime import date
 import hashlib
-from typing import Annotated, Literal
+from typing import Annotated, ClassVar, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
@@ -110,6 +110,8 @@ class ImportSource(BaseModel, extra="forbid"):
 
 class ScheduleImportResult(ReviewedOutput):
     status: Literal["imported_for_review", "unsupported_or_invalid"]
+    review_owner: ClassVar[str] = "project_planner"
+
     source: ImportSource | None = None
     network: NetworkRequest | None = None
 

@@ -35,7 +35,9 @@ def test_private_http_retry_has_original_metadata_and_is_tenant_scoped(monkeypat
     assert client.post(_ROUTE, headers=a, json=_CASE).json() == first.json()
     conflict = client.post(_ROUTE, headers=a, json={**_CASE, "recovery_target_weeks": 5})
     assert conflict.status_code == 409
-    assert conflict.json() == {"detail": {"code": "idempotency_conflict"}}
+    body = conflict.json()
+    assert body.pop("review")["required"] is True  # tool errors also hand the case to a person
+    assert body == {"detail": {"code": "idempotency_conflict"}}
     assert _KEY not in conflict.text
     peer = client.post(_ROUTE, headers=b, json={**_CASE, "recovery_target_weeks": 5})
     assert peer.status_code == 200

@@ -16,11 +16,13 @@ import json
 from dataclasses import dataclass
 from math import isfinite
 from time import perf_counter
-from typing import Any, Callable, Literal, Optional
+from typing import Any, Callable, ClassVar, Literal, Optional
 
 from fastapi import FastAPI
 from mcp.server.fastmcp import FastMCP
 from pydantic import BaseModel, Field
+
+from .review import ReviewEnvelope
 
 SpecialistStatus = Literal["ok", "needs_data", "needs_human", "unavailable", "error"]
 
@@ -33,7 +35,9 @@ class ContractViolationError(AssertionError):
     """Raised when a specialist output violates a Track 03 mandatory contract rule."""
 
 
-class SpecialistResponse(BaseModel):
+class SpecialistResponse(ReviewEnvelope):
+    review_owner: ClassVar[str] = "planner"
+
     """Unified structured-JSON response contract for all Track 03 specialists."""
 
     specialist: str = Field(..., min_length=1)

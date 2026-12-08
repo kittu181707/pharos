@@ -11,12 +11,13 @@ import time
 from collections import defaultdict
 from math import isfinite
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
 from . import local_vision, vision_tracking
 from .errors import ErrorCode, PharosError
+from .review import ReviewEnvelope
 from .telemetry import RunMeta, measured
 
 INSTALL_HINT = "uv sync --extra vision"
@@ -178,7 +179,9 @@ class SiteFinding(BaseModel):
     lift_plan_evidence: LiftPlanEvidence | None = None
 
 
-class VideoPipelineResult(BaseModel):
+class VideoPipelineResult(ReviewEnvelope):
+    review_owner: ClassVar[str] = "site_engineer"
+
     meta: RunMeta | None = None
     status: Literal["ok", "unavailable", "not_configured", "checksum_error", "error"]
     confidence: float = Field(default=0.0, ge=0.0, lt=0.9)

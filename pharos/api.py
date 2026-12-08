@@ -20,6 +20,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from pydantic import BaseModel, ValidationError
 
 from . import core
@@ -28,6 +29,7 @@ from .bids import BidLevelRequest, LeveledBids, level_bids
 from .checks import (ArrivalResult, ComparableObservation, MassFact, ProductionRange, WeekFact, WeightResult,
                      check_elevator_load, estimate_arrival)
 from .errors import ErrorCode, PharosError, make_error
+from .review import error_review
 from .ingest import MAX_DOCUMENT_BYTES, DocumentLimitError, InvalidDocumentContent
 from .input_guards import SubmittalInputError
 from .lead_time_forecast import Request as LeadTimeRequest, forecast as forecast_lead_time, backtest as backtest_lead_time
@@ -70,18 +72,32 @@ app.add_middleware(APISafetyBoundary)
 app.add_middleware(CORSMiddleware, allow_origins=cors_origins_from_env(), allow_methods=["*"], allow_headers=["*"])
 
 
+def _tool_error_body(request: Request, body: dict[str, Any], code: str, status: int) -> dict[str, Any]:
+    """Tool routes also say, in the same shape as a result, that no answer was given and a person must act."""
+    if request.url.path.startswith("/api/tools/"):
+        body["review"] = error_review(code, f"HTTP status {status}; correct the request or hand the case to a person.")
+    return body
+
+
 @app.exception_handler(RequestValidationError)
-async def request_validation_error(_request: Request, _exc: RequestValidationError) -> JSONResponse:
+async def request_validation_error(request: Request, _exc: RequestValidationError) -> JSONResponse:
     return JSONResponse(
-        {"detail": make_error(ErrorCode.INVALID_INPUT, "The request does not match its input schema.")},
+        _tool_error_body(request, {"detail": make_error(ErrorCode.INVALID_INPUT, "The request does not match its input schema.")},
+                         ErrorCode.INVALID_INPUT, 422),
         status_code=422,
     )
 
 
 @app.exception_handler(PharosError)
-async def domain_error(_request: Request, exc: PharosError) -> JSONResponse:
+async def domain_error(request: Request, exc: PharosError) -> JSONResponse:
     status = {ErrorCode.PERMISSION_DENIED: 403, ErrorCode.NOT_FOUND: 404}.get(exc.code, 400)
-    return JSONResponse({"detail": exc.to_dict()}, status_code=status)
+    return JSONResponse(_tool_error_body(request, {"detail": exc.to_dict()}, str(exc.code), status), status_code=status)
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+    body = _tool_error_body(request, {"detail": exc.detail}, f"HTTP_{exc.status_code}", exc.status_code)
+    return JSONResponse(body, status_code=exc.status_code, headers=getattr(exc, "headers", None))
 
 # ---------------------------------------------------------------- security
 # Optional API-key/HMAC-bearer auth, RBAC, org isolation, rate limiting and CSRF. Everything defaults to
@@ -144,7 +160,7 @@ async def _security_and_metrics_middleware(request: Request, call_next: Any) -> 
         # Keyed by peer address, never by a caller-chosen header, so rotating keys cannot evade the limit.
         decision = ctx.rate_limiter.allow(request.client.host if request.client else "unknown")
         if not decision.allowed:
-            return finish(JSONResponse({"detail": "Rate limit exceeded."}, status_code=429,
+            return finish(JSONResponse(_tool_error_body(request, {"detail": "Rate limit exceeded."}, "HTTP_429", 429), status_code=429,
                                        headers={"Retry-After": str(decision.retry_after_sec)}), 429)
     if (ctx.csrf_enabled and request.method in {"POST", "PUT", "PATCH", "DELETE"}
             and not request.headers.get("Authorization") and not request.headers.get("X-API-Key")):
@@ -152,7 +168,8 @@ async def _security_and_metrics_middleware(request: Request, call_next: Any) -> 
             # Double submit: the cookie is mandatory, and must equal the signed header token.
             ctx.csrf.verify_token(request.headers.get("X-CSRF-Token"), request.cookies.get("pharos_csrf") or "")
         except SecurityError as exc:
-            return finish(JSONResponse({"detail": str(exc)}, status_code=exc.status_code), exc.status_code)
+            return finish(JSONResponse(_tool_error_body(request, {"detail": str(exc)}, f"HTTP_{exc.status_code}", exc.status_code),
+                                       status_code=exc.status_code), exc.status_code)
     response = await call_next(request)
     return finish(response, response.status_code)
 

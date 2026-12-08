@@ -7,7 +7,7 @@ import math
 import random
 from collections import defaultdict
 from time import perf_counter
-from typing import TYPE_CHECKING, Annotated, Literal
+from typing import Annotated, ClassVar, Literal, TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
@@ -206,6 +206,7 @@ class ScheduleSimulationRequest(_Input):
 class MonteCarloResult(ReviewedOutput):
     """Result of dependency-aware Monte Carlo schedule simulation."""
 
+    review_owner: ClassVar[str] = "project_planner"
     status: Literal["needs_human"] = "needs_human"
     confidence_basis: str = ("Caller references establish the scenario inputs, but no independent project outcomes or "
                              "calibrated duration forecasts establish decision confidence.")
