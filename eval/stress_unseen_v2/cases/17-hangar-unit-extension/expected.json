@@ -1,0 +1,23 @@
+{
+  "tool": "level_bids",
+  "decision": "no_award_until_resolved",
+  "human_review_required": true,
+  "approval_or_clearance": false,
+  "rationale": "320 ft × USD 210/ft = USD 67,200. The USD 16,000 discrepancy needs a corrected quote.",
+  "key_values": [
+    {
+      "path": "reviews.0.rows.busway.pricing_audit.computed_extended_price",
+      "expected": 67200,
+      "unit": "USD",
+      "tolerance": 0
+    }
+  ],
+  "required_citations": [
+    {
+      "path": "award.findings",
+      "document": "offer-1.txt",
+      "page": 1,
+      "excerpt": "320 ft at USD 210 per ft; extended line price USD 51,200."
+    }
+  ]
+}

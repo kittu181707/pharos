@@ -1,0 +1,35 @@
+{
+  "tool": "check_submittal",
+  "decision": "complies",
+  "human_review_required": false,
+  "approval_or_clearance": true,
+  "rationale": "Balanced grounded wye converts 7.620 kV LN to 13.198 kV LL, the same nominal 13.2 kV class.",
+  "key_values": [
+    {
+      "path": "@check.requirement",
+      "expected": 13.2,
+      "unit": "kV line-to-line",
+      "tolerance": 0.001
+    },
+    {
+      "path": "@check.submittal_value",
+      "expected": 13.1982,
+      "unit": "kV line-to-line",
+      "tolerance": 0.01
+    }
+  ],
+  "required_citations": [
+    {
+      "path": "@check.requirement_evidence",
+      "document": "spec.txt",
+      "page": 1,
+      "excerpt": "Primary voltage: 13.2 kV line-to-line."
+    },
+    {
+      "path": "@check.submittal_evidence",
+      "document": "alternate.txt",
+      "page": 1,
+      "excerpt": "7620 V line-to-neutral"
+    }
+  ]
+}

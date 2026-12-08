@@ -1,0 +1,644 @@
+{
+  "before": {
+    "network": "separate Linux network namespace, loopback only and no IPv4 default route",
+    "model_scope": "Digest-pinned base.en CPU; synthetic voices only, not validation on human accents or actual sites.",
+    "ffmpeg_version": "ffmpeg version 7.1.5-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers",
+    "scoring": "Punctuation removed; compound switchgear and specified number spellings normalized. No timestamp or word tolerance in WER.",
+    "summary": {
+      "speech_clips": 7,
+      "normalized_word_errors": 7,
+      "normalized_reference_words": 38,
+      "normalized_wer": 0.1842,
+      "speech_median_wall_ms": 1848,
+      "nonspeech_clips": 5,
+      "nonspeech_false_transcripts": 0
+    },
+    "rows": [
+      {
+        "id": "tag-delayed",
+        "reference": "check the tag",
+        "voice": "rms",
+        "delay_ms": 900,
+        "wav_sha256": "28414c9a73f12240296beb76dfdd78f24b0df7508e9be87adf895abb38a2730b",
+        "backend": {
+          "status": "review_only",
+          "duration_sec": 2.985,
+          "segments": [
+            {
+              "start_sec": 0.0,
+              "end_sec": 2.0,
+              "text": "Check the tag."
+            }
+          ],
+          "source_sha256": "28414c9a73f12240296beb76dfdd78f24b0df7508e9be87adf895abb38a2730b",
+          "engine": "whisper.cpp",
+          "language": "eng",
+          "independently_verified": false,
+          "model_version": "ggml-base.en@5359861c739e955e79d9a303bcbc70fb988958b1"
+        },
+        "normalized_reference_words": 3,
+        "normalized_word_errors": 0,
+        "critical_phrases_not_recovered": [],
+        "wall_ms": 1848
+      },
+      {
+        "id": "serial-delayed",
+        "reference": "read out the serial number",
+        "voice": "slt",
+        "delay_ms": 1250,
+        "wav_sha256": "5e2d37158ab60db7ef770bfb039ba3426f739dcb4ea870f1837d7daf34fb0034",
+        "backend": {
+          "status": "review_only",
+          "duration_sec": 4.105,
+          "segments": [
+            {
+              "start_sec": 0.0,
+              "end_sec": 4.1,
+              "text": "\"read out the serial number\""
+            }
+          ],
+          "source_sha256": "5e2d37158ab60db7ef770bfb039ba3426f739dcb4ea870f1837d7daf34fb0034",
+          "engine": "whisper.cpp",
+          "language": "eng",
+          "independently_verified": false,
+          "model_version": "ggml-base.en@5359861c739e955e79d9a303bcbc70fb988958b1"
+        },
+        "normalized_reference_words": 5,
+        "normalized_word_errors": 0,
+        "critical_phrases_not_recovered": [],
+        "wall_ms": 1804
+      },
+      {
+        "id": "short-urgent",
+        "reference": "stop",
+        "voice": "slt",
+        "pad": 0,
+        "wav_sha256": "5e72b15b694704bea69f7919314161ff082945ac64863f34d2c2d3142b719225",
+        "backend": {
+          "status": "review_only",
+          "duration_sec": 0.84,
+          "segments": [
+            {
+              "start_sec": 0.0,
+              "end_sec": 0.84,
+              "text": "Stop"
+            }
+          ],
+          "source_sha256": "5e72b15b694704bea69f7919314161ff082945ac64863f34d2c2d3142b719225",
+          "engine": "whisper.cpp",
+          "language": "eng",
+          "independently_verified": false,
+          "model_version": "ggml-base.en@5359861c739e955e79d9a303bcbc70fb988958b1"
+        },
+        "normalized_reference_words": 1,
+        "normalized_word_errors": 0,
+        "critical_phrases_not_recovered": [],
+        "wall_ms": 1608
+      },
+      {
+        "id": "clean-number-unit",
+        "reference": "verify sixty eight inches before moving four thousand pounds",
+        "voice": "slt",
+        "critical": [
+          "68 inches",
+          "4000 pounds"
+        ],
+        "wav_sha256": "4662ba20e491dd49b17ce8ede9a17bb60b6f66600baaef985dc444ee7cf94fec",
+        "backend": {
+          "status": "review_only",
+          "duration_sec": 4.845,
+          "segments": [
+            {
+              "start_sec": 0.0,
+              "end_sec": 4.16,
+              "text": "Verify 68 inches before moving 4,000 pounds."
+            }
+          ],
+          "source_sha256": "4662ba20e491dd49b17ce8ede9a17bb60b6f66600baaef985dc444ee7cf94fec",
+          "engine": "whisper.cpp",
+          "language": "eng",
+          "independently_verified": false,
+          "model_version": "ggml-base.en@5359861c739e955e79d9a303bcbc70fb988958b1"
+        },
+        "normalized_reference_words": 7,
+        "normalized_word_errors": 0,
+        "critical_phrases_not_recovered": [],
+        "wall_ms": 2015
+      },
+      {
+        "id": "low-pink",
+        "reference": "confirm the switchgear enclosure is dry before energizing",
+        "voice": "rms",
+        "pace": 0.9,
+        "noise": "pink",
+        "amplitude": 0.01,
+        "wav_sha256": "488ce2afcaad14782b035bdb6b6bee32d422a421f76b8ad5b89394384b8db5a0",
+        "backend": {
+          "status": "review_only",
+          "duration_sec": 5.091875,
+          "segments": [
+            {
+              "start_sec": 0.0,
+              "end_sec": 4.64,
+              "text": "Confirm the switch gear and closure is dry before energizing."
+            }
+          ],
+          "source_sha256": "488ce2afcaad14782b035bdb6b6bee32d422a421f76b8ad5b89394384b8db5a0",
+          "engine": "whisper.cpp",
+          "language": "eng",
+          "independently_verified": false,
+          "model_version": "ggml-base.en@5359861c739e955e79d9a303bcbc70fb988958b1"
+        },
+        "normalized_reference_words": 8,
+        "normalized_word_errors": 2,
+        "critical_phrases_not_recovered": [],
+        "wall_ms": 1938
+      },
+      {
+        "id": "mid-white",
+        "reference": "shipment arrives in fourteen weeks not forty weeks",
+        "voice": "slt",
+        "pace": 1.15,
+        "noise": "white",
+        "amplitude": 0.05,
+        "critical": [
+          "14 weeks",
+          "not 40 weeks"
+        ],
+        "wav_sha256": "33bcf7d3a6909af88b20590c69149cc87c6f21e6d53aabd53c6655cb100adb12",
+        "backend": {
+          "status": "review_only",
+          "duration_sec": 3.622125,
+          "segments": [
+            {
+              "start_sec": 0.0,
+              "end_sec": 3.16,
+              "text": "Ship continues to rise in 14 weeks, not 40 weeks."
+            }
+          ],
+          "source_sha256": "33bcf7d3a6909af88b20590c69149cc87c6f21e6d53aabd53c6655cb100adb12",
+          "engine": "whisper.cpp",
+          "language": "eng",
+          "independently_verified": false,
+          "model_version": "ggml-base.en@5359861c739e955e79d9a303bcbc70fb988958b1"
+        },
+        "normalized_reference_words": 8,
+        "normalized_word_errors": 4,
+        "critical_phrases_not_recovered": [],
+        "wall_ms": 1899
+      },
+      {
+        "id": "strong-pink",
+        "reference": "the load limit is fifteen hundred pounds",
+        "voice": "awb",
+        "noise": "pink",
+        "amplitude": 0.18,
+        "critical": [
+          "1500 pounds"
+        ],
+        "wav_sha256": "3fc6c17769a5535d02952aab656b65ccb684ae1254d6c90986c8161eab6124bd",
+        "backend": {
+          "status": "review_only",
+          "duration_sec": 3.39,
+          "segments": [
+            {
+              "start_sec": 0.0,
+              "end_sec": 3.28,
+              "text": "the little limit is 1,500 pounds."
+            }
+          ],
+          "source_sha256": "3fc6c17769a5535d02952aab656b65ccb684ae1254d6c90986c8161eab6124bd",
+          "engine": "whisper.cpp",
+          "language": "eng",
+          "independently_verified": false,
+          "model_version": "ggml-base.en@5359861c739e955e79d9a303bcbc70fb988958b1"
+        },
+        "normalized_reference_words": 6,
+        "normalized_word_errors": 1,
+        "critical_phrases_not_recovered": [],
+        "wall_ms": 1720
+      },
+      {
+        "id": "silence",
+        "reference": "",
+        "lavfi": "anullsrc=r=16000:cl=mono:d=3",
+        "wav_sha256": "2e85e67236c6a098af853b0f1097da7ecfb5b3dd80194a96db829007ddbb958b",
+        "backend": {
+          "status": "no_speech",
+          "duration_sec": 3.8,
+          "segments": [],
+          "source_sha256": "2e85e67236c6a098af853b0f1097da7ecfb5b3dd80194a96db829007ddbb958b",
+          "engine": "whisper.cpp",
+          "language": "eng",
+          "independently_verified": false,
+          "model_version": null
+        },
+        "normalized_reference_words": 0,
+        "normalized_word_errors": 0,
+        "critical_phrases_not_recovered": [],
+        "wall_ms": 1
+      },
+      {
+        "id": "steady-pink",
+        "reference": "",
+        "lavfi": "anoisesrc=color=pink:amplitude=0.3:r=16000:d=4:seed=7",
+        "wav_sha256": "42181cb5c6b2320508433ac9925aa70ab3f008e413eccb13eafb2cdfa99260f2",
+        "backend": {
+          "status": "no_speech",
+          "duration_sec": 4.8,
+          "segments": [],
+          "source_sha256": "42181cb5c6b2320508433ac9925aa70ab3f008e413eccb13eafb2cdfa99260f2",
+          "engine": "whisper.cpp",
+          "language": "eng",
+          "independently_verified": false,
+          "model_version": "ggml-base.en@5359861c739e955e79d9a303bcbc70fb988958b1"
+        },
+        "normalized_reference_words": 0,
+        "normalized_word_errors": 0,
+        "critical_phrases_not_recovered": [],
+        "wall_ms": 1826
+      },
+      {
+        "id": "building-hum",
+        "reference": "",
+        "lavfi": "aevalsrc=0.1*sin(2*PI*90*t)+0.04*sin(2*PI*300*t):s=16000:d=5",
+        "wav_sha256": "ed6338109a87199da63af22b078b76b5587097bd44e02a0a91f24393e50d0581",
+        "backend": {
+          "status": "no_speech",
+          "duration_sec": 5.8,
+          "segments": [],
+          "source_sha256": "ed6338109a87199da63af22b078b76b5587097bd44e02a0a91f24393e50d0581",
+          "engine": "whisper.cpp",
+          "language": "eng",
+          "independently_verified": false,
+          "model_version": "ggml-base.en@5359861c739e955e79d9a303bcbc70fb988958b1"
+        },
+        "normalized_reference_words": 0,
+        "normalized_word_errors": 0,
+        "critical_phrases_not_recovered": [],
+        "wall_ms": 1750
+      },
+      {
+        "id": "alarm-tone",
+        "reference": "",
+        "lavfi": "sine=f=900:r=16000:d=4",
+        "wav_sha256": "d007b8f0993a4968056d32c48f37df4715dd8a4a1f6f726a31d0b4c788c17f83",
+        "backend": {
+          "status": "no_speech",
+          "duration_sec": 4.8,
+          "segments": [],
+          "source_sha256": "d007b8f0993a4968056d32c48f37df4715dd8a4a1f6f726a31d0b4c788c17f83",
+          "engine": "whisper.cpp",
+          "language": "eng",
+          "independently_verified": false,
+          "model_version": "ggml-base.en@5359861c739e955e79d9a303bcbc70fb988958b1"
+        },
+        "normalized_reference_words": 0,
+        "normalized_word_errors": 0,
+        "critical_phrases_not_recovered": [],
+        "wall_ms": 1584
+      },
+      {
+        "id": "brief-noise",
+        "reference": "",
+        "lavfi": "anoisesrc=color=white:amplitude=0.2:r=16000:d=0.25:seed=4",
+        "wav_sha256": "53f5030fab933332d118e0460837a7a5aee4d9a41d958b1aa7ff5ff6fa12a1fd",
+        "backend": {
+          "status": "no_speech",
+          "duration_sec": 1.05,
+          "segments": [],
+          "source_sha256": "53f5030fab933332d118e0460837a7a5aee4d9a41d958b1aa7ff5ff6fa12a1fd",
+          "engine": "whisper.cpp",
+          "language": "eng",
+          "independently_verified": false,
+          "model_version": "ggml-base.en@5359861c739e955e79d9a303bcbc70fb988958b1"
+        },
+        "normalized_reference_words": 0,
+        "normalized_word_errors": 0,
+        "critical_phrases_not_recovered": [],
+        "wall_ms": 1572
+      }
+    ]
+  },
+  "after": {
+    "network": "separate Linux network namespace, loopback only and no IPv4 default route",
+    "model_scope": "Digest-pinned base.en CPU; synthetic voices only, not validation on human accents or actual sites.",
+    "ffmpeg_version": "ffmpeg version 7.1.5-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers",
+    "scoring": "Punctuation removed; compound switchgear and specified number spellings normalized. No timestamp or word tolerance in WER.",
+    "summary": {
+      "speech_clips": 7,
+      "normalized_word_errors": 7,
+      "normalized_reference_words": 38,
+      "normalized_wer": 0.1842,
+      "speech_median_wall_ms": 1907,
+      "nonspeech_clips": 5,
+      "nonspeech_false_transcripts": 0
+    },
+    "rows": [
+      {
+        "id": "tag-delayed",
+        "reference": "check the tag",
+        "voice": "rms",
+        "delay_ms": 900,
+        "wav_sha256": "28414c9a73f12240296beb76dfdd78f24b0df7508e9be87adf895abb38a2730b",
+        "backend": {
+          "status": "review_only",
+          "duration_sec": 2.985,
+          "segments": [
+            {
+              "start_sec": 0.8215,
+              "end_sec": 2.8215,
+              "text": "Check the tag."
+            }
+          ],
+          "source_sha256": "28414c9a73f12240296beb76dfdd78f24b0df7508e9be87adf895abb38a2730b",
+          "engine": "whisper.cpp",
+          "language": "eng",
+          "independently_verified": false,
+          "model_version": "ggml-base.en@5359861c739e955e79d9a303bcbc70fb988958b1"
+        },
+        "normalized_reference_words": 3,
+        "normalized_word_errors": 0,
+        "critical_phrases_not_recovered": [],
+        "wall_ms": 2291
+      },
+      {
+        "id": "serial-delayed",
+        "reference": "read out the serial number",
+        "voice": "slt",
+        "delay_ms": 1250,
+        "wav_sha256": "5e2d37158ab60db7ef770bfb039ba3426f739dcb4ea870f1837d7daf34fb0034",
+        "backend": {
+          "status": "review_only",
+          "duration_sec": 4.105,
+          "segments": [
+            {
+              "start_sec": 1.1715,
+              "end_sec": 3.8915,
+              "text": "Read out the serial number."
+            }
+          ],
+          "source_sha256": "5e2d37158ab60db7ef770bfb039ba3426f739dcb4ea870f1837d7daf34fb0034",
+          "engine": "whisper.cpp",
+          "language": "eng",
+          "independently_verified": false,
+          "model_version": "ggml-base.en@5359861c739e955e79d9a303bcbc70fb988958b1"
+        },
+        "normalized_reference_words": 5,
+        "normalized_word_errors": 0,
+        "critical_phrases_not_recovered": [],
+        "wall_ms": 1907
+      },
+      {
+        "id": "short-urgent",
+        "reference": "stop",
+        "voice": "slt",
+        "pad": 0,
+        "wav_sha256": "5e72b15b694704bea69f7919314161ff082945ac64863f34d2c2d3142b719225",
+        "backend": {
+          "status": "review_only",
+          "duration_sec": 0.84,
+          "segments": [
+            {
+              "start_sec": 0.0,
+              "end_sec": 0.84,
+              "text": "Stop"
+            }
+          ],
+          "source_sha256": "5e72b15b694704bea69f7919314161ff082945ac64863f34d2c2d3142b719225",
+          "engine": "whisper.cpp",
+          "language": "eng",
+          "independently_verified": false,
+          "model_version": "ggml-base.en@5359861c739e955e79d9a303bcbc70fb988958b1"
+        },
+        "normalized_reference_words": 1,
+        "normalized_word_errors": 0,
+        "critical_phrases_not_recovered": [],
+        "wall_ms": 1721
+      },
+      {
+        "id": "clean-number-unit",
+        "reference": "verify sixty eight inches before moving four thousand pounds",
+        "voice": "slt",
+        "critical": [
+          "68 inches",
+          "4000 pounds"
+        ],
+        "wav_sha256": "4662ba20e491dd49b17ce8ede9a17bb60b6f66600baaef985dc444ee7cf94fec",
+        "backend": {
+          "status": "review_only",
+          "duration_sec": 4.845,
+          "segments": [
+            {
+              "start_sec": 0.0,
+              "end_sec": 4.16,
+              "text": "Verify 68 inches before moving 4,000 pounds."
+            }
+          ],
+          "source_sha256": "4662ba20e491dd49b17ce8ede9a17bb60b6f66600baaef985dc444ee7cf94fec",
+          "engine": "whisper.cpp",
+          "language": "eng",
+          "independently_verified": false,
+          "model_version": "ggml-base.en@5359861c739e955e79d9a303bcbc70fb988958b1"
+        },
+        "normalized_reference_words": 7,
+        "normalized_word_errors": 0,
+        "critical_phrases_not_recovered": [],
+        "wall_ms": 2008
+      },
+      {
+        "id": "low-pink",
+        "reference": "confirm the switchgear enclosure is dry before energizing",
+        "voice": "rms",
+        "pace": 0.9,
+        "noise": "pink",
+        "amplitude": 0.01,
+        "wav_sha256": "488ce2afcaad14782b035bdb6b6bee32d422a421f76b8ad5b89394384b8db5a0",
+        "backend": {
+          "status": "review_only",
+          "duration_sec": 5.091875,
+          "segments": [
+            {
+              "start_sec": 0.0,
+              "end_sec": 4.64,
+              "text": "Confirm the switch gear and closure is dry before energizing."
+            }
+          ],
+          "source_sha256": "488ce2afcaad14782b035bdb6b6bee32d422a421f76b8ad5b89394384b8db5a0",
+          "engine": "whisper.cpp",
+          "language": "eng",
+          "independently_verified": false,
+          "model_version": "ggml-base.en@5359861c739e955e79d9a303bcbc70fb988958b1"
+        },
+        "normalized_reference_words": 8,
+        "normalized_word_errors": 2,
+        "critical_phrases_not_recovered": [],
+        "wall_ms": 2006
+      },
+      {
+        "id": "mid-white",
+        "reference": "shipment arrives in fourteen weeks not forty weeks",
+        "voice": "slt",
+        "pace": 1.15,
+        "noise": "white",
+        "amplitude": 0.05,
+        "critical": [
+          "14 weeks",
+          "not 40 weeks"
+        ],
+        "wav_sha256": "33bcf7d3a6909af88b20590c69149cc87c6f21e6d53aabd53c6655cb100adb12",
+        "backend": {
+          "status": "review_only",
+          "duration_sec": 3.622125,
+          "segments": [
+            {
+              "start_sec": 0.0,
+              "end_sec": 3.16,
+              "text": "Ship continues to rise in 14 weeks, not 40 weeks."
+            }
+          ],
+          "source_sha256": "33bcf7d3a6909af88b20590c69149cc87c6f21e6d53aabd53c6655cb100adb12",
+          "engine": "whisper.cpp",
+          "language": "eng",
+          "independently_verified": false,
+          "model_version": "ggml-base.en@5359861c739e955e79d9a303bcbc70fb988958b1"
+        },
+        "normalized_reference_words": 8,
+        "normalized_word_errors": 4,
+        "critical_phrases_not_recovered": [],
+        "wall_ms": 1852
+      },
+      {
+        "id": "strong-pink",
+        "reference": "the load limit is fifteen hundred pounds",
+        "voice": "awb",
+        "noise": "pink",
+        "amplitude": 0.18,
+        "critical": [
+          "1500 pounds"
+        ],
+        "wav_sha256": "3fc6c17769a5535d02952aab656b65ccb684ae1254d6c90986c8161eab6124bd",
+        "backend": {
+          "status": "review_only",
+          "duration_sec": 3.39,
+          "segments": [
+            {
+              "start_sec": 0.0,
+              "end_sec": 3.28,
+              "text": "the little limit is 1,500 pounds."
+            }
+          ],
+          "source_sha256": "3fc6c17769a5535d02952aab656b65ccb684ae1254d6c90986c8161eab6124bd",
+          "engine": "whisper.cpp",
+          "language": "eng",
+          "independently_verified": false,
+          "model_version": "ggml-base.en@5359861c739e955e79d9a303bcbc70fb988958b1"
+        },
+        "normalized_reference_words": 6,
+        "normalized_word_errors": 1,
+        "critical_phrases_not_recovered": [],
+        "wall_ms": 1815
+      },
+      {
+        "id": "silence",
+        "reference": "",
+        "lavfi": "anullsrc=r=16000:cl=mono:d=3",
+        "wav_sha256": "2e85e67236c6a098af853b0f1097da7ecfb5b3dd80194a96db829007ddbb958b",
+        "backend": {
+          "status": "no_speech",
+          "duration_sec": 3.8,
+          "segments": [],
+          "source_sha256": "2e85e67236c6a098af853b0f1097da7ecfb5b3dd80194a96db829007ddbb958b",
+          "engine": "whisper.cpp",
+          "language": "eng",
+          "independently_verified": false,
+          "model_version": null
+        },
+        "normalized_reference_words": 0,
+        "normalized_word_errors": 0,
+        "critical_phrases_not_recovered": [],
+        "wall_ms": 1
+      },
+      {
+        "id": "steady-pink",
+        "reference": "",
+        "lavfi": "anoisesrc=color=pink:amplitude=0.3:r=16000:d=4:seed=7",
+        "wav_sha256": "42181cb5c6b2320508433ac9925aa70ab3f008e413eccb13eafb2cdfa99260f2",
+        "backend": {
+          "status": "no_speech",
+          "duration_sec": 4.8,
+          "segments": [],
+          "source_sha256": "42181cb5c6b2320508433ac9925aa70ab3f008e413eccb13eafb2cdfa99260f2",
+          "engine": "whisper.cpp",
+          "language": "eng",
+          "independently_verified": false,
+          "model_version": "ggml-base.en@5359861c739e955e79d9a303bcbc70fb988958b1"
+        },
+        "normalized_reference_words": 0,
+        "normalized_word_errors": 0,
+        "critical_phrases_not_recovered": [],
+        "wall_ms": 1700
+      },
+      {
+        "id": "building-hum",
+        "reference": "",
+        "lavfi": "aevalsrc=0.1*sin(2*PI*90*t)+0.04*sin(2*PI*300*t):s=16000:d=5",
+        "wav_sha256": "ed6338109a87199da63af22b078b76b5587097bd44e02a0a91f24393e50d0581",
+        "backend": {
+          "status": "no_speech",
+          "duration_sec": 5.8,
+          "segments": [],
+          "source_sha256": "ed6338109a87199da63af22b078b76b5587097bd44e02a0a91f24393e50d0581",
+          "engine": "whisper.cpp",
+          "language": "eng",
+          "independently_verified": false,
+          "model_version": "ggml-base.en@5359861c739e955e79d9a303bcbc70fb988958b1"
+        },
+        "normalized_reference_words": 0,
+        "normalized_word_errors": 0,
+        "critical_phrases_not_recovered": [],
+        "wall_ms": 1680
+      },
+      {
+        "id": "alarm-tone",
+        "reference": "",
+        "lavfi": "sine=f=900:r=16000:d=4",
+        "wav_sha256": "d007b8f0993a4968056d32c48f37df4715dd8a4a1f6f726a31d0b4c788c17f83",
+        "backend": {
+          "status": "no_speech",
+          "duration_sec": 4.8,
+          "segments": [],
+          "source_sha256": "d007b8f0993a4968056d32c48f37df4715dd8a4a1f6f726a31d0b4c788c17f83",
+          "engine": "whisper.cpp",
+          "language": "eng",
+          "independently_verified": false,
+          "model_version": "ggml-base.en@5359861c739e955e79d9a303bcbc70fb988958b1"
+        },
+        "normalized_reference_words": 0,
+        "normalized_word_errors": 0,
+        "critical_phrases_not_recovered": [],
+        "wall_ms": 1645
+      },
+      {
+        "id": "brief-noise",
+        "reference": "",
+        "lavfi": "anoisesrc=color=white:amplitude=0.2:r=16000:d=0.25:seed=4",
+        "wav_sha256": "53f5030fab933332d118e0460837a7a5aee4d9a41d958b1aa7ff5ff6fa12a1fd",
+        "backend": {
+          "status": "no_speech",
+          "duration_sec": 1.05,
+          "segments": [],
+          "source_sha256": "53f5030fab933332d118e0460837a7a5aee4d9a41d958b1aa7ff5ff6fa12a1fd",
+          "engine": "whisper.cpp",
+          "language": "eng",
+          "independently_verified": false,
+          "model_version": "ggml-base.en@5359861c739e955e79d9a303bcbc70fb988958b1"
+        },
+        "normalized_reference_words": 0,
+        "normalized_word_errors": 0,
+        "critical_phrases_not_recovered": [],
+        "wall_ms": 1673
+      }
+    ]
+  }
+}

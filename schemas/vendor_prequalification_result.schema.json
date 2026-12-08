@@ -37,6 +37,17 @@
           "minimum": 0,
           "title": "Confidence",
           "type": "number"
+        },
+        "provenance": {
+          "default": "buyer_excerpt_only",
+          "enum": [
+            "buyer_excerpt_only",
+            "original_bytes_checked",
+            "original_missing_or_mismatched",
+            "publisher_sanctions_list"
+          ],
+          "title": "Provenance",
+          "type": "string"
         }
       },
       "required": [
@@ -108,6 +119,62 @@
       "title": "PacketEvidence",
       "type": "object"
     },
+    "Review": {
+      "description": "Whether a person must look at this result before it is relied on.",
+      "properties": {
+        "required": {
+          "description": "True when the tool abstains, holds, has missing, conflicting or unreadable evidence, relies on unsourced inputs, reports an error, or its confidence is below the threshold.",
+          "title": "Required",
+          "type": "boolean"
+        },
+        "reason": {
+          "description": "Why a person must decide, or why no handoff is open.",
+          "title": "Reason",
+          "type": "string"
+        },
+        "owner": {
+          "description": "Role that resolves the open items (static routing role for the tool).",
+          "title": "Owner",
+          "type": "string"
+        },
+        "next_call": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Existing next step reported by the tool, when it names one.",
+          "title": "Next Call"
+        },
+        "triggers": {
+          "description": "Machine-readable reasons review is required.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Triggers",
+          "type": "array"
+        },
+        "confidence_threshold": {
+          "default": 0.7,
+          "title": "Confidence Threshold",
+          "type": "number"
+        }
+      },
+      "required": [
+        "required",
+        "reason",
+        "owner"
+      ],
+      "title": "Review",
+      "type": "object"
+    },
     "RunMeta": {
       "properties": {
         "latency_ms": {
@@ -161,9 +228,177 @@
       },
       "title": "RunMeta",
       "type": "object"
+    },
+    "UKSanctionsScreen": {
+      "properties": {
+        "source_url": {
+          "maxLength": 500,
+          "pattern": "^https?://[^\\s]+$",
+          "title": "Source Url",
+          "type": "string"
+        },
+        "requested_as_of": {
+          "format": "date",
+          "title": "Requested As Of",
+          "type": "string"
+        },
+        "method": {
+          "title": "Method",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "unavailable",
+            "no_name_match",
+            "potential_name_match"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "report_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Report Date"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
+        },
+        "designation_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Designation Ids",
+          "type": "array"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "source_url",
+        "requested_as_of",
+        "method",
+        "status",
+        "limitations"
+      ],
+      "title": "UKSanctionsScreen",
+      "type": "object"
+    },
+    "VendorDocumentSignatureCheck": {
+      "properties": {
+        "document": {
+          "title": "Document",
+          "type": "string"
+        },
+        "signature_status": {
+          "enum": [
+            "not_supplied",
+            "invalid",
+            "untrusted_signer",
+            "verified_trusted_key",
+            "verification_unavailable",
+            "document_unavailable"
+          ],
+          "title": "Signature Status",
+          "type": "string"
+        },
+        "document_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Document Sha256"
+        },
+        "key_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Key Id"
+        },
+        "trusted_key_fingerprint_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Trusted Key Fingerprint Sha256"
+        },
+        "issuer_status": {
+          "const": "not_independently_vetted",
+          "default": "not_independently_vetted",
+          "title": "Issuer Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "document",
+        "signature_status"
+      ],
+      "title": "VendorDocumentSignatureCheck",
+      "type": "object"
     }
   },
   "properties": {
+    "review": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Review"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Handoff derived from this result: required is true whenever a person must decide before reliance."
+    },
     "meta": {
       "anyOf": [
         {
@@ -174,6 +409,18 @@
         }
       ],
       "default": null
+    },
+    "confidence_semantics": {
+      "const": "evidence_heuristic",
+      "default": "evidence_heuristic",
+      "description": "If a confidence score is present, it summarizes evidence, not the likelihood of a correct decision.",
+      "title": "Confidence Semantics",
+      "type": "string"
+    },
+    "decision_confidence": {
+      "default": null,
+      "title": "Decision Confidence",
+      "type": "null"
     },
     "confidence": {
       "default": 0.0,
@@ -239,15 +486,41 @@
       "type": "array"
     },
     "source_verification": {
-      "const": "buyer_excerpts_only",
       "default": "buyer_excerpts_only",
+      "enum": [
+        "buyer_excerpts_only",
+        "buyer_document_bytes_checked"
+      ],
       "title": "Source Verification",
       "type": "string"
     },
-    "decision_confidence": {
-      "default": null,
-      "title": "Decision Confidence",
-      "type": "null"
+    "original_document_checks": {
+      "default": "not_requested",
+      "enum": [
+        "not_requested",
+        "complete",
+        "incomplete"
+      ],
+      "title": "Original Document Checks",
+      "type": "string"
+    },
+    "sanctions_screen": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/UKSanctionsScreen"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "document_signatures": {
+      "items": {
+        "$ref": "#/$defs/VendorDocumentSignatureCheck"
+      },
+      "title": "Document Signatures",
+      "type": "array"
     },
     "counts": {
       "additionalProperties": {
@@ -261,7 +534,7 @@
       "type": "string"
     },
     "notice": {
-      "default": "Pre-qualification only. Pharos compares supplied packet text with buyer criteria; it does not verify signatures, issuer databases or insurance binding, and it never awards a contract.",
+      "default": "Pre-qualification only. Pharos compares supplied packet text with buyer criteria; it does not verify issuer identity, credential registries or insurance binding, and it never awards a contract.",
       "title": "Notice",
       "type": "string"
     }
@@ -274,7 +547,8 @@
     "status",
     "criteria",
     "counts",
-    "summary"
+    "summary",
+    "review"
   ],
   "title": "VendorPrequalification",
   "type": "object"

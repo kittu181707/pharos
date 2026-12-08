@@ -1,0 +1,331 @@
+{
+  "scope": "Synthetic differential replay; no remote inference or deployment",
+  "route_count": 45,
+  "model_routing_route_count": 41,
+  "injected_outage_calls": 79,
+  "arms": [
+    "disabled",
+    "verified",
+    "wrong_value",
+    "wrong_page",
+    "invented_quote",
+    "unavailable"
+  ],
+  "routes": {
+    "POST /api/tools/compare": {
+      "authoritative_sha256": "f454d2c57fefff94eb237b9f24e9773368c711d0ca5bac879c05d96fa93fdac4",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "POST /api/tools/screen": {
+      "authoritative_sha256": "24e4a21ff1f9a7140ae8b4299982c31b57489432e00b8756853902cb460fc261",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "POST /api/tools/decide": {
+      "authoritative_sha256": "eda72413b81ffb0e734969b2f9be0c17f3f00b54e6926ad3fc04a88da8c300ac",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "POST /api/tools/check-submittal": {
+      "authoritative_sha256": "84cb07394b0edd886a842edb2545b2d0cf986602c8eb5d0f195eb866a021ffcb",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "POST /api/tools/find-alternatives": {
+      "authoritative_sha256": "c5c2152fb3a8bd27d5f25a2fb190486220f4890fd056660a03949978ae95b77b",
+      "verified_model_calls": 1,
+      "verified_review_lead_count": 1,
+      "wrong_value_or_page_or_quote_proposals_each": 1,
+      "injected_outage_calls": 1
+    },
+    "POST /api/tools/decide documented schedule": {
+      "authoritative_sha256": "a70d6902689ffc090fbabc3429a3c95853d657dd74d895233ae669104968df82",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 3,
+      "wrong_value_or_page_or_quote_proposals_each": 3,
+      "injected_outage_calls": 2
+    },
+    "HTTP compare \u2192 calculator lift handoff": {
+      "authoritative_sha256": "8439c9f64225312250ab4fc7d394ee37bd84c32dd20570c4e14ece8620164299",
+      "verified_model_calls": 0,
+      "verified_review_lead_count": 0,
+      "wrong_value_or_page_or_quote_proposals_each": 0,
+      "injected_outage_calls": 0
+    },
+    "POST /api/cases/from-sample": {
+      "authoritative_sha256": "89e5f39287321107c550d13927738361e912e2d1ec97d577cf98b2f5281f1270",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "POST /api/cases/{id}/apply-sample-revision": {
+      "authoritative_sha256": "376e8ada07ab57110560c8a6dfa125e58e20448d075af2815e524cc6ed57bf05",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "GET /api/cases/{id}/compare retained": {
+      "authoritative_sha256": "bfd207291c3a660cdf2f28430903d9505bc0d3ec245ec7e449ad81d217777d7d",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "GET /api/cases/{id}/screen retained": {
+      "authoritative_sha256": "42a028542bf00d0dee14874710622576151534670ea04bebda4d53e92680a88e",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "GET /api/cases/{id} retained": {
+      "authoritative_sha256": "0ed6da2e46e6e61e3c742acf83df037765b5114592200faae1299679a598de0f",
+      "verified_model_calls": 0,
+      "verified_review_lead_count": 0,
+      "wrong_value_or_page_or_quote_proposals_each": 0,
+      "injected_outage_calls": 0
+    },
+    "GET /api/cases/{id}/clarifications retained": {
+      "authoritative_sha256": "0c5908b2548f76b529536dad9a1fbf11a9cf3484cc0f2ed81bd4cc54caa15ecd",
+      "verified_model_calls": 0,
+      "verified_review_lead_count": 0,
+      "wrong_value_or_page_or_quote_proposals_each": 0,
+      "injected_outage_calls": 0
+    },
+    "GET /api/cases/{id}/versions/2 retained": {
+      "authoritative_sha256": "2fa37db54e18089a4cf68b6f5d965cc1a6ce61bc0bdc075704de5d84cf5bd747",
+      "verified_model_calls": 0,
+      "verified_review_lead_count": 0,
+      "wrong_value_or_page_or_quote_proposals_each": 0,
+      "injected_outage_calls": 0
+    },
+    "POST /api/upload": {
+      "authoritative_sha256": "59f78e0fd875c264a9e5cc6539693e480b0a8e20793ee4136ee640a751975421",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "POST /api/cases/{id}/revise": {
+      "authoritative_sha256": "4a929fcb6e5f53c0c9ea27e6a5a05840ec1ab65590153ae1dcec6a6921d99d4e",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "GET demo rehydration ": {
+      "authoritative_sha256": "3591917f6cca543a0dcbd4be49e1b8216165da21321dd45ecfaa4efe5576fc15",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "GET demo rehydration /clarifications": {
+      "authoritative_sha256": "0c5908b2548f76b529536dad9a1fbf11a9cf3484cc0f2ed81bd4cc54caa15ecd",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "GET demo rehydration /versions/1": {
+      "authoritative_sha256": "eb7a600988b1cff26335bea0c0fa21bdc09675b081fd62cd45b6115dc43567e8",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "GET demo rehydration /compare": {
+      "authoritative_sha256": "e789ae3bc295afc9cb2c6ce201420d1f09edef29d254adf9d1b6a98ff7fdcff0",
+      "verified_model_calls": 4,
+      "verified_review_lead_count": 8,
+      "wrong_value_or_page_or_quote_proposals_each": 8,
+      "injected_outage_calls": 4
+    },
+    "GET demo rehydration /screen": {
+      "authoritative_sha256": "0ac41e8b1a4b04ec3e1737358b0077441c66b95d22ed01e3943d5932d2009c2a",
+      "verified_model_calls": 4,
+      "verified_review_lead_count": 8,
+      "wrong_value_or_page_or_quote_proposals_each": 8,
+      "injected_outage_calls": 4
+    },
+    "GET demo rehydration /page": {
+      "authoritative_sha256": "eaaeef1a8a8e321ca5c3589ce55bec3ff99c19eb85fefc03622c3cc3cfa9ce57",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "POST clarification demo rehydration": {
+      "authoritative_sha256": "897f0ca76c132e6219c3ef57075c912d39cc8b740d1762c59ba59cf590e17fc7",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "Registered MCP compare_substitution": {
+      "authoritative_sha256": "940ea0856b00aba6ae0b02de75e6d99fe35a6f1eb742114a56f36592a855f33b",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "MCP in-memory ClientSession compare_substitution": {
+      "authoritative_sha256": "c7e8ae24cddb3b1de2d42c8eb4393bd3d67108e6b40b0096a664f99cad6774c2",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "Registered MCP screen_consequences": {
+      "authoritative_sha256": "79d973f830b0b65cfeb559f6a9fe5d4c166c484d9a833a3897c3402f5ed6d268",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "MCP in-memory ClientSession screen_consequences": {
+      "authoritative_sha256": "bc73b6bb23a3b2062dde8c0baad1338d7436e661c46e60c08d9d3a4f2abd9154",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "Registered MCP recovery_brief": {
+      "authoritative_sha256": "7497ae709fbcb47d90fd81fc047d223ee32ee1af1d01fea6e12cc47e1814402d",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "MCP in-memory ClientSession recovery_brief": {
+      "authoritative_sha256": "2cf6823e7cd5f70b9da871f3c948f9d27301519c6fe52cac0af38d0d37e3b7cc",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "Registered MCP check_submittal": {
+      "authoritative_sha256": "0c5ef3a3c05df6812d30f23b5aee70d2d9ac0500b1dfe2dcb613739d02f9d190",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "MCP in-memory ClientSession check_submittal": {
+      "authoritative_sha256": "cde47ffd6cf784860e9ff347e0e06ebbb948e4433f7d7542a6d044abb8284020",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "Registered MCP find_alternatives": {
+      "authoritative_sha256": "518ffb8bb933d8e221a46548a3289d999f3ff453a45c97a1550912f30e66e5e6",
+      "verified_model_calls": 1,
+      "verified_review_lead_count": 1,
+      "wrong_value_or_page_or_quote_proposals_each": 1,
+      "injected_outage_calls": 1
+    },
+    "MCP in-memory ClientSession find_alternatives": {
+      "authoritative_sha256": "b75434824987a996592208a644c4689882966796f1613215f445c9c03ce6d679",
+      "verified_model_calls": 1,
+      "verified_review_lead_count": 1,
+      "wrong_value_or_page_or_quote_proposals_each": 1,
+      "injected_outage_calls": 1
+    },
+    "Protected MCP ASGI HTTP JSON-RPC compare_substitution": {
+      "authoritative_sha256": "616fce1cb8cc42733b9e3bd876d7319ea3a704b2fa8dde8cc5c1ff49aa976fad",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "Protected MCP ASGI HTTP JSON-RPC screen_consequences": {
+      "authoritative_sha256": "44db99fdb04d05ad58514e7b542b4d96204a9395321b39d6b28233338072e15e",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "Protected MCP ASGI HTTP JSON-RPC recovery_brief": {
+      "authoritative_sha256": "5bca091b4da4e296fabb0e44a3cb3832e4788a88c8b7a40a71f1eb58a6c27fe6",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "Protected MCP ASGI HTTP JSON-RPC check_submittal": {
+      "authoritative_sha256": "0c59d0df94738bb309e7de762f641234a4eb46fda914d9098935a95fb55b25c0",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "Protected MCP ASGI HTTP JSON-RPC find_alternatives": {
+      "authoritative_sha256": "b95b9f5e82ab0632cce611c649fbd33befafd798ce6648bb96fefbd8cdb27834",
+      "verified_model_calls": 1,
+      "verified_review_lead_count": 1,
+      "wrong_value_or_page_or_quote_proposals_each": 1,
+      "injected_outage_calls": 1
+    },
+    "Local core compare_substitution": {
+      "authoritative_sha256": "068414db3a1b023a87b4f0df8a835844283f09e138abd63e0a9d9d7ad54935c9",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "Local core screen_consequences": {
+      "authoritative_sha256": "86de02de16b247b91494c300acdda56522b58375f0e9b340f0413b004ab0163e",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "Local core decide_and_ask": {
+      "authoritative_sha256": "d1a830dc372264c75896e0b7e87f9da57dde5a91babcf06fe646c277a19607e6",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "Local core check_submittal": {
+      "authoritative_sha256": "ba09c3c8f5e79afb853dff5fc934dcf2967a0020851ec76c1481aaa8548e92ad",
+      "verified_model_calls": 2,
+      "verified_review_lead_count": 4,
+      "wrong_value_or_page_or_quote_proposals_each": 4,
+      "injected_outage_calls": 2
+    },
+    "Local core find_alternatives": {
+      "authoritative_sha256": "679c96645f57fe14d847a6acb6e82abe46dbe2fdfd62b753769a0fb65a5ee77e",
+      "verified_model_calls": 1,
+      "verified_review_lead_count": 1,
+      "wrong_value_or_page_or_quote_proposals_each": 1,
+      "injected_outage_calls": 1
+    },
+    "Local catalogue datasheet handoff": {
+      "authoritative_sha256": "6bd7f5dcf75ee4c0b98ce7a9039ec77d338abd519d6a28a1c9c0148417d7912b",
+      "verified_model_calls": 1,
+      "verified_review_lead_count": 1,
+      "wrong_value_or_page_or_quote_proposals_each": 1,
+      "injected_outage_calls": 1
+    },
+    "Offline catalogue CLI with injected discovery": {
+      "authoritative_sha256": "6bd7f5dcf75ee4c0b98ce7a9039ec77d338abd519d6a28a1c9c0148417d7912b",
+      "verified_model_calls": 1,
+      "verified_review_lead_count": 1,
+      "wrong_value_or_page_or_quote_proposals_each": 1,
+      "injected_outage_calls": 1
+    }
+  }
+}

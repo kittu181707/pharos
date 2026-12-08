@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "authored_date": "2026-12-08",
+  "note": "Team-built non-exhaustive reference list from public manufacturer sites before running Pharos.",
+  "files": {
+    "reference.json": {
+      "sha256": "aa8b67bc38c36461a4e62f81e3227bf166184381c9a412f912378deff3d891f6",
+      "bytes": 5726
+    }
+  }
+}

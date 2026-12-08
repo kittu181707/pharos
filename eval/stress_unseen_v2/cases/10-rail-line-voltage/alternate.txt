@@ -1,0 +1,3 @@
+Tideland Traction | Step-down unit SD-14
+Primary voltage: 7620 V line-to-neutral, grounded wye.
+Secondary voltage: 480 V.

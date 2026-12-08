@@ -1,0 +1,968 @@
+{
+  "$defs": {
+    "CalibrationSource": {
+      "additionalProperties": false,
+      "properties": {
+        "order_id": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Order Id",
+          "type": "string"
+        },
+        "source": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "order_date": {
+          "format": "date",
+          "title": "Order Date",
+          "type": "string"
+        },
+        "outcome_observed_at": {
+          "format": "date",
+          "title": "Outcome Observed At",
+          "type": "string"
+        },
+        "absolute_error_days": {
+          "minimum": 0,
+          "title": "Absolute Error Days",
+          "type": "number"
+        }
+      },
+      "required": [
+        "order_id",
+        "source",
+        "order_date",
+        "outcome_observed_at",
+        "absolute_error_days"
+      ],
+      "title": "CalibrationSource",
+      "type": "object"
+    },
+    "DriverEffect": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "quantified",
+            "not_quantified",
+            "check_only"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "effect_weeks": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Effect Weeks"
+        },
+        "basis": {
+          "title": "Basis",
+          "type": "string"
+        },
+        "sources": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Sources",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "status",
+        "basis"
+      ],
+      "title": "DriverEffect",
+      "type": "object"
+    },
+    "DuplicateSource": {
+      "additionalProperties": false,
+      "properties": {
+        "order_ids": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            }
+          ],
+          "title": "Order Ids",
+          "type": "array"
+        },
+        "source": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "order_ids",
+        "source"
+      ],
+      "title": "DuplicateSource",
+      "type": "object"
+    },
+    "ForecastSource": {
+      "additionalProperties": false,
+      "properties": {
+        "order_id": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Order Id",
+          "type": "string"
+        },
+        "source": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "order_id",
+        "source"
+      ],
+      "title": "ForecastSource",
+      "type": "object"
+    },
+    "LeadTimePrediction": {
+      "properties": {
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Review"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Handoff derived from this result: required is true whenever a person must decide before reliance."
+        },
+        "meta": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunMeta"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "confidence_semantics": {
+          "const": "evidence_heuristic",
+          "default": "evidence_heuristic",
+          "description": "If a confidence score is present, it summarizes evidence, not the likelihood of a correct decision.",
+          "title": "Confidence Semantics",
+          "type": "string"
+        },
+        "decision_confidence": {
+          "default": null,
+          "description": "Decision reliability has not been calibrated against independent outcomes.",
+          "title": "Decision Confidence",
+          "type": "null"
+        },
+        "category": {
+          "title": "Category",
+          "type": "string"
+        },
+        "method": {
+          "enum": [
+            "history_conformal",
+            "reference_table",
+            "none"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "p10_weeks": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "P10 Weeks"
+        },
+        "p50_weeks": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "P50 Weeks"
+        },
+        "p90_weeks": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "P90 Weeks"
+        },
+        "added_weeks_p50": {
+          "default": 0.0,
+          "title": "Added Weeks P50",
+          "type": "number"
+        },
+        "delivered_p10_weeks": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Delivered P10 Weeks"
+        },
+        "delivered_p50_weeks": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Delivered P50 Weeks"
+        },
+        "delivered_p90_weeks": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Delivered P90 Weeks"
+        },
+        "on_site_week_range": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "On Site Week Range"
+        },
+        "on_site_week_likely": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "On Site Week Likely"
+        },
+        "conditional_on_site_week_range": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Range if the unknown start/end basis resolves either way; not schedule-ready.",
+          "title": "Conditional On Site Week Range"
+        },
+        "evidence_cutoff": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Evidence Cutoff"
+        },
+        "excluded_after_cutoff": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Excluded After Cutoff",
+          "type": "object"
+        },
+        "chronology_notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Chronology Notes",
+          "type": "array"
+        },
+        "on_site_includes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "On Site Includes",
+          "type": "array"
+        },
+        "on_site_excludes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "On Site Excludes",
+          "type": "array"
+        },
+        "drivers": {
+          "description": "Ranked by absolute effect; not-quantified last.",
+          "items": {
+            "$ref": "#/$defs/DriverEffect"
+          },
+          "title": "Drivers",
+          "type": "array"
+        },
+        "not_quantified": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Not Quantified",
+          "type": "array"
+        },
+        "confidence_level": {
+          "default": "insufficient",
+          "enum": [
+            "medium",
+            "low",
+            "insufficient"
+          ],
+          "title": "Confidence Level",
+          "type": "string"
+        },
+        "confidence_basis": {
+          "default": "",
+          "title": "Confidence Basis",
+          "type": "string"
+        },
+        "interval_meaning": {
+          "default": "",
+          "title": "Interval Meaning",
+          "type": "string"
+        },
+        "actionable": {
+          "default": false,
+          "title": "Actionable",
+          "type": "boolean"
+        },
+        "needs_human": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Needs Human",
+          "type": "array"
+        },
+        "reference_rows_used": {
+          "items": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "title": "Reference Rows Used",
+          "type": "array"
+        },
+        "reference_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reference Version"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "schedule_handoff": {
+          "$ref": "#/$defs/LeadTimeScheduleHandoff"
+        }
+      },
+      "required": [
+        "category",
+        "method",
+        "schedule_handoff",
+        "review"
+      ],
+      "title": "LeadTimePrediction",
+      "type": "object"
+    },
+    "LeadTimeScheduleHandoff": {
+      "properties": {
+        "transit": {
+          "$ref": "#/$defs/ScheduleDependency"
+        },
+        "drawing_approval": {
+          "$ref": "#/$defs/ScheduleDependency"
+        },
+        "missing_dependencies": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Missing Dependencies",
+          "type": "array"
+        },
+        "unsourced_dependencies": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Unsourced Dependencies",
+          "type": "array"
+        },
+        "on_site_week_range": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "On Site Week Range"
+        },
+        "on_site_week_likely": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "On Site Week Likely"
+        },
+        "conditional_on_site_week_range": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Conditional On Site Week Range"
+        },
+        "unknown_basis": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Unknown Basis",
+          "type": "array"
+        },
+        "review_required": {
+          "default": false,
+          "title": "Review Required",
+          "type": "boolean"
+        },
+        "actionable": {
+          "default": false,
+          "title": "Actionable",
+          "type": "boolean"
+        },
+        "needs_human": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Needs Human",
+          "type": "array"
+        }
+      },
+      "required": [
+        "transit",
+        "drawing_approval",
+        "missing_dependencies",
+        "unsourced_dependencies"
+      ],
+      "title": "LeadTimeScheduleHandoff",
+      "type": "object"
+    },
+    "Review": {
+      "description": "Whether a person must look at this result before it is relied on.",
+      "properties": {
+        "required": {
+          "description": "True when the tool abstains, holds, has missing, conflicting or unreadable evidence, relies on unsourced inputs, reports an error, or its confidence is below the threshold.",
+          "title": "Required",
+          "type": "boolean"
+        },
+        "reason": {
+          "description": "Why a person must decide, or why no handoff is open.",
+          "title": "Reason",
+          "type": "string"
+        },
+        "owner": {
+          "description": "Role that resolves the open items (static routing role for the tool).",
+          "title": "Owner",
+          "type": "string"
+        },
+        "next_call": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Existing next step reported by the tool, when it names one.",
+          "title": "Next Call"
+        },
+        "triggers": {
+          "description": "Machine-readable reasons review is required.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Triggers",
+          "type": "array"
+        },
+        "confidence_threshold": {
+          "default": 0.7,
+          "title": "Confidence Threshold",
+          "type": "number"
+        }
+      },
+      "required": [
+        "required",
+        "reason",
+        "owner"
+      ],
+      "title": "Review",
+      "type": "object"
+    },
+    "RunMeta": {
+      "properties": {
+        "latency_ms": {
+          "default": 0.0,
+          "title": "Latency Ms",
+          "type": "number"
+        },
+        "models_used": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Models Used",
+          "type": "array"
+        },
+        "model_calls": {
+          "default": 0,
+          "title": "Model Calls",
+          "type": "integer"
+        },
+        "guardrail_log": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Guardrail Log",
+          "type": "object"
+        },
+        "tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0,
+          "title": "Tokens"
+        },
+        "cost_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0.0,
+          "title": "Cost Usd"
+        }
+      },
+      "title": "RunMeta",
+      "type": "object"
+    },
+    "ScheduleDependency": {
+      "properties": {
+        "status": {
+          "enum": [
+            "sourced",
+            "missing",
+            "unsourced"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "duration_weeks": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duration Weeks"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "ScheduleDependency",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "review": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Review"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Handoff derived from this result: required is true whenever a person must decide before reliance."
+    },
+    "meta": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RunMeta"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "confidence_semantics": {
+      "const": "evidence_heuristic",
+      "default": "evidence_heuristic",
+      "description": "If a confidence score is present, it summarizes evidence, not the likelihood of a correct decision.",
+      "title": "Confidence Semantics",
+      "type": "string"
+    },
+    "decision_confidence": {
+      "default": null,
+      "description": "Decision reliability has not been calibrated against independent outcomes.",
+      "title": "Decision Confidence",
+      "type": "null"
+    },
+    "confidence": {
+      "default": 0.0,
+      "description": "Completeness of the supplied evidence for this calculation, not a probability of a business outcome.",
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "confidence_basis": {
+      "default": "No evidence was evaluated.",
+      "title": "Confidence Basis",
+      "type": "string"
+    },
+    "needs_human": {
+      "description": "Items a named human must resolve before relying on this output.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Needs Human",
+      "type": "array"
+    },
+    "limitations": {
+      "description": "What this output does not assess.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Limitations",
+      "type": "array"
+    },
+    "mode": {
+      "default": "history",
+      "enum": [
+        "history",
+        "market"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "estimated",
+        "estimate_without_interval",
+        "insufficient_comparable_history",
+        "possible_duplicate_observations",
+        "market_range_for_review",
+        "insufficient_market_reference"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "estimate_days": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Estimate Days"
+    },
+    "interval_days": {
+      "anyOf": [
+        {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Interval Days"
+    },
+    "eligible_orders": {
+      "title": "Eligible Orders",
+      "type": "integer"
+    },
+    "category_median_days": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Category Median Days"
+    },
+    "fit": {
+      "anyOf": [
+        {
+          "enum": [
+            "supplier",
+            "family_region"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Fit"
+    },
+    "interval_target_coverage": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Interval Target Coverage"
+    },
+    "interval_calibration_rows": {
+      "default": 0,
+      "title": "Interval Calibration Rows",
+      "type": "integer"
+    },
+    "interval_candidate_rows": {
+      "default": 0,
+      "title": "Interval Candidate Rows",
+      "type": "integer"
+    },
+    "interval_reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Interval Reason"
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reason"
+    },
+    "source_records": {
+      "items": {
+        "$ref": "#/$defs/ForecastSource"
+      },
+      "title": "Source Records",
+      "type": "array"
+    },
+    "calibration_source_records": {
+      "items": {
+        "$ref": "#/$defs/CalibrationSource"
+      },
+      "title": "Calibration Source Records",
+      "type": "array"
+    },
+    "possible_duplicates": {
+      "items": {
+        "$ref": "#/$defs/DuplicateSource"
+      },
+      "title": "Possible Duplicates",
+      "type": "array"
+    },
+    "market_prediction": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LeadTimePrediction"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "status",
+    "eligible_orders",
+    "review"
+  ],
+  "title": "ForecastResult",
+  "type": "object"
+}

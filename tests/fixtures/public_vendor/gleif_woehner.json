@@ -1,0 +1,404 @@
+{
+  "source_url": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=W%C3%B6hner&page%5Bsize%5D=3",
+  "retrieved_at": "2026-12-08T06:45:22+00:00",
+  "response": {
+    "meta": {
+      "goldenCopy": {
+        "publishDate": "2026-12-08T00:00:00Z"
+      },
+      "pagination": {
+        "currentPage": 1,
+        "perPage": 3,
+        "from": 1,
+        "to": 3,
+        "total": 5,
+        "lastPage": 2
+      }
+    },
+    "links": {
+      "first": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=W%C3%B6hner&page%5Bnumber%5D=1&page%5Bsize%5D=3",
+      "next": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=W%C3%B6hner&page%5Bnumber%5D=2&page%5Bsize%5D=3",
+      "last": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=W%C3%B6hner&page%5Bnumber%5D=2&page%5Bsize%5D=3"
+    },
+    "data": [
+      {
+        "type": "lei-records",
+        "id": "391200VYN226HDZ93X76",
+        "attributes": {
+          "lei": "391200VYN226HDZ93X76",
+          "entity": {
+            "legalName": {
+              "name": "Wohner Abschleppdienst GmbH",
+              "language": "de"
+            },
+            "otherNames": [],
+            "transliteratedOtherNames": [],
+            "legalAddress": {
+              "language": "de",
+              "addressLines": [
+                "An der Autobahn 2"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "Drei Gleichen OT Wechmar",
+              "region": "DE-TH",
+              "country": "DE",
+              "postalCode": "99869"
+            },
+            "headquartersAddress": {
+              "language": "de",
+              "addressLines": [
+                "An der Autobahn 2"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "Drei Gleichen OT Wechmar",
+              "region": "DE-TH",
+              "country": "DE",
+              "postalCode": "99869"
+            },
+            "registeredAt": {
+              "id": "RA000273",
+              "other": null
+            },
+            "registeredAs": "HRB 113785",
+            "jurisdiction": "DE",
+            "category": "GENERAL",
+            "legalForm": {
+              "id": "2HBR",
+              "other": null
+            },
+            "associatedEntity": {
+              "lei": null,
+              "name": null
+            },
+            "status": "ACTIVE",
+            "expiration": {
+              "date": null,
+              "reason": null
+            },
+            "successorEntity": {
+              "lei": null,
+              "name": null
+            },
+            "successorEntities": [],
+            "creationDate": "2005-10-05T22:00:00Z",
+            "subCategory": null,
+            "otherAddresses": [],
+            "eventGroups": []
+          },
+          "registration": {
+            "initialRegistrationDate": "2023-11-15T14:22:55Z",
+            "lastUpdateDate": "2026-11-02T14:35:52Z",
+            "status": "ISSUED",
+            "nextRenewalDate": "2027-11-15T14:22:55Z",
+            "managingLou": "39120001KULK7200U106",
+            "corroborationLevel": "FULLY_CORROBORATED",
+            "validatedAt": {
+              "id": "RA000273",
+              "other": null
+            },
+            "validatedAs": "HRB 113785",
+            "otherValidationAuthorities": []
+          },
+          "bic": null,
+          "mic": null,
+          "ocid": "de/Y1206_HRB113785",
+          "qcc": "QDEW3M86MY",
+          "gem": null,
+          "permid": "5071145898",
+          "spglobal": [
+            "653883719"
+          ],
+          "conformityFlag": "CONFORMING"
+        },
+        "relationships": {
+          "managing-lou": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/391200VYN226HDZ93X76/managing-lou"
+            }
+          },
+          "lei-issuer": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/391200VYN226HDZ93X76/lei-issuer"
+            }
+          },
+          "field-modifications": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/391200VYN226HDZ93X76/field-modifications"
+            }
+          },
+          "direct-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/391200VYN226HDZ93X76/direct-parent-reporting-exception"
+            }
+          },
+          "ultimate-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/391200VYN226HDZ93X76/ultimate-parent-reporting-exception"
+            }
+          }
+        },
+        "links": {
+          "self": "https://api.gleif.org/api/v1/lei-records/391200VYN226HDZ93X76"
+        }
+      },
+      {
+        "type": "lei-records",
+        "id": "529900UCAQVSTNRDE454",
+        "attributes": {
+          "lei": "529900UCAQVSTNRDE454",
+          "entity": {
+            "legalName": {
+              "name": "W\u00f6hner Industries GmbH",
+              "language": "de-DE"
+            },
+            "otherNames": [],
+            "transliteratedOtherNames": [],
+            "legalAddress": {
+              "language": "de-DE",
+              "addressLines": [
+                "Allee 2"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "Coburg",
+              "region": "DE-BY",
+              "country": "DE",
+              "postalCode": "96450"
+            },
+            "headquartersAddress": {
+              "language": "de-DE",
+              "addressLines": [
+                "Allee 2"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "Coburg",
+              "region": "DE-BY",
+              "country": "DE",
+              "postalCode": "96450"
+            },
+            "registeredAt": {
+              "id": "RA000225",
+              "other": null
+            },
+            "registeredAs": "HRB 4985",
+            "jurisdiction": "DE",
+            "category": "GENERAL",
+            "legalForm": {
+              "id": "2HBR",
+              "other": null
+            },
+            "associatedEntity": {
+              "lei": null,
+              "name": null
+            },
+            "status": "ACTIVE",
+            "expiration": {
+              "date": null,
+              "reason": null
+            },
+            "successorEntity": {
+              "lei": null,
+              "name": null
+            },
+            "successorEntities": [],
+            "creationDate": "2011-04-27T22:00:00Z",
+            "subCategory": null,
+            "otherAddresses": [],
+            "eventGroups": []
+          },
+          "registration": {
+            "initialRegistrationDate": "2014-02-21T13:31:08Z",
+            "lastUpdateDate": "2025-02-28T00:30:04Z",
+            "status": "LAPSED",
+            "nextRenewalDate": "2025-02-27T23:00:00Z",
+            "managingLou": "5299000J2N45DDNE4Y28",
+            "corroborationLevel": "FULLY_CORROBORATED",
+            "validatedAt": {
+              "id": "RA000225",
+              "other": null
+            },
+            "validatedAs": "HRB 4985",
+            "otherValidationAuthorities": []
+          },
+          "bic": null,
+          "mic": null,
+          "ocid": null,
+          "qcc": "QDETD4UD56",
+          "gem": null,
+          "permid": "5057467217",
+          "spglobal": [
+            "262437152"
+          ],
+          "conformityFlag": "NON_CONFORMING"
+        },
+        "relationships": {
+          "managing-lou": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/529900UCAQVSTNRDE454/managing-lou"
+            }
+          },
+          "lei-issuer": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/529900UCAQVSTNRDE454/lei-issuer"
+            }
+          },
+          "field-modifications": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/529900UCAQVSTNRDE454/field-modifications"
+            }
+          },
+          "direct-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/529900UCAQVSTNRDE454/direct-parent-reporting-exception"
+            }
+          },
+          "ultimate-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/529900UCAQVSTNRDE454/ultimate-parent-reporting-exception"
+            }
+          }
+        },
+        "links": {
+          "self": "https://api.gleif.org/api/v1/lei-records/529900UCAQVSTNRDE454"
+        }
+      },
+      {
+        "type": "lei-records",
+        "id": "529900BLSXE54QKXF643",
+        "attributes": {
+          "lei": "529900BLSXE54QKXF643",
+          "entity": {
+            "legalName": {
+              "name": "W\u00f6hner Besitz GmbH",
+              "language": "de"
+            },
+            "otherNames": [],
+            "transliteratedOtherNames": [
+              {
+                "name": "Wohner Besitz GmbH",
+                "language": "de",
+                "type": "AUTO_ASCII_TRANSLITERATED_LEGAL_NAME"
+              }
+            ],
+            "legalAddress": {
+              "language": "de",
+              "addressLines": [
+                "M\u00f6nchr\u00f6dener Str. 10"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "R\u00f6dental",
+              "region": "DE-BY",
+              "country": "DE",
+              "postalCode": "96472"
+            },
+            "headquartersAddress": {
+              "language": "de",
+              "addressLines": [
+                "M\u00f6nchr\u00f6dener Str. 10"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "R\u00f6dental",
+              "region": "DE-BY",
+              "country": "DE",
+              "postalCode": "96472"
+            },
+            "registeredAt": {
+              "id": "RA000225",
+              "other": null
+            },
+            "registeredAs": "HRB 6117",
+            "jurisdiction": "DE",
+            "category": "GENERAL",
+            "legalForm": {
+              "id": "2HBR",
+              "other": null
+            },
+            "associatedEntity": {
+              "lei": null,
+              "name": null
+            },
+            "status": "ACTIVE",
+            "expiration": {
+              "date": null,
+              "reason": null
+            },
+            "successorEntity": {
+              "lei": null,
+              "name": null
+            },
+            "successorEntities": [],
+            "creationDate": "2018-08-09T22:00:00Z",
+            "subCategory": null,
+            "otherAddresses": [],
+            "eventGroups": []
+          },
+          "registration": {
+            "initialRegistrationDate": "2013-08-19T06:10:40Z",
+            "lastUpdateDate": "2026-07-27T07:47:34Z",
+            "status": "ISSUED",
+            "nextRenewalDate": "2027-08-19T06:10:40Z",
+            "managingLou": "5299000J2N45DDNE4Y28",
+            "corroborationLevel": "FULLY_CORROBORATED",
+            "validatedAt": {
+              "id": "RA000225",
+              "other": null
+            },
+            "validatedAs": "HRB 6117",
+            "otherValidationAuthorities": []
+          },
+          "bic": null,
+          "mic": null,
+          "ocid": null,
+          "qcc": "QDE8BTQCJE",
+          "gem": null,
+          "permid": "5057538166",
+          "spglobal": [
+            "710460117"
+          ],
+          "conformityFlag": "CONFORMING"
+        },
+        "relationships": {
+          "managing-lou": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/529900BLSXE54QKXF643/managing-lou"
+            }
+          },
+          "lei-issuer": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/529900BLSXE54QKXF643/lei-issuer"
+            }
+          },
+          "field-modifications": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/529900BLSXE54QKXF643/field-modifications"
+            }
+          },
+          "direct-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/529900BLSXE54QKXF643/direct-parent-reporting-exception"
+            }
+          },
+          "ultimate-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/529900BLSXE54QKXF643/ultimate-parent-reporting-exception"
+            }
+          }
+        },
+        "links": {
+          "self": "https://api.gleif.org/api/v1/lei-records/529900BLSXE54QKXF643"
+        }
+      }
+    ]
+  }
+}

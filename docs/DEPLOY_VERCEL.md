@@ -22,7 +22,7 @@ Vercel Functions are stateless. `/tmp` belongs to one function instance, and ano
 
 If a follow-up request lands on a fresh instance, the API rebuilds the named sample before answering. That keeps the sample walkthrough working across cold starts. Uploaded documents, clarification ticks, and version history are still ephemeral on Vercel; they can reset when the instance changes.
 
-For durable multi-user state, use the [Docker Compose stack](PRIVATE_DEPLOYMENT.md) with its named SQLite volume. A production Vercel deployment should replace the SQLite store with a hosted Postgres/Neon database; that adapter is not part of this release.
+For durable multi-user state, use the [Docker Compose stack](PRIVATE_DEPLOYMENT.md) with its named SQLite volume. The hosted demo uses instance-local SQLite. The repository also provides a separate PostgreSQL storage backend. [Storage backend](../pharos/storage_backend.py)
 
 ## Deploy your own
 
@@ -58,9 +58,9 @@ curl -fsS https://pharos-five-delta.vercel.app/api/health
 curl -fsS https://pharos-five-delta.vercel.app/api/samples
 ```
 
-The health response lists the 14 tools. The sample response lists the bundled cases. A first sample request returns a complete decision with `model_calls: 0` and `cost_usd: 0.0`.
+The health response lists the tools of the standard HTTP profile. The local registry counted 25 tools for that profile at this commit. [Generated tool registry](TOOL_REGISTRY.json) The sample response lists the bundled cases. A first sample request returns a complete decision with `model_calls: 0` and `cost_usd: 0.0`.
 
-The hosted build from `05d44b3` was replayed on December 5, 2026: all 11 bundled samples opened, a target update survived a fresh function instance, and citation pages and bid leveling returned from the hosted API. CI on that commit passed **340 tests** and the network-disabled MCP replay.
+In the archived December 5, 2026 hosted replay of `05d44b3`, 11/11 bundled samples opened, a target update survived a fresh function instance, and the hosted API returned citation pages and bid leveling. For the local Windows test inventory and full suite measured at this commit, see [Evaluation](EVALUATION.md#automated-tests).
 
 ## Hosting notes
 

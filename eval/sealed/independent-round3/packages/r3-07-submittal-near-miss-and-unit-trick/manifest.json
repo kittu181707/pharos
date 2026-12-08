@@ -1,0 +1,14 @@
+{
+  "id": "r3-07-submittal-near-miss-and-unit-trick",
+  "title": "Jackal GenSets 1500 kW submittal",
+  "documents": [
+    {
+      "role": "spec",
+      "path": "spec.txt"
+    },
+    {
+      "role": "alternate",
+      "path": "alternate.txt"
+    }
+  ]
+}

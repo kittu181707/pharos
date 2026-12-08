@@ -1,0 +1,410 @@
+{
+  "source_url": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Eaton&page%5Bsize%5D=3",
+  "retrieved_at": "2026-12-08T06:45:19+00:00",
+  "response": {
+    "meta": {
+      "goldenCopy": {
+        "publishDate": "2026-12-08T00:00:00Z"
+      },
+      "pagination": {
+        "currentPage": 1,
+        "perPage": 3,
+        "from": 1,
+        "to": 3,
+        "total": 495,
+        "lastPage": 165
+      }
+    },
+    "links": {
+      "first": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Eaton&page%5Bnumber%5D=1&page%5Bsize%5D=3",
+      "next": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Eaton&page%5Bnumber%5D=2&page%5Bsize%5D=3",
+      "last": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Eaton&page%5Bnumber%5D=165&page%5Bsize%5D=3"
+    },
+    "data": [
+      {
+        "type": "lei-records",
+        "id": "254900IR54ETWP4YHS25",
+        "attributes": {
+          "lei": "254900IR54ETWP4YHS25",
+          "entity": {
+            "legalName": {
+              "name": "EATON LTDA",
+              "language": "pt"
+            },
+            "otherNames": [],
+            "transliteratedOtherNames": [],
+            "legalAddress": {
+              "language": "en",
+              "addressLines": [
+                "Rua Clark, 2.061",
+                "Predio 54",
+                "Macuco"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "Valinhos",
+              "region": "BR-SP",
+              "country": "BR",
+              "postalCode": "13279-400"
+            },
+            "headquartersAddress": {
+              "language": "en",
+              "addressLines": [
+                "Rua Clark, 2.061",
+                "Macuco"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "Valinhos",
+              "region": "BR-SP",
+              "country": "BR",
+              "postalCode": "13279-400"
+            },
+            "registeredAt": {
+              "id": "RA000681",
+              "other": null
+            },
+            "registeredAs": "54.625.819/0001-73",
+            "jurisdiction": "BR",
+            "category": "GENERAL",
+            "legalForm": {
+              "id": "QHW1",
+              "other": null
+            },
+            "associatedEntity": {
+              "lei": null,
+              "name": null
+            },
+            "status": "ACTIVE",
+            "expiration": {
+              "date": null,
+              "reason": null
+            },
+            "successorEntity": {
+              "lei": null,
+              "name": null
+            },
+            "successorEntities": [],
+            "creationDate": "1985-06-08T00:00:00Z",
+            "subCategory": null,
+            "otherAddresses": [],
+            "eventGroups": []
+          },
+          "registration": {
+            "initialRegistrationDate": "2026-05-20T07:11:20Z",
+            "lastUpdateDate": "2026-05-20T07:11:20Z",
+            "status": "ISSUED",
+            "nextRenewalDate": "2027-05-20T07:11:20Z",
+            "managingLou": "5493001KJTIIGC8Y1R12",
+            "corroborationLevel": "FULLY_CORROBORATED",
+            "validatedAt": {
+              "id": "RA000681",
+              "other": null
+            },
+            "validatedAs": "54.625.819/0001-73",
+            "otherValidationAuthorities": []
+          },
+          "bic": null,
+          "mic": null,
+          "ocid": "br/54625819000173",
+          "qcc": "QBRXEQM9WP",
+          "gem": null,
+          "permid": "4296446680",
+          "spglobal": [
+            "26465993"
+          ],
+          "conformityFlag": "CONFORMING"
+        },
+        "relationships": {
+          "managing-lou": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/254900IR54ETWP4YHS25/managing-lou"
+            }
+          },
+          "lei-issuer": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/254900IR54ETWP4YHS25/lei-issuer"
+            }
+          },
+          "field-modifications": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/254900IR54ETWP4YHS25/field-modifications"
+            }
+          },
+          "direct-parent": {
+            "links": {
+              "relationship-record": "https://api.gleif.org/api/v1/lei-records/254900IR54ETWP4YHS25/direct-parent-relationship",
+              "lei-record": "https://api.gleif.org/api/v1/lei-records/254900IR54ETWP4YHS25/direct-parent"
+            }
+          },
+          "ultimate-parent": {
+            "links": {
+              "relationship-record": "https://api.gleif.org/api/v1/lei-records/254900IR54ETWP4YHS25/ultimate-parent-relationship",
+              "lei-record": "https://api.gleif.org/api/v1/lei-records/254900IR54ETWP4YHS25/ultimate-parent"
+            }
+          }
+        },
+        "links": {
+          "self": "https://api.gleif.org/api/v1/lei-records/254900IR54ETWP4YHS25"
+        }
+      },
+      {
+        "type": "lei-records",
+        "id": "549300P321ISHLA3A115",
+        "attributes": {
+          "lei": "549300P321ISHLA3A115",
+          "entity": {
+            "legalName": {
+              "name": "EATON ELECTRIC",
+              "language": "fr"
+            },
+            "otherNames": [
+              {
+                "name": "Eaton Electric S.a.r.l.",
+                "language": "fr",
+                "type": "PREVIOUS_LEGAL_NAME"
+              }
+            ],
+            "transliteratedOtherNames": [],
+            "legalAddress": {
+              "language": "fr",
+              "addressLines": [
+                "50, 52 BOULEVARD ABDELLATIF BENKADDOUR"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "CASABLANCA",
+              "region": "MA-08",
+              "country": "MA",
+              "postalCode": "20050"
+            },
+            "headquartersAddress": {
+              "language": "fr",
+              "addressLines": [
+                "50, 52 BOULEVARD ABDELLATIF BENKADDOUR"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "CASABLANCA",
+              "region": "MA-08",
+              "country": "MA",
+              "postalCode": "20050"
+            },
+            "registeredAt": {
+              "id": "RA000457",
+              "other": null
+            },
+            "registeredAs": "171405",
+            "jurisdiction": "MA",
+            "category": "GENERAL",
+            "legalForm": {
+              "id": "9999",
+              "other": "SOCIETE A RESPONSABILITE LIMITEE"
+            },
+            "associatedEntity": {
+              "lei": null,
+              "name": null
+            },
+            "status": "ACTIVE",
+            "expiration": {
+              "date": null,
+              "reason": null
+            },
+            "successorEntity": {
+              "lei": null,
+              "name": null
+            },
+            "successorEntities": [],
+            "creationDate": null,
+            "subCategory": null,
+            "otherAddresses": [],
+            "eventGroups": []
+          },
+          "registration": {
+            "initialRegistrationDate": "2017-01-28T01:52:00Z",
+            "lastUpdateDate": "2023-07-31T17:11:36Z",
+            "status": "LAPSED",
+            "nextRenewalDate": "2023-02-08T18:00:00Z",
+            "managingLou": "213800WAVVOPS85N2205",
+            "corroborationLevel": "FULLY_CORROBORATED",
+            "validatedAt": {
+              "id": "RA000457",
+              "other": null
+            },
+            "validatedAs": "171405",
+            "otherValidationAuthorities": []
+          },
+          "bic": null,
+          "mic": null,
+          "ocid": null,
+          "qcc": "QMA6E1GVND",
+          "gem": null,
+          "permid": "5035421127",
+          "spglobal": [
+            "253107791"
+          ],
+          "conformityFlag": "NON_CONFORMING"
+        },
+        "relationships": {
+          "managing-lou": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/549300P321ISHLA3A115/managing-lou"
+            }
+          },
+          "lei-issuer": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/549300P321ISHLA3A115/lei-issuer"
+            }
+          },
+          "field-modifications": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/549300P321ISHLA3A115/field-modifications"
+            }
+          },
+          "direct-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/549300P321ISHLA3A115/direct-parent-reporting-exception"
+            }
+          },
+          "ultimate-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/549300P321ISHLA3A115/ultimate-parent-reporting-exception"
+            }
+          }
+        },
+        "links": {
+          "self": "https://api.gleif.org/api/v1/lei-records/549300P321ISHLA3A115"
+        }
+      },
+      {
+        "type": "lei-records",
+        "id": "549300SJ1PGYOYNJ9R85",
+        "attributes": {
+          "lei": "549300SJ1PGYOYNJ9R85",
+          "entity": {
+            "legalName": {
+              "name": "EATON S.R.L.",
+              "language": "it"
+            },
+            "otherNames": [],
+            "transliteratedOtherNames": [],
+            "legalAddress": {
+              "language": "it",
+              "addressLines": [
+                "VIA PRIVATA MARIA TERESA 7"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "MILAN",
+              "region": "IT-25",
+              "country": "IT",
+              "postalCode": "20123"
+            },
+            "headquartersAddress": {
+              "language": "it",
+              "addressLines": [
+                "VIA PRIVATA MARIA TERESA 7"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "MILAN",
+              "region": "IT-25",
+              "country": "IT",
+              "postalCode": "20123"
+            },
+            "registeredAt": {
+              "id": "RA000407",
+              "other": null
+            },
+            "registeredAs": "00050880319",
+            "jurisdiction": "IT",
+            "category": "GENERAL",
+            "legalForm": {
+              "id": "OV32",
+              "other": null
+            },
+            "associatedEntity": {
+              "lei": null,
+              "name": null
+            },
+            "status": "ACTIVE",
+            "expiration": {
+              "date": null,
+              "reason": null
+            },
+            "successorEntity": {
+              "lei": null,
+              "name": null
+            },
+            "successorEntities": [],
+            "creationDate": "2013-12-24T00:00:00Z",
+            "subCategory": null,
+            "otherAddresses": [],
+            "eventGroups": []
+          },
+          "registration": {
+            "initialRegistrationDate": "2013-12-24T03:15:00Z",
+            "lastUpdateDate": "2025-12-09T00:05:11Z",
+            "status": "LAPSED",
+            "nextRenewalDate": "2025-12-08T00:00:00Z",
+            "managingLou": "213800WAVVOPS85N2205",
+            "corroborationLevel": "FULLY_CORROBORATED",
+            "validatedAt": {
+              "id": "RA000407",
+              "other": null
+            },
+            "validatedAs": "00050880319",
+            "otherValidationAuthorities": []
+          },
+          "bic": null,
+          "mic": null,
+          "ocid": null,
+          "qcc": null,
+          "gem": null,
+          "permid": "5000199767",
+          "spglobal": [
+            "7916544"
+          ],
+          "conformityFlag": "NON_CONFORMING"
+        },
+        "relationships": {
+          "managing-lou": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/549300SJ1PGYOYNJ9R85/managing-lou"
+            }
+          },
+          "lei-issuer": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/549300SJ1PGYOYNJ9R85/lei-issuer"
+            }
+          },
+          "field-modifications": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/549300SJ1PGYOYNJ9R85/field-modifications"
+            }
+          },
+          "direct-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/549300SJ1PGYOYNJ9R85/direct-parent-reporting-exception"
+            }
+          },
+          "ultimate-parent": {
+            "links": {
+              "relationship-record": "https://api.gleif.org/api/v1/lei-records/549300SJ1PGYOYNJ9R85/ultimate-parent-relationship",
+              "lei-record": "https://api.gleif.org/api/v1/lei-records/549300SJ1PGYOYNJ9R85/ultimate-parent"
+            }
+          }
+        },
+        "links": {
+          "self": "https://api.gleif.org/api/v1/lei-records/549300SJ1PGYOYNJ9R85"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "tool": "prequalify_vendor",
+  "decision": "pass_with_flags",
+  "human_review_required": true,
+  "approval_or_clearance": false,
+  "rationale": "Disclosure is complete but unresolved and requires a buyer decision.",
+  "key_values": [
+    {
+      "path": "@criterion.status",
+      "expected": "flag",
+      "unit": "status",
+      "tolerance": 0
+    }
+  ],
+  "required_citations": [
+    {
+      "path": "@criterion.evidence",
+      "document": "litigation-disclosure.txt",
+      "page": 1,
+      "excerpt": "Open USD 430,000 payment and defective-work counterclaim, civil case 26-CV-1842; trial date pending."
+    },
+    {
+      "path": "criteria",
+      "document": "registry.txt",
+      "page": 1,
+      "excerpt": "Moraine Coil Services LLC | Entity OR-817204 | Oregon | Active."
+    }
+  ]
+}

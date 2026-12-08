@@ -1,0 +1,5 @@
+Grove Terminal | Selection schedule | Models at 65 °C rise
+| Model | Rating (kVA) | Primary voltage (V) |
+| --- | --- | --- |
+| GT-25S | 2500 | 12470 |
+| GT-20S | 2000 | 12470 |

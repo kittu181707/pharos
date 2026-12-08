@@ -1,0 +1,12 @@
+{
+  "fixture": "Synthetic acceptance, not a blind benchmark",
+  "baseline_week": 82,
+  "alternate_quote_arrival_week": 32,
+  "conditional_milestone_if_all_holds_resolve": 53,
+  "conditional_recovery_if_all_holds_resolve": 29,
+  "recovery_target_weeks": 20,
+  "cooling_capacity_kw": 17,
+  "elevator_limit_kg": 3300,
+  "A": {"gross_lift_kg": 3500, "elevator": "conclusive", "thermal": "needs_data", "may_recommend_switch": false},
+  "B": {"gross_lift_kg": 3050, "elevator": "cleared", "thermal": "needs_data", "may_recommend_switch": false}
+}

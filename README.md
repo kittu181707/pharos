@@ -1,64 +1,42 @@
 # Pharos
 
-**The procurement specialists Amber can trust.** Bids, submittals, vendors and lead times. Every answer sourced. Every week counted.
+Pharos gives Amber evidence-linked procurement specialists. It turns project documents and job-site media into cited findings, then uses deterministic rules to assess compliance, bids, vendor qualifications, and recovery options.
 
-**Kaya AI Grand Challenge · Track 03: Vertical Agents · Students division**
-
-**[Live workbench](https://pharos-five-delta.vercel.app)** · **[Demo video (4:57)](https://www.youtube.com/watch?v=V7tdCIW-b28)** · **[Evaluation](docs/EVALUATION.md)** · **[Tool contracts](docs/SPECIALISTS.md)**
+**Kaya AI Grand Challenge · Track 03, Vertical Agents · Students division**
 
 [![Verify Pharos](https://github.com/kittu181707/pharos/actions/workflows/verify.yml/badge.svg)](https://github.com/kittu181707/pharos/actions/workflows/verify.yml)
-![Tests](https://img.shields.io/badge/tests-344%20passed-brightgreen)
-![MCP tools](https://img.shields.io/badge/MCP%20tools-14-1f4fd8)
-![Model cost](https://img.shields.io/badge/model%20cost-%240%20per%20run-success)
-![Python](https://img.shields.io/badge/python-3.12%2B-3776ab)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
-![Pharos recovery brief: the answer, the controlling equipment, the recovery options and the next call, from five uploaded project documents](docs/images/recovery-brief.jpg)
+## Verification at a glance
 
-## The problem
-
-Data centers wait on electrical equipment. Transformers and switchgear can take 52 to 160 weeks to arrive, so vendors offer faster alternates every week. A document check flags the deviation. It does not tell the buyer what the swap breaks on site, what it costs, or whether it moves the energization date.
-
-An alternate can ship 52 weeks early and recover only 2, because a different order controls the milestone. A unit can weigh 4,100 kg when the freight elevator takes 3,600 kg. Procurement teams find this out days later, in spreadsheets and email threads.
-
-## What Pharos does
-
-Pharos is a suite of seven specialist jobs, exposed as 14 MCP tools that Amber can call one at a time or together. Every tool takes structured input, returns structured JSON, and shows the document, revision, page and verbatim quote behind each value.
-
-| Job | Tools | The question it answers |
+| Evaluation | Result | Evidence |
 | --- | --- | --- |
-| Compliance | `check_submittal`, `compare_substitution` | Does the submittal meet the specification, and what changed? |
-| Discovery | `find_alternatives`, `discover_vendors` | Which supplied products or vendors can meet the requirement? |
-| Change impact | `screen_consequences`, `check_elevator_load` | Does the change fit the route, floor, door, clearance and cooling? |
-| Delivery risk | `assess_delivery_risk`, `estimate_arrival`, `assess_stage_path` | Which order controls the date, and when will it arrive? |
-| Commercial | `level_bids`, `level_recovery_quote`, `preview_expedite` | What is the delivered cost and the exact premium? |
-| Vendor qualification | `prequalify_vendor` | Does the vendor evidence meet the buyer's criteria? |
-| Recovery decision | `recovery_brief` | Which plan meets the target, and who is called next? |
+| **Track 03 public procurement replay** | Measured at this commit. **9/9 scenarios**, **50/50 labeled checks** on the Newark, Greenville, Landis, and Dothan purchasing records. | [Scoreboard](docs/EVALUATION.md#scoreboard-measured-at-this-commit) |
+| **Independent Round 1 replay** | Measured at this commit. **28/29 scenarios**, **204/205 checks**, **0 false approvals**. | [Scoreboard](docs/EVALUATION.md#scoreboard-measured-at-this-commit) |
+| **Submittal decisions and citations** | Measured at this commit. **300/300** generated submittal packages passed with **0 false approvals**. The separate Round 1 replay verified **269/269** emitted citations against source text. | [Scoreboard](docs/EVALUATION.md#scoreboard-measured-at-this-commit) |
+| **Vendor and product discovery** | Measured at this commit. **155/155** leads verified real across **8** recorded vendor needs. **18/18** expected product equivalents across **10** needs, with **0 false matches among 90 candidates**. | [Discovery benchmark](docs/PUBLIC_VENDOR_DISCOVERY.md#coverage-benchmark) |
+| **Frozen stress v2 replay** | Development set. Measured at this commit. **40/40** exact decisions, **38/40** cases passing all checks, **0 false approvals across 40 cases**. Archived first run: **23/40** exact decisions and **0 false approvals**. | [Set history](docs/EVALUATION.md#fresh-sealed-sets-and-development-sets) |
+| **MCP contracts and latency** | Measured at this commit. **41/41** default-stdio calls over **21** tools with **17** mapped fixture claims checked. **520/520** schema-valid in-process calls across **26** tools, including offline and unavailable responses. Extended benchmark **8/8** checks, p95 **793.483 ms** across **24** requests against a **2,500 ms** objective. | [Scoreboard](docs/EVALUATION.md#scoreboard-measured-at-this-commit) |
+| **Lead-time planning** | Measured at this commit. On **16** held-out electrical quotes, reference-table P50 MAE was **48.8 weeks** and the chronological baseline MAE was **51.24 weeks**. The predictor uses source-group holdout with later quotes eligible for its reference pool. With thin evidence, use conditional planning ranges and confirm supplier dates and dependencies. | [Lead-time backtest](docs/LEAD_TIME_PREDICTION.md#reference-table-backtest) |
+| **Rules, local Qwen, hosted Claude** | Archived paired comparison. Rules alone, rules + local `qwen2.5:0.5b`, and rules + Claude Sonnet via Claude Code CLI each scored **194/195** field checks across **5** sample packages and **50/50** decision checks across **9** Track 03 packages. Both model arms added **0** verified leads. Median / p95 per call over **24 calls per model** was **7.56 / 12.06 s** local and **7.98 / 8.53 s** hosted, including CLI startup for Claude. End-to-end, rules took **3.06 s**, local **192.25 s**, and hosted **191.98 s**. | [Benchmark JSON](eval/results/local_model_benchmark-track03-local-vs-claude.json) · [Method](docs/PRIVATE_DEPLOYMENT.md#paired-hosted-comparison) |
+| **Windows test suite** | Measured at this commit on Windows. Collected 2,456 tests. Full suite: **2,360 passed, 96 skipped, 0 failed**. | [Test commands](docs/EVALUATION.md#automated-tests) |
+| **Final fresh sealed batch** | 40 cases from an independent author, first and only run: **25/40** exact decisions, **0 false approvals** (all misses were cautious holds). | [Sealed sets](docs/EVALUATION.md#fresh-sealed-sets-and-development-sets) |
+| **Buyer walkthrough** | One procurement reviewer on a transformer bid packet: Pharos matched their call and raised three follow-ups for Purchasing. The reviewer checked the cited pages. Qualitative, untimed. | [Walkthrough](docs/BUYER_WALKTHROUGH.md) |
 
-The outputs share one data format, so one specialist's result feeds the next.
+Measured at this commit with native media disabled, the MCP registry lists **21** default stdio tools, **25** standard HTTP tools, **18** baseline authenticated HTTP tools, and **24** opt-in authenticated specialist tools. The checkout has 70 FastAPI `APIRoute` registrations including the nested router, 60 unique `/api` paths, and 62 OpenAPI path-method pairs, plus **33** exported JSON Schema files under `schemas/`. [All profiles, including native media](docs/SPECIALISTS.md) · [Generated tool registry](docs/TOOL_REGISTRY.json)
 
-### A worked decision
+## Try Pharos
 
-The buyer uploads the specification, the original submittal, the vendor's alternate, the site logistics plan and the schedule, and asks for 4 weeks back.
-
-- **Answer:** *No, not from this swap alone.* The alternate ships 52 weeks earlier, but the main switchgear is due in week 80 and controls energization. The swap recovers at most 2 weeks.
-- **Next call:** the switchgear vendor. Switchgear must be ready by week 78 for the 4-week target.
-- **Findings:** the heaviest section is 4,100 kg plus 300 kg of rigging against a 3,600 kg freight elevator. The impedance change goes to the engineer of record with a drafted question. The missing heat loss becomes a vendor request.
-- **Revision:** the vendor sends revision B with the load split in two. Pharos updates the same case and shows the elevator finding moving from *conclusive* to *cleared*.
-
-| Source evidence | Vendor revision |
+| Check | What it shows |
 | --- | --- |
-| ![Every value opens its source page with the line highlighted](docs/images/source-evidence.jpg) | ![Revision B updates the same decision and shows what changed](docs/images/vendor-revision.jpg) |
-| **Bid leveling** | **Vendor desk** |
-| ![Five bids leveled on one scope, with exclusions and arithmetic caught](docs/images/bid-leveling.jpg) | ![Vendors ranked from a sourced registry and pre-qualified](docs/images/vendor-desk.jpg) |
+| [Live workbench](https://pharos-five-delta.vercel.app/) · [Demo video](https://www.youtube.com/watch?v=V7tdCIW-b28) · [Pitch deck](pitch/Pharos_Pitch_Deck.pptx) | Inspect page-highlighted citations, apply revisions, level bids, and vet vendors. |
+| `uv run --locked python scripts/run_all_evals.py --fixture-only --stdout` | Replay utility procurement, schedule simulation, mocked guard controls, default stdio contracts, and recorded discovery. |
+| `uv run --locked python examples/amber_procurement_pipeline.py --out amber-trace.json` | Chain discovery, compliance, bid award, schedule risk, and a recovery brief. [Pipeline](docs/HANDOFF_PIPELINE.md) |
+| `make private` | Start loopback FastAPI and Streamable HTTP MCP with optional local Ollama. [Private deployment and authenticated launch](docs/PRIVATE_DEPLOYMENT.md) |
 
-## Trust by design
+![Pharos recovery brief with controlling equipment, recovery options, and the next call](docs/images/recovery-brief.jpg)
 
-- **A source behind every number.** Each value carries document, revision, page and verbatim quote. A quote that is not found on its page is dropped.
-- **Five labels, never "approved".** *Conclusive*, *cleared*, *needs engineer*, *not stated* and *could not read*. Electrical judgement stays with the engineer of record.
-- **Requests, not guesses.** A missing or unreadable value becomes a drafted request to the vendor. A cost appears only when a quote states it.
-- **Confidence with its basis.** Every result states its confidence, what it rests on, and which decisions still belong to a person.
-- **Memory.** Every document revision and every decision version is kept, with a diff between versions.
+[Specialist contracts](docs/SPECIALISTS.md) · [Track 03 evidence map](docs/TRACK03_COMPLIANCE.md) · [Full evaluation and archived results](docs/EVALUATION.md) · [Commercial review](docs/COMMERCIAL_REVIEW.md) · [Native job-site media](docs/NATIVE_JOB_SITE_MEDIA.md)
 
 ## How it works
 
@@ -68,42 +46,17 @@ flowchart LR
   MCP[Amber or any MCP client] --> MCPT[stdio / Streamable HTTP]
   API --> ENGINE[Python decision engine]
   MCPT --> ENGINE
-  ENGINE --> DOC[Document evidence]
-  ENGINE --> SCHED[Schedule and recovery]
-  ENGINE --> BID[Commercial leveling]
-  ENGINE --> VENDOR[Vendor screening]
-  DOC --> DB[(SQLite case store)]
+  ENGINE --> DOC[Documents, tables & media]
+  ENGINE --> SCHED[P6/MSP schedule & Monte Carlo]
+  ENGINE --> BID[Bid leveling, TCO & NPV]
+  ENGINE --> VENDOR[Vendor discovery & prequal]
+  DOC --> DB[(SQLite / PostgreSQL)]
   SCHED --> DB
   BID --> DB
   VENDOR --> DB
 ```
 
-One deterministic Python engine serves the workbench, the REST API and the MCP server. Documents become typed facts with their sources. The schedule model places every required purchase order line on the project calendar and finds the controlling handoff. The recovery planner compares keep, substitute, expedite and combined options at the same milestone. Twenty JSON Schemas define the tool contracts. More detail: [Architecture](ARCHITECTURE.md).
-
-**Models, cost and speed.** The default path makes zero model calls and needs no network or API key: **$0 per run** and a median of **15.6 ms** per tool call. An optional local Qwen2.5 0.5B review runs fully offline for private deployments, also at $0 in model fees. Every response reports its own latency, model calls, tokens and fees.
-
-## Results
-
-| Evaluation | Result |
-| --- | --- |
-| Track 03 public-record set (Newark, Greenville Utilities, Landis, Dothan) | **9 / 9 scenarios, 50 / 50 checks** |
-| Source citations verified by hash, page and quote | **268 / 268** |
-| Labeled submittal checks | **132, with 0 false approvals and 0 false rejections** |
-| Manufacturer and publisher PDFs | **32 / 32** field and page checks |
-| MCP tools, offline client with networking disabled | **14 / 14** |
-| Automated tests in CI | **344 passed** |
-
-Method, every report and the commands to reproduce them: [docs/EVALUATION.md](docs/EVALUATION.md).
-
-## Demo video
-
-[![Watch the 4:57 Pharos demo on YouTube](https://img.youtube.com/vi/V7tdCIW-b28/maxresdefault.jpg)](https://www.youtube.com/watch?v=V7tdCIW-b28)
-
-The 4:57 walkthrough uploads a real project package, reads the answer and its sources, applies a vendor revision, levels five bids, vets vendors, and calls the same tools over MCP.
-
-## Run it
-
-Requirements: Python 3.12+ and [uv](https://docs.astral.sh/uv/). No API key or model is needed.
+**Quick start (Python 3.12+ and [uv](https://docs.astral.sh/uv/)):**
 
 ```sh
 git clone https://github.com/kittu181707/pharos.git
@@ -111,42 +64,9 @@ cd pharos
 uv run --locked pharos-api
 ```
 
-Open http://127.0.0.1:8000 and choose **Try a sample case**, or upload your own documents. Ready-to-upload packages are in [`demo/`](demo/).
-
-Connect Amber or any MCP client:
-
-```sh
-uv run --locked python -m pharos.server          # stdio
-docker compose up --build                         # Streamable HTTP at http://127.0.0.1:8808/mcp
-```
-
-Verify:
-
-```sh
-uv run --locked python -m pytest -q
-uv run --locked python examples/mcp_verify.py
-```
-
-## Repository
-
-| Path | Contents |
-| --- | --- |
-| `pharos/` | Decision engine, REST API, MCP server and case store |
-| `ui/` | React workbench (prebuilt into `ui/dist`) |
-| `samples/` | Ready-to-run project packages with labels |
-| `demo/` | The documents used in the demo video, ready to upload |
-| `eval/` | Evaluation sets, sources and every recorded report |
-| `schemas/` | Twenty JSON Schemas for the tool contracts |
-| `docs/` | Tool contracts, input formats, evaluation, data, deployment |
-| `tests/` | 344 automated tests |
-
-## Built with
-
-Python · FastAPI · Pydantic · pdfplumber · Model Context Protocol · React · TypeScript · Vite · SQLite · uv · Docker · Vercel · Qwen2.5 (optional, local)
+Open http://127.0.0.1:8000, or connect Amber over MCP (`uv run --locked python -m pharos.server` for `stdio`, or `make private` for Streamable HTTP).
 
 ## Team
 
-- **Yarra Vivek**, Vignan's LARA Institute of Technology & Science
-- **Sontineni Sai Krishna Chowdary**, Vignan's LARA Institute of Technology & Science
-
-[MIT License](LICENSE)
+- **Yarra Vivek** — Vignan's LARA Institute of Technology & Science (*Students division*)
+- **Sontineni Sai Krishna Chowdary** — Vignan's LARA Institute of Technology & Science (*Students division*)

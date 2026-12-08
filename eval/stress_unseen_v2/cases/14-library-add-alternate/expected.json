@@ -1,0 +1,29 @@
+{
+  "tool": "level_bids",
+  "decision": "no_award_until_resolved",
+  "human_review_required": true,
+  "approval_or_clearance": false,
+  "rationale": "A separately accepted alternate cannot be treated as base scope.",
+  "key_values": [
+    {
+      "path": "reviews.0.repriced_subtotal",
+      "expected": 0,
+      "unit": "USD",
+      "tolerance": 0
+    },
+    {
+      "path": "reviews.0.rows.bypass.status",
+      "expected": "alternate",
+      "unit": "status",
+      "tolerance": 0
+    }
+  ],
+  "required_citations": [
+    {
+      "path": "award.findings",
+      "document": "offer-1.txt",
+      "page": 1,
+      "excerpt": "Add Alternate 3: maintenance bypass switch USD 47,000; subject to separate acceptance."
+    }
+  ]
+}

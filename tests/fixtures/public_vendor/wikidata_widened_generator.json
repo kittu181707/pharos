@@ -1,0 +1,513 @@
+{
+  "source_url": "https://query.wikidata.org/sparql?query=SELECT+DISTINCT+%3Fitem+%3FitemLabel+%3Fwebsite+%3FcountryLabel+%3Fprod+%3FprodLabel+WHERE+%7B%0A++%7B+VALUES+%3Fprod+%7B+wd%3AQ131502+wd%3AQ1753139+%7D+%3Fitem+wdt%3AP1056+%3Fprod+.+%7D%0A++%3Fitem+wdt%3AP856+%3Fwebsite+.%0A++OPTIONAL+%7B+%3Fitem+wdt%3AP17+%3Fcountry+.+%7D%0A++SERVICE+wikibase%3Alabel+%7B+bd%3AserviceParam+wikibase%3Alanguage+%22en%22.+%7D%0A%7D+LIMIT+200&format=json",
+  "retrieved_at": "2026-12-08T06:46:05+00:00",
+  "response": {
+    "head": {
+      "vars": [
+        "item",
+        "itemLabel",
+        "website",
+        "countryLabel",
+        "prod",
+        "prodLabel"
+      ]
+    },
+    "results": {
+      "bindings": [
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q131502"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q18689229"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://theswitch.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "The Switch"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "People's Republic of China"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical generator"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q1753139"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q18689229"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://theswitch.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "The Switch"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "People's Republic of China"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electric power source"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q131502"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q140690734"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.neuuf.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "NEUUF"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "United States"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical generator"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q131502"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q141611428"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.galadariequip.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Galadari Equipment Solutions"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "United Arab Emirates"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical generator"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q131502"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q62086200"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://www.hitzinger.at"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Hitzinger"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Austria"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical generator"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q131502"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q748148"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.khi.co.jp/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Kawasaki Heavy Industries"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Japan"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical generator"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q131502"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q140088722"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.eijarat.com"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Eijarat"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Saudi Arabia"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical generator"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q1753139"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q139694412"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.immediapower.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Immedia Power"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "United States"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electric power source"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q131502"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q65041658"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.mikano-intl.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Mikano International Limited"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Nigeria"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical generator"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q131502"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q748148"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://global.kawasaki.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Kawasaki Heavy Industries"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Japan"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical generator"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q131502"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q18689229"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://theswitch.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "The Switch"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Finland"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical generator"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q1753139"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q18689229"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://theswitch.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "The Switch"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Finland"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electric power source"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q131502"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q9584"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://global.honda"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Honda"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Japan"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical generator"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q131502"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q4398593"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://www.rosenergomash.com"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Rosenergomash"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Russia"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical generator"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q131502"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q181642"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.globalsuzuki.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Suzuki Motor Corporation"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Japan"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical generator"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q131502"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q18689229"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://theswitch.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "The Switch"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Norway"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical generator"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q1753139"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q18689229"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://theswitch.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "The Switch"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Norway"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electric power source"
+          }
+        }
+      ]
+    }
+  }
+}

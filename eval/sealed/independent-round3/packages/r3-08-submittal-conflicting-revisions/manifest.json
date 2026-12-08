@@ -1,0 +1,14 @@
+{
+  "id": "r3-08-submittal-conflicting-revisions",
+  "title": "Lark Power 1000 kVA UPS conflicting submittal",
+  "documents": [
+    {
+      "role": "spec",
+      "path": "spec.txt"
+    },
+    {
+      "role": "alternate",
+      "path": "alternate.txt"
+    }
+  ]
+}

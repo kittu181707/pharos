@@ -1,0 +1,788 @@
+{
+  "source_url": "https://query.wikidata.org/sparql?query=SELECT+DISTINCT+%3Fitem+%3FitemLabel+%3Fwebsite+%3FcountryLabel+%3Fprod+%3FprodLabel+WHERE+%7B%0A++%7B+VALUES+%3Fprod+%7B+wd%3AQ207696+%7D+%3Fitem+wdt%3AP1056+%3Fprod+.+%7D+UNION+%7B+VALUES+%3Fprod+%7B+wd%3AQ593143+%7D+%3Fitem+wdt%3AP452+%3Fprod+.+%7D%0A++%3Fitem+wdt%3AP856+%3Fwebsite+.%0A++OPTIONAL+%7B+%3Fitem+wdt%3AP17+%3Fcountry+.+%7D%0A++SERVICE+wikibase%3Alabel+%7B+bd%3AserviceParam+wikibase%3Alanguage+%22en%22.+%7D%0A%7D+LIMIT+200&format=json",
+  "retrieved_at": "2026-12-08T06:51:30+00:00",
+  "response": {
+    "head": {
+      "vars": [
+        "item",
+        "itemLabel",
+        "website",
+        "countryLabel",
+        "prod",
+        "prodLabel"
+      ]
+    },
+    "results": {
+      "bindings": [
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q593143"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q1519080"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://www.phoenix-mecano.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Phoenix Mecano"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Switzerland"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "power electronics"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q207696"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q62086200"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://www.hitzinger.at"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Hitzinger"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Austria"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "uninterruptible power supply"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q207696"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q466448"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.apc.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "APC by Schneider Electric"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "United States"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "uninterruptible power supply"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q207696"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q466448"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.apc.com/de/de/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "APC by Schneider Electric"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "United States"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "uninterruptible power supply"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q207696"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q466448"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.apc.com/es/es/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "APC by Schneider Electric"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "United States"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "uninterruptible power supply"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q207696"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q466448"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.apc.com/fr/fr/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "APC by Schneider Electric"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "United States"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "uninterruptible power supply"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q207696"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q466448"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.apc.com/it/it/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "APC by Schneider Electric"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "United States"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "uninterruptible power supply"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q207696"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q466448"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.apc.com/kr/ko/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "APC by Schneider Electric"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "United States"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "uninterruptible power supply"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q207696"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q466448"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.apc.com/pl/pl/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "APC by Schneider Electric"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "United States"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "uninterruptible power supply"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q207696"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q466448"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.apc.com/pt/pt/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "APC by Schneider Electric"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "United States"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "uninterruptible power supply"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q207696"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q466448"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.apc.com/ru/ru/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "APC by Schneider Electric"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "United States"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "uninterruptible power supply"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q207696"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q466448"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.apc.com/ua/uk/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "APC by Schneider Electric"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "United States"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "uninterruptible power supply"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q207696"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q466448"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.apc.com/us/en/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "APC by Schneider Electric"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "United States"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "uninterruptible power supply"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q593143"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q664413"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://www.solarmax.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Sputnik Engineering"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Switzerland"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "power electronics"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q207696"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q17036192"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://www.tripplite.com"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Tripp Lite"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "uninterruptible power supply"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q207696"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q2095052"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://www.piller.com"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Piller Group"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Germany"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "uninterruptible power supply"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q593143"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q25100315"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://www.transphormusa.com"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Transphorm"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "United States"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "power electronics"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q207696"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q141925593"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://en.coway.com.cn/home"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Coway International Technology Transfer Co., Ltd."
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "People's Republic of China"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "uninterruptible power supply"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q207696"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q141994185"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://aecups.com/it/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "AEC International"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Italy"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "uninterruptible power supply"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q207696"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q141994185"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://aecups.com/en/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "AEC International"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Italy"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "uninterruptible power supply"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q207696"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q138678967"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://homedome.com.ua"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "HOMEDOME"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Ukraine"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "uninterruptible power supply"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q207696"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q4036151"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://www.chloridepower.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Chloride Group"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "United Kingdom"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "uninterruptible power supply"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q207696"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q141994149"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://aecups.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "AEC UPS"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "uninterruptible power supply"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q207696"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q141994303"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.allis.com.tw/en/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Allis Electric"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Taiwan"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "uninterruptible power supply"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q207696"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q141994211"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://aecups.com/us/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "AEC UPS USA"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "United States"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "uninterruptible power supply"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q207696"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q142394348"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://attom.tech/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "ATTOM Technology"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "uninterruptible power supply"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q207696"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q141674684"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://tedegcompany.com"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "TEDEG Defence Industry"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Turkey"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "uninterruptible power supply"
+          }
+        }
+      ]
+    }
+  }
+}

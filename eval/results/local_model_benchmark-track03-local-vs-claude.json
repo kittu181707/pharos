@@ -1,0 +1,284 @@
+{
+  "label": "track03-local-vs-claude",
+  "ran_at": "2026-12-08T09:14:56+00:00",
+  "hardware": {
+    "cpu": "13th Gen Intel(R) Core(TM) i7-1355U",
+    "logical_cpus": 12,
+    "ram_gb": 15.72,
+    "has_discrete_gpu": false,
+    "os": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.13",
+    "note": "Measured on this machine; CPU inference only unless a GPU is stated."
+  },
+  "model_profiles": [
+    {
+      "profile": "0.5b",
+      "model_id": "qwen2.5:0.5b",
+      "parameter_billions": 0.5,
+      "quantization": "Q8_0",
+      "min_ram_gb": 2.0,
+      "min_vram_gb": 0.0,
+      "license": "Apache-2.0",
+      "license_source": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+      "commercial_use_allowed": true,
+      "evidence_status": "planning_only"
+    },
+    {
+      "profile": "3b",
+      "model_id": "qwen2.5:3b",
+      "parameter_billions": 3.0,
+      "quantization": "Q4_K_M",
+      "min_ram_gb": 4.0,
+      "min_vram_gb": 0.0,
+      "license": "Qwen Research License",
+      "license_source": "https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/14d7620ba47cf51be0b176e14e27e38a34d4ff88/LICENSE",
+      "commercial_use_allowed": false,
+      "evidence_status": "planning_only"
+    },
+    {
+      "profile": "7b",
+      "model_id": "qwen2.5:7b",
+      "parameter_billions": 7.0,
+      "quantization": "Q4_K_M",
+      "min_ram_gb": 8.0,
+      "min_vram_gb": 6.0,
+      "license": "Apache-2.0",
+      "license_source": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-GGUF",
+      "commercial_use_allowed": true,
+      "evidence_status": "planning_only"
+    }
+  ],
+  "method": "Rules remain authoritative. Model candidates are accepted only if the verbatim quote is on the cited page and number/unit validate; accepted values are labeled origin=local_model and still need a person. 'accuracy_if_verified_leads_accepted' assumes a reviewer accepts every verified lead; it is not an automatic result.",
+  "modes": [
+    {
+      "mode": "rules",
+      "sets": {
+        "samples": {
+          "packages": 5,
+          "wall_s": 2.08,
+          "documents": 15,
+          "labeled_checks": 195,
+          "rules_correct": 194,
+          "recovered_by_model": 0,
+          "wrong_verified_candidates": 0,
+          "still_missing_after_model": 0,
+          "candidates_accepted": 0,
+          "candidates_rejected": 0,
+          "malformed_proposals": 0,
+          "verbatim_or_unit_rejections": 0,
+          "provider_or_json_failures": 0,
+          "needs_human_fields": 0,
+          "rejection_reasons": [],
+          "route_notes": [],
+          "recovered_fields": [],
+          "wrong_candidate_fields": [],
+          "rules_accuracy": 0.9949,
+          "accuracy_if_verified_leads_accepted": 0.9949
+        },
+        "track03": {
+          "packages": 9,
+          "wall_s": 0.47,
+          "documents": 15,
+          "labeled_checks": 0,
+          "rules_correct": 0,
+          "recovered_by_model": 0,
+          "wrong_verified_candidates": 0,
+          "still_missing_after_model": 0,
+          "candidates_accepted": 0,
+          "candidates_rejected": 0,
+          "malformed_proposals": 0,
+          "verbatim_or_unit_rejections": 0,
+          "provider_or_json_failures": 0,
+          "needs_human_fields": 0,
+          "rejection_reasons": [],
+          "route_notes": [],
+          "recovered_fields": [],
+          "wrong_candidate_fields": [],
+          "decision_checks_rules": {
+            "scenarios": 9,
+            "scenarios_ok": 9,
+            "items": 50,
+            "items_ok": 50,
+            "accuracy": 1.0
+          },
+          "note": "Decision-level labels only: a model cannot change decisions, so these checks are identical in every mode. Model fields below are unlabeled candidate counts."
+        }
+      },
+      "model_calls": 0,
+      "provider_errors": 0,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "cost_usd": 0.0,
+      "call_latency_s": {
+        "n": 0,
+        "median": null,
+        "p95": null,
+        "p95_note": "nearest-rank; unstable below 20 calls"
+      },
+      "peak_benchmark_process_ram_mb": 53.8,
+      "total_wall_s": 3.06
+    },
+    {
+      "mode": "local:qwen2.5:0.5b",
+      "sets": {
+        "samples": {
+          "packages": 5,
+          "wall_s": 76.67,
+          "documents": 15,
+          "labeled_checks": 195,
+          "rules_correct": 194,
+          "recovered_by_model": 0,
+          "wrong_verified_candidates": 0,
+          "still_missing_after_model": 0,
+          "candidates_accepted": 0,
+          "candidates_rejected": 5,
+          "malformed_proposals": 0,
+          "verbatim_or_unit_rejections": 5,
+          "provider_or_json_failures": 0,
+          "needs_human_fields": 0,
+          "rejection_reasons": [
+            "verbatim line not found on page",
+            "verbatim line not found on page",
+            "verbatim line not found on page",
+            "verbatim line not found on page",
+            "verbatim line not found on page"
+          ],
+          "route_notes": [],
+          "recovered_fields": [],
+          "wrong_candidate_fields": [],
+          "rules_accuracy": 0.9949,
+          "accuracy_if_verified_leads_accepted": 0.9949
+        },
+        "track03": {
+          "packages": 9,
+          "wall_s": 115.38,
+          "documents": 15,
+          "labeled_checks": 0,
+          "rules_correct": 0,
+          "recovered_by_model": 0,
+          "wrong_verified_candidates": 0,
+          "still_missing_after_model": 0,
+          "candidates_accepted": 0,
+          "candidates_rejected": 15,
+          "malformed_proposals": 13,
+          "verbatim_or_unit_rejections": 2,
+          "provider_or_json_failures": 0,
+          "needs_human_fields": 0,
+          "rejection_reasons": [
+            "malformed proposal",
+            "malformed proposal",
+            "malformed proposal",
+            "verbatim line not found on page",
+            "verbatim line not found on page",
+            "malformed proposal",
+            "malformed proposal",
+            "malformed proposal",
+            "malformed proposal",
+            "malformed proposal",
+            "malformed proposal",
+            "malformed proposal",
+            "malformed proposal",
+            "malformed proposal",
+            "malformed proposal"
+          ],
+          "route_notes": [],
+          "recovered_fields": [],
+          "wrong_candidate_fields": [],
+          "decision_checks_rules": {
+            "scenarios": 9,
+            "scenarios_ok": 9,
+            "items": 50,
+            "items_ok": 50,
+            "accuracy": 1.0
+          },
+          "note": "Decision-level labels only: a model cannot change decisions, so these checks are identical in every mode. Model fields below are unlabeled candidate counts."
+        }
+      },
+      "model_calls": 24,
+      "provider_errors": 0,
+      "prompt_tokens": 10535,
+      "completion_tokens": 2517,
+      "cost_usd": 0.0,
+      "call_latency_s": {
+        "n": 24,
+        "median": 7.559,
+        "p95": 12.061,
+        "p95_note": "nearest-rank; unstable below 20 calls"
+      },
+      "peak_benchmark_process_ram_mb": 59.2,
+      "total_wall_s": 192.25,
+      "ollama_model_resident_mb": 469.7
+    },
+    {
+      "mode": "hosted:claude-sonnet-cli",
+      "sets": {
+        "samples": {
+          "packages": 5,
+          "wall_s": 69.01,
+          "documents": 15,
+          "labeled_checks": 195,
+          "rules_correct": 194,
+          "recovered_by_model": 0,
+          "wrong_verified_candidates": 0,
+          "still_missing_after_model": 0,
+          "candidates_accepted": 0,
+          "candidates_rejected": 0,
+          "malformed_proposals": 0,
+          "verbatim_or_unit_rejections": 0,
+          "provider_or_json_failures": 0,
+          "needs_human_fields": 0,
+          "rejection_reasons": [],
+          "route_notes": [],
+          "recovered_fields": [],
+          "wrong_candidate_fields": [],
+          "rules_accuracy": 0.9949,
+          "accuracy_if_verified_leads_accepted": 0.9949
+        },
+        "track03": {
+          "packages": 9,
+          "wall_s": 122.69,
+          "documents": 15,
+          "labeled_checks": 0,
+          "rules_correct": 0,
+          "recovered_by_model": 0,
+          "wrong_verified_candidates": 0,
+          "still_missing_after_model": 0,
+          "candidates_accepted": 0,
+          "candidates_rejected": 2,
+          "malformed_proposals": 0,
+          "verbatim_or_unit_rejections": 2,
+          "provider_or_json_failures": 0,
+          "needs_human_fields": 0,
+          "rejection_reasons": [
+            "cited value, format or unit did not match",
+            "cited value, format or unit did not match"
+          ],
+          "route_notes": [],
+          "recovered_fields": [],
+          "wrong_candidate_fields": [],
+          "decision_checks_rules": {
+            "scenarios": 9,
+            "scenarios_ok": 9,
+            "items": 50,
+            "items_ok": 50,
+            "accuracy": 1.0
+          },
+          "note": "Decision-level labels only: a model cannot change decisions, so these checks are identical in every mode. Model fields below are unlabeled candidate counts."
+        }
+      },
+      "model_calls": 24,
+      "provider_errors": 0,
+      "prompt_tokens": 918157,
+      "completion_tokens": 2423,
+      "cost_usd": 0.0,
+      "call_latency_s": {
+        "n": 24,
+        "median": 7.981,
+        "p95": 8.525,
+        "p95_note": "nearest-rank; unstable below 20 calls"
+      },
+      "peak_benchmark_process_ram_mb": 46.7,
+      "total_wall_s": 191.98
+    }
+  ]
+}

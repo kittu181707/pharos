@@ -1,0 +1,560 @@
+{
+  "label": "track03-public-records-postremediation-replay",
+  "dataset_sha256": "6f3885ac545c058d91ee7d2cdfe82743424120891f1695d7eeae82eac2a2bcfd",
+  "ran_at": "2026-12-07T13:06:15Z",
+  "fingerprint": {
+    "files": {
+      "__init__.py": "c883481393f913d4",
+      "api.py": "0480b96bdcb03eb5",
+      "bid_documents.py": "d6bf82352898a67a",
+      "bid_fx.py": "7b762b27694c99df",
+      "bids.py": "f60d147509d6c7cf",
+      "blind_eval.py": "aea52ee7d8609ae1",
+      "checks.py": "4c42206fba0ad155",
+      "compare.py": "75dab3e9dde1e8af",
+      "context.py": "a465ca0fa07cdabf",
+      "core.py": "8da88f9e94dbd308",
+      "decide.py": "2c4da159da91a39f",
+      "discovery.py": "ee836f4102d70508",
+      "evaluate.py": "283b990627879b23",
+      "exposure.py": "155a4eed4e9259b1",
+      "extract.py": "ab080a6438b5e333",
+      "generator_catalog.py": "39ad2e7efae6918f",
+      "http_boundary.py": "ca42e69470a74a57",
+      "hybrid_eval.py": "1e0127be64ef9181",
+      "ingest.py": "e34af3d1d5c7e753",
+      "jobs.py": "9e057ef8c0b9cf63",
+      "jobs_cli.py": "f78ae94b8eba0fdf",
+      "lead_time_forecast.py": "2267814fcfdcb6e6",
+      "llm_extract.py": "2cf089b0d5063fb9",
+      "mcp_server.py": "88228c78ba0c3e25",
+      "pdf_worker.py": "21c296b6ce2ca6d0",
+      "persistence.py": "e604f6ad379be3a4",
+      "procurement_commitments.py": "1f79e8da917c9eef",
+      "procurement_planning.py": "9f59f923a19549eb",
+      "public_catalog.py": "a8fbdce9b9e61970",
+      "quote_intake.py": "fd5698d424b440d7",
+      "recovery_options.py": "b60d221f1b412aed",
+      "requirement_coverage.py": "8bb470ece5f9f67e",
+      "schedule.py": "cb003bc15c05dd78",
+      "schedule_capacity.py": "5ee3e398907f009e",
+      "schedule_leveling.py": "7ef685b41e646eb4",
+      "schedule_network.py": "2379d88788cee181",
+      "schedule_primavera_xer.py": "68c40492043072ba",
+      "schedule_project_xml.py": "f450bd72f9a2d0b2",
+      "schemas.py": "229090518420ffb2",
+      "scope.py": "10c77f297ef3a8d6",
+      "screen.py": "4765c370258e2753",
+      "server.py": "09f1a9a91ded0880",
+      "spec_reference_coverage.py": "f21ea19fcc071f8f",
+      "stages.py": "f575dda1aa6996b2",
+      "store.py": "1b142f206dbdf2af",
+      "supplier_replies.py": "41c4a9dbb0b5a0a5",
+      "tables.py": "6db4cb738d7d942d",
+      "telemetry.py": "ba8919972bbd0efc",
+      "units.py": "c7e406ae6751a260",
+      "vendor_identity.py": "aa8879002345938c",
+      "vendor_public.py": "b9750c66e739a064",
+      "vendor_sanctions.py": "629a2abe45580ecc",
+      "vendor_signatures.py": "f9b314ee95b7341d",
+      "vendor_us.py": "620c5c6abda67cfd",
+      "vendors.py": "d34de7ab41b6c956"
+    },
+    "commit": "45afa7d",
+    "source_clean": false
+  },
+  "source_changed_during_run": false,
+  "dataset_changed_during_run": false,
+  "totals": {
+    "scenarios": 9,
+    "scenarios_ok": 9,
+    "items": 50,
+    "items_ok": 50
+  },
+  "by_kind": {
+    "decide": {
+      "scenarios": 5,
+      "scenarios_ok": 5,
+      "items": 27,
+      "items_ok": 27
+    },
+    "assess_delivery_risk": {
+      "scenarios": 4,
+      "scenarios_ok": 4,
+      "items": 23,
+      "items_ok": 23
+    }
+  },
+  "by_package": {
+    "newark-25-04": {
+      "scenarios": 2,
+      "scenarios_ok": 2,
+      "items": 10,
+      "items_ok": 10
+    },
+    "greenville-25-09": {
+      "scenarios": 1,
+      "scenarios_ok": 1,
+      "items": 6,
+      "items_ok": 6
+    },
+    "greenville-26-55": {
+      "scenarios": 2,
+      "scenarios_ok": 2,
+      "items": 12,
+      "items_ok": 12
+    },
+    "landis-substation": {
+      "scenarios": 3,
+      "scenarios_ok": 3,
+      "items": 17,
+      "items_ok": 17
+    },
+    "dothan-july-2026": {
+      "scenarios": 1,
+      "scenarios_ok": 1,
+      "items": 5,
+      "items_ok": 5
+    }
+  },
+  "decision_groups": {
+    "schedule": {
+      "items": 16,
+      "items_ok": 16
+    },
+    "buying": {
+      "items": 10,
+      "items_ok": 10
+    },
+    "next_call": {
+      "items": 1,
+      "items_ok": 1
+    }
+  },
+  "scenarios": [
+    {
+      "id": "t03-01-newark-priced-recovery",
+      "package": "newark-25-04",
+      "kind": "decide",
+      "scenario_ok": true,
+      "items_ok": 5,
+      "items": 5,
+      "checks": {
+        "max_recoverable_weeks": {
+          "expected": 11,
+          "got": 11.0,
+          "ok": true
+        },
+        "buyer_action": {
+          "expected": "switch",
+          "got": "switch",
+          "ok": true
+        },
+        "buyer_plan_id": {
+          "expected": "substitute",
+          "got": "substitute",
+          "ok": true
+        },
+        "best_plan_recovery_weeks": {
+          "expected": 9,
+          "got": 9.0,
+          "ok": true
+        },
+        "baseline_slack_weeks": {
+          "expected": -7,
+          "got": -7.0,
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 13.007,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "t03-02-newark-open-ended",
+      "package": "newark-25-04",
+      "kind": "decide",
+      "scenario_ok": true,
+      "items_ok": 5,
+      "items": 5,
+      "checks": {
+        "max_recoverable_weeks": {
+          "expected": 0,
+          "got": 0.0,
+          "ok": true
+        },
+        "buyer_action": {
+          "expected": "keep",
+          "got": "keep",
+          "ok": true
+        },
+        "buyer_plan_id": {
+          "expected": "keep",
+          "got": "keep",
+          "ok": true
+        },
+        "substitute_recovery_weeks": {
+          "expected": null,
+          "got": null,
+          "ok": true
+        },
+        "baseline_slack_weeks": {
+          "expected": 1,
+          "got": 1.0,
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 6.839,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "t03-03-greenville-clock",
+      "package": "greenville-25-09",
+      "kind": "decide",
+      "scenario_ok": true,
+      "items_ok": 6,
+      "items": 6,
+      "checks": {
+        "max_recoverable_weeks": {
+          "expected": null,
+          "got": null,
+          "ok": true
+        },
+        "answer": {
+          "expected": "needs_data",
+          "got": "needs_data",
+          "ok": true
+        },
+        "buyer_action": {
+          "expected": "ask",
+          "got": "ask",
+          "ok": true
+        },
+        "next_call_party": {
+          "expected": "Virginia Transformer Corporation",
+          "got": "Virginia Transformer Corporation",
+          "ok": true
+        },
+        "buyer_plan_id": {
+          "expected": null,
+          "got": null,
+          "ok": true
+        },
+        "baseline_slack_weeks": {
+          "expected": -50,
+          "got": -50.0,
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 5.685,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "t03-04-greenville-switchgear-range",
+      "package": "greenville-26-55",
+      "kind": "decide",
+      "scenario_ok": true,
+      "items_ok": 6,
+      "items": 6,
+      "checks": {
+        "max_recoverable_weeks": {
+          "expected": 12,
+          "got": 12.0,
+          "ok": true
+        },
+        "answer": {
+          "expected": "only_if",
+          "got": "only_if",
+          "ok": true
+        },
+        "buyer_action": {
+          "expected": "ask",
+          "got": "ask",
+          "ok": true
+        },
+        "buyer_plan_id": {
+          "expected": null,
+          "got": null,
+          "ok": true
+        },
+        "best_plan_recovery_weeks": {
+          "expected": 10,
+          "got": 10.0,
+          "ok": true
+        },
+        "baseline_slack_weeks": {
+          "expected": -11,
+          "got": -11.0,
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 6.51,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "t03-05-landis-date-unknown",
+      "package": "landis-substation",
+      "kind": "decide",
+      "scenario_ok": true,
+      "items_ok": 5,
+      "items": 5,
+      "checks": {
+        "max_recoverable_weeks": {
+          "expected": 0,
+          "got": 0.0,
+          "ok": true
+        },
+        "buyer_action": {
+          "expected": "keep",
+          "got": "keep",
+          "ok": true
+        },
+        "buyer_plan_id": {
+          "expected": "keep",
+          "got": "keep",
+          "ok": true
+        },
+        "substitute_recovery_weeks": {
+          "expected": null,
+          "got": null,
+          "ok": true
+        },
+        "baseline_slack_weeks": {
+          "expected": 10,
+          "got": 10.0,
+          "ok": true
+        }
+      },
+      "meta": {
+        "latency_ms": 7.819,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      }
+    },
+    {
+      "id": "t03-06-dothan-unknown-reference",
+      "package": "dothan-july-2026",
+      "kind": "assess_delivery_risk",
+      "scenario_ok": true,
+      "items_ok": 5,
+      "items": 5,
+      "meta": {
+        "latency_ms": 0.034,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      },
+      "checks": {
+        "potential_recovery_weeks": {
+          "expected": null,
+          "got": null,
+          "ok": true
+        },
+        "handoff_week": {
+          "expected": 3,
+          "got": 3,
+          "ok": true
+        },
+        "scenario_status": {
+          "expected": "on_stated_dates",
+          "got": "on_stated_dates",
+          "ok": true
+        },
+        "controlling_lines": {
+          "expected": [
+            "TX-LOT"
+          ],
+          "got": [
+            "TX-LOT"
+          ],
+          "ok": true
+        },
+        "margin:TX-LOT": {
+          "expected": 1,
+          "got": 1,
+          "ok": true
+        }
+      }
+    },
+    {
+      "id": "t03-07-landis-switcher-controls",
+      "package": "landis-substation",
+      "kind": "assess_delivery_risk",
+      "scenario_ok": true,
+      "items_ok": 7,
+      "items": 7,
+      "meta": {
+        "latency_ms": 0.038,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      },
+      "checks": {
+        "action:SWITCHER": {
+          "expected": "seek_earlier_date",
+          "got": "seek_earlier_date",
+          "ok": true
+        },
+        "potential_recovery_weeks": {
+          "expected": 56,
+          "got": 56,
+          "ok": true
+        },
+        "handoff_week": {
+          "expected": 74,
+          "got": 74,
+          "ok": true
+        },
+        "scenario_status": {
+          "expected": "on_stated_dates",
+          "got": "on_stated_dates",
+          "ok": true
+        },
+        "controlling_lines": {
+          "expected": [
+            "SWITCHER"
+          ],
+          "got": [
+            "SWITCHER"
+          ],
+          "ok": true
+        },
+        "margin:SWITCHER": {
+          "expected": -2,
+          "got": -2,
+          "ok": true
+        },
+        "margin:TX": {
+          "expected": 2,
+          "got": 2,
+          "ok": true
+        }
+      }
+    },
+    {
+      "id": "t03-08-landis-missing-date",
+      "package": "landis-substation",
+      "kind": "assess_delivery_risk",
+      "scenario_ok": true,
+      "items_ok": 5,
+      "items": 5,
+      "meta": {
+        "latency_ms": 0.034,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      },
+      "checks": {
+        "action:TX": {
+          "expected": "request_ready_date",
+          "got": "request_ready_date",
+          "ok": true
+        },
+        "potential_recovery_weeks": {
+          "expected": null,
+          "got": null,
+          "ok": true
+        },
+        "handoff_week": {
+          "expected": null,
+          "got": null,
+          "ok": true
+        },
+        "scenario_status": {
+          "expected": "needs_dates",
+          "got": "needs_dates",
+          "ok": true
+        },
+        "controlling_lines": {
+          "expected": [],
+          "got": [],
+          "ok": true
+        }
+      }
+    },
+    {
+      "id": "t03-09-greenville-switchgear-cutoff",
+      "package": "greenville-26-55",
+      "kind": "assess_delivery_risk",
+      "scenario_ok": true,
+      "items_ok": 6,
+      "items": 6,
+      "meta": {
+        "latency_ms": 0.029,
+        "models_used": [],
+        "model_calls": 0,
+        "guardrail_log": {},
+        "tokens": 0,
+        "cost_usd": 0.0
+      },
+      "checks": {
+        "action:SG": {
+          "expected": "confirm_date",
+          "got": "confirm_date",
+          "ok": true
+        },
+        "potential_recovery_weeks": {
+          "expected": 10,
+          "got": 10,
+          "ok": true
+        },
+        "handoff_week": {
+          "expected": 16,
+          "got": 16,
+          "ok": true
+        },
+        "scenario_status": {
+          "expected": "on_stated_dates",
+          "got": "on_stated_dates",
+          "ok": true
+        },
+        "controlling_lines": {
+          "expected": [
+            "SG"
+          ],
+          "got": [
+            "SG"
+          ],
+          "ok": true
+        },
+        "margin:SG": {
+          "expected": 0,
+          "got": 0,
+          "ok": true
+        }
+      }
+    }
+  ]
+}

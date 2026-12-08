@@ -1,0 +1,15 @@
+{
+  "id": "harbor-transformer",
+  "title": "Fictional Harbor Exchange: late transformer package",
+  "recovery_target_weeks": 20,
+  "documents": [
+    {"role": "spec", "path": "buyer-spec.txt"},
+    {"role": "original", "path": "incumbent.txt"},
+    {"role": "alternate", "path": "alternate-a.txt", "revision": "A"},
+    {"role": "logistics", "path": "receiving.txt"},
+    {"role": "schedule", "path": "schedule.json"}
+  ],
+  "revisions": [{"label": "B", "documents": [
+    {"role": "alternate", "path": "alternate-b.txt", "revision": "B"}
+  ]}]
+}

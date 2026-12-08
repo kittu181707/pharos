@@ -1,0 +1,690 @@
+{
+  "$defs": {
+    "FieldConflict": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "left_value": {
+          "title": "Left Value",
+          "type": "string"
+        },
+        "right_value": {
+          "title": "Right Value",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "left_record": {
+          "title": "Left Record",
+          "type": "string"
+        },
+        "right_record": {
+          "title": "Right Record",
+          "type": "string"
+        },
+        "left_source": {
+          "title": "Left Source",
+          "type": "string"
+        },
+        "right_source": {
+          "title": "Right Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "left_value",
+        "right_value",
+        "reason",
+        "left_record",
+        "right_record",
+        "left_source",
+        "right_source"
+      ],
+      "title": "FieldConflict",
+      "type": "object"
+    },
+    "LinkEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor": {
+          "enum": [
+            "equipment_tag",
+            "serial_number",
+            "purchase_order_line",
+            "model_number",
+            "vendor",
+            "rating",
+            "description"
+          ],
+          "title": "Anchor",
+          "type": "string"
+        },
+        "value": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Value",
+          "type": "string"
+        },
+        "left_record": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Left Record",
+          "type": "string"
+        },
+        "left_system": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Left System",
+          "type": "string"
+        },
+        "left_source": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Left Source",
+          "type": "string"
+        },
+        "right_record": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Right Record",
+          "type": "string"
+        },
+        "right_system": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Right System",
+          "type": "string"
+        },
+        "right_source": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Right Source",
+          "type": "string"
+        },
+        "source_authentication": {
+          "const": "caller_supplied",
+          "default": "caller_supplied",
+          "title": "Source Authentication",
+          "type": "string"
+        },
+        "signals": {
+          "items": {
+            "$ref": "#/$defs/LinkSignal"
+          },
+          "title": "Signals",
+          "type": "array"
+        },
+        "conflicting_fields": {
+          "items": {
+            "$ref": "#/$defs/FieldConflict"
+          },
+          "title": "Conflicting Fields",
+          "type": "array"
+        },
+        "confidence": {
+          "default": 1.0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "confidence_basis": {
+          "default": "",
+          "title": "Confidence Basis",
+          "type": "string"
+        },
+        "match_status": {
+          "default": "probable",
+          "enum": [
+            "linked",
+            "probable",
+            "conflict",
+            "no_match"
+          ],
+          "title": "Match Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "anchor",
+        "value",
+        "left_record",
+        "left_system",
+        "left_source",
+        "right_record",
+        "right_system",
+        "right_source"
+      ],
+      "title": "LinkEvidence",
+      "type": "object"
+    },
+    "LinkSignal": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "left_value": {
+          "title": "Left Value",
+          "type": "string"
+        },
+        "right_value": {
+          "title": "Right Value",
+          "type": "string"
+        },
+        "normalized": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Normalized"
+        },
+        "weight": {
+          "title": "Weight",
+          "type": "number"
+        },
+        "detail": {
+          "title": "Detail",
+          "type": "string"
+        },
+        "left_source": {
+          "title": "Left Source",
+          "type": "string"
+        },
+        "right_source": {
+          "title": "Right Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "kind",
+        "left_value",
+        "right_value",
+        "weight",
+        "detail",
+        "left_source",
+        "right_source"
+      ],
+      "title": "LinkSignal",
+      "type": "object"
+    },
+    "ProcurementRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "record_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Record Id",
+          "type": "string"
+        },
+        "system": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "System",
+          "type": "string"
+        },
+        "source": {
+          "description": "Caller-supplied document/page, system row, or record locator.",
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "equipment_tag": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Equipment Tag"
+        },
+        "serial_number": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Serial Number"
+        },
+        "purchase_order_line": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Qualified PO and line identifier, not a bare line number.",
+          "title": "Purchase Order Line"
+        },
+        "model_number": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model Number"
+        },
+        "vendor": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vendor"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 600,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "po_number": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "PO number when the line is carried separately.",
+          "title": "Po Number"
+        },
+        "kva": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kva"
+        },
+        "primary_kv": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Primary Kv"
+        },
+        "impedance_pct": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Impedance Pct"
+        },
+        "weight_kg": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Weight Kg"
+        }
+      },
+      "required": [
+        "record_id",
+        "system",
+        "source"
+      ],
+      "title": "ProcurementRecord",
+      "type": "object"
+    },
+    "RecordGroup": {
+      "additionalProperties": false,
+      "properties": {
+        "records": {
+          "items": {
+            "$ref": "#/$defs/ProcurementRecord"
+          },
+          "title": "Records",
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "review_link",
+            "conflict",
+            "unlinked"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/LinkEvidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "evidence_matches_total": {
+          "default": 0,
+          "title": "Evidence Matches Total",
+          "type": "integer"
+        },
+        "conflicts": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Conflicts",
+          "type": "array"
+        },
+        "match_status": {
+          "default": "no_match",
+          "enum": [
+            "linked",
+            "probable",
+            "conflict",
+            "no_match"
+          ],
+          "title": "Match Status",
+          "type": "string"
+        },
+        "confidence": {
+          "default": 0.0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "confidence_basis": {
+          "default": "",
+          "title": "Confidence Basis",
+          "type": "string"
+        },
+        "needs_human": {
+          "default": false,
+          "title": "Needs Human",
+          "type": "boolean"
+        },
+        "conflict_details": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Conflict Details",
+          "type": "array"
+        }
+      },
+      "required": [
+        "records",
+        "status"
+      ],
+      "title": "RecordGroup",
+      "type": "object"
+    },
+    "Review": {
+      "description": "Whether a person must look at this result before it is relied on.",
+      "properties": {
+        "required": {
+          "description": "True when the tool abstains, holds, has missing, conflicting or unreadable evidence, relies on unsourced inputs, reports an error, or its confidence is below the threshold.",
+          "title": "Required",
+          "type": "boolean"
+        },
+        "reason": {
+          "description": "Why a person must decide, or why no handoff is open.",
+          "title": "Reason",
+          "type": "string"
+        },
+        "owner": {
+          "description": "Role that resolves the open items (static routing role for the tool).",
+          "title": "Owner",
+          "type": "string"
+        },
+        "next_call": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Existing next step reported by the tool, when it names one.",
+          "title": "Next Call"
+        },
+        "triggers": {
+          "description": "Machine-readable reasons review is required.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Triggers",
+          "type": "array"
+        },
+        "confidence_threshold": {
+          "default": 0.7,
+          "title": "Confidence Threshold",
+          "type": "number"
+        }
+      },
+      "required": [
+        "required",
+        "reason",
+        "owner"
+      ],
+      "title": "Review",
+      "type": "object"
+    },
+    "RunMeta": {
+      "properties": {
+        "latency_ms": {
+          "default": 0.0,
+          "title": "Latency Ms",
+          "type": "number"
+        },
+        "models_used": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Models Used",
+          "type": "array"
+        },
+        "model_calls": {
+          "default": 0,
+          "title": "Model Calls",
+          "type": "integer"
+        },
+        "guardrail_log": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Guardrail Log",
+          "type": "object"
+        },
+        "tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0,
+          "title": "Tokens"
+        },
+        "cost_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0.0,
+          "title": "Cost Usd"
+        }
+      },
+      "title": "RunMeta",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "review": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Review"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Handoff derived from this result: required is true whenever a person must decide before reliance."
+    },
+    "meta": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RunMeta"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "confidence_semantics": {
+      "const": "evidence_heuristic",
+      "default": "evidence_heuristic",
+      "description": "If a confidence score is present, it summarizes evidence, not the likelihood of a correct decision.",
+      "title": "Confidence Semantics",
+      "type": "string"
+    },
+    "decision_confidence": {
+      "default": null,
+      "description": "Decision reliability has not been calibrated against independent outcomes.",
+      "title": "Decision Confidence",
+      "type": "null"
+    },
+    "confidence": {
+      "default": 0.0,
+      "description": "Completeness of the supplied evidence for this calculation, not a probability of a business outcome.",
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "confidence_basis": {
+      "default": "No evidence was evaluated.",
+      "title": "Confidence Basis",
+      "type": "string"
+    },
+    "needs_human": {
+      "description": "Items a named human must resolve before relying on this output.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Needs Human",
+      "type": "array"
+    },
+    "limitations": {
+      "description": "What this output does not assess.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Limitations",
+      "type": "array"
+    },
+    "scope": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Scope",
+      "type": "string"
+    },
+    "groups": {
+      "items": {
+        "$ref": "#/$defs/RecordGroup"
+      },
+      "title": "Groups",
+      "type": "array"
+    }
+  },
+  "required": [
+    "scope",
+    "groups",
+    "review"
+  ],
+  "title": "LinkResult",
+  "type": "object"
+}

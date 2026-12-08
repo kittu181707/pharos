@@ -1,0 +1,404 @@
+{
+  "source_url": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Switchgear&page%5Bsize%5D=3",
+  "retrieved_at": "2026-12-08T06:50:03+00:00",
+  "response": {
+    "meta": {
+      "goldenCopy": {
+        "publishDate": "2026-12-08T00:00:00Z"
+      },
+      "pagination": {
+        "currentPage": 1,
+        "perPage": 3,
+        "from": 1,
+        "to": 3,
+        "total": 59,
+        "lastPage": 20
+      }
+    },
+    "links": {
+      "first": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Switchgear&page%5Bnumber%5D=1&page%5Bsize%5D=3",
+      "next": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Switchgear&page%5Bnumber%5D=2&page%5Bsize%5D=3",
+      "last": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Switchgear&page%5Bnumber%5D=20&page%5Bsize%5D=3"
+    },
+    "data": [
+      {
+        "type": "lei-records",
+        "id": "335800QSGN1F3ZYIRX72",
+        "attributes": {
+          "lei": "335800QSGN1F3ZYIRX72",
+          "entity": {
+            "legalName": {
+              "name": "INDUSTRIAL SWITCHGEAR",
+              "language": "en"
+            },
+            "otherNames": [],
+            "transliteratedOtherNames": [],
+            "legalAddress": {
+              "language": "en",
+              "addressLines": [
+                "GROUND FLOOR, SHOP NO. 3, IMPERIAL PLAZA, BARALAL STREET,",
+                "UPPER BAZAR,"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "RANCHI",
+              "region": "IN-JH",
+              "country": "IN",
+              "postalCode": "834001"
+            },
+            "headquartersAddress": {
+              "language": "en",
+              "addressLines": [
+                "GROUND FLOOR, SHOP NO. 3, IMPERIAL PLAZA, BARALAL STREET,",
+                "UPPER BAZAR,"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "RANCHI",
+              "region": "IN-JH",
+              "country": "IN",
+              "postalCode": "834001"
+            },
+            "registeredAt": {
+              "id": "RA000754",
+              "other": null
+            },
+            "registeredAs": "20AIJPM3915B1ZV",
+            "jurisdiction": "IN",
+            "category": "SOLE_PROPRIETOR",
+            "legalForm": {
+              "id": "4QIE",
+              "other": null
+            },
+            "associatedEntity": {
+              "lei": null,
+              "name": null
+            },
+            "status": "ACTIVE",
+            "expiration": {
+              "date": null,
+              "reason": null
+            },
+            "successorEntity": {
+              "lei": null,
+              "name": null
+            },
+            "successorEntities": [],
+            "creationDate": "2006-03-31T18:30:00Z",
+            "subCategory": null,
+            "otherAddresses": [],
+            "eventGroups": []
+          },
+          "registration": {
+            "initialRegistrationDate": "2026-02-09T10:20:08Z",
+            "lastUpdateDate": "2026-02-09T10:20:08Z",
+            "status": "ISSUED",
+            "nextRenewalDate": "2027-02-09T10:20:08Z",
+            "managingLou": "335800FVH4MOKZS9VH40",
+            "corroborationLevel": "FULLY_CORROBORATED",
+            "validatedAt": {
+              "id": "RA000754",
+              "other": null
+            },
+            "validatedAs": "20AIJPM3915B1ZV",
+            "otherValidationAuthorities": []
+          },
+          "bic": null,
+          "mic": null,
+          "ocid": null,
+          "qcc": null,
+          "gem": null,
+          "permid": null,
+          "spglobal": [
+            "1983596594"
+          ],
+          "conformityFlag": "CONFORMING"
+        },
+        "relationships": {
+          "managing-lou": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/335800QSGN1F3ZYIRX72/managing-lou"
+            }
+          },
+          "lei-issuer": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/335800QSGN1F3ZYIRX72/lei-issuer"
+            }
+          },
+          "field-modifications": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/335800QSGN1F3ZYIRX72/field-modifications"
+            }
+          },
+          "direct-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/335800QSGN1F3ZYIRX72/direct-parent-reporting-exception"
+            }
+          },
+          "ultimate-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/335800QSGN1F3ZYIRX72/ultimate-parent-reporting-exception"
+            }
+          }
+        },
+        "links": {
+          "self": "https://api.gleif.org/api/v1/lei-records/335800QSGN1F3ZYIRX72"
+        }
+      },
+      {
+        "type": "lei-records",
+        "id": "6488JU25N5O436JVC908",
+        "attributes": {
+          "lei": "6488JU25N5O436JVC908",
+          "entity": {
+            "legalName": {
+              "name": "SWITCHGEAR CONTROLS",
+              "language": "en"
+            },
+            "otherNames": [],
+            "transliteratedOtherNames": [],
+            "legalAddress": {
+              "language": "en",
+              "addressLines": [
+                "A-28/1/3&4, Road No. 15, IDA Nacharam",
+                "Telangana"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "Hyderabad",
+              "region": null,
+              "country": "IN",
+              "postalCode": "500076"
+            },
+            "headquartersAddress": {
+              "language": "en",
+              "addressLines": [
+                "A-28/1/3&4, Road No. 15, IDA Nacharam",
+                "Telangana"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "Hyderabad",
+              "region": null,
+              "country": "IN",
+              "postalCode": "500076"
+            },
+            "registeredAt": {
+              "id": "RA000754",
+              "other": null
+            },
+            "registeredAs": "36ABJFS4265K1ZO",
+            "jurisdiction": "IN",
+            "category": "GENERAL",
+            "legalForm": {
+              "id": "A0PS",
+              "other": null
+            },
+            "associatedEntity": {
+              "lei": null,
+              "name": null
+            },
+            "status": "ACTIVE",
+            "expiration": {
+              "date": null,
+              "reason": null
+            },
+            "successorEntity": {
+              "lei": null,
+              "name": null
+            },
+            "successorEntities": [],
+            "creationDate": "2007-08-30T22:00:00Z",
+            "subCategory": null,
+            "otherAddresses": [],
+            "eventGroups": []
+          },
+          "registration": {
+            "initialRegistrationDate": "2025-08-20T05:38:02Z",
+            "lastUpdateDate": "2026-07-07T06:18:39Z",
+            "status": "ISSUED",
+            "nextRenewalDate": "2027-08-19T22:00:00Z",
+            "managingLou": "485100001PLJJ09NZT59",
+            "corroborationLevel": "PARTIALLY_CORROBORATED",
+            "validatedAt": {
+              "id": "RA000754",
+              "other": null
+            },
+            "validatedAs": "36ABJFS4265K1ZO",
+            "otherValidationAuthorities": []
+          },
+          "bic": null,
+          "mic": null,
+          "ocid": null,
+          "qcc": null,
+          "gem": null,
+          "permid": "5096724822",
+          "spglobal": [
+            "1957887023"
+          ],
+          "conformityFlag": "CONFORMING"
+        },
+        "relationships": {
+          "managing-lou": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/6488JU25N5O436JVC908/managing-lou"
+            }
+          },
+          "lei-issuer": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/6488JU25N5O436JVC908/lei-issuer"
+            }
+          },
+          "field-modifications": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/6488JU25N5O436JVC908/field-modifications"
+            }
+          },
+          "direct-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/6488JU25N5O436JVC908/direct-parent-reporting-exception"
+            }
+          },
+          "ultimate-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/6488JU25N5O436JVC908/ultimate-parent-reporting-exception"
+            }
+          }
+        },
+        "links": {
+          "self": "https://api.gleif.org/api/v1/lei-records/6488JU25N5O436JVC908"
+        }
+      },
+      {
+        "type": "lei-records",
+        "id": "549300NEJ0V5UDPOY309",
+        "attributes": {
+          "lei": "549300NEJ0V5UDPOY309",
+          "entity": {
+            "legalName": {
+              "name": "Switchgear AB",
+              "language": "sv"
+            },
+            "otherNames": [],
+            "transliteratedOtherNames": [],
+            "legalAddress": {
+              "language": "sv",
+              "addressLines": [
+                "Utmarksv\u00e4gen 6"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "G\u00e4vle",
+              "region": "SE-X",
+              "country": "SE",
+              "postalCode": "802 91"
+            },
+            "headquartersAddress": {
+              "language": "sv",
+              "addressLines": [
+                "Utmarksv\u00e4gen 6"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "G\u00e4vle",
+              "region": "SE-X",
+              "country": "SE",
+              "postalCode": "802 91"
+            },
+            "registeredAt": {
+              "id": "RA000544",
+              "other": null
+            },
+            "registeredAs": "556541-6822",
+            "jurisdiction": "SE",
+            "category": "GENERAL",
+            "legalForm": {
+              "id": "XJHM",
+              "other": null
+            },
+            "associatedEntity": {
+              "lei": null,
+              "name": null
+            },
+            "status": "ACTIVE",
+            "expiration": {
+              "date": null,
+              "reason": null
+            },
+            "successorEntity": {
+              "lei": null,
+              "name": null
+            },
+            "successorEntities": [],
+            "creationDate": "1997-04-24T00:00:00Z",
+            "subCategory": null,
+            "otherAddresses": [],
+            "eventGroups": []
+          },
+          "registration": {
+            "initialRegistrationDate": "2014-03-12T01:54:00Z",
+            "lastUpdateDate": "2023-02-09T00:00:56Z",
+            "status": "LAPSED",
+            "nextRenewalDate": "2023-02-08T08:15:00Z",
+            "managingLou": "549300O897ZC5H7CY412",
+            "corroborationLevel": "FULLY_CORROBORATED",
+            "validatedAt": {
+              "id": "RA000544",
+              "other": null
+            },
+            "validatedAs": "556541-6822",
+            "otherValidationAuthorities": []
+          },
+          "bic": null,
+          "mic": null,
+          "ocid": "se/556541-6822",
+          "qcc": "QSES7349J8",
+          "gem": null,
+          "permid": "5000598835",
+          "spglobal": [
+            "82306934"
+          ],
+          "conformityFlag": "NON_CONFORMING"
+        },
+        "relationships": {
+          "managing-lou": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/549300NEJ0V5UDPOY309/managing-lou"
+            }
+          },
+          "lei-issuer": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/549300NEJ0V5UDPOY309/lei-issuer"
+            }
+          },
+          "field-modifications": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/549300NEJ0V5UDPOY309/field-modifications"
+            }
+          },
+          "direct-parent": {
+            "links": {
+              "relationship-record": "https://api.gleif.org/api/v1/lei-records/549300NEJ0V5UDPOY309/direct-parent-relationship",
+              "lei-record": "https://api.gleif.org/api/v1/lei-records/549300NEJ0V5UDPOY309/direct-parent"
+            }
+          },
+          "ultimate-parent": {
+            "links": {
+              "relationship-record": "https://api.gleif.org/api/v1/lei-records/549300NEJ0V5UDPOY309/ultimate-parent-relationship",
+              "lei-record": "https://api.gleif.org/api/v1/lei-records/549300NEJ0V5UDPOY309/ultimate-parent"
+            }
+          }
+        },
+        "links": {
+          "self": "https://api.gleif.org/api/v1/lei-records/549300NEJ0V5UDPOY309"
+        }
+      }
+    ]
+  }
+}
