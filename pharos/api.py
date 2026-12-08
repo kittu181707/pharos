@@ -547,6 +547,7 @@ class ArrivalRequest(BaseModel):
     start: Literal["approval", "order"] = "approval"
     order_week: WeekFact | None = None
     comparable_observations: list[ComparableObservation] | None = None
+    need_week: WeekFact | None = None
 
 
 class ElevatorLoadRequest(BaseModel):
@@ -572,6 +573,7 @@ def tool_estimate_arrival(inp: ArrivalRequest) -> ArrivalResult:
         start=inp.start,
         order_week=inp.order_week,
         comparable_observations=inp.comparable_observations,
+        need_week=inp.need_week,
     )
 
 

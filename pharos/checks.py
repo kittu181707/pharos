@@ -150,6 +150,10 @@ class ArrivalResult(ReviewedOutput):
     reference: ReferenceRange | None = None
     reference_onsite_week_range: tuple[int, int] | None = None
     reference_note: str | None = None
+    latest_release_week: int | None = Field(
+        default=None, description="Latest start (order or approval) week that still meets need_week: need week minus the "
+                                  "longest quoted production minus transit. Negative means it was already too late at week 0.")
+    latest_release_basis: str | None = None
 
     review_owner: ClassVar[str] = "project_planner"
     empirical_forecast: EmpiricalForecast | None = None
@@ -233,6 +237,7 @@ def estimate_arrival(
     start: Literal["approval", "order"] = "approval",
     order_week: WeekFact | None = None,
     comparable_observations: list[ComparableObservation] | None = None,
+    need_week: WeekFact | None = None,
 ) -> ArrivalResult:
     """Calculate on-site weeks for a vendor quote that starts at drawing approval (default) or at order placement.
 
@@ -249,10 +254,18 @@ def estimate_arrival(
     reference, note = _reference(observations, earliest, latest, transit_weeks.value)
     optimistic = _optimistic_quote(observations, quoted_production_weeks)
     note = " ".join(filter(None, (duplicate_note, note))) or None
+    latest_release = latest_basis = None
+    if need_week is not None:
+        sources["need_week"] = need_week.source
+        latest_release = need_week.value - quoted_production_weeks.maximum - transit_weeks.value
+        latest_basis = (f"need week {need_week.value} ({need_week.source}) minus longest quoted production "
+                        f"{quoted_production_weeks.maximum} ({quoted_production_weeks.source}) minus transit "
+                        f"{transit_weeks.value} ({transit_weeks.source})")
     if comparable_observations:
         sources["comparable_observations"] = "; ".join(sorted({o.source for o in comparable_observations}))[:300]
     anchor, anchor_name, status_needed = (approval_week, "approval_week", "needs_approval_date") if start == "approval" else (order_week, "order_week", "needs_order_date")
-    common = dict(start=start, weeks_after_start=(earliest, latest), reference=reference, reference_note=note)
+    common = dict(start=start, weeks_after_start=(earliest, latest), reference=reference, reference_note=note,
+                  latest_release_week=latest_release, latest_release_basis=latest_basis)
     after_approval = (earliest, latest) if start == "approval" else None
     if anchor is None:
         what = "approval" if start == "approval" else "order"
@@ -270,6 +283,13 @@ def estimate_arrival(
     sources[anchor_name] = anchor.source
     base = anchor.value
     window = (base + earliest, base + latest)
+    timing = []
+    if need_week is not None and window[1] >= need_week.value:
+        slack = need_week.value - window[1]
+        timing.append(
+            f"Latest on-site week {window[1]} against need week {need_week.value} ({need_week.source}): "
+            + ("zero float, no buffer; any slip makes it late" if slack == 0 else f"late by {-slack} week(s)")
+            + f". Latest release week was {latest_release} ({latest_basis}).")
     ref_window = (base + reference.weeks_after_start[0], base + reference.weeks_after_start[1]) if reference else None
     return ArrivalResult(
         status="conditional_on_quoted_terms", weeks_after_approval=after_approval, onsite_week_range=window,
@@ -277,7 +297,7 @@ def estimate_arrival(
         reason=f"{'Approval' if start == 'approval' else 'Order'} week plus quoted production duration plus transit; no other delays included.",
         sources=sources, reference_onsite_week_range=ref_window,
         empirical_forecast=_empirical_forecast(observations, quoted_production_weeks, base + transit_weeks.value), **common,
-        needs_human=[x for x in (note, optimistic) if x],
+        needs_human=[x for x in (note, optimistic, *timing) if x],
         limitations=[
             "Calculates a conditional quote range; it does not predict supplier reliability.",
             "Calendar time assumes one project week equals one week of production and transit.",

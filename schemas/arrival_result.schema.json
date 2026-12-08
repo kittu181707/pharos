@@ -407,6 +407,31 @@
       "default": null,
       "title": "Reference Note"
     },
+    "latest_release_week": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Latest start (order or approval) week that still meets need_week: need week minus the longest quoted production minus transit. Negative means it was already too late at week 0.",
+      "title": "Latest Release Week"
+    },
+    "latest_release_basis": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Latest Release Basis"
+    },
     "empirical_forecast": {
       "anyOf": [
         {

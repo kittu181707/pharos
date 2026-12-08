@@ -44,6 +44,8 @@ class ExpediteIntake(BaseModel, extra="forbid"):
     text: QuoteText
     source: SourceName
     line_id: LineId
+    decision_as_of: Annotated[str, StringConstraints(pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")] | None = Field(
+        default=None, description="Optional decision date (YYYY-MM-DD). A quote whose validity ended before it is held.")
 
 
 class ExpediteImport(ExpediteIntake):
@@ -67,6 +69,7 @@ class QuotePreview(ReviewedOutput):
     citations: dict[str, QuoteCitation]
     issues: dict[str, str]
     option: dict | None
+    expired_days: int | None = Field(default=None, description="Days the quote had expired by decision_as_of; null if not expired or no date given.")
     review_owner: ClassVar[str] = "buyer_procurement"
 
 
@@ -210,6 +213,7 @@ def preview_expedite(request: ExpediteIntake) -> QuotePreview:
     price = PRICE.fullmatch(values.get("premium", ""))
     validity = values.get("validity", "")
     conditions = values.get("conditions", "")
+    expired_days = None
     low = int(weeks[1]) if weeks else 0
     high = int(weeks[2]) if weeks and weeks[2] else low
     if not weeks or high < low:
@@ -219,7 +223,14 @@ def preview_expedite(request: ExpediteIntake) -> QuotePreview:
     try:
         if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", validity):
             raise ValueError
-        date.fromisoformat(validity)
+        valid_through = date.fromisoformat(validity)
+        as_of = date.fromisoformat(request.decision_as_of) if request.decision_as_of else None
+        if as_of is not None and valid_through < as_of:
+            expired_days = (as_of - valid_through).days
+            issues["validity"] = (
+                f"Quote expired: valid through {validity} (source line {citations['validity'].line if 'validity' in citations else '?'}"
+                f"), {expired_days} day(s) before the decision date {request.decision_as_of}. "
+                "Ask the supplier to re-quote before building a recovery plan on it.")
     except ValueError:
         issues.setdefault("validity", "State the quote expiry as a calendar date in YYYY-MM-DD format.")
     if not conditions or len(conditions) > 500:
@@ -241,7 +252,7 @@ def preview_expedite(request: ExpediteIntake) -> QuotePreview:
         }
     return QuotePreview(
         status="ready_for_review" if option else "needs_data",
-        citations=citations, issues=issues, option=option,
+        citations=citations, issues=issues, option=option, expired_days=expired_days,
         confidence=round((REQUIRED_TERMS - len(issues)) / REQUIRED_TERMS, 3),
         confidence_basis=(
             f"{REQUIRED_TERMS - len(issues)}/{REQUIRED_TERMS} required quote terms were captured on one cited line each; "

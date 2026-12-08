@@ -10,6 +10,7 @@ from typing import Any, Optional
 
 from . import extract as X
 from . import llm_extract
+from .sentence_view import sentence_view
 from .ingest import ParsedDocument
 from .lead_time_phrases import rescue_lead_time
 from .schemas import Evidence, FieldValue
@@ -212,7 +213,9 @@ def build_context(
     llm = None if RULES_ONLY.get() else llm_extract.client_from_env()
     notes: list[str] = []
     for role, doc in docs.items():
-        fields[role] = X.extract_document(doc, facts.get("offered_model") if role == "alternate" else None)
+        # Site logistics are often one run-on line of sentences; read each sentence on its own.
+        fields[role] = X.extract_document(sentence_view(doc) if role == "logistics" else doc,
+                                          facts.get("offered_model") if role == "alternate" else None)
         if role == "alternate":
             rescue_lead_time(doc, fields[role])
         if llm is not None:

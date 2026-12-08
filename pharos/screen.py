@@ -6,6 +6,7 @@ No electrical clearance is issued: an impedance change always returns "engineer 
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from typing import Any, Optional
 
 from decimal import Decimal
@@ -13,7 +14,7 @@ from decimal import Decimal
 from . import units as U
 from .compare import applicable_fields, spec_deviation
 from .context import CaseContext
-from .extract import FIELD_LABELS
+from .extract import FIELD_LABELS, _evidence
 from .schemas import Evidence, Finding, FollowUp, FieldValue, ScreenResult
 
 
@@ -137,10 +138,117 @@ def _native_mass(value: float) -> Decimal:
     return mass
 
 
+_LIFT_HEADROOM = Decimal("0.2")  # whole-unit weight must leave this share of the elevator limit free before rigging is assumed to fit
+
+
 def _above_mass(load: Decimal, limit: Decimal) -> bool:
     # Native unit conversion uses floats. Ignore binary roundoff, not a reporting
     # increment or an engineering allowance on the documented limit.
     return load - limit > max(abs(load), abs(limit)) * Decimal("1e-15")
+
+
+# ---------------------------------------------------------------- free-text dimensions and door openings
+_DIM_UNIT = r"(?:mm|cm|m|inches|inch|in|feet|ft|\"|')"
+_AXIS_WORD = r"(?:length|width|height|depth|long|wide|high|deep|tall|L|W|H|D)"
+_DIM_TRIPLE = re.compile(
+    rf"\b(?:overall(?:\s+(?:size|dimensions?))?|dimensions?|size)\b\s*(?:\(\s*[LWHD]\s*[x×]\s*[LWHD]\s*[x×]\s*[LWHD]\s*\))?\s*[:=-]?\s*"
+    rf"(?P<a>{U.NUM})\s*(?P<ua>{_DIM_UNIT})?(?:\s*(?P<la>{_AXIS_WORD})\b)?\s*[x×]\s*"
+    rf"(?P<b>{U.NUM})\s*(?P<ub>{_DIM_UNIT})?(?:\s*(?P<lb>{_AXIS_WORD})\b)?\s*[x×]\s*"
+    rf"(?P<c>{U.NUM})\s*(?P<uc>{_DIM_UNIT})(?:\s*(?P<lc>{_AXIS_WORD})\b)?(?![\w²³/])", re.I)
+_AXIS_KIND = {"l": "length", "length": "length", "long": "length", "w": "width", "width": "width", "wide": "width",
+              "d": "width", "depth": "width", "deep": "width", "h": "height", "height": "height", "high": "height",
+              "tall": "height"}
+_DOOR_PAIR = re.compile(
+    rf"\b(?:door(?:way)?|landing\s+door|delivery\s+door)(?:\s+(?:opening|clear\s+opening|clear))?\s*[:=-]?\s*"
+    rf"(?P<a>{U.NUM})\s*(?P<ua>{_DIM_UNIT})?\s*[x×]\s*(?P<b>{U.NUM})\s*(?P<ub>{_DIM_UNIT})(?![\w²³/])", re.I)
+
+
+def _unit_mm(number: str, unit: str) -> Optional[float]:
+    n = U.parse_number(number)
+    return U.length_to_mm(n, unit) if n is not None else None
+
+
+def _doc_lines(doc: Any):
+    for page in doc.pages:
+        if page.status == "ok":
+            for line in page.text.splitlines():
+                yield page.number, line
+
+
+def _free_text_dimensions(ctx: CaseContext) -> Optional[FieldValue]:
+    """Overall L x W x H written as 'Overall 80 in L x 64 in W x 74 in H' or 'Overall 1.70 m x 1.40 m x 2.10 m'.
+
+    Read only when the structured extractor found nothing. Letters or words after the numbers order the axes; without
+    them the three values stay unordered, and the checks below then use their conservative unordered rules."""
+    doc = ctx.docs.get("alternate")
+    if doc is None:
+        return None
+    found: list[tuple[dict[str, float] | list[float], bool, int, str]] = []
+    for page, line in _doc_lines(doc):
+        for m in _DIM_TRIPLE.finditer(line):
+            unit_c = m["uc"]
+            mm = [_unit_mm(m[k], m[f"u{k}"] or unit_c) for k in ("a", "b", "c")]
+            if any(v is None or v <= 0 for v in mm):
+                return None
+            kinds = [_AXIS_KIND.get((m[f"l{k}"] or "").casefold()) for k in ("a", "b", "c")]
+            if sorted(k for k in kinds if k) == ["height", "length", "width"]:
+                value: Any = {kind: v for kind, v in zip(kinds, mm)}
+                found.append((value, True, page, m.group(0)))
+            else:
+                found.append(({"unordered": sorted(mm)}, False, page, m.group(0)))
+    if not found:
+        return None
+    ref = sorted(found[0][0]["unordered"] if "unordered" in found[0][0] else found[0][0].values())
+    for value, _, _, _ in found[1:]:
+        other = sorted(value["unordered"] if "unordered" in value else value.values())
+        if any(not U.same_number(a, b, rel=5e-3) for a, b in zip(ref, other)):
+            return None
+    value, ordered, page, quote = found[0]
+    ev = _evidence(doc, page, quote)
+    if not ev.verified:
+        return None
+    return FieldValue(field="dimensions_mm", status="documented", value=value, unit="mm",
+                      detail={"ordered": ordered, "sorted_mm": ref}, evidence=[ev], confidence=0.7,
+                      notes=["read from a free-text dimension line with unit conversion"]
+                      + ([] if ordered else ["dimension order (length / width / height) is not labelled"]))
+
+
+def _free_text_door(ctx: CaseContext) -> Optional[tuple[FieldValue, FieldValue]]:
+    """A door opening written as a bare pair ('Door 2,400 mm x 2,600 mm') is read as width x height, the smaller
+    figure taken as the width, which is the conservative reading for a unit that must pass upright."""
+    doc = ctx.docs.get("logistics")
+    if doc is None:
+        return None
+    pairs = []
+    for page, line in _doc_lines(doc):
+        for m in _DOOR_PAIR.finditer(line):
+            a, b = _unit_mm(m["a"], m["ua"] or m["ub"]), _unit_mm(m["b"], m["ub"])
+            if a is None or b is None or a <= 0 or b <= 0:
+                return None
+            pairs.append((sorted((a, b)), page, m.group(0)))
+    if not pairs or any(any(not U.same_number(x, y, rel=5e-3) for x, y in zip(pairs[0][0], other[0])) for other in pairs[1:]):
+        return None
+    (width, height), page, quote = pairs[0]
+    ev = _evidence(doc, page, quote)
+    if not ev.verified:
+        return None
+    note = ["a bare 'A x B' door opening is read as width x height with the smaller figure as the width"]
+    return (FieldValue(field="door_width_mm", status="documented", value=round(width, 1), unit="mm", evidence=[ev], confidence=0.7, notes=note),
+            FieldValue(field="door_height_mm", status="documented", value=round(height, 1), unit="mm", evidence=[ev], confidence=0.7, notes=note))
+
+
+def _with_free_text_readings(ctx: CaseContext) -> CaseContext:
+    """Fill a constraint or dimension the structured extractor could not read, only from an explicit, unambiguous line."""
+    fields = {**ctx.fields}
+    constraints = dict(ctx.constraints)
+    if ctx.has("alternate") and ctx.f("alternate", "dimensions_mm").status == "not_stated":
+        if (dims := _free_text_dimensions(ctx)) is not None:
+            fields["alternate"] = {**fields.get("alternate", {}), "dimensions_mm": dims}
+    if ctx.has("logistics") and all(constraints[k].status in {"not_stated", "could_not_read"}
+                                    for k in ("door_width_mm", "door_height_mm")):
+        if (door := _free_text_door(ctx)) is not None:
+            constraints["door_width_mm"], constraints["door_height_mm"] = door
+    return replace(ctx, fields=fields, constraints=constraints)
 
 
 # ---------------------------------------------------------------- free-text weights
@@ -249,6 +357,19 @@ def _elevator(ctx: CaseContext, missing: list[str]) -> Optional[Finding]:
         if bound is None:
             return _gap_finding(ctx, "weight:elevator", "physical", hv, "Heaviest shipping section",
                                 f"Please state the shipping sections and the weight of each. The freight elevator limit is {U.fmt(cap_kg)} kg.")
+        if _above_mass(_native_mass(bound.value), native_limit) and bound is ship_total:
+            excess = float(_native_mass(bound.value) - native_limit)
+            return Finding(
+                key="weight:elevator", topic="physical", label="conclusive",
+                title="Shipping weight exceeds the freight elevator limit",
+                summary=(f"The submittal states a shipping weight of {U.fmt(float(bound.value))} kg ({_page_ref(bound.evidence)}) and no lighter "
+                         f"shipping sections; the freight elevator is limited to {U.fmt(cap_kg)} kg, {U.fmt(excess)} kg less, before any rigging. "
+                         f"As described it cannot use this elevator; only a documented split into lighter lifts or another route changes that."),
+                constraint=cdict, requirement_evidence=cap.evidence, supplier_evidence=bound.evidence,
+                formula=f"{U.fmt(float(bound.value))} kg > {U.fmt(cap_kg)} kg",
+                computed={"total_kg": float(bound.value), "limit_kg": cap_kg, "excess_kg": excess},
+                follow_up=FollowUp(kind="route", question=f"The unit ships at {U.fmt(float(bound.value))} kg but the freight elevator limit is {U.fmt(cap_kg)} kg. Can it ship in lifts no heavier than {U.fmt(cap_kg)} kg gross, or is another documented route (crane, hatch) available?"),
+                confidence=bound.confidence)
         if _above_mass(_native_mass(bound.value), native_limit):
             return Finding(
                 key="weight:elevator", topic="physical", label="not_stated",
@@ -285,6 +406,17 @@ def _elevator(ctx: CaseContext, missing: list[str]) -> Optional[Finding]:
             status = "needs_data" if native_gross is None else "within_weight_limit"
     comp = {"section_kg": float(native_section), "limit_kg": cap_kg, "gross_kg": float(native_gross) if native_gross is not None else None, "bounded_by_total": bounded}
     scope = "Clears the weight on this one lift only: the route, turns and installation are checked separately."
+    if bounded and status == "needs_data" and native_section <= native_limit * (1 - _LIFT_HEADROOM):
+        headroom = float(native_limit - native_section)
+        return Finding(
+            key="weight:elevator", topic="physical", label="cleared",
+            title="Whole-unit weight leaves ample headroom under the freight elevator limit",
+            summary=(f"The whole unit weighs {U.fmt(float(section.value))} kg ({_page_ref(ev)}), so no section can be heavier; the limit is {U.fmt(cap_kg)} kg, "
+                     f"leaving {U.fmt(headroom)} kg ({headroom / cap_kg:.0%}) for rigging and handling equipment, which are not documented."),
+            constraint=cdict, requirement_evidence=cap.evidence, supplier_evidence=ev,
+            formula=f"{U.fmt(float(section.value))} kg ≤ {U.fmt(cap_kg)} kg × {1 - _LIFT_HEADROOM:.0%}", computed=comp,
+            scope_note=scope + f" Cleared on a headroom basis: the whole-unit weight is within {1 - _LIFT_HEADROOM:.0%} of the limit, with no gross lift stated.",
+            confidence=min(conf, 0.7))
     if status == "exceeds_limit":
         load_txt = U.fmt(float(load))
         limit_txt = U.fmt(cap_kg)
@@ -706,9 +838,17 @@ def _spec_findings(ctx: CaseContext) -> list[Finding]:
     return out
 
 
+def _unanchored_reactance_gap(ctx: CaseContext, finding: Finding) -> bool:
+    if finding.key not in {"electrical:impedance", "electrical:reactance"} or finding.label != "not_stated":
+        return False
+    name = "xd_subtransient_pct" if finding.key == "electrical:reactance" else "impedance_pct"
+    return all(ctx.f(role, name).status == "not_stated" for role in ("spec", "original"))
+
+
 def screen(ctx: CaseContext) -> ScreenResult:
     if not ctx.has("alternate"):
         raise ValueError("screen_consequences needs an 'alternate' (supplier submittal) document")
+    ctx = _with_free_text_readings(ctx)
     missing: list[str] = []
     findings: list[Finding] = []
     for fn in (_elevator, _slab, _door, _ceiling, _heat):
@@ -726,8 +866,12 @@ def screen(ctx: CaseContext) -> ScreenResult:
     open_n = len(findings) - conclusive - cleared
     summary = f"{conclusive} conclusive, {cleared} cleared (each for its own constraint only), {open_n} open."
     confidences = [f.confidence for f in findings]
-    needs_human = [f"{f.title}: {f.follow_up.question}" for f in findings if f.follow_up.question] + missing
-    disposition, cleared_keys = disposition_for(findings, missing, needs_human)
+    # An alternate that omits a reactance neither the specification nor the original states leaves no change to screen:
+    # the gap stays a finding (a release check for the buyer) but does not by itself hold the screen.
+    unanchored = [f for f in findings if _unanchored_reactance_gap(ctx, f)]
+    judged = [f for f in findings if f not in unanchored]
+    needs_human = [f"{f.title}: {f.follow_up.question}" for f in judged if f.follow_up.question] + missing
+    disposition, cleared_keys = disposition_for(judged, missing, needs_human)
     return ScreenResult(
         case_id=ctx.case_id, findings=findings, missing_project_facts=missing, summary=summary,
         disposition=disposition, cleared_constraints=cleared_keys,
@@ -738,6 +882,7 @@ def screen(ctx: CaseContext) -> ScreenResult:
         ),
         needs_human=needs_human,
         limitations=[
+            *(f"{f.title}: no baseline exists to compare, so it is a release check, not a screened change." for f in unanchored),
             "Checks only the named physical and electrical constraints; it does not approve a design.",
             "A cleared finding clears that one constraint only. disposition=clear means every screened constraint is "
             "satisfied with cited evidence; it does not cover constraints that were not screened.",

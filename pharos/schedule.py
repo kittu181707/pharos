@@ -210,6 +210,18 @@ def assess_delivery_risk(
                 review.append(f"{label} {line.line_id}: request a sourced ready-for-handoff week.")
             elif line.action == "resolve_condition":
                 review.append(f"{label} {line.line_id}: resolve the open condition(s) on the readiness date.")
+            if line.margin_to_deadline_weeks is not None and line.margin_to_deadline_weeks <= 0:
+                late = -line.margin_to_deadline_weeks
+                cites = [f"ready week {line.ready.week}: {line.ready.source}"]
+                if required_handoff_week is not None and deadline == required_handoff_week.value:
+                    cites.append(f"deadline week {deadline}: {required_handoff_week.source}")
+                else:
+                    cites.append(f"deadline week {deadline}")
+                review.append(
+                    f"{label} {line.line_id}: "
+                    + ("zero float, no buffer against the deadline; any slip makes it late" if late == 0
+                       else f"late by {late} week(s) against the deadline")
+                    + f" ({'; '.join(cites)}). Decide on expediting, resequencing or an alternate source.")
     if recovery_target_weeks is not None and target_status == "needs_data":
         review.append("Supply dated, condition-free readiness records before judging the recovery target.")
     if unsourced:

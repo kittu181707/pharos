@@ -19,7 +19,7 @@ from .context import CaseContext, build_context, resolve_schedule
 from .decide import decide as _decide
 from .discovery import find_alternatives as _find_alternatives
 from .ingest import DocumentLimitError, ParsedDocument, load_document
-from .quote_intake import ExpediteImport, preview_expedite
+from .quote_intake import ExpediteImport, ExpediteIntake, preview_expedite
 from .schemas import (
     CaseInput,
     CompareResult,
@@ -422,7 +422,7 @@ def decide_and_ask(inp: CaseInput, store: Optional[Store] = None, *,
 
 def import_expedite(case_id: str, request: ExpediteImport, store: Optional[Store] = None) -> DecisionResult:
     """Append one verified draft; optimistic versioning guards the full read/compute/write."""
-    option = preview_expedite(request).option
+    option = preview_expedite(ExpediteIntake(text=request.text, source=request.source, line_id=request.line_id)).option
     if option is None:
         raise ValueError("Resolve the quote preview issues before importing.")
     as_of = date.fromisoformat(request.decision_as_of).isoformat()

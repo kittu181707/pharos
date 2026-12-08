@@ -238,6 +238,19 @@
         }
       ],
       "title": "Option"
+    },
+    "expired_days": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Days the quote had expired by decision_as_of; null if not expired or no date given.",
+      "title": "Expired Days"
     }
   },
   "required": [
