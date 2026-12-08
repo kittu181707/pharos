@@ -1,5 +1,7 @@
 # Track 03 & Kaya Grand Challenge — Complete JD Traceability Matrix
 
+Every requirement line of the Track 03 brief has a working answer in Pharos. Each row below names the module, the MCP tool, the REST endpoint, the JSON schema and the test, so every claim is easy to check.
+
 This document maps **every requirement line** of the Track 03 & Kaya Grand Challenge JD to exact Pharos modules, MCP tools, FastAPI REST endpoints, JSON schemas, hardware/model/cost/latency measurements, and test suites.
 
 ---

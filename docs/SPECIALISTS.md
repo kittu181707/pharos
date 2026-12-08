@@ -1,5 +1,7 @@
 # Pharos specialist jobs
 
+Pharos gives Amber seven specialist jobs through 21 default MCP tools: compliance, discovery, site impact, delivery risk, commercial, vendor prequalification and the decision brief. Every tool returns structured JSON with an answer, a confidence, its citations and the items a person must check. One engine serves MCP, the REST API and the web workbench.
+
 The registry counts below were measured at this commit by listing every tool in each configuration from the [registry exporter](../scripts/export_tool_registry.py). The generated names and counts match [TOOL_REGISTRY.json](TOOL_REGISTRY.json). Each tool returns structured JSON with review information.
 
 | Exported profile | Tools registered |
