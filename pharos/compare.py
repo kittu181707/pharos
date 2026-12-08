@@ -261,13 +261,17 @@ def spec_deviation(spec: FieldValue, alt: FieldValue) -> Optional[bool]:
     if spec.field == "bil_kv" and (isinstance(s, dict) or isinstance(a, dict) or (spec.detail or {}).get("side") or (alt.detail or {}).get("side")):
         return _sided_bil_deviation(spec, alt)
     if spec.field == "tap_configuration":
+        required_mode = (spec.detail or {}).get("mode")
+        offered_mode = (alt.detail or {}).get("mode")
+        if required_mode and offered_mode and required_mode != offered_mode:
+            return True
         for direction in ("above", "below"):
             if a[direction] < s[direction] or (spec.qualifier != "min" and a[direction] != s[direction]):
                 return True
         steps = [key for key in ("above_step_pct", "below_step_pct") if key in s]
         if any(key in a and not U.same_number(a[key], s[key], rel=1e-3) for key in steps):
             return True
-        return None if any(key not in a for key in steps) else False
+        return None if (required_mode and not offered_mode) or any(key not in a for key in steps) else False
     if spec.field == "system_voltage":
         return _voltage_class_deviation(str(s), str(a))
     if spec.field == "doe_efficiency_compliance":
@@ -276,6 +280,9 @@ def spec_deviation(spec: FieldValue, alt: FieldValue) -> Optional[bool]:
         return str(a).lower() != "qualified" if str(s).lower() == "qualified" else str(s).lower() != str(a).lower()
     if spec.field == "sound_level_dba":
         sd, ad = spec.detail or {}, alt.detail or {}
+        if (sd.get("indeterminate_distance") or ad.get("indeterminate_distance")
+                or sd.get("weighting") != ad.get("weighting")):
+            return None
         for key in ("basis", "distance_m"):
             if sd.get(key) is not None and ad.get(key) is not None and sd[key] != ad[key]:
                 return None  # sound pressure at another distance, or sound power: not the same quantity
@@ -517,7 +524,9 @@ def requirement_checks(fields: list[str], spec_f: dict, cand_f: dict, cand_doc) 
                                              "Cannot compare these values on a common basis; confirm the labelled axes."
                                          ]))
         elif al.status == "conflicting":
-            reqs.append(RequirementCheck(**base, verdict="conflicting", submittal_evidence=al.evidence, notes=al.notes or ["the document states conflicting values"]))
+            verdict = "needs_review" if (al.detail or {}).get("unresolved_basis") else "conflicting"
+            reqs.append(RequirementCheck(**base, verdict=verdict, submittal_evidence=al.evidence,
+                                         notes=al.notes or ["the document states conflicting values"]))
         elif al.status == "could_not_read":
             reqs.append(RequirementCheck(**base, verdict="unreadable", submittal_evidence=al.evidence, searched=_searched(cand_doc, label), notes=al.notes))
         else:
@@ -564,11 +573,11 @@ _RATING_KINDS = (
     ("voltage", re.compile(rf"(?<![\w.]){NUM}\s*(?:[YΔD]\s*/\s*{NUM}\s*)?(?:kV|V|volts?)(?:ac|dc|AC|DC)?\b(?!A)")),
     ("current", re.compile(rf"(?<![\w.]){NUM}\s*(?:kA|A|amps?|amperes?)\b")),
     ("frequency", re.compile(rf"(?<![\w.]){NUM}\s*Hz\b", re.I)),
-    ("percentage", re.compile(rf"(?<![\w.]){NUM}\s*%")),
+    ("percentage", re.compile(rf"(?<![\w.]){NUM}\s*(?:%|percent\b|per\s+cent\b)", re.I)),
     ("dimension", re.compile(rf"(?<![\w.]){NUM}\s*(?:mm|cm|m|in|inch(?:es)?|ft|feet|[\"'])(?![\w²³/])", re.I)),
     ("weight", re.compile(rf"(?<![\w.]){NUM}\s*(?:kg|kgs|lbs?|pounds?|tonnes?)\b", re.I)),
     ("volume", re.compile(rf"(?<![\w.]){NUM}\s*(?:L|litres?|liters?|gal(?:lons?)?|m3|m³)\b", re.I)),
-    ("sound level", re.compile(rf"(?<![\w.]){NUM}\s*(?:dBA|dB\s*\(\s*A\s*\))", re.I)),
+    ("sound level", re.compile(rf"(?<![\w.]){NUM}\s*(?:dBA|dB\s*\(\s*A\s*\)|dB)\b", re.I)),
     ("duration", re.compile(rf"(?<![\w.]){NUM}\s*(?:minutes?|mins?|hours?|hrs?)\b", re.I)),
 )
 _FIELD_KIND = {
@@ -581,10 +590,12 @@ _FIELD_KIND = {
     "total_weight_kg": "weight", "heaviest_transport_weight_kg": "weight", "shipping_total_weight_kg": "weight",
     "heat_loss_kw": "power", "standby_kw": "power", "prime_kw": "power", "continuous_kw": "power", "rated_kw": "power",
     "fuel_tank_l": "volume", "sound_level_dba": "sound level", "autonomy_min": "duration",
+    "insulation_level_pct": "percentage",
 }
 _NUMERIC_LABEL = re.compile(r"^\s*[A-Za-z][\w /()&,.'-]{1,60}?\s*(?::|=|≤|≥|\t|\s{2,})\s*\S")
 _TOLERANCE_OR_LOAD_POINT = re.compile(
-    r"(?:±|\+/-)\s*" + NUM + r"\s*%?|\b(?:at|@)\s*" + NUM + r"\s*(?:%|m|ft|feet|metres?|meters?)(?![\w²³/])", re.I)
+    r"(?:±|\+/-)\s*" + NUM + r"\s*%?|(?:\bat\b|@)\s*" + NUM
+    + r"\s*(?:%|m|ft|feet|metres?|meters?)(?![\w²³/])", re.I)
 
 
 _CONTEXT_QUANTITY = re.compile(
@@ -596,11 +607,17 @@ _CONTEXT_QUANTITY = re.compile(
 
 def _rating_kinds(clause: str) -> set[str]:
     """Kinds of rated quantity a buyer clause states (a numeric requirement), ignoring tolerances and load points."""
+    from .extract import _LOADPCT_RE, _SOUND_DISTANCE
+
     def kinds_of(text: str) -> set[str]:
         return {kind for kind, pattern in _RATING_KINDS if pattern.search(text)}
 
     # A tolerance or load point is not itself a requirement, unless it is all the line states ("Voltage regulation: +/- 0.5 %").
-    kinds = kinds_of(_TOLERANCE_OR_LOAD_POINT.sub(" ", clause)) or (kinds_of(clause) if re.search(r"±|\+/-", clause) else set())
+    context_free = _LOADPCT_RE.sub(" ", clause)
+    if re.search(r"\bdB(?:A|\s*\(\s*A\s*\))?(?!\w)", clause, re.I):
+        context_free = _SOUND_DISTANCE.sub(" ", context_free)
+    kinds = kinds_of(_TOLERANCE_OR_LOAD_POINT.sub(" ", context_free)) or (
+        kinds_of(clause) if re.search(r"±|\+/-", clause) else set())
     if _is_heading(clause):
         return kinds  # a title names a topic; it states no quantity that needs evaluating
     if BIL_LABEL.search(clause):
@@ -928,6 +945,7 @@ def check_submittal(ctx: CaseContext, *, require_readable: bool = True) -> Submi
     reqs = preserve_reference_review(ctx.docs["spec"], reqs)
     reqs = revision_reviewer(ctx.docs["spec"], ctx.docs["alternate"])(reqs)
     reqs = apply_explicit_denials(ctx.docs["alternate"], reqs)
+    reqs = preserve_footnote_review(ctx.docs["alternate"], reqs, supplier=True)
     std_checks, std_warnings = check_standards_compliance(ctx.docs["spec"], ctx.docs["alternate"])
     reqs.extend(std_checks)
     for role in ("spec", "alternate"):

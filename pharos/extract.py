@@ -25,6 +25,7 @@ EQUIPMENT_FIELDS = [
     "primary_voltage_v",
     "secondary_voltage_v",
     "impedance_pct",
+    "insulation_level_pct",
     "xd_subtransient_pct",
     "winding_config",
     "dimensions_mm",
@@ -71,6 +72,7 @@ FIELD_LABELS = {
     "primary_voltage_v": "Primary voltage (V)",
     "secondary_voltage_v": "Secondary voltage (V)",
     "impedance_pct": "Impedance (%Z)",
+    "insulation_level_pct": "Cable insulation level (%)",
     "xd_subtransient_pct": "Subtransient reactance Xd'' (%)",
     "winding_config": "Winding configuration",
     "dimensions_mm": "Overall dimensions (mm)",
@@ -94,7 +96,7 @@ FIELD_LABELS = {
     "overall_depth_mm": "Overall depth (mm)",
     "overall_height_mm": "Overall height (mm)",
     "fuel_tank_l": "Fuel tank capacity (L)",
-    "sound_level_dba": "Sound level (dBA)",
+    "sound_level_dba": "Sound level",
     "efficiency_pct": "Efficiency (%)",
     "thd_pct": "Total harmonic distortion (%)",
     "autonomy_min": "Battery autonomy / run time (min)",
@@ -122,6 +124,7 @@ FIELD_UNITS = {
     "primary_voltage_v": "V",
     "secondary_voltage_v": "V",
     "impedance_pct": "%",
+    "insulation_level_pct": "%",
     "xd_subtransient_pct": "%",
     "dimensions_mm": "mm",
     "heaviest_transport_weight_kg": "kg",
@@ -177,7 +180,9 @@ _STD_RE = re.compile(
 _QUOTE_FIX = str.maketrans({"“": '"', "”": '"', "″": '"', "’": "'", "‘": "'", "′": "'"})
 
 
-_LOADPCT_RE = re.compile(r"\b(?:at|@)\s*\d+(?:\.\d+)?\s*%\s*(?:load|rated|of\s+rated|loading)\b", re.I)
+_LOADPCT_RE = re.compile(
+    rf"(?:\bat\b|@)\s*{NUM}(?:\s*%?\s*(?:to|[-–])\s*{NUM})?\s*%\s*(?:loading|load|rated|of\s+rated)\b", re.I,
+)
 
 
 def clean_line(line: str) -> str:
@@ -383,7 +388,7 @@ def scan_rated_kva(doc: ParsedDocument) -> list[Cand]:
     return out
 
 
-_VOLT_NUM = rf"({NUM})\s*(?:[YyΔ](?:\s*/\s*{NUM})?)?\s*(kV|V)\b"
+_VOLT_NUM = rf"({NUM})\s*(?:(?:GrdY|Y|Δ)(?:\s*/\s*{NUM})?)?\s*(kV|V)\b"
 _RATIO_RE = re.compile(
     rf"({NUM})\s*(kV|V)?\s*(?:/|-|–|—|to|:)\s*({NUM})\s*[YyΔ]?(?:\s*/\s*{NUM})?\s*(kV|V)\b",
     re.I,
@@ -471,6 +476,17 @@ def _voltage_lines(doc: ParsedDocument) -> Iterable[tuple[int, str]]:
             yield page, clause
 
 
+_WINDING_PAIR = re.compile(
+    rf"(?P<hv>{NUM})(?:\s*(?:GrdY|Y)\s*/\s*{NUM})?\s*(?P<hunit>kV|V)?\s*(?:delta)?\s*[-–—/]\s*"
+    rf"(?P<lv>{NUM})\s*(?:GrdY|Y)\s*/\s*{NUM}\s*(?P<lunit>kV|V)?\b", re.I,
+)
+
+_VOLT_LABEL_PAIR = re.compile(r"\b(?:HV\s*/\s*LV|primary\s*/\s*secondary)\s*:", re.I)
+_DELTA_PAIR = re.compile(
+    rf"({NUM})\s*(kV|V)\s*delta\s*/\s*({NUM})\s*Y\s*/\s*{NUM}\s*(kV|V)\b", re.I,
+)
+
+
 def scan_voltages(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
     pri: list[Cand] = []
     sec: list[Cand] = []
@@ -484,11 +500,26 @@ def scan_voltages(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
                 continue  # a range, ceiling or class describes the product line, not this unit
             if not re.search(r"\b(volt|voltage|ratio|primary|secondary|hv|lv|kv|v)\b", s.lower()):
                 continue
+            pair = _WINDING_PAIR.search(s)
+            if pair and not (_PRI_LABEL.search(s) or _SEC_LABEL.search(s)):
+                hunit, lunit = pair["hunit"], pair["lunit"]
+                hv, lv = U.parse_number(pair["hv"]), U.parse_number(pair["lv"])
+                if hv is not None and lv is not None:
+                    if not hunit and not lunit and hv >= 100 and lv >= 100 and re.match(r"^voltage\s*:", s, re.I):
+                        hunit = lunit = "V"
+                    high = U.volts_from(hv, hunit or lunit) if hunit or lunit else None
+                    low = U.volts_from(lv, lunit or hunit) if hunit or lunit else None
+                    if high and low and high > low:
+                        pri.append(Cand(high, page, line, "V"))
+                        sec.append(Cand(low, page, line, "V"))
+                        continue
             has_system_voltage = bool(_SYSTEM_VOLTAGE.search(s))
             if has_system_voltage and not _has_winding_system_voltage(s):
                 continue
             if _PAIR_LABEL.search(s) and not has_system_voltage:
-                pr = _ratio_pair(s)
+                explicit = _DELTA_PAIR.search(s) if _VOLT_LABEL_PAIR.search(s) else None
+                pr = ((U.volts_from(U.parse_number(explicit[1]), explicit[2]),
+                       U.volts_from(U.parse_number(explicit[3]), explicit[4])) if explicit else _ratio_pair(s))
                 if pr:
                     pri.append(Cand(pr[0], page, line, "V"))
                     sec.append(Cand(pr[1], page, line, "V"))
@@ -559,7 +590,7 @@ def scan_voltages(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
     return pri, sec
 
 
-_IMP_LABEL = re.compile(r"(%\s*i?z\b|\bz\s*%|\bz\s*\(\s*%\s*\)|\bpercent(?:age)?\s+impedance|\bimpedance\b|\bimp\.)", re.I)
+_IMP_LABEL = re.compile(r"(%\s*i?z\b|\bz\s*%|\bz\s*\(\s*%\s*\)|\bz(?=\s*[:=])|\bpercent(?:age)?\s+impedance|\bimpedance\b|\bimp\.)", re.I)
 _IMP_EXCL = re.compile(r"zero[- ]sequence|\bz0\b|\bx0\b|\br0\b|\bnegative[- ]sequence|impedance\s+toleran|toleran\w*\s+(?:on|of)\s+(?:the\s+)?impedance|of\s+nominal\s+value|impedance\s+values?\s+(?:greater|less)\s+than", re.I)
 _TIER1 = re.compile(rf"[^\d\n]{{0,40}}?({NUM})\s*(%|percent|per\s*cent|pu|p\.u\.)", re.I)
 _TIER0 = re.compile(rf"[^\d\n]{{0,12}}?\(\s*%\s*\)[\s:=.\-–—]*({NUM})\b", re.I)
@@ -572,7 +603,7 @@ _TOL_POINTS = re.compile(r"\s*(?:%\s*)?(?:percent(?:age)?\s+points?|pct\.?\s*poi
 
 def scan_impedance(doc: ParsedDocument) -> list[Cand]:
     out: list[Cand] = []
-    for page, line in _lines(doc):
+    for page, line in _rating_lines(doc):
         if _IMP_EXCL.search(line):
             continue
         tol_m = _TOL_VALUE.search(line)
@@ -1264,6 +1295,7 @@ def scan_currents(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
 
 def scan_short_circuit(doc: ParsedDocument) -> list[Cand]:
     out: list[Cand] = []
+    assemblies: list[Cand] = []
     for page, line in _lines(doc):
         s = clean_line(line)
         if not re.search(r"\b(short[- ]circuit|interrupting|sccr|aic|fault\s+(?:current|rating)|short[- ]time\s+(?:withstand|current))\b", s, re.I):
@@ -1274,24 +1306,36 @@ def scan_short_circuit(doc: ParsedDocument) -> list[Cand]:
         if m:
             n = U.parse_number(m.group(1))
             if n is not None:
-                out.append(Cand(n, page, line, "kA", qualifier=_qualifier(line)))
-    return out
+                candidate = Cand(n, page, line, "kA", qualifier=_qualifier(line))
+                out.append(candidate)
+                if re.search(r"\b(?:assembly|switchgear|switchboard)\s+(?:SCCR|short[- ]circuit\s+(?:current\s+)?rating)\b", s, re.I):
+                    assemblies.append(candidate)
+    return assemblies or out
 
 
 BIL_LABEL = re.compile(r"\b(?:BIL|basic\s+impulse(?:\s+(?:insulation|withstand))?(?:\s+(?:level|rating|voltage))?"
                        r"|(?:lightning\s+)?impulse\s+withstand(?:\s+(?:level|rating|voltage))?)\b", re.I)
+_IMPULSE_TEST = re.compile(
+    rf"\blightning\s+impulse\s+test\s*,?\s*(?P<side>primary|secondary|HV|LV)\s*:\s*"
+    rf"full[- ]wave\s+(?P<value>{NUM})\s*kV\s*(?:crest|peak)?\s*[,;]?\s*passed\b", re.I,
+)
 TAP_LABEL = re.compile(r"\btaps?\b", re.I)
 RISE_LABEL = re.compile(
-    r"\b(?:(?:average\s+)?winding\s+(?:temperature\s+)?rise|(?:average\s+)?temp(?:erature|\.)?\s+rise|average\s+rise)\b"
-    r"|(?<=\bC)\s+(?:average\s+|winding\s+)*rise\b", re.I)
-CLAUSE_SPLIT = re.compile(r";|(?<!\bStd\.)(?<!\bRev\.)(?<!\bNo\.)(?<!\bEd\.)(?<!\d\?)(?<=[.!?])\s+", re.I)  # "15? kV": a placeholder digit, not a sentence end
+    r"\b(?:(?:avg\.?\s+|average\s+)?winding\s+(?:temperature\s+)?rise|(?:average\s+)?temp(?:erature|\.)?\s+rise|average\s+rise)\b"
+    r"|^rise(?=\s*(?::|=|\d))|(?<=\b[CF])\s+(?:average\s+|winding\s+)*rise\b", re.I)
+# Dotted table leaders and a question mark used as a digit aren't sentence boundaries.
+CLAUSE_SPLIT = re.compile(
+    r";|(?<!\bStd\.)(?<!\bRev\.)(?<!\bNo\.)(?<!\bEd\.)(?<!\d\?)(?<=[.!?])(?<![.\s][.!?])\s+", re.I,
+)
 VOLTAGE_CLAUSE_BREAK = re.compile(
-    r"[,\t|]\s*(?=(?:(?:minimum|maximum)\s+)?(?:BIL\b|basic\s+impulse\b|impulse\s+withstand\b"
+    r"[,\t]\s*(?=(?:(?:minimum|maximum)\s+)?(?:BIL\b|basic\s+impulse\b|impulse\s+withstand\b"
     r"|(?:primary|secondary)\s+(?:(?:nominal|rated)\s+)?(?:system\s+voltage|voltage|BIL)\b"
     r"|(?:rated|system|operating|nominal)\s+voltage\b"
-    r"|(?:equipment|insulation|voltage)\s+class\s*[:=]))", re.I)
+    r"|(?:equipment|insulation|voltage)\s+class\s*[:=]"
+    r"|(?:percent\s+)?impedance\b(?!\s+toleran)|(?:winding\s+)?(?:temperature\s+)?rise\b|sound(?:\s+level)?\b|NEMA\s*\d"
+    r"|\d[\d.]*\s*(?:deg\s*)?[CF]\s+(?:winding\s+)?rise\b))", re.I)
 # An uncertain digit ("1?0 kV") is kept as a candidate so that it can be held for a person to read.
-_BIL_VALUE = re.compile(rf"({NUM}|[\d.,]*\?[\d.,?]*)\s*kV\b", re.I)
+_BIL_VALUE = re.compile(rf"({NUM}|[\d.,]*[?#][\d.,?#]*)\s*kV\b", re.I)
 _ADDITIONAL_BIL_VALUE = re.compile(rf"\s*(?:[/–-]|,|\bor\b|\band\b|\bto\b)\s*{NUM}", re.I)
 _RATING_CONNECTOR = (
     r"\s*[:=,≥≤]?\s*(?:\(\s*(?:kV|°?\s*C)\s*\)\s*)?[:=]?\s*"
@@ -1303,6 +1347,11 @@ _RATING_CONNECTOR = (
 def rating_clauses(line: str) -> Iterable[str]:
     for clause in CLAUSE_SPLIT.split(line):
         yield from (part.strip() for part in VOLTAGE_CLAUSE_BREAK.split(clause) if part.strip())
+
+
+def _rating_lines(doc: ParsedDocument) -> Iterable[tuple[int, str]]:
+    for page, line in _lines(doc):
+        yield from ((page, clause) for clause in rating_clauses(line))
 
 
 def _lines_with_bil_separated(doc: ParsedDocument) -> Iterable[tuple[int, str]]:
@@ -1395,6 +1444,10 @@ def _bil_context_values(part: str, values: list[re.Match], labels: list[re.Match
 def scan_bil(doc: ParsedDocument) -> list[Cand]:
     out: list[Cand] = []
     for page, line in _lines(doc):
+        if doc.role != "spec":
+            for test in _IMPULSE_TEST.finditer(line):
+                out.append(Cand(U.parse_number(test["value"]), page, line, "kV",
+                                detail={"side": _bil_side_name(test["side"]), "impulse_test": True}))
         if not BIL_LABEL.search(line):
             continue
         for part in rating_clauses(line):
@@ -1413,16 +1466,23 @@ def scan_bil(doc: ParsedDocument) -> list[Cand]:
             if sided:
                 out.extend(Cand(number, page, quote, "kV", qualifier=_qualifier(quote), detail={"side": name}) for name, number in sided)
                 continue
+            side = _single_bil_side(part)
+            binding_text = part
+            for side_match in reversed(list(_BIL_SIDE.finditer(part))):
+                binding_text = binding_text[:side_match.start()] + " " * len(side_match.group()) + binding_text[side_match.end():]
             bound = any(
                 (label.end() <= value.start()
-                 and re.fullmatch(r"\s*\)?" + _RATING_CONNECTOR, part[label.end():value.start()], re.I))
+                 and re.fullmatch(r"\s*\)?" + _RATING_CONNECTOR, binding_text[label.end():value.start()], re.I))
                 or (value.end() <= label.start() and re.fullmatch(r"\s*\(?\s*", part[value.end():label.start()]))
                 for label in labels for value in values
             )
             single_value = len(values) == 1 and not _ADDITIONAL_BIL_VALUE.match(part[values[0].end():])
             number = U.parse_number(values[0][1]) if bound and single_value and not _LISTISH.search(part) else None
-            side = _single_bil_side(part) if number is not None else None
-            out.append(Cand(number, page, quote, "kV", qualifier=_qualifier(quote), detail={"side": side} if side else None))
+            detail = {"side": side} if side else {}
+            readings = {n for value in values if (n := U.parse_number(value[1])) is not None}
+            if number is None and len(readings) > 1 and not _has_uncertain_digits(quote):
+                detail["distinct_readings"] = True
+            out.append(Cand(number, page, quote, "kV", qualifier=_qualifier(quote), detail=detail))
     return out
 
 
@@ -1430,16 +1490,28 @@ _TAP_NUMBERS = {word: i for i, word in enumerate(
     ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
 )}
 _TAP_COUNT = r"(?:\d+|" + "|".join(_TAP_NUMBERS) + r")"
-_TAP_STEP = rf"({NUM})\s*%"
+_TAP_STEP = rf"({NUM})\s*(?:%|percent\b|per\s+cent\b)"
 _TAP_PREFIX = r"(?:(?:provide|furnish|includes?|with|at least)\s+)?(?:taps?\s*:\s*)?"
 _TAP_BOTH = re.compile(
     rf"{_TAP_PREFIX}({_TAP_COUNT})\s+(?:{_TAP_STEP}\s+)?taps?\s+(?:each\s+)?"
     r"(above\s+and\s+below|below\s+and\s+above)(?:\s+nominal)?[.\s]*", re.I)
 _TAP_SIDE = rf"({_TAP_COUNT})\s+(?:{_TAP_STEP}\s+)?(?:taps?\s+)?(above|below)"
+_TAP_DIRECTION_COUNT = re.compile(_TAP_SIDE, re.I)
 _TAP_PAIR = re.compile(rf"{_TAP_PREFIX}{_TAP_SIDE}\s*(?:and|,)\s*{_TAP_SIDE}(?:\s+nominal)?[.\s]*", re.I)
+_TAP_SHARED_STEP = re.compile(
+    rf"(?P<counts>.*?)\s*(?:at\s+{_TAP_STEP}(?:\s+(?:each|FCBN|FCAN))?|,\s*{_TAP_STEP}\s+each)[.\s]*$", re.I,
+)
+_SIGNED_TAP_STEPS = re.compile(
+    rf"\+\s*(\d+)\s*/\s*[-−–]\s*(\d+)\s+steps?\s+(?:of|at)\s+{_TAP_STEP}[.\s]*", re.I,
+)
+_TAP_MODE = re.compile(r"\b(de[- ]energized|off[- ](?:load|circuit)|on[- ]load|load[- ]tap[- ]changing)\b", re.I)
+_TAP_CONTEXT = re.compile(
+    rf"(?:\s+(?:nominal|rated)\s+(?:(?:primary|secondary)\s+)?voltage)?"
+    rf"(?:,\s*{_TAP_MODE.pattern})?[.\s]*$", re.I,
+)
 _NO_TAPS = re.compile(r"(?:no\s+taps?(?:\s+(?:furnished|provided|included|required))?"
                       r"|taps?\s*:\s*(?:none|0))[.\s]*", re.I)
-_RATING_LIST_PREFIX = re.compile(r"^(?:[A-Z]\.|\d+(?:\.\d+)*[.)]|[-•])\s+")
+_RATING_LIST_PREFIX = re.compile(r"^(?:[A-Z]\.|\d+(?:\.\d+)+[.)]?|\d+[.)]|\(\d+\)|[-•])\s+")
 _RISE_UNIT = r"(?:°\s*|deg(?:rees?)?\.?\s*)?"
 _RISE_VALUE = re.compile(
     rf"({NUM})\s*(?:{_RISE_UNIT}[CF]?\s*/\s*({NUM}))?\s*{_RISE_UNIT}([CF])\b", re.I)  # '65 C' or the dual rating '55/65 C'
@@ -1507,6 +1579,21 @@ def scan_transformer_taps(doc: ParsedDocument) -> list[Cand]:
             label = TAP_LABEL.search(s)
             labelled = re.match(r"\s*[:=]\s*(.*)", s[label.end():]) if label else None
             body = labelled[1] if labelled else None
+            if body is None and not (_TAP_DIRECTION_COUNT.search(s)
+                                     or _NO_TAPS.fullmatch(s) or SPEC_OBLIGATION.search(s) or _TAP_BOTH.fullmatch(s)):
+                continue
+            modes = {"on_load" if m[0].lower().startswith(("on", "load")) else "de_energized"
+                     for m in _TAP_MODE.finditer(s)}
+            mode = next(iter(modes)) if len(modes) == 1 else None
+            if body is not None:
+                body = _TAP_CONTEXT.sub("", body).strip()
+            shared = _TAP_SHARED_STEP.fullmatch(body) if body is not None else None
+            if shared:
+                body = shared["counts"].strip()
+            if body is not None:
+                body = re.sub(r"(?<=\d)\s*[x×]\s*(?=" + _TAP_STEP + r"\s+FC[AB]N\b)", " ", body, flags=re.I)
+                body = re.sub(r"\bFCAN\b", "above", body, flags=re.I)
+                body = re.sub(r"\bFCBN\b", "below", body, flags=re.I)
             value = None
             extra: list[tuple[int, str]] = []
             for text in ([s] if body is None else [s, f"taps: {body}"]):
@@ -1521,6 +1608,16 @@ def scan_transformer_taps(doc: ParsedDocument) -> list[Cand]:
                     for step, direction in ((pair[2], pair[3]), (pair[5], pair[6])):
                         if step:
                             value[f"{direction.casefold()}_step_pct"] = U.parse_number(step)
+                    if shared:
+                        step = U.parse_number(shared[2] or shared[3])
+                        for direction in ("above", "below"):
+                            if not re.search(r"\bFC(?:AN|BN)\b", shared[0], re.I) or (
+                                    ("fcan" if direction == "above" else "fcbn") in shared[0].casefold()):
+                                value.setdefault(f"{direction}_step_pct", step)
+                elif body is not None and (signed := _SIGNED_TAP_STEPS.fullmatch(body)):
+                    step = U.parse_number(signed[3])
+                    value = {"above": int(signed[1]), "below": int(signed[2]),
+                             "above_step_pct": step, "below_step_pct": step}
                 elif body is not None and (listed := _tap_positions(body)) is not None:
                     value = listed
                     # The supplier's own exclusion ("No -5% position") belongs with the list it qualifies.
@@ -1529,7 +1626,7 @@ def scan_transformer_taps(doc: ParsedDocument) -> list[Cand]:
                 if value is not None:
                     break
             cand = Cand(dict(sorted(value.items())) if value is not None else None, page, clause,
-                        qualifier=_qualifier(clause))
+                        qualifier=_qualifier(clause), detail={"mode": mode} if mode else None)
             cand.extra_quotes = extra
             out.append(cand)
     return out
@@ -1559,13 +1656,14 @@ def scan_temperature_rise(doc: ParsedDocument) -> list[Cand]:
     both; an ambient the rise is stated over travels with the value; another basis (hot spot, top oil) is tagged."""
     out = []
     for page, line in _lines(doc):
-        for raw in CLAUSE_SPLIT.split(line):
+        for raw in rating_clauses(line):
             clause = raw.strip()
             label = RISE_LABEL.search(clause)
             if not label or _is_heading(clause):
                 continue
             detail: dict[str, Any] = {"basis": _rise_basis(clause[:label.start()])}
             prefix, tail = clause[:label.start()], clause[label.end():]
+            tail = re.sub(r"^\s*\(\s*(?:avg\.?|average)\s+winding\s*\)\s*", " ", tail, flags=re.I)
             ambient = _RISE_AMBIENT.search(tail) or _RISE_AMBIENT.search(prefix)
             if ambient:
                 detail["ambient_c"] = U.parse_number(ambient[1] or ambient[2])
@@ -1580,11 +1678,22 @@ def scan_temperature_rise(doc: ParsedDocument) -> list[Cand]:
                     match = None
             else:
                 match = _RISE_VALUE.search(tail)
-                if match and detail["basis"] == "average" and re.fullmatch(_RATING_CONNECTOR, tail[:match.start()], re.I):
+                lead = tail[:match.start()] if match else ""
+                standard_parenthetical = re.fullmatch(r"\s*per\s+(?:UL|IEEE|IEC|ANSI)\s+[\w.-]+\s*\(\s*", lead, re.I)
+                if match and detail["basis"] == "average" and (re.fullmatch(_RATING_CONNECTOR, lead, re.I) or standard_parenthetical):
                     rest = tail[match.end():]
+                    if standard_parenthetical and rest.rstrip(". ").endswith(")"):
+                        rest = rest.rstrip(". ")[:-1]
                 else:
                     match = None
             value = None
+            if match and (other := re.fullmatch(
+                    rf"\s*\(\s*(?:equivalent\s+)?({NUM})\s*{_RISE_UNIT}([CF])\s*(?:rise)?\s*\)\s*\.?\s*",
+                    rest, re.I)):
+                first, converted = U.parse_number(match[1]), U.parse_number(other[1])
+                if (first is not None and converted is not None and match[3].lower() != other[2].lower()
+                        and abs(first * (5 / 9 if match[3].lower() == "f" else 9 / 5) - converted) <= 0.5):
+                    rest = ""
             if match and (_RISE_TAIL.fullmatch(rest) or _rise_context(rest)):
                 first = U.parse_number(match[1])
                 second = U.parse_number(match[2]) if match[2] else None
@@ -1593,6 +1702,10 @@ def scan_temperature_rise(doc: ParsedDocument) -> list[Cand]:
                     detail["dual"] = [first, second]
                 if value is not None and match[3].casefold() == "f":
                     value *= 5 / 9  # A temperature difference has no Fahrenheit offset.
+            if match and value is None and (other := _RISE_VALUE.search(rest)):
+                if re.fullmatch(r"\s*(?:or|,|and)\s*", rest[:other.start()], re.I) and (
+                        (match[1], match[3].lower()) != (other[1], other[3].lower())):
+                    detail["distinct_readings"] = True
             out.append(Cand(value, page, clause, "°C", qualifier=_qualifier(clause), detail=detail))
     return out
 
@@ -1631,16 +1744,37 @@ def _resolve_labelled_rating(field_name: str, doc: ParsedDocument, cands: list[C
         average = [c for c in cands if (c.detail or {}).get("basis") == "average"]
         if any(c.value is not None for c in average):
             cands = average
-    if any(c.value is None for c in cands):
+    unresolved = [c for c in cands if c.value is None]
+    stated = [c for c in cands if c.value is not None and not (c.detail or {}).get("impulse_test")]
+    if field_name == "bil_kv" and stated:
+        stated_sides = {(c.detail or {}).get("side") for c in stated}
+        cands = [c for c in cands if not (c.detail or {}).get("impulse_test")
+                 or None in stated_sides or c.detail["side"] in stated_sides]
+    if unresolved or (cands and not stated):
+        if doc.role != "spec" and stated:
+            resolved = _resolve_labelled_rating(field_name, doc, [c for c in cands if c.value is not None])
+            if resolved.status == "conflicting" and not (resolved.detail or {}).get("unresolved_basis"):
+                return resolved
+        note = ("The impulse test states a test voltage. Confirm the nameplate BIL." if not unresolved
+                else "Confirm the value and its basis in the cited clause.")
+        bad = [p.number for p in doc.pages if p.status != "ok"]
+        distinct = any((c.detail or {}).get("distinct_readings") for c in unresolved)
         return FieldValue(field=field_name, status="conflicting", unit=FIELD_UNITS.get(field_name),
-                          evidence=_evidence_for(doc, cands), confidence=0.0,
-                          notes=["Confirm the value and its basis in the cited clause."])
+                          evidence=_evidence_for(doc, cands), confidence=0.0, unreadable_pages=bad,
+                          detail={"unresolved_basis": True} if doc.role != "spec" and not distinct else None,
+                          notes=[note])
     if field_name == "bil_kv" and any((c.detail or {}).get("side") for c in cands):
         return _resolve_sided_bil(doc, cands)
     if field_name == "tap_configuration":
         resolved = _resolve_string(field_name, doc, cands)
         if resolved.status == "documented":
             resolved.qualifier = cands[0].qualifier
+            modes = {c.detail["mode"] for c in cands if c.detail and "mode" in c.detail}
+            if len(modes) > 1:
+                return FieldValue(field=field_name, status="conflicting", evidence=resolved.evidence,
+                                  confidence=0.0, notes=["The document states different tap operating modes."])
+            if modes:
+                resolved.detail = {"mode": modes.pop()}
         return resolved
     resolved = _resolve_numeric(field_name, doc, cands)
     if field_name == "temperature_rise_c" and resolved.status == "documented":
@@ -1797,7 +1931,7 @@ QUANTITY_FIELDS = [
     "overall_width_mm", "overall_length_mm", "overall_depth_mm", "overall_height_mm",
     "fuel_tank_l", "sound_level_dba", "efficiency_pct", "thd_pct", "autonomy_min", "winding_material",
     "standby_kw", "prime_kw", "continuous_kw", "rated_kw", "system_voltage",
-    "doe_efficiency_compliance", "seismic_qualification", "seismic_sds", "seismic_ip",
+    "doe_efficiency_compliance", "seismic_qualification", "seismic_sds", "seismic_ip", "insulation_level_pct",
 ]
 STRING_QUANTITY_FIELDS = {"winding_material", "system_voltage", "doe_efficiency_compliance", "seismic_qualification"}
 AXIS_QUANTITY_FIELDS = {"overall_width_mm", "overall_length_mm", "overall_depth_mm", "overall_height_mm"}
@@ -1818,9 +1952,16 @@ _VOLUME = re.compile(
 )
 _FUEL_TANK_LABEL = re.compile(r"\bfuel\b[^\n:]{0,30}\b(?:tank|capacity|storage)\b|\b(?:tank|storage)\b[^\n:]{0,20}\bfuel\b", re.I)
 _SOUND_LABEL = re.compile(r"\b(?:sound|noise|acoustic)", re.I)
-_DBA = re.compile(rf"({NUM})\s*(?:dB\s*\(\s*A\s*\)|dBA)(?![\w])", re.I)
-_SOUND_DISTANCE = re.compile(rf"\b(?:at|@)\s*({NUM})\s*(m|metres?|meters?|ft|feet)\b", re.I)
+_DBA = re.compile(rf"({NUM})\s*(dB\s*\(\s*A\s*\)|dBA|dB)(?![\w(])", re.I)
+_SOUND_DISTANCE = re.compile(
+    rf"(?:\bat\b|@)\s*({NUM})\s*(m|metres?|meters?|ft|feet)\b"
+    rf"(?:\s*\(\s*({NUM})\s*(m|metres?|meters?|ft|feet)\s*\))?", re.I,
+)
 _PCT = re.compile(rf"({NUM})\s*%")
+_INSULATION_LEVEL = re.compile(
+    rf"\binsulation\s+level\s*[:=]?\s*(?:of\s+)?(?P<after>{NUM})\s*(?:%|percent\b|per\s+cent\b)"
+    rf"|(?P<before>{NUM})\s*(?:%|percent\b|per\s+cent\b)\s+insulation\s+level\b", re.I,
+)
 _EFF_LABEL = re.compile(r"\befficien", re.I)
 _THD_LABEL = re.compile(r"\bTHD[iv]?\b|harmonic\s+distortion", re.I)
 _RUNTIME_LABEL = re.compile(r"\b(?:autonomy|run[- ]?time|backup\s+time|battery\s+(?:life|time)|ride[- ]?through)\b", re.I)
@@ -1841,6 +1982,15 @@ def _distance_m(match: Optional[re.Match]) -> Optional[float]:
     n = U.parse_number(match[1])
     unit = "ft" if match[2].lower() in {"ft", "feet"} else "m"
     mm = U.length_to_mm(n, unit) if n is not None else None
+    if mm is not None and match[3]:
+        other = U.parse_number(match[3])
+        other_unit = "ft" if match[4].lower() in {"ft", "feet"} else "m"
+        converted = U.length_to_mm(other, other_unit) if other is not None else None
+        if converted is not None and other_unit != unit:
+            if not math.isclose(mm, converted, rel_tol=0.01):
+                return None
+            if other_unit == "m":
+                mm = converted
     return None if mm is None else round(mm / 1000.0, 4)
 
 
@@ -1859,7 +2009,7 @@ _KW_EXCLUDE = re.compile(
 _SYSV = re.compile(
     rf"(?<![\w.])({NUM})\s*(?:(?:Y|WYE|Δ|D|DELTA)\s*)?(?:/\s*({NUM})\s*)?(kV|V|volts?)(?:\s*(?:ac|AC|dc|DC))?(?![\w])", re.I,
 )
-_SYSV_LABEL = re.compile(r"\b(?:volt(?:age)?|system|service|supply|output|distribution)\b", re.I)
+_SYSV_LABEL = re.compile(r"\b(?:volt(?:age)?|system|service|supply|output|distribution|busway)\b|^product\s*:", re.I)
 _SYSV_EXCLUDE = re.compile(
     r"\b(?:primary|secondary|winding|HV|LV|bil|withstand|impulse|control|battery|starting|tap|taps|heater|insulation|test|"
     r"short[- ]circuit|fault|drop|dip|dc|aux(?:iliary)?|ct|pt|coil|trip)\b", re.I,
@@ -1944,7 +2094,7 @@ def scan_ratings_and_statements(doc: ParsedDocument) -> dict[str, list[Cand]]:
 def scan_quantities(doc: ParsedDocument) -> dict[str, list[Cand]]:
     out: dict[str, list[Cand]] = {name: [] for name in QUANTITY_FIELDS}
     out.update(scan_ratings_and_statements(doc))
-    for page, line in _lines(doc):
+    for page, line in _rating_lines(doc):
         s = line.translate(_QUOTE_FIX)
         qual = _qualifier(s)
         m = _AXIS_LINE.match(s)
@@ -1963,8 +2113,18 @@ def scan_quantities(doc: ParsedDocument) -> dict[str, list[Cand]]:
             n = U.parse_number(dm[1])
             if n is not None:
                 basis = "power" if re.search(r"\bpower\b", s, re.I) else ("pressure" if re.search(r"\bpressure\b", s, re.I) else None)
-                detail = {"basis": basis, "distance_m": _distance_m(_SOUND_DISTANCE.search(s))}
-                out["sound_level_dba"].append(Cand(n, page, line, "dBA", qualifier=qual, detail=detail))
+                distance = _SOUND_DISTANCE.search(s)
+                distance_m = _distance_m(distance)
+                detail = {"basis": basis, "distance_m": distance_m, "weighting": None if dm[2].lower() == "db" else "A"}
+                if distance and distance_m is None:
+                    detail["indeterminate_distance"] = True
+                if not re.search(r"\b(?:not\s+quoted|option\s+available|available\s+as\s+an?\s+option)\b", s, re.I):
+                    unit = "dBA" if detail["weighting"] else "dB"
+                    out["sound_level_dba"].append(Cand(n, page, line, unit, qualifier=qual, detail=detail))
+        for match in _INSULATION_LEVEL.finditer(s):
+            n = U.parse_number(match["after"] or match["before"])
+            if n is not None and n > 0:
+                out["insulation_level_pct"].append(Cand(n, page, line, "%", qualifier=qual))
         body = _after_label(s)
         if _EFF_LABEL.search(s) and (pm := _PCT.search(body)):
             n = U.parse_number(pm[1])
@@ -2096,6 +2256,12 @@ def _resolve_quantity(field_name: str, doc: ParsedDocument, cands: list[Cand]) -
 def _evidence(doc: ParsedDocument, page: int, quote: str) -> Evidence:
     raw = next((p.raw_text or p.text for p in doc.pages if p.number == page), "")
     original = doc.quote_map.get(f"page:{page}:{quote}", doc.quote_map.get(quote, quote))
+    if original == quote and not verify_quote(raw, quote):
+        prefix = f"page:{page}:"
+        parents = {native for key, native in doc.quote_map.items()
+                   if key.startswith(prefix) and quote in rating_clauses(key[len(prefix):])}
+        if len(parents) == 1:
+            original = parents.pop()
     return Evidence(
         document=doc.name,
         role=doc.role,
@@ -2305,7 +2471,7 @@ def _resolve_numeric_plain(field_name: str, doc: ParsedDocument, cands: list[Can
         field=field_name,
         status="documented",
         value=base,
-        unit=FIELD_UNITS.get(field_name),
+        unit=cands[0].unit if field_name == "sound_level_dba" else FIELD_UNITS.get(field_name),
         qualifier=qual,
         detail=detail,
         evidence=_evidence_for(doc, cands),
@@ -2593,7 +2759,7 @@ def _flag_ambiguous(view: ParsedDocument, fields: dict[str, FieldValue]) -> None
                                        "quote_map": {}, "ambiguous_rows": [], "table_notes": []})
         probe = extract_equipment(mini)
         for name, fv in probe.items():
-            if fv.status == "documented" and fields.get(name) is not None and fields[name].status != "documented":
+            if fv.status == "documented" and fields.get(name) is not None and fields[name].status == "not_stated":
                 raw = next((r[2] for r in sample_rows if name in _row_fields(r, view)), sample_rows[0][2])
                 fields[name] = FieldValue(
                     field=name, status="conflicting", unit=FIELD_UNITS.get(name),
@@ -2758,7 +2924,9 @@ def _hold_unreviewed_language(fields: dict[str, FieldValue]) -> None:
                 notes=[*field.notes, "Source language or qualifiers need review before relying on this value."],
             )
 
-_UNCERTAIN_DIGITS = re.compile(r"(?<![\w?])(?=[\d.,?]*\d)[\d.,]*\?[\d.,?]*(?![\w?])|(?<![\w?])[\d.,]*\d[\d.,]*\?+(?![\w?])")
+_UNCERTAIN_DIGITS = re.compile(
+    r"(?<![\w?#])(?=[\d.,?#]*\d)[\d.,]*[?#][\d.,?#]*(?![\w?#])|(?<![\w?#])[\d.,]*\d[\d.,]*[?#]+(?![\w?#])",
+)
 _ILLEGIBLE_WORD = re.compile(
     r"\b(?:illegible|unreadable|indecipherable|smudged|obscured|faded|cut\s+off|(?:digits?\s+)?(?:not|un)\s*clear|unclear)\b", re.I)
 

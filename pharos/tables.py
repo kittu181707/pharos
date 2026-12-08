@@ -204,7 +204,7 @@ _GRID_COLUMNS = [
     (r"rated (?:maximum )?voltage", "Rated voltage", {"kv"}),
     (r"continuous current", "Continuous current", {"a"}),
     (r"main bus(?: rating)?", "Main bus", {"a"}),
-    (r"short[ -]circuit(?: rating| withstand)?", "Short-circuit rating", {"ka"}),
+    (r"short[ -]circuit(?: rating| withstand)?|sccr", "Short-circuit rating", {"ka"}),
     (r"bil", "BIL", {"kv"}),
     (r"nema(?: type)?|enclosure", "NEMA type", {""}),
     (r"primary voltage|hv", "Primary voltage", {"v", "kv"}),
@@ -223,6 +223,40 @@ def _grid_column(cell: str) -> Optional[tuple[str, str]]:
     label, unit = (header[1], header[2]) if header else (cell, "")
     return next(((canonical, unit) for pattern, canonical, units in _GRID_COLUMNS
                  if unit.lower() in units and re.fullmatch(pattern, label, re.I)), None)
+
+
+_MODEL_COLUMN = re.compile(r"(?:offered\s+)?model(?: (?:no\.?|number|id))?|catalog(?:ue)? (?:no\.?|number)|type", re.I)
+_RATING_UNIT = r"kVA|MVA|kV|V|%Z?|dBA?|deg\s*[CF]|°\s*[CF]|[CF]|kW|W|kg|lbs?|mm|cm|m|in|kA|A|Hz"
+_HEADER_UNIT = re.compile(rf"^(.*?)\s*(?:\(\s*({_RATING_UNIT})\s*\)|[\s,]+({_RATING_UNIT}))\s*$", re.I)
+_EXTRA_MODEL_COLUMNS = (
+    (r"kva|mva", "Rated power"),
+    (r"basic impulse(?: insulation)? level(?:\s*\(bil\))?|(?:lightning )?impulse withstand(?: level)?", "BIL"),
+    (r"primary", "Primary voltage"), (r"secondary", "Secondary voltage"),
+    (r"(?:average |avg )?(?:winding |temp(?:erature)? )?rise", "Temperature rise"),
+    (r"sound(?: level)?|noise(?: level)?", "Sound level"),
+)
+
+
+def _model_column(cell: str) -> Optional[tuple[str, str]]:
+    if column := _grid_column(cell):
+        return column
+    header = _HEADER_UNIT.fullmatch(cell)
+    label, unit = (header[1], header[2] or header[3]) if header else (cell, "")
+    if label.casefold() in {"kva", "mva"}:
+        unit = label
+    if unit.casefold() == "%z":
+        unit = "%"
+    if not unit and label.casefold() in {"primary", "secondary"}:
+        # Unitless nameplate winding entries use volts only when the value
+        # is an unambiguous integer-volts figure or a grounded-wye pair.
+        unit = "nameplate volts"
+    for pattern, canonical, units in _GRID_COLUMNS:
+        if unit.casefold() in units and re.fullmatch(pattern, label, re.I):
+            return canonical, unit
+    for pattern, canonical in _EXTRA_MODEL_COLUMNS:
+        if re.fullmatch(pattern, label, re.I):
+            return canonical, unit
+    return None
 
 
 def _grid_row_tables(page: Page) -> list[MultiTable]:
@@ -280,47 +314,48 @@ _PIPE_RULE = re.compile(r"^\|?\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)*\|?$")
 
 
 def _pipe_cells(line: str) -> list[str]:
-    return [cell.strip() for cell in line.strip().strip("|").split("|")]
+    return [cell.strip() for cell in line.strip().removeprefix("|").removesuffix("|").split("|")]
 
 
 def _pipe_row_tables(page: Page) -> list[MultiTable]:
-    """Markdown/pipe tables: a header row, a rule row, then one row per model (or a single data row). Each cell is bound
-    to its own column by position, so the offered model's row supplies its values and no other row does."""
+    """Bind delimited model rows by column position, with or without a separator rule."""
     out: list[MultiTable] = []
     lines = [ln.strip() for ln in page.text.splitlines()]
     i = 0
-    while i + 2 < len(lines):
-        if not (lines[i].startswith("|") and _PIPE_RULE.fullmatch(lines[i + 1]) and "-" in lines[i + 1]):
+    while i + 1 < len(lines):
+        header = _property_cells(lines[i])
+        model_cols = [k for k, cell in enumerate(header) if _MODEL_COLUMN.fullmatch(cell)]
+        ruled = lines[i].startswith("|") and _is_rule(lines[i + 1])
+        if len(header) < 2 or (len(model_cols) != 1 and not ruled):
             i += 1
             continue
-        j = i + 2
-        while j < len(lines) and lines[j].startswith("|") and not _PIPE_RULE.fullmatch(lines[j]):
+        model_col = model_cols[0] if len(model_cols) == 1 else None
+        start = i + 1 + ruled
+        j = start
+        while j < len(lines) and lines[j] and ("|" in lines[j]) == ("|" in lines[i]):
+            cells = _property_cells(lines[j])
+            if len(cells) != len(header) or _is_rule(lines[j]):
+                break
+            if model_col is not None and not re.fullmatch(r"[\w./-]+", cells[model_col]):
+                break
             j += 1
-        header, body = _pipe_cells(lines[i]), [_pipe_cells(line) for line in lines[i + 2:j]]
+        if j == start:
+            i += 1
+            continue
+        body = [_property_cells(line) for line in lines[start:j]]
+        header_raw, raw_rows = lines[i], lines[start:j]
         block = lines[i:j]
         i = j
-        has_models = bool(re.fullmatch(r"model(?: (?:no\.?|number|id))?|catalog(?:ue)? (?:no\.?|number)|type", header[0], re.I))
-        first = 1 if has_models else 0
-        if not body or (not has_models and len(body) != 1) or len(header) - first < 1:
+        if model_col is None and len(body) != 1:
             continue
-        cols = [column for cell in header[first:] if (column := _grid_column(cell)) is not None]
-        if len(cols) != len(header) - first or len({label for label, _ in cols}) != len(cols):
+        cols = [(k, *column) for k, cell in enumerate(header)
+                if k != model_col and (column := _model_column(cell))]
+        if not cols or (model_col is None and len(cols) != len(header)):
             continue
-        if any(len(row) != len(header) for row in body):
-            continue
-        models = [row[0] for row in body] if has_models else []
-        if any(not _is_header_token(model) or not re.fullmatch(r"[\w./-]+", model) for model in models):
-            continue
-        if len({_norm(model) for model in models}) != len(models):
-            continue
-        raw_rows = [" | ".join(row) for row in body]
-        rows = []
-        for ri, (label, unit) in enumerate(cols):
-            values = [row[first + ri] for row in body]
-            if unit:
-                values = [value if re.fullmatch(r"\d+(?:[.,]\d+)*", value) else "" for value in values]
-            rows.append((label, values, " | ".join([" | ".join(header), *raw_rows]), unit))
-        out.append(MultiTable(page.number, " | ".join(header), models, rows, model_raws=raw_rows, lines=block))
+        models = [row[model_col] for row in body] if model_col is not None else []
+        rows = [(label, [row[k] for row in body], " | ".join([header_raw, *raw_rows]), unit)
+                for k, label, unit in cols]
+        out.append(MultiTable(page.number, header_raw, models, rows, model_raws=raw_rows, lines=block))
     return out
 
 
@@ -375,9 +410,9 @@ def find_row_tables(page: Page) -> list[MultiTable]:
 
 
 def model_tables(page: Page) -> list[MultiTable]:
-    row_tables = find_row_tables(page)
-    row_headers = {line for table in row_tables for line in table.lines or []}
-    return [table for table in find_tables(page) if table.header_line not in row_headers] + row_tables
+    delimited = [*find_row_tables(page), *_model_property_tables(page)]
+    covered = {line for table in delimited for line in table.lines or []}
+    return [table for table in find_tables(page) if table.header_line not in covered] + delimited
 
 
 def _ends_at_page_bottom(page: Page, table: MultiTable) -> bool:
@@ -466,10 +501,17 @@ def choose_column(models: list[str], offered: Optional[str]) -> Optional[int]:
 
 
 def _synthetic(label: str, value: str, unit: str) -> str:
+    if unit == "nameplate volts":
+        unit = "V" if re.fullmatch(r"(?:\d[\d,]{2,}|\d[\d,]*(?:GrdY|Y)/\d[\d,]*)", value, re.I) else ""
     m = _UNIT_LABEL.match(label)
     if m:
-        return f"{m.group(1)}: {value} {m.group(2)}"
-    return f"{label}: {value} {unit}".strip()
+        label, unit = m[1], m[2]
+    core = _VALUE_NOTE.sub("", value).rstrip()
+    if unit and (_VALUE_NUMBER.fullmatch(core) or (
+            unit.casefold() in {"v", "kv"} and re.fullmatch(r"\d[\d.,]*(?:GrdY|Y)?/\d[\d.,]*", core, re.I))):
+        annotation = value[len(core):].strip()
+        value = f"{core} {unit}" + (f" {annotation}" if annotation else "")
+    return f"{label}: {value}"
 
 
 _CONTINUED_SUFFIX = re.compile(r"\b(?:continued|cont\.)[).: –—-]*$", re.I)
@@ -573,6 +615,12 @@ def apply_model_view(doc: ParsedDocument, offered: Optional[str]) -> ParsedDocum
             pages.append(page)
             continue
         changed = True
+        model_names = {model for table in tables for model in table.models}
+        if model_names:
+            for line in page.text.splitlines():
+                text = line.strip()
+                if _CATALOG_BAND.fullmatch(text) or _note_for_other_model(text, model_names, offered):
+                    drop.add(text)
         keep = [ln for ln in page.text.splitlines() if ln.strip() not in drop]
         extra: list[str] = []
         for t in tables:
@@ -590,13 +638,16 @@ def apply_model_view(doc: ParsedDocument, offered: Optional[str]) -> ParsedDocum
             else:
                 notes.append(f"p.{t.page}: read the single data row of a ruled table")
             for ri, (label, cells, raw, unit) in enumerate(t.rows):
-                if not cells[col]:
+                if _TABLE_BLANK.fullmatch(cells[col]):
                     continue
                 syn = _synthetic(label, cells[col], unit)
                 extra.append(syn)
-                quote_map[syn] = f"{t.header_line} | {t.model_raws[col] if t.model_raws else raw}"
+                native = f"{t.header_line} | {t.model_raws[col] if t.model_raws else raw}"
+                quote_map[f"page:{t.page}:{syn}"] = native
+                quote_map[syn] = native
                 if t.cell_sources and (ri, col) in t.cell_sources:
                     quote_map[syn] += f" | {t.cell_sources[(ri, col)]}"
+                    quote_map[f"page:{t.page}:{syn}"] = quote_map[syn]
                     notes.append(f"p.{t.page}: merged cell for {label} filled from the row above")
         pages.append(page.model_copy(update={"text": "\n".join(keep + extra), "raw_text": page.raw_text or page.text}))
     if not changed:
@@ -702,16 +753,78 @@ _LABEL_UNIT = re.compile(r"^(.*?)\s*(?:\(\s*([^)\d][^)]{0,5})\s*\)|,\s*(kVA|MVA|
 _VALUE_NUMBER = re.compile(r"^[<>≤≥~]?\s*\d[\d.,]*$")
 _TABLE_BLANK = re.compile(r"^(?:|[-–—]+|n/?a|none|not stated|tbd)$", re.I)
 _BIL_ROW = re.compile(r"\b(?:bil|basic\s+impulse|impulse\s+withstand)\b", re.I)
+_CATALOG_BAND = re.compile(r"[- ]*(?:section|range|sizes?)\b[^:]*:\s*\d[\d,]*(?:\s*/\s*\d[\d,]*)+\s*kVA\s*[- ]*", re.I)
+_DOT_LEADER = re.compile(r"\s+\.{2,}\s+")
+_NOTE_LINE = re.compile(r"^(?:footnote|note)(?:\s+\w+)?\s*:", re.I)
+_VALUE_NOTE = re.compile(r"\s*(?:\[[\w]{1,3}\]|\(see\s+(?:foot)?note\s+\w+\))\s*$", re.I)
+
+
+def _note_for_other_model(line: str, models: set[str], offered: Optional[str]) -> bool:
+    note = _NOTE_LINE.match(line)
+    if not note or not offered:
+        return False
+    subject = re.match(r"\s*(?:model\s+)?([\w./-]+)(?=\s|:)", line[note.end():], re.I)
+    if not subject or choose_column(sorted(models), subject[1]) is None or _norm(subject[1]) == _norm(offered):
+        return False
+    # Keep notes that name the selected model as well as another model.
+    model_tokens = re.findall(r"[\w./-]+", line[note.end() + subject.end():])
+    return all(_norm(token.rstrip(".")) != _norm(offered) for token in model_tokens)
 
 
 def _property_cells(line: str) -> list[str]:
     if "|" in line:
         return _pipe_cells(line)
+    if _DOT_LEADER.search(line):
+        return [cell.strip() for cell in _DOT_LEADER.split(line, maxsplit=1)]
     return [cell.strip() for cell in re.split(r"\s{2,}|\t", line.strip())]
 
 
 def _is_rule(line: str) -> bool:
     return bool(_PIPE_RULE.fullmatch(line.strip()) or re.fullmatch(r"[-=_+| ]{3,}", line.strip())) and "-" in line + "="
+
+
+def _property_label_unit(label: str, unit: str = "") -> tuple[str, str]:
+    if label.casefold() in {"kva", "mva"}:
+        unit = label
+    elif (match := _HEADER_UNIT.fullmatch(label)) and not re.search(r"\d\s*$", match[1]):
+        label, unit = match[1], match[2] or match[3]
+    return label, "%" if unit.casefold() == "%z" else unit
+
+
+def _property_value(label: str, value: str, unit: str = "") -> str:
+    label, unit = _property_label_unit(label, unit)
+    return _synthetic(label, value, unit)
+
+
+def _model_property_tables(page: Page) -> list[MultiTable]:
+    """A delimited property matrix with one explicitly named model per column."""
+    lines = [line.strip() for line in page.text.splitlines()]
+    tables = []
+    i = 0
+    while i < len(lines):
+        head = _property_cells(lines[i])
+        models = head[1:]
+        if (len(models) < 2 or not (_MODEL_COLUMN.fullmatch(head[0]) or _PROP_HEAD.fullmatch(head[0]))
+                or not all(_is_header_token(m) and re.fullmatch(r"[\w./-]+", m) for m in models)):
+            i += 1
+            continue
+        j = i + 1
+        rows = []
+        while j < len(lines) and ("|" in lines[j]) == ("|" in lines[i]):
+            raw = lines[j]
+            if _is_rule(raw):
+                j += 1
+                continue
+            cells = _property_cells(raw)
+            if len(cells) != len(head) or not cells[0] or _NOTE_LINE.match(raw):
+                break
+            label, unit = _property_label_unit(cells[0].rstrip(":"))
+            rows.append((label, cells[1:], raw, unit))
+            j += 1
+        if rows:
+            tables.append(MultiTable(page.number, lines[i], models, rows, lines=lines[i:j]))
+        i = j
+    return tables
 
 
 def apply_property_tables(doc: ParsedDocument) -> ParsedDocument:
@@ -729,6 +842,19 @@ def apply_property_tables(doc: ParsedDocument) -> ParsedDocument:
         while i < len(lines):
             head = _property_cells(lines[i].strip()) if lines[i].strip() else []
             if not (len(head) >= 2 and _PROP_HEAD.match(head[0]) and not any(_VALUE_NUMBER.match(c) for c in head[1:])):
+                raw = lines[i].strip()
+                if (len(head) == 2 and head[0] and not _NOTE_LINE.match(raw)
+                        and (raw.startswith("|") or _DOT_LEADER.search(raw)
+                             or (i + 1 < len(lines) and len(_property_cells(lines[i + 1])) == 2))
+                        and re.fullmatch(r"[^:=|\d][^:=|]*", head[0].rstrip(":"))
+                        and not _TABLE_BLANK.fullmatch(head[1])):
+                    syn = _property_value(head[0].rstrip(":"), head[1])
+                    out.append(syn)
+                    qmap[f"page:{pg.number}:{syn}"] = raw
+                    qmap[syn] = raw
+                    i += 1
+                    page_changed = True
+                    continue
                 out.append(lines[i])
                 i += 1
                 continue
@@ -743,11 +869,12 @@ def apply_property_tables(doc: ParsedDocument) -> ParsedDocument:
                 j += 1
             width = max(len(r) for r in header_rows)
             names = [" ".join(r[k] for r in header_rows if k < len(r) and r[k]) for k in range(width)]
+            unit_col = next((k for k in range(1, width) if re.fullmatch(r"units?", names[k], re.I)), None)
             side_cols = [k for k in range(1, width) if _SIDE_COL.fullmatch(names[k].strip())]
             if len(side_cols) >= 2 and len(side_cols) == width - 1:
                 mode, pick = "sides", side_cols
             else:
-                value_cols = list(range(1, width))
+                value_cols = [k for k in range(1, width) if k != unit_col]
                 if doc.role == "spec":
                     pool = [k for k in value_cols if _SPEC_COL.search(names[k])] or value_cols
                 else:
@@ -765,7 +892,7 @@ def apply_property_tables(doc: ParsedDocument) -> ParsedDocument:
                     rows_end += 1
                     continue
                 cells = _property_cells(raw)
-                if len(cells) < 2 or (cells[0] == "" and not any(cells)):
+                if len(cells) != width or _NOTE_LINE.match(raw) or (cells[0] == "" and not any(cells)):
                     break
                 label, unit = cells[0].rstrip(":").strip(), ""
                 if (lu := _LABEL_UNIT.match(label)):
@@ -773,7 +900,11 @@ def apply_property_tables(doc: ParsedDocument) -> ParsedDocument:
                 syn = None
                 if label and mode == "offered" and pick[0] < len(cells) and not _TABLE_BLANK.fullmatch(cells[pick[0]]):
                     value = cells[pick[0]]
-                    syn = f"{label}: {value}" + (f" {unit}" if unit and _VALUE_NUMBER.match(value) else "")
+                    column_unit = _HEADER_UNIT.fullmatch(names[pick[0]])
+                    unit = (column_unit[2] or column_unit[3]) if column_unit else ""
+                    if unit_col is not None and re.fullmatch(_RATING_UNIT, cells[unit_col], re.I):
+                        unit = cells[unit_col]
+                    syn = _property_value(cells[0].rstrip(":").strip(), value, unit)
                 elif label and mode == "sides" and _BIL_ROW.search(label):
                     parts = []
                     for k in pick:
@@ -788,6 +919,7 @@ def apply_property_tables(doc: ParsedDocument) -> ParsedDocument:
                 if syn:
                     converted.append(syn)
                     qmap[syn] = " | ".join([*header_raw, raw])
+                    qmap[f"page:{pg.number}:{syn}"] = qmap[syn]
                     page_changed = True
                 else:
                     converted.append(lines[rows_end])

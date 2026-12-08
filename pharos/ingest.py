@@ -55,7 +55,7 @@ class Page(BaseModel):
     drawing_metadata: dict[str, Any] = Field(default_factory=dict)
 
 
-DOCUMENT_PARSE_GENERATION = 3
+DOCUMENT_PARSE_GENERATION = 4
 
 
 class ParsedDocument(BaseModel):
@@ -110,7 +110,15 @@ def detect_revision(first_page_text: str) -> Optional[str]:
 _CID = re.compile(r"\(cid:\d+\)")
 
 
+_OCR_PAGE_ANNOTATION = re.compile(
+    r"^\s*\[(?:scanned image\s*[-–—:]\s*)?OCR\s+confidence\s*[:=]?\s*\d+(?:\.\d+)?\s*%\s*\]\s*(?:\n|$)",
+    re.I,
+)
+
+
 def _page_quality(text: str, has_images: bool) -> tuple[str, Optional[str]]:
+    if _OCR_PAGE_ANNOTATION.match(text):
+        return "unreadable", "page text is identified as an OCR transcription and requires review"
     cid = len(_CID.findall(text))
     if cid and cid / max(len(text.split()), 1) > 0.3:
         return "unreadable", "text layer is garbled"
