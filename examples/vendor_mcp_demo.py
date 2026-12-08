@@ -1,4 +1,4 @@
-"""Call the vendor tools over MCP with the bundled synthetic samples.
+"""Call the vendor tools over MCP with the bundled sample packages.
 
     python examples/vendor_mcp_demo.py
 

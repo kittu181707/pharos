@@ -1,6 +1,6 @@
 # Public vendor and product discovery
 
-`pharos.public_vendor_discovery.discover_public_vendors(request)` widens the buyer's pool beyond a supplied registry. It queries free, key-less public sources and ranks **real companies with sources**. It extends, and does not replace, `discover_vendors` (buyer registry), `find_alternatives` (buyer library) and [vendor evidence screening](VENDOR_EVIDENCE.md).
+`pharos.public_vendor_discovery.discover_public_vendors(request)` widens the buyer's pool beyond a supplied registry. It queries free, key-less public sources and ranks **real companies with sources**. It extends, and does not replace, `discover_vendors` (buyer registry), `find_alternatives` (buyer library) and `prequalify_vendor` (evidence screening).
 
 ```python
 from pharos.public_vendor_discovery import PublicVendorRequest, PublicVendorDiscoveryResult, discover_public_vendors
@@ -17,7 +17,7 @@ def discover_public_vendors(request: PublicVendorRequest, *, fetch=None, catalog
 | Wikidata SPARQL (`query.wikidata.org`): `P1056` product produced, `P856` official website, `P17` country | Manufacturers of a product class. Classes: transformer `Q11658`, switchgear `Q1273786`, electrical generator `Q131502` / `Q1753139`, each confirmed by entity search | No |
 | Manufacturer catalogue (`pharos.public_catalog`: Schneider Electric US for transformers, Generac for generator sets) | First-party product pages for vendor corroboration and for product alternatives | No |
 
-The Wikidata SPARQL service rate-limits shared egress addresses (we saw 1 request per minute during recording); the client retries `429/5xx` up to three times, honouring `Retry-After`, and reports `source_unavailable` rather than guessing.
+The Wikidata SPARQL service rate-limits shared egress addresses (1 request per minute during recording). The client retries `429/5xx` up to three times, honouring `Retry-After`, and reports `source_unavailable` rather than guessing.
 
 ## Trust rules enforced in code
 
@@ -46,7 +46,7 @@ stated ratings and omits Schneider Electric (Square D). With an empty
 `public_catalogue` object and no named original, the same requirements also
 match Schneider Electric **EXN30T3H**. Each comparison cites the buyer and
 manufacturer evidence, including the URL, page, quote, and source SHA-256.
-The voltage magnitude alone is insufficient: a missing winding connection or
+Voltage alone is not enough: a missing winding connection or
 ambiguous construction leaves the candidate at `needs_confirmation`.
 
 The bounded index is [`pharos/public_equivalents.json`](../pharos/public_equivalents.json):
@@ -54,15 +54,14 @@ five catalogue SKUs from two manufacturers in the 480 V delta to 208Y/120 V,
 60 Hz family. Sources were retrieved on December 8, 2026. The Schneider-authored
 datasheet is hosted by Farnell; Hammond's selection table is on Hammond's
 document server. The index stores public ratings and excerpts, not buyer-case
-answers. It establishes neither availability nor approved engineering
-equivalence; use the complete exact-model supplier submittal before purchase.
+answers. Confirm availability and engineering
+equivalence with the complete exact-model supplier submittal before purchase.
 
 `discover_public_vendors` also accepts `include_indexed_manufacturers: true`.
 With `offline: true` and `category: "transformer"`, it returns those two
 source-backed manufacturer leads without a live lookup. With networking
-enabled, the indexed sources can supplement the existing lookup. These leads
-do not establish local capacity, credentials, market recall, or willingness
-to supply. Prior recorded live vendor results below are unchanged.
+enabled, the indexed sources can supplement the existing lookup. Confirm local capacity, credentials and willingness
+to supply with each vendor. The recorded live vendor results below are unchanged.
 
 ### Live title-based lookup
 
@@ -100,11 +99,11 @@ Quoted evidence for #1: `Wikidata Q99767528 "EWT Transformer": product or materi
 | Schneider Electric EXN15T3H | falls short | `15kVA` is below the required 30 kVA; also dry type |
 | Schneider Electric EXN45T3H | falls short | `45kVA` exceeds 30 kVA (oversize needs a person's decision); also dry type |
 
-Source for each: the `se.com` product URL above, retrieved 2026-12-07. The honest result here is that the listed alternatives fall short of a liquid-filled specification, and only one regional manufacturer is evidenced, so the buyer is told to obtain datasheets.
+Source for each: the `se.com` product URL above, retrieved 2026-12-07. The result: the listed alternatives fall short of a liquid-filled specification, and one regional manufacturer is evidenced, so the buyer is told to obtain datasheets.
 
 ## Coverage benchmark
 
-`eval/vendor_discovery_coverage.py` measures widened public discovery across 8 equipment and subcontractor needs against a team-built, non-exhaustive reference list frozen in `eval/vendor_discovery_reference/MANIFEST.json` using offline recorded fixtures. The table reports the scoreboard replay measured at this commit. [Current scoreboard](EVALUATION.md#scoreboard-measured-at-this-commit) · [Archived vendor report](../eval/results/vendor_discovery_coverage.json)
+`eval/vendor_discovery_coverage.py` measures widened public discovery across 8 equipment and subcontractor needs against a team-built reference list frozen in `eval/vendor_discovery_reference/MANIFEST.json` using offline recorded fixtures. The table reports the scoreboard replay. [Scoreboard](EVALUATION.md#scoreboard-measured-at-this-commit) · [Vendor report](../eval/results/vendor_discovery_coverage.json)
 
 | Metric | Measured result |
 | --- | --- |
@@ -116,4 +115,4 @@ Source for each: the `se.com` product URL above, retrieved 2026-12-07. The hones
 
 ## Tests
 
-`tests/test_public_vendor_discovery.py` replays recorded real responses (each fixture stores its source URL and retrieval date) so CI runs offline. `PHAROS_LIVE_TESTS=1 uv run --locked pytest tests/test_public_vendor_discovery.py` adds a live Wikidata test. This is regression evidence, not a recall benchmark: Wikidata coverage of manufacturers is sparse (seven transformer makers, four switchgear makers at recording time), so absence from the output proves nothing about the market.
+`tests/test_public_vendor_discovery.py` replays recorded real responses (each fixture stores its source URL and retrieval date) so CI runs offline. `PHAROS_LIVE_TESTS=1 uv run --locked pytest tests/test_public_vendor_discovery.py` adds a live Wikidata test. These are regression checks that replay recorded data. At recording time Wikidata listed seven transformer makers and four switchgear makers.

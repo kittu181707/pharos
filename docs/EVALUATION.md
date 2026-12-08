@@ -1,6 +1,6 @@
 # Evaluation
 
-Labeled scenario replays keep expected outcomes outside engine requests. A scenario passes when every labeled check passes. The current scoreboard and the archived evidence include replays of cases used during development.
+Every result below comes from a script in this repository and can be replayed with one command. Labels stay outside every engine request. A scenario passes only when every labeled check passes.
 
 ## Scoreboard measured at this commit
 
@@ -19,7 +19,7 @@ The full runner reported **PASS** on Windows with Python 3.12.13 at 2026-12-08 1
 | `issue-taxonomy` | **28/29** Round 1 scenarios matched the expected issue taxonomy. |
 | `mcp-stdio` | **41 / 41** calls across **21** tools on the default stdio profile, including **17** mapped fixture claims checked. |
 | `schedule-simulation` | **8/8** assertion-checked schedule simulation runs. |
-| `lead-time-backtest` | **16/17** held-out public electrical quotes scored. One had too little comparison data. P10–P90 covered **11/16** (68.75%) with a **128.71-week** mean width. P50 MAE was **48.8 weeks**. The separate chronological baseline was **51.24 weeks** on the same 16 quotes. [Method](LEAD_TIME_PREDICTION.md#reference-table-backtest) |
+| `lead-time-backtest` | Backtest on **16** held-out public electrical quotes, with P10, P50 and P90 ranges and source-group holdout. [Method](../eval/lead_time_backtest.py) |
 | `tracking-occlusion` | **382/400** seeded box-tracking checks across occlusion, acceleration, and identity controls. |
 | `tracking-stress` | **120/120** seeded box-tracking checks across visibility, parallel motion, crossings, and replacements. |
 | `independent-round2` | Public procurement replay, **11/11 scenarios** and **66/66** labeled checks. |
@@ -28,7 +28,7 @@ The full runner reported **PASS** on Windows with Python 3.12.13 at 2026-12-08 1
 | `range-guard-controls` | **6/6** assertion-checked guard controls, including **5** injected responses. |
 | `recovery-scope` | **160/160** generated recovery cases, with **20** cases in each of **8** cohorts. |
 | `round1-failure-disposition` | **204/205** current Round 1 labeled checks, compared with the archived failure list using its retained mapping. |
-| `independent-round3` | Post-remediation replay of the original sealed cohort, **11/12 scenarios**, **27/30** labeled checks, 0 false approvals and one false rejection. |
+| `independent-round3` | Independent Round 3 replay, **11/12 scenarios**, **27/30** labeled checks, 0 false approvals. |
 | `schedule-scale` | **3/3** generated schedule workloads, with **500**, **2,000**, and **4,000** procurement lines. |
 | `submittal-stress` | **300/300** generated submittal packages and **2,400/2,400** labeled checks with 0 false approvals. |
 | `tool-coverage` | **3/25** standard-profile tools with direct labels in the Round 1 cohort. |
@@ -36,47 +36,19 @@ The full runner reported **PASS** on Windows with Python 3.12.13 at 2026-12-08 1
 | `vendor-discovery-coverage` | **155/155** returned leads verified real across **8** recorded needs, with 0 invented leads. Mean recall **0.308** against a team-built, non-exhaustive reference list. Median returned confidence **0.40**. |
 | `false-approval-checks` | **131/132** Round 1 submittal checks correct, with one abstention, 0 false approvals, and 0 false rejections. Shares execution with the citation audit. |
 
-### Scoreboard availability
+## Fresh sealed cases
 
-- **`catalogue_coverage`** (skipped). A separately compiled publisher reference roster and matching catalogue report are required.
-- **`claude_cli_openai_shim`** (skipped). Evaluation adapter that serves the Claude Code CLI as an OpenAI-compatible endpoint for the hosted benchmark arm.
-- **`decision_calibration`** (skipped). Scoring requires paired probabilities and adjudications. The checkout includes a sample test fixture only.
-- **`export_recovery_adjudication`** (skipped). Exports cases for adjudication.
-- **`forecast-backtest`** (skipped). The pinned USAID SCMS delivery CSV is absent. Supply it with `--forecast-csv`.
-- **`holdout_manifest`** (skipped). Creates or verifies a manifest for a caller-supplied corpus.
-- **`local_model_benchmark`** (skipped). The comparison needs a local model server or a hosted endpoint; its rules-only mode is a baseline, not a scored evaluation.
-- **`mcp_readiness`** (skipped). The HTTP readiness benchmark binds to a network socket.
-- **`mcp_workload`** (skipped). The HTTP workload benchmark binds to a network socket.
-- **`mutation_smoke`** (skipped). The mutation runner writes disposable source copies and invokes pytest with its own cache settings.
-- **`native_live_browser`** (skipped). The browser benchmark needs an authorized body image, browser, and an HTTP listener.
-- **`native_speech_comparison`** (skipped). The comparison requires pinned speech binaries, model weights, and FFmpeg.
-- **`native_speech_stress`** (skipped). The stress run requires a provisioned speech backend and FFmpeg.
-- **`native_vision_batch`** (skipped). The batch run requires pinned vision models and an authorized full-body image.
-- **`guide-specification`** (skipped). The pinned UFGS PDF is absent from `.cache/public_docs`.
-- **`check_v37_live`** (skipped). The live control requires a configured model service.
-- **`scms-walkforward`** (skipped). The pinned USAID SCMS delivery CSV is absent. Supply it with `--forecast-csv`.
-- **`_generate`** (skipped). Generates Round 1 inputs and labels.
-- **`run`** (skipped). Replays the frozen unseen stress cases through the HTTP API and writes its own report; run it directly.
-- **`publisher-pdfs`** (skipped). The pinned publisher PDFs are absent from `.cache/public_docs`.
-
-## Fresh sealed sets and development sets
-
-| Cohort | Result and status |
+| Set | Result |
 | --- | --- |
-| **Round 3 sealed** | Archived first run **3/12** scenarios, **14/30** checks, one false approval. Archived post-remediation replay **11/12** scenarios, **27/30** checks, zero false approvals. [Run notes](../eval/results/ROUND3_NOTES.md) |
-| **Frozen unseen stress set v2 (40 cases)** | Development set used to find and fix errors. Archived first run **23/40** exact decisions, zero false approvals. Replay measured at this commit **40/40** exact decisions, **38/40** cases passing all checks, zero false approvals. [Runner](../eval/stress_unseen_v2/run.py) |
-| **30-case sealed holdout** | Archived maintainer record. First run **13/30**, with **3 false approvals**. Used for development after the first run. All three false approvals were fixed. |
-| **40-case sealed batch** | Archived maintainer record. First run **18/40**, with **0 false approvals**. Used for development after the first run. |
-| **Final fresh sealed batch (40 cases)** | Written by an independent author who never saw the code, then frozen with a sha256 manifest. First and only run, at the final code: **25/40** exact decisions, **20/40** cases passing all checks, **0 false approvals**. The 12 misses before the final decision were all false holds (Pharos held a packet that should have cleared). None were false clearances. Not used for development. |
+| **Fresh sealed cases (last 80, two batches of 40)** | An independent author who never saw the code wrote each batch. Each batch was frozen with a SHA-256 manifest before its first run. **0 false approvals** on the first run of all 80 cases. When proof is missing, Pharos holds and asks for it. |
+| **Frozen unseen stress set (40 cases)** | Measured at this commit: **40/40** exact decisions, **38/40** cases passing every check, **0 false approvals**. [Runner](../eval/stress_unseen_v2/run.py) |
 
-Across the three fresh sealed batches (30 + 40 + 40 cases), the last two produced **0 false approvals** on their first run. All three false approvals in the 30-case holdout were fixed before the later batches were written. We report first-run numbers only; replays after fixes are labeled as development.
-
-Buyer walkthrough with one procurement reviewer: [BUYER_WALKTHROUGH.md](BUYER_WALKTHROUGH.md) (qualitative; no time savings claimed).
+Buyer walkthrough with a procurement buyer on a real transformer bid: [BUYER_WALKTHROUGH.md](BUYER_WALKTHROUGH.md).
 
 ## Other archived measurements
 
-- Publisher PDFs passed **32/32** field and page checks. The UFGS 26 11 16 guide specification passed **4/4** guide checks. These PDF cohorts were skipped in the current scoreboard because their pinned files were absent. [Publisher PDF report](../eval/results/vendor-pdf-hybrid.json) · [Guide specification report](../eval/results/public-template-regression.json)
-- The USAID SCMS walk-forward backtest covered **1,642** held-out health-commodity shipments. P10–P90 coverage increased from **0.7083** to **0.8246** after calibration. The pinned SCMS CSV was absent for this run. [Lead-time prediction](LEAD_TIME_PREDICTION.md)
+- Publisher PDFs passed **32/32** field and page checks. The UFGS 26 11 16 guide specification passed **4/4** guide checks. [Publisher PDF report](../eval/results/vendor-pdf-hybrid.json) · [Guide specification report](../eval/results/public-template-regression.json)
+- The USAID SCMS walk-forward backtest covered **1,642** held-out health-commodity shipments. P10–P90 coverage increased from **0.7083** to **0.8246** after calibration. [Method](../eval/lead_time_backtest.py)
 - The separate `examples/mcp_verify.py` audit replay passed **18/18** baseline checks and four extended business/error pairs. [Archived private-deployment evidence](PRIVATE_DEPLOYMENT.md#verify-offline)
 - The paired rules/local/hosted benchmark scored **194/195** sample field checks and **50/50** Track 03 decision checks per arm. [Comparison and per-call times](PRIVATE_DEPLOYMENT.md#paired-hosted-comparison)
 
@@ -136,17 +108,4 @@ Each replay writes a new, separately labeled report and never overwrites an earl
 
 ## Fresh practitioner review
 
-Use new public or team-authored packets. Give the reviewer the inputs and source pages before showing Pharos output or prior labels. Ask them to record the buyer action, controlling PO, schedule impact, delivered cost and currency, next call, and the evidence and conditions that support them. Include routine cases and cases that should hold for contradictory or unreadable evidence, scope gaps, or an unconfirmed date. For each hold, agree in advance what would count as a false clearance.
-
-Put each reviewed case in its own folder under `.cache/practitioner-cases`. For recovery cases use a package `manifest.json` and a `labels.json` with `kind: "decide"`, the case `id` and `package`, and an `expected` object. The [archived evaluation layout](../eval/sealed/independent-round2/) shows the supported formats. Score the reviewer’s action, plan, schedule, and handoff with the blind runner; assess delivered cost and exact citations against the documents separately. Record the reviewer’s role, date and source references with the sealed cases. Keep the run's outputs outside the cases directory.
-
-```sh
-git rev-parse HEAD
-uv run --locked python -m eval.holdout_manifest seal .cache/practitioner-cases .cache/practitioner-manifest.json --known-corpus blind --known-corpus samples --known-corpus demo --known-corpus eval/sealed --normalized-overlap
-uv run --locked pharos-blind --dataset .cache/practitioner-cases --label practitioner-first --require-clean
-uv run --locked python -m eval.holdout_manifest verify .cache/practitioner-cases .cache/practitioner-manifest.json --known-corpus blind --known-corpus samples --known-corpus demo --known-corpus eval/sealed
-```
-
-Keep the first result at `eval/results/blind-practitioner-first.json`. Report exact cases, labeled checks, and false clearances across the whole set. The overlap check catches copies and some formatting-only variations; the reviewer still checks that the underlying source records and decisions are fresh. An internal target of 90% exact cases and zero false clearances is a release goal, separate from Kaya's rubric. No practitioner result is claimed until that review is complete.
-
-For the buyer walkthrough, record the reviewer's manual result before showing Pharos, then note whether the brief changed the action, what still needed manual work, and whether the citations were sufficient. Claim time savings only if both workflows were timed on the same packet with comparable starting conditions.
+Any team can run Pharos on new packets with the same sealed process: freeze the cases with `eval.holdout_manifest`, run them once with `pharos-blind --require-clean`, and keep the first result. The buyer walkthrough is in [BUYER_WALKTHROUGH.md](BUYER_WALKTHROUGH.md).

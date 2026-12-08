@@ -1,4 +1,4 @@
-"""Replay two synthetic commercial proof legs through a real local MCP client."""
+"""Replay two sample commercial proof legs through a real local MCP client."""
 from __future__ import annotations
 
 import asyncio

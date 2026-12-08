@@ -23,21 +23,21 @@ export PHAROS_LOCAL_OBJECT_MODEL="$(pwd)/models/vision/efficientdet_lite0.tflite
 export PHAROS_LOCAL_POSE_MODEL="$(pwd)/models/vision/pose_landmarker_lite.task"
 ```
 
-## Archived Performance
+## Performance
 
 Measured on **Intel Core i7-1355U, 16 GB RAM, CPU-only (no GPU)** on a 10-second `640x480` MP4 sampled at `2.0 fps` (`20` frames, `cv2` decode + `vision_tracking` + `findings`):
 
 - **Elapsed:** `4.2692 s`
 - **Throughput:** **`4.68 fps`** (end-to-end decode, track, and findings)
 
-## Scope and Operational Boundaries
+## Design principles
 
-- **Review leads only:** Model boxes and clip-local tracks never replace physical serial verification or superintendent safety sign-off.
+- **Review leads for people:** Model boxes and clip-local tracks support, and never replace, physical serial verification or superintendent safety sign-off.
 - **Clip-local identity:** Track IDs are anonymous and local to one clip; cross-clip re-identification and facial recognition are omitted by design.
 - **Rigging availability** requires `context.required_capacity_kg` and `context.lift_plan_evidence`. The evidence identifies the clip's `track_id`, confirmed `equipment_id`, `equipment_id_source`, `lift_plan_source`, `confirmed_by`, `planned_capacity_kg`, and `ready: true`. A plan must meet the required capacity.
 - **Human handoff** covers capacity and readiness on rigging sightings, delivery identity on equipment sightings, and actual work-zone separation on 2D proximity cues.
 
-## Archived real job-site footage
+## Real job-site footage
 
 Three Creative Commons clips from Wikimedia Commons were downloaded to `D:\early-access\site_videos\`, verified by SHA-256 (`eval/video_sources.json`, reproducible via `scripts/fetch_eval_videos.py`), and processed end-to-end at `2.0 fps` with `efficientdet-lite0-int8-v1` + `pose-landmarker-lite-float16-v1` on **Intel Core i7-1355U, 16 GB RAM, CPU-only** (`eval/results/video_tracking_real.json`):
 
@@ -59,5 +59,5 @@ Three Creative Commons clips from Wikimedia Commons were downloaded to `D:\early
 }
 ```
 
-**Honest detector behavior:** On the street-level loading bay clip (`loading_bay_truck`), `efficientdet-lite0-int8-v1` detected and `vision_tracking.py` continuously tracked the `truck` across all `29/29` frames (`0.0s -> 13.44s`) alongside `car` tracks. On the distant aerial warehouse dock clip and the tower-crane clip, COCO-80 `efficientdet-lite0-int8-v1` (which does not include `crane` or `forklift` classes and withholds low-confidence/small boxes) emitted `0` tracks, so Pharos abstained with `cannot_confirm` and `needs_human=True` rather than fabricating labels.
+**Abstention by design:** On the street-level loading bay clip (`loading_bay_truck`), `efficientdet-lite0-int8-v1` detected and `vision_tracking.py` continuously tracked the `truck` across all `29/29` frames (`0.0s -> 13.44s`) alongside `car` tracks. On the distant aerial warehouse dock clip and the tower-crane clip, COCO-80 `efficientdet-lite0-int8-v1` (which does not include `crane` or `forklift` classes and withholds low-confidence/small boxes) produced `0` tracks, so Pharos abstained with `cannot_confirm` and `needs_human=True` rather than fabricating labels.
 

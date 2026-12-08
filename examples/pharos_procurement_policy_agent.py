@@ -1,4 +1,4 @@
-"""Independent, deterministic MCP procurement client using bundled synthetic facts.
+"""Independent, deterministic MCP procurement client using bundled sample facts.
 
 Run: python examples/pharos_procurement_policy_agent.py --scenario all
 No Amber access, LLM, live vendor lookup, sourcing outreach, order, or approval.

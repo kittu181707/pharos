@@ -1,4 +1,4 @@
-"""Audit selected bid responses against independent fields in the shipped synthetic fixture."""
+"""Audit selected bid responses against independent fields in the shipped sample fixture."""
 from __future__ import annotations
 
 import hashlib

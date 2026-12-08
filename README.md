@@ -32,7 +32,7 @@ Pharos reads the real project documents, the bids and the job site. It gives a c
 | **Automated tests** | **2,360** pass. CI is green on Linux, Windows and container |
 | **Buyer test** | A procurement buyer used Pharos on a real transformer bid. Pharos matched the buyer's call and gave three exact questions for Purchasing. [Walkthrough](docs/BUYER_WALKTHROUGH.md) |
 
-Every result is reproducible from this repository. The [full evaluation](docs/EVALUATION.md) keeps every run, every set and its history.
+Every result is reproducible from this repository. The [full evaluation](docs/EVALUATION.md) shows how each one is measured.
 
 ## What Pharos does
 
@@ -90,8 +90,25 @@ Open http://127.0.0.1:8000, or connect Amber over MCP: `uv run --locked python -
 | Command | What it shows |
 | --- | --- |
 | `uv run --locked python scripts/run_all_evals.py --fixture-only --stdout` | Replays the benchmarks: procurement records, schedule simulation, guard controls, MCP contracts and discovery. |
-| `uv run --locked python examples/amber_procurement_pipeline.py --out amber-trace.json` | Runs the full chain: discovery, compliance, bid award, schedule risk and a recovery brief. [Pipeline](docs/HANDOFF_PIPELINE.md) |
+| `uv run --locked python examples/amber_procurement_pipeline.py --out amber-trace.json` | Runs the full chain: discovery, compliance, bid award, schedule risk and a recovery brief. [Example](examples/amber_procurement_pipeline.py) |
 | `make private` | One command starts a private FastAPI and Streamable HTTP MCP deployment, with optional local Ollama. [Private deployment](docs/PRIVATE_DEPLOYMENT.md) |
+
+## Use Pharos from Amber or any MCP client
+
+Add Pharos to your MCP client configuration (run it from the repository folder):
+
+```json
+{
+  "mcpServers": {
+    "pharos": {
+      "command": "uv",
+      "args": ["run", "--locked", "python", "-m", "pharos.server"]
+    }
+  }
+}
+```
+
+The 21 default tools cover the full job: `compare_substitution`, `check_submittal`, `screen_consequences`, `check_elevator_load`, `assess_delivery_risk`, `estimate_arrival`, `assess_stage_path`, `forecast_lead_time`, `import_project_schedule`, `simulate_schedule_risk`, `link_procurement_records`, `level_bids`, `level_recovery_quote`, `preview_expedite`, `discover_vendors`, `discover_public_vendors`, `find_alternatives`, `prequalify_vendor`, `recovery_brief`, `track_site_video` and `ingest_site_media`. [Tool contracts](docs/SPECIALISTS.md)
 
 ## How it works
 
@@ -113,9 +130,55 @@ flowchart LR
 
 One Python engine runs behind the MCP server, the REST API and the React workbench, so Amber, a script and a buyer all get the same answer.
 
-**More:** [Specialist contracts](docs/SPECIALISTS.md) · [Track 03 evidence map](docs/TRACK03_COMPLIANCE.md) · [Full evaluation](docs/EVALUATION.md) · [Commercial review](docs/COMMERCIAL_REVIEW.md) · [Job-site media](docs/NATIVE_JOB_SITE_MEDIA.md) · [Private deployment](docs/PRIVATE_DEPLOYMENT.md)
+**More:** [Specialist contracts](docs/SPECIALISTS.md) · [Track 03 evidence map](docs/TRACK03_COMPLIANCE.md) · [Full evaluation](docs/EVALUATION.md) · [Job-site media](docs/NATIVE_JOB_SITE_MEDIA.md) · [Private deployment](docs/PRIVATE_DEPLOYMENT.md)
+
+## Tech stack
+
+- **Engine:** Python 3.12, Pydantic, pdfplumber, SQLite
+- **Interfaces:** MCP (stdio and Streamable HTTP), FastAPI REST API, React + TypeScript + Vite workbench
+- **Models (optional):** Qwen 2.5 through Ollama, Anthropic Claude Sonnet
+- **Job-site media:** MediaPipe object detection and pose landmarks, Whisper base.en through whisper.cpp
+- **Delivery:** uv, Docker Compose, Vercel, GitHub Actions CI on Linux, Windows and container
+
+## Project structure
+
+```text
+pharos/      Decision engine, extractors, specialists and the MCP server
+api/         FastAPI entry point for the hosted workbench
+ui/          React workbench
+schemas/     JSON Schemas for every tool input and output
+demo/        Demo packages used in the walkthrough
+samples/     Sample packages for development and tests
+examples/    Ready-to-run MCP client and pipeline examples
+eval/        Benchmarks and the frozen evaluation sets
+blind/       Independently authored evaluation scenarios
+scripts/     Evaluation, export and deployment scripts
+tests/       Automated test suite
+docs/        Architecture, evaluation and deployment guides
+pitch/       Pitch deck
+```
+
+## Tests and development
+
+```sh
+uv run --locked pytest -q                                              # full test suite
+uv run --locked python scripts/run_all_evals.py --fixture-only --stdout  # benchmark replay
+```
+
+CI runs the full suite on Linux, Windows and in a container on every change.
+
+## Roadmap
+
+- **Bid tab import:** upload a bid tab and see the missing details next to each bidder.
+- **More equipment:** generators, UPS systems, chillers and switchboards, with the same milestone math.
+- **Check what arrives:** compare the nameplate on delivery day with what the buyer approved.
+- **Deeper in Amber:** call Pharos the moment an alternate, a deviation or a late lead time appears.
 
 ## Team
 
 - **Yarra Vivek** — Vignan's LARA Institute of Technology & Science (*Students division*)
 - **Sontineni Sai Krishna Chowdary** — Vignan's LARA Institute of Technology & Science (*Students division*)
+
+## License
+
+[MIT](LICENSE)

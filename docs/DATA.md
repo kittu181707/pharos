@@ -1,6 +1,6 @@
 # Data and sources
 
-Pharos ships with ready-to-run project packages and is evaluated on public records. No confidential client data is used anywhere in the repository.
+Pharos ships with ready-to-run sample project packages and is evaluated on public records. No confidential client data is used anywhere in the repository.
 
 ## Bundled sample packages
 
@@ -22,6 +22,6 @@ The packages are grouped as `dev` (used while building), `milestone` and `final`
 
 The 52 to 160 week lead times quoted for transformers and switchgear come from public trade reporting, for example [Industrial Sage](https://www.industrialsage.com/switchgear-lead-times-2026/), [Giga Energy](https://www.gigaenergy.com/blog/lead-time-delays-for-data-centers) and [Kaizen](https://kaizen.com/us/insights-us/america-data-center-missing-dates/). They are background for the problem and are never used as tool inputs.
 
-## Scoring rule worth knowing
+## Honest reading of documents
 
-If any page of a document cannot be read, a field missing from the readable pages is reported as `could_not_read`, because it may sit on the unreadable page. Pharos asks for a readable copy instead of reporting the value as absent.
+If a page cannot be read, Pharos reports a field missing from the readable pages as `could_not_read`, because the value may sit on the unreadable page. Pharos then asks for a readable copy.

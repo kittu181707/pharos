@@ -2,8 +2,6 @@
 
 Every requirement line of the Track 03 brief has a working answer in Pharos. Each row below names the module, the MCP tool, the REST endpoint, the JSON schema and the test, so every claim is easy to check.
 
-This document maps **every requirement line** of the Track 03 & Kaya Grand Challenge JD to exact Pharos modules, MCP tools, FastAPI REST endpoints, JSON schemas, hardware/model/cost/latency measurements, and test suites.
-
 ---
 
 ## 1. "Specialists you could build"
@@ -29,7 +27,7 @@ This document maps **every requirement line** of the Track 03 & Kaya Grand Chall
 | **Explicit confidence score in `[0.0, 1.0]`** | `ReviewedOutput.confidence` (`pharos/telemetry.py`) and `SpecialistResponse.confidence` (`Field(ge=0.0, le=1.0)`) represent evidence completeness, never a business-success probability. | `verify_track03_contracts()` rejects booleans, NaN/Inf, and values outside `[0.0, 1.0]`. |
 | **Human handoff when uncertain or incomplete** | `ReviewedOutput.needs_human` and `SpecialistResponse.needs_human` + `human_handoff_reason`. Any `confidence < 0.7` or non-`ok` status must set `needs_human=True` with a non-empty reason. | `verify_track03_contracts()`, `tests/test_review_contract.py`, `tests/test_track03_specialist_contracts.py`. |
 | **Cite exact sources (document, page, quote, hash)** | Document findings can use `Evidence` (`pharos/schemas.py`) for page and quote citations. Extended specialist provenance can also name caller assertions or calculations. `verify_track03_contracts()` checks the presence of source keys in the envelope. | The Round 1 replay measured at this commit verified **269 / 269** emitted citations against source text. `eval/audit_procurement.py`, `tests/test_procurement_evidence.py`. |
-| **Zero fabricated entities** | `discover_vendors` and `find_alternatives` only rank buyer-supplied registries/libraries; missing values become `not_stated` or `could_not_read`. `verify_track03_contracts()` scans `data` and `sources` for fabrication markers and uncited entries. | `tests/test_case_integrity.py`, `tests/test_track03_specialist_contracts.py`. |
+| **Zero fabricated entities** | `discover_vendors` and `find_alternatives` rank buyer-supplied registries and libraries; missing values become `not_stated` or `could_not_read`. `verify_track03_contracts()` scans `data` and `sources` for fabrication markers and uncited entries. | `tests/test_case_integrity.py`, `tests/test_track03_specialist_contracts.py`. |
 | **Compose into multi-specialist pipelines** | `handoff_payload(response, target_specialist, overrides)` in `pharos/specialists_extended.py` adapts any `SpecialistResponse` into downstream inputs while preserving `sources`, `upstream_confidence`, and `needs_human` flags. | `tests/test_decision_handoffs.py`, `tests/test_track03_specialist_contracts.py`. |
 
 ---
@@ -39,8 +37,8 @@ This document maps **every requirement line** of the Track 03 & Kaya Grand Chall
 | JD Data Requirement | Pharos Dataset / Fixture / Handling | Location |
 | --- | --- | --- |
 | **Public procurement & purchasing records** | 9 scenarios across 5 public purchasing records (Newark transformer lots, Greenville Utilities bid tabulations, Town of Landis substation bid, Dothan emergency transformer purchase) with publisher URL, PDF SHA-256, and page/row labels. | `eval/sealed/track03-public-records/`, `eval/prepare_track03.py` |
-| **Guide & utility specifications** | Utility schedule replay measured at this commit passed 4/4 scenarios and 14/14 checks. Archived UFGS 26 11 16 guide specification passed 4/4 checks and publisher PDFs passed 32/32 field and page checks. | `docs/EVALUATION.md`, `eval/vendor_pdf_probe.py`, `tests/test_real_documents.py` |
-| **Independent & Round 2 blind sets** | Measured at this commit. Round 1 replay passed 28/29 independently authored scenarios and 204/205 checks. Round 2 replay passed 11/11 public-record scenarios and 66/66 checks. | `pharos/blind_eval.py`, `eval/sealed/independent-round2/`, `tests/test_blind_regression.py` |
+| **Guide & utility specifications** | Utility schedule replay measured at this commit passed 4/4 scenarios and 14/14 checks. UFGS 26 11 16 guide specification passed 4/4 checks and publisher PDFs passed 32/32 field and page checks. | `docs/EVALUATION.md`, `eval/vendor_pdf_probe.py`, `tests/test_real_documents.py` |
+| **Independent & Round 2 blind sets** | Round 1 replay passed 28/29 independently authored scenarios and 204/205 checks. Round 2 replay passed 11/11 public-record scenarios and 66/66 checks. | `pharos/blind_eval.py`, `eval/sealed/independent-round2/`, `tests/test_blind_regression.py` |
 | **Commercial bids, expedites & vendor registries** | Sample commercial bid packages, vendor discovery registries, and vendor prequalification packets served via `/api/samples/*`. | `samples/`, `pharos/api.py`, `docs/DATA.md` |
 | **Extended multimodal & schedule formats** | Inline P6 XER and MSP XML in the typed schedule importer. Native jobsite media uploads under configuration gates. ES/FR/DE/PT/AR technical-text review via the standards adapter. | `pharos/rc_specialists.py`, `pharos/native_media.py`, `pharos/extended_adapters.py` |
 
@@ -51,7 +49,7 @@ This document maps **every requirement line** of the Track 03 & Kaya Grand Chall
 | JD Criterion | How Pharos Delivers & Measures It | Evidence / Metric |
 | --- | --- | --- |
 | **Accuracy on real documents** | Measured at this commit. The Track 03 public-record replay scored 9/9 scenarios and 50/50 labeled checks. The Round 1 submittal audit scored 131/132 checks with one abstention, zero false approvals and zero false rejections. Generated stress passed 300/300 packages with zero false approvals. | [Evaluation](EVALUATION.md) |
-| **Honest abstention (`could_not_read` / `not_stated`)** | Unreadable PDFs are never silently treated as `not_stated`; missing fields become named human questions rather than guesses. | `tests/test_ocr_review.py`, `tests/test_clarifications.py`, `tests/test_review_fixes.py` |
+| **Honest abstention (`could_not_read` / `not_stated`)** | Unreadable PDFs report `could_not_read`; missing fields become named human questions. | `tests/test_ocr_review.py`, `tests/test_clarifications.py`, `tests/test_review_fixes.py` |
 | **Full-stack interoperability (MCP + HTTP)** | Measured at this commit, the default stdio replay passed 41/41 contract calls over 21 tools and checked 17 mapped fixture claims. | [Evaluation](EVALUATION.md) · [Generated registry](TOOL_REGISTRY.json) |
 | **Auditability & regression safety** | Every response includes `telemetry` / `meta` (`latency_ms`, `model_calls`, `models_used`, `tokens`, `cost_usd`, `guardrail_log`). | `pharos/telemetry.py`, `tests/test_telemetry.py`, `tests/test_regression_final.py` |
 
@@ -64,8 +62,8 @@ This document maps **every requirement line** of the Track 03 & Kaya Grand Chall
 | **1. Structured JSON output** | Pydantic v2 models (`SpecialistResponse`, `ReviewedOutput`) + `structured_output=True` on all MCP tools + FastAPI `response_model`. | `pharos/schemas.py`, `pharos/specialists_extended.py`, `pharos/server.py` |
 | **2. Confidence + basis** | `confidence` in `[0.0, 1.0]` with `confidence_basis`; low confidence (`< 0.7`) enforces `needs_human=True`. | `pharos/telemetry.py`, `pharos/specialists_extended.py` |
 | **3. Human-in-the-loop handoff** | `needs_human` + `human_handoff_reason` / named action items; no tool auto-approves engineering or awards contracts. | `pharos/specialists_extended.py`, `pharos/decide.py`, `tests/test_decision_contract_fixes.py` |
-| **4. Source-pinned evidence** | Document citations can identify revision, SHA-256, page and quoted text. The extended contract checks for source references. Calculated values and caller inputs depend on the evidence supplied to the tool. | `pharos/schemas.py`, `pharos/specialists_extended.py`, `tests/test_eval_provenance.py` |
-| **5. Private / offline execution** | The private Compose network isolates the default loopback deployment. The opt-in authenticated specialist profile runs rules-only with per-tool permissions and explicit offline outcomes. The archived namespace verifier reported READY. | [Private deployment](PRIVATE_DEPLOYMENT.md) · [Protected contract test](../tests/test_mcp_protected_specialists.py) |
+| **4. Source-pinned evidence** | Document citations can identify revision, SHA-256, page and quoted text. The extended contract checks for source references. Calculated values and caller inputs cite the evidence supplied to the tool. | `pharos/schemas.py`, `pharos/specialists_extended.py`, `tests/test_eval_provenance.py` |
+| **5. Private / offline execution** | The private Compose network isolates the default loopback deployment. The opt-in authenticated specialist profile runs rules-only with per-tool permissions and explicit offline outcomes. The network-namespace verifier reported READY. | [Private deployment](PRIVATE_DEPLOYMENT.md) · [Protected contract test](../tests/test_mcp_protected_specialists.py) |
 
 ---
 
@@ -73,7 +71,7 @@ This document maps **every requirement line** of the Track 03 & Kaya Grand Chall
 
 | Deeper Engineering Dimension | Pharos Implementation & Measured Figures | Reference |
 | --- | --- | --- |
-| **Deterministic domain engines (not prompt wrappers)** | Custom PDF/table parser (`pharos/extract.py`, `pharos/tables.py`), unit normalizer (`pharos/units.py`), critical-path & PO-line delivery risk (`pharos/schedule.py`, `pharos/stages.py`), bid leveling (`pharos/bids.py`), and unified contract/handoff layer (`pharos/specialists_extended.py`). | `docs/CALCULATORS.md`, `docs/SPECIALISTS.md` |
+| **Deterministic domain engines (not prompt wrappers)** | Custom PDF/table parser (`pharos/extract.py`, `pharos/tables.py`), unit normalizer (`pharos/units.py`), critical-path & PO-line delivery risk (`pharos/schedule.py`, `pharos/stages.py`), bid leveling (`pharos/bids.py`), and unified contract/handoff layer (`pharos/specialists_extended.py`). | `pharos/bids.py`, `docs/SPECIALISTS.md` |
 | **Optional local-model verification** | Optional local `qwen2.5:0.5b` via Ollama (`compose.model.yaml`) only *proposes* evidence; every proposed quote is verified verbatim against the source page before acceptance. | `pharos/llm_extract.py`, `docs/PRIVATE_DEPLOYMENT.md` |
 | **Hardware, model, cost & latency** | Measured at this commit. The in-process latency benchmark returned 520/520 schema-valid responses across 26 tools with zero network attempts. The extended benchmark passed 8/8 checks at 793.483 ms p95 across 24 requests, against a 2,500 ms p95 objective. | [Scoreboard measured at this commit](EVALUATION.md#scoreboard-measured-at-this-commit) · [Archived model and deployment measurements](PRIVATE_DEPLOYMENT.md) |
 | **Reproducible automated verification** | Windows collected 2,456 tests at this commit: 2,360 passed, 96 skipped, 0 failed. | [Full Windows suite summary](EVALUATION.md#automated-tests) · [Track 03 contracts](../tests/test_track03_specialist_contracts.py) |

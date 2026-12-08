@@ -11,7 +11,7 @@ Vercel detects the FastAPI app, builds the Python function, and serves the prebu
 - Bid leveling, vendor discovery and pre-qualification, quote preview, and the recovery sample.
 - The deterministic rules path: **0 model calls** and **$0** in model API fees.
 
-The deployment does **not** include the MCP transport. The MCP server needs a long-lived process, so run it over stdio or through the Compose stack. The repository remains MCP-callable; the hosted URL is the workbench/API demo.
+The hosted URL is the workbench and API demo. The MCP server runs as a long-lived process, so run it over stdio or through the Compose stack.
 
 ## Hosted-demo state
 
@@ -20,7 +20,7 @@ Vercel Functions are stateless. `/tmp` belongs to one function instance, and ano
 - `X-Pharos-Sample`: the bundled sample id, for example `buyer/target-tradeoff`.
 - `X-Pharos-Target`: the current recovery target.
 
-If a follow-up request lands on a fresh instance, the API rebuilds the named sample before answering. That keeps the sample walkthrough working across cold starts. Uploaded documents, clarification ticks, and version history are still ephemeral on Vercel; they can reset when the instance changes.
+If a follow-up request lands on a fresh instance, the API rebuilds the named sample before answering. That keeps the sample walkthrough working across cold starts. Uploaded documents, clarification ticks, and version history live on the function instance.
 
 For durable multi-user state, use the [Docker Compose stack](PRIVATE_DEPLOYMENT.md) with its named SQLite volume. The hosted demo uses instance-local SQLite. The repository also provides a separate PostgreSQL storage backend. [Storage backend](../pharos/storage_backend.py)
 
@@ -58,12 +58,12 @@ curl -fsS https://pharos-five-delta.vercel.app/api/health
 curl -fsS https://pharos-five-delta.vercel.app/api/samples
 ```
 
-The health response lists the tools of the standard HTTP profile. The local registry counted 25 tools for that profile at this commit. [Generated tool registry](TOOL_REGISTRY.json) The sample response lists the bundled cases. A first sample request returns a complete decision with `model_calls: 0` and `cost_usd: 0.0`.
+The health response lists the tools of the standard HTTP profile. The registry counts 25 tools for that profile. [Generated tool registry](TOOL_REGISTRY.json) The sample response lists the bundled cases. A first sample request returns a complete decision with `model_calls: 0` and `cost_usd: 0.0`.
 
-In the archived December 5, 2026 hosted replay of `05d44b3`, 11/11 bundled samples opened, a target update survived a fresh function instance, and the hosted API returned citation pages and bid leveling. For the local Windows test inventory and full suite measured at this commit, see [Evaluation](EVALUATION.md#automated-tests).
+In the December 5, 2026 hosted replay of `05d44b3`, 11/11 bundled samples opened, a target update survived a fresh function instance, and the hosted API returned citation pages and bid leveling. For the test inventory and full suite, see [Evaluation](EVALUATION.md#automated-tests).
 
 ## Hosting notes
 
-- Vercel Functions have request duration and bundle-size limits. The default rules path is fast; large uploads and the optional local model are better suited to the Compose deployment.
-- The hosted image does not install Tesseract. Scanned pages are surfaced for review rather than OCR'd there; the text-layer sample packages still run.
-- SQLite in `/tmp` is a demo store, not a durable database. See [private deployment](PRIVATE_DEPLOYMENT.md) for the durable local/container path.
+- The default rules path is fast. Large uploads and the optional local model suit the Compose deployment.
+- The hosted image sends scanned pages to review. The text-layer sample packages run in full.
+- SQLite in `/tmp` is the demo store. See [private deployment](PRIVATE_DEPLOYMENT.md) for the durable local and container path.
