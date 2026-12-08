@@ -61,3 +61,9 @@ not recommended and each receives a clarification quoting the offending line. If
 were refreshed at a materially lower price the output would switch to
 `no_award_until_resolved` with Apex as the fallback. Backward compatibility: request fields
 `allowances`, `award_uncertainty_pct` and `bids[].clauses` are optional additions.
+
+## Expert holds (too close to call, risk terms, alternates)
+
+- Too close to call: when the two lowest leveled totals are within the decision band (`award_uncertainty_pct`, default 3%, plus a quarter of plugged scope), or the gap is smaller than the plugged or unpriced amounts, the award is held ("Too close to call given open items") and the open items are named.
+- Risk-changing terms block an automatic award until a named person accepts them (`accepted_terms`): liability caps below contract value, consequential-damages waivers, liquidated-damages waivers/caps below 10%, credit-approval or deposit conditions, supplier terms in lieu of the buyer's, and warranty reductions. Each finding cites the clause.
+- Alternates: bid lines with status `alternate` are added to (or deducted from) the leveled total only when `alternates` records the buyer's acceptance (`direction` add or deduct); otherwise they are listed and not added.

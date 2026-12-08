@@ -135,6 +135,25 @@
           "default": "0",
           "title": "Plug Total"
         },
+        "alternates_total": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "default": "0",
+          "title": "Alternates Total"
+        },
+        "alternates_applied": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Alternates Applied",
+          "type": "array"
+        },
         "needs_estimate": {
           "items": {
             "type": "string"

@@ -1,5 +1,105 @@
 {
   "$defs": {
+    "AcceptedTerm": {
+      "additionalProperties": false,
+      "description": "A named person's acceptance of one risk-changing commercial term; without it the term blocks automatic award.",
+      "properties": {
+        "vendor": {
+          "minLength": 1,
+          "title": "Vendor",
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "liability_cap",
+            "consequential_damages",
+            "ld_change",
+            "payment_condition",
+            "buyer_terms_override",
+            "warranty_reduction"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "accepted_by": {
+          "minLength": 1,
+          "title": "Accepted By",
+          "type": "string"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BidEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "vendor",
+        "category",
+        "accepted_by"
+      ],
+      "title": "AcceptedTerm",
+      "type": "object"
+    },
+    "AlternateDecision": {
+      "additionalProperties": false,
+      "description": "Buyer decision on a bid line quoted with status \"alternate\" (an add or deduct alternate).\n\nAccepted alternates are added to (or deducted from) the leveled total before ranking; unaccepted alternates are\nonly listed. ``vendor`` None applies the decision to every bid that quotes ``item_id``.",
+      "properties": {
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "accepted": {
+          "title": "Accepted",
+          "type": "boolean"
+        },
+        "direction": {
+          "default": "add",
+          "enum": [
+            "add",
+            "deduct"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "vendor": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vendor"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BidEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "item_id",
+        "accepted"
+      ],
+      "title": "AlternateDecision",
+      "type": "object"
+    },
     "BidEvidence": {
       "additionalProperties": false,
       "properties": {
@@ -879,6 +979,22 @@
       ],
       "default": "3",
       "title": "Award Uncertainty Pct"
+    },
+    "accepted_terms": {
+      "items": {
+        "$ref": "#/$defs/AcceptedTerm"
+      },
+      "maxItems": 250,
+      "title": "Accepted Terms",
+      "type": "array"
+    },
+    "alternates": {
+      "items": {
+        "$ref": "#/$defs/AlternateDecision"
+      },
+      "maxItems": 250,
+      "title": "Alternates",
+      "type": "array"
     }
   },
   "required": [

@@ -411,6 +411,25 @@
     "summary": {
       "title": "Summary",
       "type": "string"
+    },
+    "disposition": {
+      "default": "needs_review",
+      "description": "clear: every screened constraint is satisfied with cited requirement and supplier evidence and nothing is open (clears the screened constraints only, not unscreened ones); not_clear: a screened constraint is violated; needs_review: anything open, missing or unread.",
+      "enum": [
+        "clear",
+        "needs_review",
+        "not_clear"
+      ],
+      "title": "Disposition",
+      "type": "string"
+    },
+    "cleared_constraints": {
+      "description": "Finding keys cleared with cited evidence.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Cleared Constraints",
+      "type": "array"
     }
   },
   "required": [

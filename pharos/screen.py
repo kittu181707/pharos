@@ -5,6 +5,7 @@ No electrical clearance is issued: an impedance change always returns "engineer 
 """
 from __future__ import annotations
 
+import re
 from typing import Any, Optional
 
 from decimal import Decimal
@@ -142,6 +143,90 @@ def _above_mass(load: Decimal, limit: Decimal) -> bool:
     return load - limit > max(abs(load), abs(limit)) * Decimal("1e-15")
 
 
+# ---------------------------------------------------------------- free-text weights
+_WT_UNIT = r"(?:kgs?|lbs?|pounds?|tonnes?|metric\s+tons?|t)"
+_WT_TOKEN = re.compile(rf"({U.NUM})\s*({_WT_UNIT})(?![A-Za-z0-9/])", re.I)
+_WT_LINE = re.compile(r"\b(?:weigh\w*|wt\.?|mass|ships?\s+at|shipped\s+at)(?![A-Za-z])", re.I)
+_WT_PARTIAL = re.compile(
+    r"\b(?:section|heaviest|per\s+lift|per\s+section|limit|capacity|rating|crane|rigging|handling|elevator|floor|slab|core|coil|"
+    r"tank|radiators?|conservator|cover|bushings?|accessor\w*|oil\s+only|oil\s+weight|weight\s+of\s+oil|volume|"
+    r"lifting|jacking|pallet|skid|per\s+axle|per\s+m)\b", re.I)
+_WT_SHIPPING = re.compile(r"\b(?:ship\w*|transport\w*|crat\w*|freight|gross)\b", re.I)
+_WT_INSTALLED = re.compile(r"\b(?:install\w*|in-service|in\s+service|operating|net|total|filled|complete|with\s+oil|incl\w*\.?\s+oil|"
+                           r"including\s+oil|weigh\w*|wt)\b", re.I)
+
+
+def _free_text_weight(ctx: CaseContext, name: str) -> Optional[FieldValue]:
+    """Shipping or installed weight read from a free-text line of the supplier document, with unit conversion.
+
+    Used only when the structured extractor did not document the field. A line quoting the same weight in two units
+    ("7,850 lb (3,560 kg)") must agree within 1%; disagreeing tokens or lines are not read (no guess)."""
+    doc = ctx.docs.get("alternate")
+    if doc is None or name not in {"shipping_total_weight_kg", "total_weight_kg"}:
+        return None
+    shipping = name == "shipping_total_weight_kg"
+    found: list[tuple[float, int, str]] = []
+    for page in doc.pages:
+        if page.status != "ok":
+            continue
+        for line in page.text.splitlines():
+            if not _WT_LINE.search(line) or _WT_PARTIAL.search(line):
+                continue
+            if bool(_WT_SHIPPING.search(line)) != shipping:
+                continue
+            if not shipping and not _WT_INSTALLED.search(line):
+                continue
+            kgs = []
+            for m in _WT_TOKEN.finditer(line):
+                num = U.parse_number(m.group(1))
+                kg = U.weight_to_kg(num, m.group(2).lower()) if num is not None else None
+                if kg is not None and kg > 0:
+                    kgs.append(kg)
+            if not kgs:
+                continue
+            if max(kgs) - min(kgs) > 0.01 * max(kgs):
+                return None
+            found.append((kgs[0], page.number, line.strip()))
+    if not found:
+        return None
+    if max(v for v, _, _ in found) - min(v for v, _, _ in found) > 0.01 * max(v for v, _, _ in found):
+        return None
+    value, page_no, quote = found[0]
+    ev = Evidence(document=doc.name, role="alternate", revision=doc.revision or doc.text_revision, sha256=doc.sha256,
+                  page=page_no, quote=quote)
+    return FieldValue(field=name, status="documented", value=round(value, 3), unit="kg", evidence=[ev], confidence=0.7,
+                      notes=["read from a free-text weight line with unit conversion"])
+
+
+def _weight_field(ctx: CaseContext, name: str) -> FieldValue:
+    fv = ctx.f("alternate", name)
+    if fv.status == "documented" and name in {"shipping_total_weight_kg", "total_weight_kg"}:
+        for ev in fv.evidence:
+            kgs = [kg for m in _WT_TOKEN.finditer(ev.quote)
+                   for kg in [U.weight_to_kg(U.parse_number(m.group(1)) or 0.0, m.group(2).lower())] if kg]
+            if len(kgs) > 1 and max(kgs) - min(kgs) > 0.01 * max(kgs):
+                # One line states the weight in two units that disagree: neither reading is reliable.
+                return fv.model_copy(update={
+                    "status": "conflicting", "value": None,
+                    "detail": {"candidates": [{"value": round(k, 1), "page": ev.page} for k in kgs]},
+                    "notes": [*fv.notes, "the units quoted on one line disagree"]})
+    if fv.status in {"not_stated", "could_not_read"}:
+        alt = _free_text_weight(ctx, name)
+        if alt is not None:
+            return alt
+    return fv
+
+
+def disposition_for(findings: list[Finding], missing: list[str], needs_human: list[str]) -> tuple[str, list[str]]:
+    """Overall screen disposition. "clear" needs every finding cleared with cited requirement and supplier evidence."""
+    if any(f.label == "conclusive" for f in findings):
+        return "not_clear", []
+    cited = [f.key for f in findings if f.label == "cleared" and f.requirement_evidence and f.supplier_evidence]
+    if findings and not missing and not needs_human and len(cited) == len(findings):
+        return "clear", cited
+    return "needs_review", cited
+
+
 def _elevator(ctx: CaseContext, missing: list[str]) -> Optional[Finding]:
     """A section under the elevator limit clears only when gross load is known and consistent."""
     cap = ctx.constraints["elevator_capacity_kg"]
@@ -149,8 +234,8 @@ def _elevator(ctx: CaseContext, missing: list[str]) -> Optional[Finding]:
         missing.append(_missing("freight elevator capacity (needed to check the heaviest transported section)", cap))
         return None
     hv = ctx.f("alternate", "heaviest_transport_weight_kg")
-    ship_total = ctx.f("alternate", "shipping_total_weight_kg")
-    total = ctx.f("alternate", "total_weight_kg")
+    ship_total = _weight_field(ctx, "shipping_total_weight_kg")
+    total = _weight_field(ctx, "total_weight_kg")
     handling, gross = ctx.constraints["handling_load_kg"], ctx.constraints["gross_lift_kg"]
     cap_kg = float(cap.value)
     native_limit = _native_mass(cap_kg)
@@ -263,7 +348,7 @@ def _slab(ctx: CaseContext, missing: list[str]) -> Optional[Finding]:
     if lim.status != "documented":
         missing.append(_missing("floor loading limit (needed to check weight per area)", lim))
         return None
-    total = ctx.f("alternate", "total_weight_kg")
+    total = _weight_field(ctx, "total_weight_kg")
     dims = ctx.f("alternate", "dimensions_mm")
     cdict = _constraint_dict("slab_limit_kg_m2", lim)
     if total.status != "documented":
@@ -630,6 +715,9 @@ def screen(ctx: CaseContext) -> ScreenResult:
         f = fn(ctx, missing)
         if f is not None:
             findings.append(f)
+    for wname, wlabel in (("shipping_total_weight_kg", "shipping weight"), ("total_weight_kg", "installed weight")):
+        if any("units quoted on one line disagree" in n for n in _weight_field(ctx, wname).notes):
+            missing.append(f"{wlabel} (one line quotes it in units that disagree; confirm the correct value)")
     for f in (_reactance(ctx), *_spec_findings(ctx)):
         if f is not None:
             findings.append(f)
@@ -638,17 +726,21 @@ def screen(ctx: CaseContext) -> ScreenResult:
     open_n = len(findings) - conclusive - cleared
     summary = f"{conclusive} conclusive, {cleared} cleared (each for its own constraint only), {open_n} open."
     confidences = [f.confidence for f in findings]
+    needs_human = [f"{f.title}: {f.follow_up.question}" for f in findings if f.follow_up.question] + missing
+    disposition, cleared_keys = disposition_for(findings, missing, needs_human)
     return ScreenResult(
         case_id=ctx.case_id, findings=findings, missing_project_facts=missing, summary=summary,
+        disposition=disposition, cleared_constraints=cleared_keys,
         confidence=round(sum(confidences) / len(confidences), 3) if confidences else 0.0,
         confidence_basis=(
             f"Mean evidence score across {len(findings)} findings; findings at zero lack a documented value on one side."
             if findings else "No constraint finding could be evaluated from the supplied documents and facts."
         ),
-        needs_human=[f"{f.title}: {f.follow_up.question}" for f in findings if f.follow_up.question] + missing,
+        needs_human=needs_human,
         limitations=[
             "Checks only the named physical and electrical constraints; it does not approve a design.",
-            "A cleared finding clears that one constraint only, not the substitution.",
+            "A cleared finding clears that one constraint only. disposition=clear means every screened constraint is "
+            "satisfied with cited evidence; it does not cover constraints that were not screened.",
             "Electrical changes return a question for the engineer of record; no arc-flash or coordination number is issued.",
         ],
     )
