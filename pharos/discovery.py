@@ -458,6 +458,19 @@ def _identity_token(value: str) -> str:
     return "".join(ch for ch in unicodedata.normalize("NFKC", value).casefold() if ch.isalnum())
 
 
+_LEGAL_SUFFIXES = frozenset({"inc", "llc", "ltd", "limited", "corp", "corporation", "co", "gmbh", "sa", "plc"})
+
+
+def _maker_token(value: str) -> str:
+    """Manufacturer identity: punctuation and a narrow set of trailing legal suffixes (Inc, LLC, Ltd, Corp, GmbH, S.A., PLC ...)
+    do not make a different maker. Only trailing suffixes are removed and never the whole name."""
+    text = unicodedata.normalize("NFKC", value).casefold().replace(".", "")
+    words = re.findall(r"[^\W_]+", text)
+    while len(words) > 1 and words[-1] in _LEGAL_SUFFIXES:
+        words.pop()
+    return "".join(words)
+
+
 def _fields_with_variant(doc: ParsedDocument, model: str | None, *, use_labels: bool = True) -> dict[str, FieldValue]:
     fields = extract_document(doc, model)
     if not use_labels:
@@ -599,7 +612,7 @@ def _consolidate_catalogue(assessments: list[_CatalogueAssessment]) -> list[Cand
 
     seen: dict[tuple[str, str, str], int] = {}
     for i, item in enumerate(assessments):
-        maker = _identity_token(item.candidate.manufacturer or "")
+        maker = _maker_token(item.candidate.manufacturer or "")
         model = _identity_token(item.candidate.model or "")
         if not (maker and model):
             continue

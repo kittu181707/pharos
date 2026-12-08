@@ -975,6 +975,53 @@ def _other_scope_owner(clause: str, package_id: str | None) -> tuple[str, str] |
     return None
 
 
+_SEPARATE_PROCUREMENT = re.compile(
+    r"\b(?:purchased|procured|bought|ordered|contracted|engaged|retained|let|awarded|acquired|arranged|sourced|tendered)\s+"
+    r"(?:directly\s+|independently\s+)?(?:separately|independently|direct(?:ly)?\s+(?:by|from|with|through)\s+(?:the\s+)?(?:owner|buyer|client|employer))\b"
+    r"|\bseparate(?:ly)?\s+(?:procurement|purchase|purchasing|contract(?:ed)?|award(?:ed)?|tender|bid|buy)\b"
+    r"|\b(?:owner|buyer|client|employer)[- ](?:direct|furnished|purchased|procured)\b"
+    r"|\b(?:direct(?:ly)?\s+(?:from|with)|purchased\s+(?:from|through|by))\s+(?:the\s+)?(?:owner|buyer|client|employer)(?:'s|’s|s')?\b", re.I)
+_PROCUREMENT_NEGATED = re.compile(r"\b(?:not|never|no|without|nor|neither)\s+(?:be\s+|been\s+|being\s+)?(?:[\w-]+\s+)?$", re.I)
+_ALT_CONDITION = re.compile(
+    r"\b(?:only\s+if|solely\s+if|only\s+when|only\s+upon|only\s+with|if\s+and\s+only\s+if|provided\s+that|contingent\s+(?:up)?on|"
+    r"conditioned\s+(?:up)?on|conditional\s+(?:up)?on|dependent\s+(?:up)?on|subject\s+to|if|when|upon|once)\b[^.;]{0,90}?"
+    r"\b(?:add(?:itive)?[- ]alternates?|alternates?|alt\.?|bid\s+options?|options?)\b"
+    r"|\b(?:included|provided|furnished|performed|covered|priced)\s+(?:only\s+)?(?:in|under|within|with|by)\s+(?:the\s+)?(?:add(?:itive)?[- ]?)?alternates?\b", re.I)
+_ALT_NEGATED = re.compile(
+    r"\b(?:regardless\s+of|irrespective\s+of|independent(?:ly)?\s+of|whether\s+or\s+not|notwithstanding|without\s+(?:regard\s+to|any|requiring)|"
+    r"not\s+(?:dependent|contingent|conditional|subject)|no\s+alternates?|deduct(?:ive)?)\b", re.I)
+_ALT_REF = re.compile(r"\b(?:alternates?|alt\.?)\s*(?:no\.?|number|#)?\s*(?P<id>[A-Za-z]{0,3}-?\d+[A-Za-z]?)\b", re.I)
+
+
+def _conditional_inclusion(clause: str) -> tuple[str, str] | None:
+    """Scope that is bought apart from this contract (owner-direct, separate procurement) or exists only if an add
+    alternate is exercised. Negated wording ("not purchased separately", "included regardless of alternates") is ignored."""
+    for m in _SEPARATE_PROCUREMENT.finditer(clause):
+        if not _PROCUREMENT_NEGATED.search(clause[:m.start()]):
+            return ("procurement", " ".join(m.group(0).split()))
+    if _ALT_CONDITION.search(clause) and not _ALT_NEGATED.search(clause):
+        ref = _ALT_REF.search(clause)
+        return ("alternate", ref.group("id") if ref else "")
+    return None
+
+
+def _alternate_resolved(label: str, bid: CommercialBid, alternates, clause_groups, groups_of) -> bool:
+    """True when the buyer accepted an add alternate that this clause names (or, unnamed, that a bid alternate line covers)."""
+    for d in alternates:
+        if not d.accepted or d.direction != "add" or (d.vendor is not None and d.vendor.casefold() != bid.vendor.casefold()):
+            continue
+        item = _norm_id(d.item_id)
+        if label:
+            ident = _norm_id(label)
+            if item.endswith(ident) or ident in item:
+                return True
+        else:
+            line = next((x for x in bid.lines if x.id == d.item_id and x.status == "alternate"), None)
+            if line and groups_of(f"{line.id} {line.evidence.quote}") & clause_groups:
+                return True
+    return False
+
+
 _SHORT_VALIDITY = re.compile(r"\b(?:valid|validity|firm|open)\b[^.;]{0,25}?\b(\d{1,3})\s*(?:calendar |working |business )?days\b", re.I)
 _WARRANTY = re.compile(r"\bwarrant\w*\b[^.;]{0,60}?(\d{1,3})\s*months?\b", re.I)
 _WARRANTY_START = re.compile(r"\bfrom\s+(shipment|delivery|commissioning|energi[sz]ation|start-?up|installation)\b", re.I)
@@ -1155,7 +1202,7 @@ def _risk_term_hit(category: str, pattern: re.Pattern, clause: str, subtotal: De
 def _scan_bid_text(bid: CommercialBid, requirements: dict[str, BidRequirement],
                    cell_status: dict[str, str], as_of: date | None = None,
                    freight_priced_by_buyer_basis: bool = False, common_basis: frozenset[str] = frozenset(),
-                   package_id: str | None = None) -> tuple[list[AwardFinding], dict[str, AwardFinding], dict]:
+                   package_id: str | None = None, alternates=()) -> tuple[list[AwardFinding], dict[str, AwardFinding], dict]:
     """Return findings, findings that qualify a priced requirement, and parsed warranty/LD facts."""
     findings: list[AwardFinding] = []
     conditions: dict[str, AwardFinding] = {}
@@ -1266,14 +1313,25 @@ def _scan_bid_text(bid: CommercialBid, requirements: dict[str, BidRequirement],
                          f"Bid text defers required item(s) {names} (separately priced, optional or by others): cost is unpriced",
                          ev, mapped=deferred[0], also=deferred[1:], blocking=True, estimate=True)
             owner = None if (agreement or deferral_hit or handled_freight) else _other_scope_owner(clause, package_id)
+            if owner is None and not (agreement or deferral_hit or handled_freight):
+                owner = _conditional_inclusion(clause)
+                if owner and owner[0] == "alternate" and _alternate_resolved(owner[1], bid, alternates, _groups(clause), _groups):
+                    owner = None
             if owner is not None and not _NEGATED_DEFERRAL.search(clause) and "warrant" not in low:
                 assigned = [k for k, g in req_groups.items()
                             if (g & _groups(clause) or requirements[k].item.casefold() in low or own_line.get(id(source)) == k)
                             and cell_status.get(k) not in {"excluded", "silent"}]
                 if assigned:
                     kind, label = owner
-                    where = (f"contract/PO '{label}'" + (f", which is not the buyer's package '{package_id}'" if package_id
-                             else " (no buyer package ID was supplied to compare it with)")) if kind == "contract" else f"'{label}'"
+                    if kind == "procurement":
+                        where = f"a separate procurement ('{label}')"
+                    elif kind == "alternate":
+                        where = f"an add alternate that the buyer has not accepted ({label or 'unnumbered'})"
+                    elif kind == "contract":
+                        where = f"contract/PO '{label}'" + (f", which is not the buyer's package '{package_id}'" if package_id
+                                 else " (no buyer package ID was supplied to compare it with)")
+                    else:
+                        where = f"'{label}'"
                     names = ", ".join(f"'{k}'" for k in assigned)
                     emit("external_scope", "high",
                          f"Required item(s) {names} are assigned to {where}: scope ownership and cost are unresolved",
@@ -1352,7 +1410,7 @@ def _award(request: BidLevelRequest, reviews: list[BidReview],
         rv.bid.vendor: _scan_bid_text(
             rv.bid, requirements, {key: row.status for key, row in rv.rows.items()}, request.decision_as_of,
             bool(request.required_basis and request.required_basis.freight == "included"),
-            common_basis, request.package_id)
+            common_basis, request.package_id, request.alternates)
         for rv in reviews
     }
     # Peer prices (request currency) for plugs: any bid's included, matched, non-mismatched line.

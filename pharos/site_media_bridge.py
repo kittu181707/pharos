@@ -159,31 +159,96 @@ def _mm(num: str, unit: str) -> Optional[float]:
     return None if v is None else round(v, 1)
 
 
+_SENTENCE_SPLIT = re.compile(r"(?<=[.!?;])\s+|\s+(?:but|however|although)\s+", re.I)
+_CLAUSE_SPLIT = re.compile(r",|;|\s+(?:and|but|while|with|whereas)\s+", re.I)
+_OTHER_OBJECT = re.compile(
+    r"\b(?:scaffold(?:ing)?|pipes?|pipe\s+rack|conduits?|ducts?|beams?|cable\s+tray|trays?|racks?|trench|debris|pallets?|"
+    r"equipment|transformers?|cabinets?|walls?|stairs?|panels?|columns?|lintel|sprinklers?|lights?|fixtures?)\b", re.I)
+_NEG_BEFORE = re.compile(
+    r"(?:\b(?:no|not|never|without|nothing|none|nor|neither|free\s+of|clear\s+of|isn't|aren't|wasn't|weren't|"
+    r"hasn't|haven't|no\s+longer)\b|n't)(?:\s+[\w'-]+){0,5}\s*$", re.I)
+_NEG_AFTER = re.compile(
+    r"^(?:\s+[\w'-]+){0,3}?\s+(?:not|never|no\s+longer|isn't|aren't|wasn't|weren't|hasn't|haven't)\b|"
+    r"^(?:\s+[\w'-]+){0,3}?\s+(?:cleared|removed|gone|clear|dismantled|taken\s+down|moved|stripped)\b", re.I)
+_HEDGE = re.compile(
+    r"\b(?:maybe|might|possibly|perhaps|probably|not\s+sure|unsure|i\s+think|i\s+guess|could\s+be|may\s+be|may|"
+    r"looks?\s+like|seems?|appears?|supposedly|not\s+certain|unclear|if)\b", re.I)
+_HISTORICAL = re.compile(
+    r"\b(?:was|were|had\s+been|used\s+to\s+be|yesterday|earlier|previously|formerly|last\s+(?:week|month|night|time)|"
+    r"this\s+morning|before)\b", re.I)
+_RESOLVED = re.compile(
+    r"\b(?:cleared|removed|gone|clear\s+now|now\s+clear|dismantled|taken\s+down|fixed|resolved|no\s+longer|"
+    r"not\s+any\s*more|anymore|now\s+(?:open|free|passable)|sorted)\b", re.I)
+_BLOCKER_RX = {k: re.compile(r"\b" + re.escape(k).replace(r"\ ", r"\s+") + r"(?:s|es)?\b", re.I)
+               for k in _BLOCKER_WORDS}
+
+
 def _measurements(text: str) -> list[tuple[str, str, float]]:
-    """(subject, dimension, mm) triples found in one transcript segment."""
+    """(subject, dimension, mm) triples found in one transcript segment. A number belongs to the subject only when it
+    sits in the subject's own clause: a clause that names a different object (scaffolding, a pipe, a wall) is not read."""
     found: list[tuple[str, str, float]] = []
-    for subject, rx in _SUBJECTS.items():
-        m = rx.search(text)
-        if not m:
-            continue
-        rest = text[m.start():]
-        pair = _PAIR_RE.search(rest)
-        if pair and subject == "door":
-            a, b = _mm(pair.group(1), pair.group(2)), _mm(pair.group(3), pair.group(4))
-            if a is not None and b is not None:
-                found += [("door", "width", a), ("door", "height", b)]
+    for sentence in _SENTENCE_SPLIT.split(text):
+        for subject, rx in _SUBJECTS.items():
+            m = rx.search(sentence)
+            if not m:
                 continue
-        for nm in _NUM_UNIT_RE.finditer(rest):
-            mm = _mm(nm.group(1), nm.group(2))
-            if mm is None:
-                continue
-            dim = _classify(rest[max(0, nm.start() - 14):nm.start()], rest[nm.end():nm.end() + 12])
-            if subject == "ceiling":
-                dim = "height"
-            elif dim is None:
-                dim = "width"
-            found.append((subject, dim, mm))
+            rest = sentence[m.start():]
+            own: list[str] = []
+            for n, clause in enumerate(_CLAUSE_SPLIT.split(rest)):
+                if n and (_OTHER_OBJECT.search(clause) or any(r.search(clause) for r in _SUBJECTS.values())):
+                    break
+                if n == 0:
+                    clause = rest[:len(clause)]
+                own.append(clause)
+            rest = " ".join(own)
+            pair = _PAIR_RE.search(rest)
+            if pair and subject == "door":
+                a, b = _mm(pair.group(1), pair.group(2)), _mm(pair.group(3), pair.group(4))
+                if a is not None and b is not None:
+                    found += [("door", "width", a), ("door", "height", b)]
+                    continue
+            for nm in _NUM_UNIT_RE.finditer(rest):
+                mm = _mm(nm.group(1), nm.group(2))
+                if mm is None:
+                    continue
+                dim = _classify(rest[max(0, nm.start() - 14):nm.start()], rest[nm.end():nm.end() + 12])
+                if subject == "ceiling":
+                    dim = "height"
+                elif dim is None:
+                    dim = "width"
+                found.append((subject, dim, mm))
     return found
+
+
+def _blocker_leads(text: str) -> list[tuple[str, str, str]]:
+    """(keyword, state, sentence) for each obstruction word, where state is present, ambiguous or historical.
+    Absent obstructions ("no scaffolding blocking the door", "the debris is cleared") are dropped. A hedged or past-tense
+    mention with no stated outcome stays a lead for a person; a past one that is stated as cleared is historical only."""
+    leads: list[tuple[str, str, str]] = []
+    for sentence in _SENTENCE_SPLIT.split(text):
+        for kw, rx in _BLOCKER_RX.items():
+            for m in rx.finditer(sentence):
+                clause_start = max((c.end() for c in re.finditer(r"[,;:]", sentence[:m.start()])), default=0)
+                before = sentence[clause_start:m.start()]
+                after_end = next((c.start() for c in re.finditer(r"[,;:]", sentence[m.end():])), len(sentence) - m.end())
+                after = sentence[m.end():m.end() + after_end]
+                hedged = bool(_HEDGE.search(before) or _HEDGE.search(after))
+                negated = bool(_NEG_BEFORE.search(before) or _NEG_AFTER.search(after))
+                historical = bool(_HISTORICAL.search(sentence[clause_start:m.end() + after_end]))
+                resolved = bool(_RESOLVED.search(sentence[m.end():]))
+                if hedged:
+                    state = "ambiguous"
+                elif negated:
+                    continue
+                elif historical and resolved:
+                    state = "historical"
+                elif historical:
+                    state = "ambiguous"
+                else:
+                    state = "present"
+                leads.append((kw, state, sentence.strip()))
+                break
+    return leads
 
 
 def _transcript_records(transcripts: list[TranscriptMedia], out: SiteMediaRecords) -> None:
@@ -199,11 +264,18 @@ def _transcript_records(transcripts: list[TranscriptMedia], out: SiteMediaRecord
                 field = f"door_{dim}_mm" if subject == "door" else "ceiling_clearance_mm"
                 out.facts.append(SiteMediaFact(fact_id=f"{sid}:{idx:02d}:{field}", field=field, value=mm,
                                                unit="mm", note="Spoken measurement; unverified.", **base))
-            low = text.lower()
-            kw = next((k for k in _BLOCKER_WORDS if k in low), None)
-            if kw:
-                out.blockers.append(SiteMediaFact(fact_id=f"{sid}:{idx:02d}:blocker", field="observed_blocker",
-                                                  value=kw, note="Observed on walkthrough; unverified.", **base))
+            emitted = 0
+            for kw, state, sentence in _blocker_leads(text):
+                at = f" at {seg['timestamp_start']}" if seg["timestamp_start"] else ""
+                if state == "historical":
+                    out.needs_human.append(f"{t.file}{at}: '{kw}' is described as past and cleared; confirm it is no longer there: \"{sentence}\"")
+                    continue
+                note = ("Observed on walkthrough; unverified." if state == "present" else
+                        "Hedged or past-tense obstruction mention with no stated current status; confirm on site.")
+                out.blockers.append(SiteMediaFact(
+                    fact_id=f"{sid}:{idx:02d}:blocker" + (f"-{kw.replace(' ', '-')}" if emitted else ""),
+                    field="observed_blocker", value=kw, note=note, **base))
+                emitted += 1
 
 
 @measured
