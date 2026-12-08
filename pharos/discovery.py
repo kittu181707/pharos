@@ -9,16 +9,22 @@ from __future__ import annotations
 import csv
 import io
 import math
+from collections import defaultdict
+from dataclasses import dataclass
 from decimal import Decimal
 import re
 from typing import Any, Optional
+import unicodedata
 
-from .compare import applicable_fields, preserve_footnote_review_unless_restated, requirement_checks, unassessed_requirements
+from .compare import (
+    applicable_fields, preserve_footnote_review_unless_restated, requirement_checks, unassessed_requirements,
+)
 from .revision_coverage import revision_reviewer
 from .spec_reference_coverage import preserve_reference_review
 from .context import CaseContext
 from .extract import (
-    _IEC_GROUP, _MAN_RE, _MODEL_STRONG, _WORD_FAMILIES, FIELD_UNITS, _iec_family, extract_document, scan_identity,
+    _IEC_GROUP, _MAN_RE, _MODEL_STRONG, _WORD_FAMILIES, FIELD_UNITS, _evidence, _iec_family, extract_document,
+    scan_identity,
 )
 from .ingest import ParsedDocument
 from .public_equivalents import review_scope, transformer_catalogue
@@ -31,6 +37,15 @@ CSV_NUMERIC = {
     "continuous_current_a", "main_bus_a", "short_circuit_ka", "bil_kv", "frequency_hz",
 }
 CSV_TEXT = {"manufacturer", "model", "winding_config", "nema_type"}
+_VARIANT_LABELS = {
+    "order_code": ("order code", "ordering code", "order number", "catalog number", "catalogue number", "part number"),
+    "configuration": ("configuration", "configuration id", "configuration code", "configuration number"),
+    "product_revision": ("product revision", "model revision", "hardware revision", "equipment revision"),
+}
+_VARIANT_LINE = re.compile(
+    r"^\s*(?P<label>" + "|".join(re.escape(label) for labels in _VARIANT_LABELS.values() for label in labels)
+    + r")\s*[:=]\s*(?P<token>\S.*?)\s*$", re.I,
+)
 
 
 def _csv_candidates(doc: ParsedDocument) -> list[tuple[str, dict[str, FieldValue], str]]:
@@ -75,6 +90,12 @@ def _csv_candidates(doc: ParsedDocument) -> list[tuple[str, dict[str, FieldValue
                 if name == "nema_type":
                     val = re.sub(r"^(?:NEMA|type|enclosure)[\s:=-]*", "", raw, flags=re.I).strip() or raw
                 fields[name] = FieldValue(field=name, status="documented", value=val, evidence=[ev], confidence=0.9)
+        for axis, labels in _VARIANT_LABELS.items():
+            values = [rec[header].strip() for header in rec
+                      if header.casefold().replace("_", " ").replace("-", " ") in (axis.replace("_", " "), *labels)
+                      and rec[header].strip()]
+            if values and len({_identity_token(value) for value in values}) == 1:
+                fields[axis] = FieldValue(field=axis, status="documented", value=values[0], evidence=[ev])
         out.append((f"row {i}", fields, rec.get("model", "").strip()))
     return out
 
@@ -146,7 +167,7 @@ def _doc_candidates(doc: ParsedDocument) -> list[tuple[str, dict[str, FieldValue
             return out
         return [("model unspecified", extract_document(doc, None), None)]
     if (sections := _split_model_sections(doc)):
-        return [(ref, extract_document(part, model), model) for ref, part, model in sections]
+        return [(ref, _fields_with_variant(part, model), model) for ref, part, model in sections]
     _mans, mods = scan_identity(doc)
     values = {str(c.value) for c in mods}
     model = values.pop() if len(values) == 1 else None
@@ -161,7 +182,7 @@ def _doc_candidates(doc: ParsedDocument) -> list[tuple[str, dict[str, FieldValue
         if not model:  # a datasheet title often carries the designation: 'DATASHEET - Maker IV-1000'
             tok = _MODEL_TOKEN.findall(" ".join(first_page[:3]))
             model = tok[0] if len(set(tok)) == 1 else None
-    return [("whole document", extract_document(doc, None), model)]
+    return [("whole document", _fields_with_variant(doc, None, use_labels=bool(model)), model)]
 
 
 _ORIG_LINE = re.compile(r"(?:original\s+model|basis\s+of\s+design|baseline\s+model|specified\s+model)[^:\n]*:\s*(?P<v>[^\n]+)", re.I)
@@ -171,6 +192,173 @@ _MODEL_TOKEN = re.compile(r"\b[A-Z]{1,6}-?\d{2,5}[A-Z]{0,3}(?:[-/][A-Z0-9]+)*\b"
 
 def _norm_model(m: str) -> str:
     return re.sub(r"[^a-z0-9]", "", m.lower())
+
+
+def _identity_token(value: str) -> str:
+    return "".join(ch for ch in unicodedata.normalize("NFKC", value).casefold() if ch.isalnum())
+
+
+def _fields_with_variant(doc: ParsedDocument, model: str | None, *, use_labels: bool = True) -> dict[str, FieldValue]:
+    fields = extract_document(doc, model)
+    if not use_labels:
+        return fields
+    claims: dict[str, list[tuple[str, Evidence]]] = defaultdict(list)
+    for page in doc.pages:
+        if page.status != "ok":
+            continue
+        for line in page.text.splitlines():
+            if match := _VARIANT_LINE.fullmatch(line):
+                axis = next(key for key, labels in _VARIANT_LABELS.items() if match["label"].casefold() in labels)
+                ev = _evidence(doc, page.number, line.strip())
+                if ev.verified:
+                    claims[axis].append((match["token"], ev))
+    for axis, entries in claims.items():
+        if len({_identity_token(value) for value, _ in entries}) == 1:
+            fields[axis] = FieldValue(field=axis, status="documented", value=entries[0][0],
+                                      evidence=[ev for _, ev in entries])
+    return fields
+
+
+@dataclass
+class _CatalogueAssessment:
+    candidate: Candidate
+    claims: dict[str, FieldValue]
+
+    def variant(self, axis: str) -> str:
+        claim = self.claims.get(axis)
+        if claim is None or not claim.evidence or not all(ev.verified for ev in claim.evidence):
+            return ""
+        token = _identity_token(str(claim.value))
+        return "" if token in {"na", "none", "unknown", "notapplicable", "notstated", "tbd", "varies"} else token
+
+
+_VERDICT_ORDER = {"supported": 0, "needs_confirmation": 1, "falls_short": 2}
+
+
+def _candidate_order(candidate: Candidate) -> tuple:
+    return (_VERDICT_ORDER[candidate.verdict], -candidate.matched, len(candidate.shortfalls),
+            candidate.manufacturer or "", candidate.model or "")
+
+
+def _same_claim(left: Any, right: Any) -> bool:
+    if isinstance(left, (int, float)) and isinstance(right, (int, float)):
+        return math.isclose(left, right, rel_tol=1e-9, abs_tol=1e-9)
+    if isinstance(left, str) and isinstance(right, str):
+        return " ".join(left.casefold().split()) == " ".join(right.casefold().split())
+    if isinstance(left, dict) and isinstance(right, dict):
+        return left.keys() == right.keys() and all(_same_claim(left[key], right[key]) for key in left)
+    return left == right
+
+
+def _same_catalogue_value(left: FieldValue, right: FieldValue) -> bool:
+    if left.unit != right.unit or left.status == "conflicting" or right.status == "conflicting":
+        return False
+    if left.field in {"primary_voltage_v", "secondary_voltage_v"}:
+        a, b = ((value.detail or {}).get("basis") for value in (left, right))
+        if {a, b} == {"LL", "LN"}:
+            line, neutral = (left, right) if a == "LL" else (right, left)
+            if ((neutral.detail or {}).get("wye")
+                    and isinstance(line.value, (int, float)) and isinstance(neutral.value, (int, float))):
+                return math.isclose(line.value, neutral.value * math.sqrt(3), rel_tol=0.005)
+            return False  # two explicit incompatible bases without an established conversion
+    return _same_claim(left.value, right.value)
+
+
+def _resolve_catalogue_group(group: list[_CatalogueAssessment]) -> Candidate:
+    # Use one supplier record as the basis, never assemble an invented configuration out of partial rows.
+    candidate = min((item.candidate for item in group), key=_candidate_order)
+    if len(group) == 1:
+        return candidate
+    claims: dict[str, list[FieldValue]] = defaultdict(list)
+    for item in group:
+        for field, value in item.claims.items():
+            if value.status in {"documented", "conflicting"} and field not in {
+                "manufacturer", "model", "lead_time_weeks", "lead_time_start", *_VARIANT_LABELS
+            }:
+                claims[field].append(value)
+    conflicts: dict[str, list[Evidence]] = {}
+    for field, values in claims.items():
+        # Prefer an explicit comparison basis so an initial unqualified voltage cannot hide two
+        # contradictory, explicitly qualified statements.
+        reference = next((value for value in values if (value.detail or {}).get("basis")), values[0])
+        if len(values) > 1 and any(not _same_catalogue_value(reference, value) for value in values):
+            conflicts[field] = list({
+                (ev.document, ev.sha256, ev.page, ev.quote): ev for value in values for ev in value.evidence
+            }.values())
+    checks_by_field = defaultdict(list)
+    for item in group:
+        for check in item.candidate.requirements:
+            checks_by_field[check.field].append(check)
+    for field, checks in checks_by_field.items():
+        if field not in conflicts and {"complies", "deviates"} <= {check.verdict for check in checks}:
+            conflicts[field] = list({
+                (ev.document, ev.sha256, ev.page, ev.quote): ev
+                for check in checks for ev in check.submittal_evidence
+            }.values())
+    if not conflicts:
+        return candidate
+    prompt = "Conflicting catalogue claims describe the same maker and unresolved ordering/configuration identity."
+    checks = []
+    for row in candidate.requirements:
+        if row.field in conflicts:
+            row = row.model_copy(update={"verdict": "conflicting", "submittal_value": None,
+                                         "submittal_evidence": conflicts[row.field], "confidence": 0.0,
+                                         "notes": [*row.notes, prompt]})
+        checks.append(row)
+    origins = [f"{item.candidate.library_document}, {item.candidate.library_ref}" for item in group]
+    known_fields = {row.field for row in checks}
+    outside_requirements = [
+        f"{field}: conflicting published claims: " + " versus ".join(
+            f"{ev.document}, p./row {ev.page}: {ev.quote}" for ev in evidence
+        ) for field, evidence in sorted(conflicts.items()) if field not in known_fields
+    ]
+    return candidate.model_copy(update={
+        "verdict": "needs_confirmation", "requirements": checks, "confidence": 0.0, "lead_time_weeks": None,
+        "confidence_basis": prompt,
+        "matched": sum(row.verdict == "complies" for row in checks),
+        "shortfalls": [f"{row.label}: {row.submittal_value} against {row.basis}" for row in checks if row.verdict == "deviates"],
+        "open_points": list(dict.fromkeys([
+            *(f"{row.label}: {row.verdict}" for row in checks if row.verdict not in {"complies", "deviates"}),
+            *candidate.open_points, *outside_requirements,
+            f"{prompt} Confirm the exact order code, configuration, or product revision before shortlisting.",
+        ])),
+        "notes": [*candidate.notes, "Conflicting records: " + "; ".join(dict.fromkeys(origins))],
+    })
+
+
+def _consolidate_catalogue(assessments: list[_CatalogueAssessment]) -> list[Candidate]:
+    # Join model aliases sharing a stated order code, without ever merging across makers. A source
+    # missing a variant label cannot be assigned to a variant by guesswork.
+    roots = list(range(len(assessments)))
+
+    def root(i: int) -> int:
+        while roots[i] != i:
+            roots[i] = roots[roots[i]]
+            i = roots[i]
+        return i
+
+    seen: dict[tuple[str, str, str], int] = {}
+    for i, item in enumerate(assessments):
+        maker = _identity_token(item.candidate.manufacturer or "")
+        model = _identity_token(item.candidate.model or "")
+        if not (maker and model):
+            continue
+        for axis, key in (("model", model), ("order_code", item.variant("order_code"))):
+            if key:
+                first = seen.setdefault((maker, axis, key), i)
+                roots[root(i)] = root(first)
+    groups: dict[int, list[_CatalogueAssessment]] = defaultdict(list)
+    for i, item in enumerate(assessments):
+        groups[root(i)].append(item)
+    out: list[Candidate] = []
+    for group in groups.values():
+        # Only differentiate variants on an axis when every grouped record provides source evidence.
+        axes = [axis for axis in _VARIANT_LABELS if all(item.variant(axis) for item in group)]
+        by_variant: dict[tuple[str, ...], list[_CatalogueAssessment]] = defaultdict(list)
+        for item in group:
+            by_variant[tuple(item.variant(axis) for axis in axes)].append(item)
+        out.extend(_resolve_catalogue_group(variant) for variant in by_variant.values())
+    return out
 
 
 def _original_models(ctx: CaseContext) -> set[str]:
@@ -243,7 +431,7 @@ def find_alternatives(ctx: CaseContext, max_candidates: int = 10, *,
     fields = applicable_fields(ctx)
     originals = _original_models(ctx)
     used = [f for f in fields if spec_f.get(f) is not None and spec_f[f].status in {"documented", "conflicting"} and f not in {"manufacturer", "model", "lead_time_start"}]
-    cands: list[Candidate] = []
+    assessments: list[_CatalogueAssessment] = []
     sources = [(doc, _csv_candidates(doc) if doc.kind == "csv" else _doc_candidates(doc), False) for doc in lib]
     limits = ["Searches only the library supplied by the caller; it is not an open-market search."]
     catalogue_review = []
@@ -292,19 +480,23 @@ def find_alternatives(ctx: CaseContext, max_candidates: int = 10, *,
                 notes.append("the datasheet does not state a model designation; it cannot be ordered from this document alone")
             if any(re.search(r"\boption(al|s)?\b", p.text, re.I) for p in doc.pages if p.status == "ok"):
                 notes.append("the document mentions options: confirm the exact configuration offered")
+            for axis in _VARIANT_LABELS:
+                if (claim := f.get(axis)) and claim.evidence and all(ev.verified for ev in claim.evidence):
+                    ev = claim.evidence[0]
+                    notes.append(f"{axis.replace('_', ' ')}: {claim.value} ({ev.document}, {ref}: {ev.quote})")
             verdict = "falls_short" if shortfalls else "needs_confirmation" if (open_pts or not model) else "supported"
-            cands.append(Candidate(
+            assessments.append(_CatalogueAssessment(Candidate(
                 confidence=min((r.confidence for r in reqs), default=0.0) if model else 0.0,
                 confidence_basis="Lowest requirement evidence score; zero without an identified model and evaluated requirements.",
                 manufacturer=str(man.value) if man and man.status == "documented" else None, model=model or None, verdict=verdict,
                 library_document=doc.name, library_ref=ref, requirements=reqs, matched=sum(1 for r in reqs if r.verdict == "complies"),
                 shortfalls=shortfalls, open_points=open_pts, lead_time_weeks=float(lt.value) if lt and lt.status == "documented" else None, notes=notes,
-            ))
-    order = {"supported": 0, "needs_confirmation": 1, "falls_short": 2}
-    cands.sort(key=lambda c: (order[c.verdict], -c.matched, len(c.shortfalls), c.manufacturer or "", c.model or ""))
+            ), f))
+    cands = _consolidate_catalogue(assessments)
+    cands.sort(key=_candidate_order)
     shown = cands[:max_candidates]
     mans = sorted({c.manufacturer for c in cands if c.manufacturer})
-    n_s, n_c, n_f = (sum(1 for c in cands if c.verdict == v) for v in order)
+    n_s, n_c, n_f = (sum(1 for c in cands if c.verdict == v) for v in _VERDICT_ORDER)
     documents = list(dict.fromkeys(doc.name for doc, _, _ in sources))
     if documents:
         summary = (f"{len(cands)} model(s) found in {len(documents)} library document(s): "

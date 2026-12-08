@@ -233,6 +233,81 @@ def _credential_assertion(required: str, quote: str, entity: str, *, holder_requ
     return False
 
 
+_RELATED_CAPABILITY = re.compile(
+    r"\b(?:sister compan(?:y|ies)|parent compan(?:y|ies)|affiliates?|subsidiar(?:y|ies)|"
+    r"partner compan(?:y|ies)|group compan(?:y|ies)|subcontractors?|third part(?:y|ies)|"
+    r"another (?:company|vendor|supplier)|on behalf of|purchased from|can source from|"
+    r"through (?:our|its|their) (?:partner|network|supplier))\b", re.I,
+)
+_CAPABILITY_ACTION = re.compile(
+    r"\b(?:manufactur(?:e|es|ing)|produc(?:e|es)|builds?|assembles?|makes?|"
+    r"suppl(?:y|ies)|sells?|provides?|offers?|distributes?|resells?|stocks?|owns?)(?=\s)", re.I,
+)
+_RESALE_AUTHORITY = re.compile(
+    r"\b(?:authori[sz]ed|appointed|licensed)\s+(?:(?:exclusive|regional|official)\s+)?"
+    r"(?:reseller|distributor|dealer)\b"
+    r"|\b(?:authori[sz]ed|appointed|licensed)\s+to\s+(?:sell|resell|distribute)\b", re.I,
+)
+_RESALE_APPOINTMENT = re.compile(
+    r"\b(?:appoints?|authori[sz]es?|licenses?)\s+(?P<actor>[^:;]+?)\s+"
+    r"(?:to\s+(?:sell|resell|distribute)|as\s+(?:(?:an?|its|the|authori[sz]ed|exclusive|official)\s+)*"
+    r"(?:reseller|dealer|distributor))\b", re.I,
+)
+_RESALE_WITHOUT_AUTHORITY = re.compile(
+    r"\b(?:resells?|resold|resellers?|broker(?:s|ed|ing)?|dealers?|distributors?|distributes?)\b", re.I,
+)
+_MANUFACTURING_REQUIREMENT = re.compile(r"\b(?:manufactur\w*|in[- ]house|own factory|produc(?:e|es|tion))\b", re.I)
+_PASSIVE_CAPABILITY = re.compile(
+    r"\b(?:manufactured|made|produced|built|assembled|supplied|sold|distributed)\s+by\s+", re.I,
+)
+_NONCURRENT_CAPABILITY = re.compile(
+    r"\b(?:formerly|previously|historically|in the past|"
+    r"(?:plans?|intends?|expects?|seeks?|hopes?|proposes?|will|would|might)(?:\s+to)?\s+"
+    r"(?:be|suppl\w*|sell|resell|manufactur\w*|authori[sz]\w*|appoint\w*))\b", re.I,
+)
+
+
+def _capability_actor(prefix: str, entity: str) -> bool:
+    """An explicit action must belong to the registry entity, not a related maker."""
+    subject = re.sub(
+        r"(?:\s+(?:are|is|has been|have been|currently|directly|also|officially|commercially|locally|an?|the))+$",
+        "", prefix.strip(), flags=re.I,
+    ).strip(" :–—,")
+    return subject.casefold() == "we" or (bool(subject) and _same_entity(subject, entity))
+
+
+def _capability_assertion(required: str, quote: str, entity: str) -> bool:
+    """Keep registry descriptions, but do not transfer a third party's capacity."""
+    for clause in re.split(r"[;\n·|]|\.(?=\s+[A-Z])", quote):
+        clause = clause.strip()
+        if not _matches(required, clause) or _NONCURRENT_CAPABILITY.search(clause):
+            continue
+        appointment = _RESALE_APPOINTMENT.search(clause)
+        if appointment:
+            if not _MANUFACTURING_REQUIREMENT.search(required) and _same_entity(appointment["actor"], entity):
+                return True
+            continue
+        authority = _RESALE_AUTHORITY.search(clause)
+        if authority:
+            if not _MANUFACTURING_REQUIREMENT.search(required) and _capability_actor(clause[:authority.start()], entity):
+                return True
+            continue
+        if _RELATED_CAPABILITY.search(clause) or _RESALE_WITHOUT_AUTHORITY.search(clause):
+            continue
+        passive = _PASSIVE_CAPABILITY.search(clause)
+        if passive:
+            if _same_entity(clause[passive.end():], entity):
+                return True
+            continue
+        action = _CAPABILITY_ACTION.search(clause)
+        if action and not _capability_actor(clause[:action.start()], entity):
+            continue
+        # A noun-only line in the cited registry (e.g. an equipment rating) can
+        # describe that entity's product; an explicitly attributed action cannot.
+        return True
+    return False
+
+
 def _find_claim(required: str, claims: list[VendorClaim], entry: VendorRegistryEntry, as_of: date | None, *, certification: bool = False) -> tuple[VendorClaim | None, str]:
     """Require an affirmative cited clause, and hold conflicting assertions."""
     matching = [claim for claim in claims if _matches(required, claim.value) or _matches(required, claim.quote)]
@@ -251,10 +326,13 @@ def _find_claim(required: str, claims: list[VendorClaim], entry: VendorRegistryE
             return None, "unsupported"
         if cutoff and (any(expiry < cutoff for expiry in recorded) or (as_of and (claim.retrieved_at or entry.retrieved_at) > as_of)):
             return None, "unsupported"
-        if certification or _CREDENTIAL.search(required):
+        credential = certification or _CREDENTIAL.search(required)
+        if credential:
             if not _credential_assertion(required, quote, entry.legal_name, holder_required=certification or required.casefold() != "ul listed"):
                 return None, "unsupported"
-        if _matches(required, claim.value) and _clause_supports(required, quote):
+        supported = (_clause_supports(required, quote) if credential
+                     else _capability_assertion(required, quote, entry.legal_name))
+        if _matches(required, claim.value) and supported:
             candidates.append(claim)
     if not candidates:
         return None, "unsupported"
@@ -845,6 +923,12 @@ class LicenseRecord(BaseModel, extra="forbid"):
     evidence: PacketEvidence
 
 
+InsuranceLimitBasis = Literal[
+    "per_occurrence", "aggregate", "general_aggregate", "products_completed_operations_aggregate",
+    "each_accident", "each_claim", "combined_single_limit", "per_person", "per_employee", "disease_policy_limit",
+]
+
+
 class InsuranceRequirement(BaseModel, extra="forbid"):
     coverage: Annotated[
         Literal["general_liability", "products_liability", "workers_compensation", "auto", "umbrella"],
@@ -852,6 +936,8 @@ class InsuranceRequirement(BaseModel, extra="forbid"):
     ] = Field(description="Coverage line. Common abbreviations (GL, CGL, WC, Auto, AL, Umbrella) are accepted and normalized.")
     minimum_limit: Annotated[float, Field(ge=0)]
     currency: Currency
+    limit_basis: InsuranceLimitBasis | None = Field(
+        default=None, description="Required coverage limit basis. Omit for legacy amount-only screening.")
 
 
 class InsuranceRecord(BaseModel, extra="forbid"):
@@ -865,6 +951,8 @@ class InsuranceRecord(BaseModel, extra="forbid"):
     expires_on: date
     holder: Text | None = None
     evidence: PacketEvidence
+    limit_basis: InsuranceLimitBasis | None = None
+    policy_id: Text | None = None
 
 
 class SafetyRecord(BaseModel, extra="forbid"):
@@ -1066,7 +1154,7 @@ def _scaled(raw: str, scale: str | None) -> Decimal:
     return value * _SCALE[scale.casefold()] if scale else value
 
 
-def _amount_values(quote: str, label: str, currency: str) -> set[Decimal]:
+def _amount_values(quote: str, label: str, currency: str, *, allow_bare: bool = True) -> set[Decimal]:
     """Every amount the quote ties to ``label``, with currency code/symbol and thousand/million/bn scale words.
 
     The amount may follow the label ("revenue USD 48,000,000", "revenue of $48M") or precede a trailing label
@@ -1085,7 +1173,7 @@ def _amount_values(quote: str, label: str, currency: str) -> set[Decimal]:
     values: set[Decimal] = set()
     for pattern in patterns:
         values |= {_scaled(raw, scale or None) for raw, scale in re.findall(pattern, quote, re.I)}
-    if not _CURRENCY_MARK.search(quote):
+    if allow_bare and not _CURRENCY_MARK.search(quote):
         # A bare figure ("Revenue: 30,000,000") is read in the record's declared currency only when the excerpt
         # names no currency at all, so a figure in another currency can never match.
         bare = (rf"{lead}{_BARE_BODY}(?![\w.,%])", rf"{_BARE_BODY}(?![\w.,%])\s*(?:{label})")
@@ -1127,13 +1215,14 @@ def _entity_leads_excerpt(record, entity: str) -> bool:
             and (record.holder is None or _same_entity(record.holder, entity)))
 
 
-def _bound_credential(record, entity: str, reference: str, own_documents=None, coverage: str | None = None) -> bool:
+def _bound_credential(record, entity: str, reference: str, own_documents=None, coverage: str | None = None,
+                      *, negative_text: str | None = None) -> bool:
     quote = record.evidence.quote
     holders = _HOLDER.findall(quote)
     return (((bool(holders) and all(_same_entity(holder, entity) for holder in holders))
              or _own_document_binding(record, entity, own_documents) or _entity_leads_excerpt(record, entity))
             and (record.holder is None or _same_entity(record.holder, entity))
-            and not _NEGATIVE.search(quote)
+            and not _NEGATIVE.search(quote if negative_text is None else negative_text)
             and (_clause_supports(reference, quote) or (coverage is not None and _coverage_named(coverage, quote)))
             and record.expires_on is not None and _expiry(quote) == {record.expires_on})
 
@@ -1172,10 +1261,40 @@ _UNVERIFIED_FIGURE = re.compile(
 _POLICY_DEAD = re.compile(
     r"\b(?:cancel+ed|cancel+ation\s+(?:notice\s+)?(?:issued|received|sent|served|effective|in\s+effect)|"
     r"notice\s+of\s+(?:cancel+ation|termination)\s+(?:has\s+been\s+|was\s+)?(?:issued|received|sent|served|given)|"
-    r"(?<!no\s)(?<!without\s)laps(?:e[ds]?|ing)|terminated|suspended|rescinded|revoked|void(?:ed)?)\b", re.I)
+    r"(?<!no\s)(?<!without\s)laps(?:e[ds]?|ing)|terminated|suspended|rescinded|revoked|void(?:ed)?"
+    r"|status\s*[:=]\s*(?:inactive|withdrawn)|(?:policy|coverage)\s+(?:is|was|has\s+been)\s+"
+    r"(?:inactive|withdrawn|not\s+in\s+(?:full\s+)?force))\b", re.I)
 _POLICY_AT_RISK = re.compile(
     r"\b(?:non[- ]?renew\w*|not\s+(?:be\s+)?renew\w*|pending\s+cancel+ation|cancel+ation\s+pending|"
     r"intent\s+to\s+cancel|notice\s+of\s+non[- ]?renew\w*)\b", re.I)
+_POLICY_NEGATED_DEATH = re.compile(
+    r"\b(?:(?:not|never)\s+(?:(?:currently|previously|been|yet|ever)\s+)*"
+    r"(?:cancel+ed|terminated|suspended|rescinded|revoked|void(?:ed)?|lapsed|withdrawn|inactive)"
+    r"|no\s+(?:notice\s+of\s+)?(?:cancel+ation|lapse|termination|suspension|revocation)"
+    r"(?:\s+notice)?(?:\s+(?:has\s+been|was|is)\s+(?:issued|received|sent|served|effective))?"
+    r"|(?:cancel+ation|termination)\s+(?:notice\s+)?(?:has\s+been\s+|was\s+)?"
+    r"(?:withdrawn|rescinded|reversed))\b", re.I)
+_POLICY_AFFIRMATIVE = re.compile(
+    r"\b(?:in\s+(?:full\s+)?force|remains?\s+active|status\s*[:=]\s*active"
+    r"|(?:coverage|policy)\s+(?:is\s+)?(?:active|currently\s+effective))\b", re.I)
+_POLICY_EVENT = re.compile(
+    rf"\b(?:cancel+ed|cancel+ation|terminat(?:ed|ion)|laps(?:ed|e)|suspend(?:ed|s)|suspension|"
+    rf"rescinded|revoked|void(?:ed)?|inactive|withdrawn)\b[^.;|\n]{{0,150}}?\b(?:effective(?:\s+(?:on|as\s+of|date))?"
+    rf"|as\s+of|on)\s*[:=]?\s*({_DATE})(?![\w/-])", re.I)
+_POLICY_UNCERTAIN = re.compile(
+    r"\b(?:if|may|might|could|would|unless|subject to|proposed|pending|intends?|may be)\b", re.I)
+_POLICY_STATUS_BASIS = {
+    "per_occurrence": r"(?:each|per)\s+occurrence|occurrence\s+limit",
+    "aggregate": r"(?<!general )(?<!operations )aggregate(?:\s+limit)?",
+    "general_aggregate": r"general\s+aggregate(?:\s+limit)?",
+    "products_completed_operations_aggregate": r"products?\s*[-–/&]?\s*completed\s+operations\s+aggregate(?:\s+limit)?",
+    "each_accident": r"(?:each|per)\s+accident",
+    "each_claim": r"(?:each|per)\s+claim",
+    "combined_single_limit": r"combined\s+single\s+limit|\bCSL\b",
+    "per_person": r"(?:each|per)\s+person",
+    "per_employee": r"(?:each|per)\s+employee",
+    "disease_policy_limit": r"disease\s*[-–]?\s*policy\s+limit",
+}
 
 _INSURANCE_LIMIT = (r"each occurrence|per occurrence|occurrence limit|limit of liability|liability limit|"
                     r"combined single limit|limit|liability ·")
@@ -1197,13 +1316,24 @@ def _currency_amounts(quote: str, currency: str) -> set[Decimal]:
     return values
 
 
-def _has_insurance_limit(record) -> bool:
+def _has_insurance_limit(record: InsuranceRecord, required_basis: InsuranceLimitBasis | None = None,
+                         *, quote_text: str | None = None) -> bool:
     """The certificate excerpt states exactly the record's limit.
 
     A certificate row often gives the coverage line and a single currency amount without a limit label
     ("GL USD 2,000,000"); that lone amount is read as the limit. Several different amounts need a label.
     """
-    quote = record.evidence.quote
+    quote = record.evidence.quote if quote_text is None else quote_text
+    basis = required_basis or record.limit_basis
+    if basis is not None:
+        if record.limit_basis not in {None, basis}:
+            return False
+        # When a basis is specified, never fall back to a free-floating amount. Search only
+        # the clause with that limit label; a separate aggregate/deductible is not evidence.
+        labeled = r"\b(?:" + _POLICY_STATUS_BASIS[basis] + r")\b"
+        values = set().union(*(_amount_values(clause, labeled, record.currency, allow_bare=False)
+                               for clause in re.split(r"[;|·\n]", quote)))
+        return values == {Decimal(str(record.limit))}
     values = _amount_values(quote, _INSURANCE_LIMIT, record.currency) or _currency_amounts(quote, record.currency)
     return values == {Decimal(str(record.limit))}
 
@@ -1241,7 +1371,7 @@ def _insurance_disqualified(records, wanted, entity: str, as_of: date):
                 and not re.search(r"\brenew\w*|\breinstat\w*|\bextend\w*", quote, re.I)):
             reasons.append(f"The certificate expired on {record.expires_on.isoformat()}.")
         if (not reasons and record.currency == wanted.currency and record.limit < wanted.minimum_limit
-                and _has_insurance_limit(record) and not _NEGATIVE.search(quote)
+                and _has_insurance_limit(record, wanted.limit_basis) and not _NEGATIVE.search(quote)
                 and all(_same_entity(holder, entity) for holder in _HOLDER.findall(quote))
                 and (record.holder is None or _same_entity(record.holder, entity))):
             reasons.append(f"The stated limit {record.limit:,.0f} {record.currency} is below the "
@@ -1264,14 +1394,94 @@ def _credential_conflict(records, identity) -> bool:
 _CREDENTIAL_IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_./-]{1,127}")
 _CREDENTIAL_TYPE = {"license": r"licen[cs]e", "certificate": "certificate", "policy": r"(?:insurance\s+)?policy"}
 _POLICY_ANCHOR = re.compile(
-    r"(?:^|[;·]\s*)(?:insurance\s+)?policy\s+"
-    r"(?:(?:number|no\.?|id)\s*[:#]?\s*|#\s*)?([A-Za-z0-9][A-Za-z0-9_./-]{1,127})(?![\w./-])", re.I,
+    r"\b(?:insurance\s+)?policy(?:\s+(?:(number|no\.?|id)\s*[:#]?\s*|(#)\s*)|\s*:\s*|\s+)"
+    r"([A-Za-z0-9][A-Za-z0-9_./-]{1,127}?)(?![\w/-]|\.[\w/-])", re.I,
 )
 
 
 def _exact_policy_id(quote: str) -> str | None:
-    identifiers = {value.casefold() for value in _POLICY_ANCHOR.findall(quote) if re.search(r"\d", value)}
+    identifiers = {value for _, value in _policy_anchors(quote)}
     return next(iter(identifiers)) if len(identifiers) == 1 else None
+
+
+def _policy_anchors(quote: str) -> list[tuple[int, str]]:
+    return [(match.start(), match[3].casefold()) for match in _POLICY_ANCHOR.finditer(quote)
+            if match[1] or match[2] or re.search(r"\d", match[3])]
+
+
+def _insurance_policy_scope(record: InsuranceRecord) -> tuple[str | None, str]:
+    """Conservatively bind status to a cited policy, not another number in the same excerpt."""
+    quote = record.evidence.quote
+    anchors = _policy_anchors(quote)
+    if not anchors:
+        # Older packets commonly have a labeled issuer immediately followed by the policy ID.
+        carrier = re.escape(record.carrier)
+        anchor = re.search(
+            rf"(?<!\w){carrier}\s+([A-Za-z0-9]+(?:[-/][A-Za-z0-9]+)+)(?![\w/-])", quote, re.I)
+        if anchor and re.search(r"\d", anchor[1]):
+            anchors = [(anchor.start(), anchor[1].casefold())]
+    identifiers = {identity for _, identity in anchors}
+    wanted = record.policy_id.casefold() if record.policy_id else (next(iter(identifiers)) if len(identifiers) == 1 else None)
+    if wanted not in identifiers:
+        return None, quote
+    # A prefix may identify the issuer and insured, but any status before the ID is ambiguous
+    # if several different policies are present.
+    if len(identifiers) > 1:
+        prefix = quote[:anchors[0][0]]
+        if (anchors[0][1] != wanted or _POLICY_DEAD.search(prefix) or _POLICY_EVENT.search(prefix)
+                or _POLICY_AFFIRMATIVE.search(prefix)):
+            prefix = ""
+        return wanted, prefix + " ".join(
+            quote[start:(anchors[i + 1][0] if i + 1 < len(anchors) else len(quote))]
+            for i, (start, identity) in enumerate(anchors) if identity == wanted)
+    return wanted, quote
+
+
+def _insurance_policy_state(record: InsuranceRecord, as_of: date, *,
+                            legacy_bound: bool = False) -> tuple[str | None, str, str]:
+    """Read policy state, separating current coverage, ended coverage, and an unresolved notice."""
+    key, text = _insurance_policy_scope(record)
+    legacy_anonymous = legacy_bound and key is None and not _policy_anchors(text)
+    cleaned = _POLICY_NEGATED_DEATH.sub("", text)
+    clauses = re.split(r"[;|·\n]|(?<=[.!?])\s+", cleaned)
+    active = False
+    ended = False
+    at_risk = False
+    for clause in clauses:
+        uncertain = bool(_POLICY_UNCERTAIN.search(clause))
+        if (_POLICY_AFFIRMATIVE.search(clause) and not uncertain
+                and not re.search(r"\b(?:not|no longer|never|without)\b", clause, re.I)
+                and not _POLICY_DEAD.search(clause)):
+            active = True
+        if _POLICY_AT_RISK.search(clause):
+            at_risk = True
+        event_dates = _POLICY_EVENT.findall(clause)
+        if not event_dates and not _POLICY_DEAD.search(clause):
+            continue
+        if uncertain or (not key and not legacy_anonymous):
+            at_risk = True
+            continue
+        if event_dates:
+            try:
+                dates = {_parse_date(value) for value in event_dates}
+            except ValueError:
+                at_risk = True
+                continue
+            if len(dates) != 1 or min(dates) > as_of:
+                at_risk = True
+                continue
+        elif (re.search(r"\b(?:will|scheduled|future|effective)\b", clause, re.I)
+              or (not legacy_anonymous and re.search(r"\bnotice\b", clause, re.I))):
+            # Issuing a notice is not itself an effective termination.
+            at_risk = True
+            continue
+        ended = True
+    state = ("conflicting" if ended and (active or at_risk) else
+             ("legacy_rejected" if legacy_anonymous else "ended") if ended else
+             "review" if at_risk else "active" if key and active else "unconfirmed")
+    # Negative language about expressly negated or foreign cancellation does not invalidate
+    # the certificate's independent holder, coverage and expiration claims.
+    return key, state, cleaned
 
 _INACTIVE_STATUS = r"(?:revoked|suspended|expired|inactive|withdrawn|cancelled|canceled)"
 
@@ -1413,6 +1623,19 @@ def _check_originals(criteria: list[CriterionResult], originals: list[VendorOrig
     return checks
 
 
+_REGISTRATION_STATUS_PHRASES = {
+    "active": ("active", "active and in good standing", "active & in good standing", "active, in good standing"),
+    "inactive": ("inactive",),
+    "unknown": ("unknown",),
+}
+_US_INACTIVE_REGISTRATION = ("administratively dissolved", "administratively revoked")
+_OTHER_INACTIVE_REGISTRATION = {
+    "united kingdom": ("dissolved",),
+    "uk": ("dissolved",),
+    "india": ("struck off", "strike off"),
+}
+
+
 def _legal_excerpt_binds_record(legal: LegalRecord) -> bool:
     """Screen one concise, self-contained legal record without borrowing fields."""
     parts = [" ".join(part.split()).casefold().rstrip(".") for part in re.split(r"[·;|\n]", legal.evidence.quote)]
@@ -1421,12 +1644,17 @@ def _legal_excerpt_binds_record(legal: LegalRecord) -> bool:
 
     jurisdiction = "|".join(re.escape(" ".join(alias.split()).casefold())
                             for alias in _jurisdiction_aliases(legal.jurisdiction))
+    status_phrases = _REGISTRATION_STATUS_PHRASES[legal.status]
+    if legal.status == "inactive":
+        status_phrases += (_US_INACTIVE_REGISTRATION if _state_code(legal.jurisdiction)
+                           else _OTHER_INACTIVE_REGISTRATION.get(" ".join(legal.jurisdiction.casefold().split()), ()))
+    status = "|".join(re.escape(phrase) for phrase in status_phrases)
     identifier = re.escape(" ".join(legal.registration_id.split()).casefold())
     patterns = {
         "jurisdiction": rf"(?:jurisdiction\s*[:=]\s*)?(?:{jurisdiction})",
         "identifier": rf"(?:(?:registration|entity|company|corporate|file|filing|reg\.?)(?:\s+(?:number|no\.?|id))?"
                       rf"(?:\s*[:=#]\s*|\s+))?{identifier}",
-        "status": rf"(?:status\s*[:=]\s*)?{legal.status}",
+        "status": rf"(?:status\s*[:=]\s*)?(?:{status})",
     }
     covered = set()
     for part in parts[1:]:
@@ -1520,43 +1748,67 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
     for wanted in req.insurance:
         held_records = [record for record in packet.insurance if record.coverage == wanted.coverage]
         label = f"Insurance · {wanted.coverage.replace('_', ' ')}"
+        key = f"insurance:{wanted.coverage}"
         if not held_records:
-            criteria.append(absent(f"insurance:{wanted.coverage}", label,
+            criteria.append(absent(key, label,
                                    f"No {wanted.coverage.replace('_', ' ')} certificate was supplied."))
             continue
-        dead = [record for record in held_records if _POLICY_DEAD.search(record.evidence.quote)]
-        at_risk = [record for record in held_records if record not in dead and _POLICY_AT_RISK.search(record.evidence.quote)]
-        if dead or at_risk:
-            # A cancellation, lapse or suspension notice defeats the certificate unless a clearly separate
-            # numbered policy is still in force. Non-renewal or a pending cancellation needs the issuer's word.
-            flagged_ids = {_exact_policy_id(record.evidence.quote) for record in dead + at_risk}
-            live = [record for record in held_records if record not in dead and record not in at_risk
-                    and None not in flagged_ids and _exact_policy_id(record.evidence.quote) not in {None, *flagged_ids}]
-            if not live:
-                hit = (dead or at_risk)[0]
-                if dead:
-                    criteria.append(_criterion(f"insurance:{wanted.coverage}", label, "fail",
-                                               f"The certificate states the policy is not in force: \u201c{hit.evidence.quote}\u201d",
-                                               [record.evidence for record in dead]))
-                else:
-                    criteria.append(_criterion(f"insurance:{wanted.coverage}", label, "needs_data",
-                                               "The certificate reports a non-renewal or pending cancellation; confirm "
-                                               f"coverage with the issuer: \u201c{hit.evidence.quote}\u201d",
-                                               [record.evidence for record in at_risk]))
+        legacy_bound = (
+            len(held_records) == 1 and wanted.limit_basis is None
+            and held_records[0].limit_basis is None and held_records[0].policy_id is None
+            and _bound_credential(held_records[0], packet.legal_name, wanted.coverage.replace("_", " "),
+                                  own_docs, wanted.coverage, negative_text="")
+        )
+        entries = [(record, *_insurance_policy_state(record, packet.as_of, legacy_bound=legacy_bound))
+                   for record in held_records]
+        flagged = [(record, policy, state) for record, policy, state, _ in entries
+                   if state in {"ended", "legacy_rejected", "review", "conflicting"}]
+        flagged_ids = {policy for _, policy, _ in flagged}
+        live_entries = [(record, policy, state, cleaned) for record, policy, state, cleaned in entries
+                        if state in {"active", "unconfirmed"}
+                        and (not flagged_ids or (policy is not None and None not in flagged_ids
+                                                 and policy not in flagged_ids))]
+        if flagged and not live_entries:
+            conflicting = any(state == "active" and policy in flagged_ids for _, policy, state, _ in entries)
+            confirmed_ended = (not conflicting and all(policy and state == "ended"
+                                                        for _, policy, state in flagged))
+            legacy_rejected = len(flagged) == 1 and flagged[0][2] == "legacy_rejected"
+            status = "fail" if confirmed_ended or legacy_rejected else "needs_data"
+            if confirmed_ended:
+                finding = "The cited notice says the matching policy is not in force on the assessment date."
+            elif legacy_rejected:
+                finding = ("The cancellation or interruption reported by this certificate prevents document clearance; "
+                           "the effective policy status has not been verified with the issuer.")
+            else:
+                finding = ("The cited cancellation, non-renewal or status evidence is future, uncertain, or conflicting; "
+                           "confirm the policy identifier and effective status with the issuer.")
+            finding += f" Cited text: “{flagged[0][0].evidence.quote}”"
+            criteria.append(_criterion(key, label, status, finding,
+                                       [record.evidence for record, _, _, _ in entries]))
+            continue
+        held_records = [record for record, _, _, _ in live_entries]
+        proven = []
+        for record, policy, state, cleaned in live_entries:
+            if (record.policy_id is not None and policy is None
+                    or policy is None and len({value for _, value in _policy_anchors(record.evidence.quote)}) > 1):
                 continue
-            held_records = live
-        proven = [record for record in held_records
-                  if _bound_credential(record, packet.legal_name, wanted.coverage.replace("_", " "), own_docs,
-                                       wanted.coverage)
-                  and _has_insurance_limit(record)]
+            if ((wanted.limit_basis or record.limit_basis) and
+                    (state != "active" or not _clause_supports(record.carrier, cleaned)
+                     or _expiry(cleaned) != {record.expires_on})):
+                continue
+            if (_bound_credential(record, packet.legal_name, wanted.coverage.replace("_", " "), own_docs,
+                                  wanted.coverage, negative_text=cleaned)
+                    and _has_insurance_limit(record, wanted.limit_basis, quote_text=cleaned)):
+                proven.append(record)
         if not proven:
             disqualified = _insurance_disqualified(held_records, wanted, packet.legal_name, packet.as_of)
             if disqualified:
-                criteria.append(_criterion(f"insurance:{wanted.coverage}", label, "fail", disqualified[0], disqualified[1]))
+                criteria.append(_criterion(key, label, "fail", disqualified[0], disqualified[1]))
                 continue
-            criteria.append(_criterion(f"insurance:{wanted.coverage}", label, "needs_data",
-                                       "Confirm the named insured, coverage, limit basis, currency and expiry on the certificate.",
-                                       [record.evidence for record in held_records]))
+            criteria.append(_criterion(key, label, "needs_data",
+                                       "Confirm the named insured, coverage, exact limit basis, currency, expiry, and "
+                                       "current issuer status on the certificate.",
+                                       [record.evidence for record, _, _, _ in entries]))
             continue
         passing = [
             record for record in proven
@@ -1566,10 +1818,9 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
         ]
         if passing:
             held = max(passing, key=lambda record: (record.limit, record.expires_on))
-            key = f"insurance:{wanted.coverage}"
-            policy_id = _exact_policy_id(held.evidence.quote)
-            conflicts = [record.evidence for record in held_records
-                         if policy_id and _credential_text_conflict("policy", policy_id, held.expires_on, record.evidence.quote)]
+            policy_id, _ = _insurance_policy_scope(held)
+            conflicts = [record.evidence for record, policy, _, _ in entries
+                         if policy_id and policy == policy_id and record.expires_on != held.expires_on]
             if conflicts:
                 criteria.append(_criterion(
                     key, label, "needs_data",
@@ -1579,9 +1830,12 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
             else:
                 if policy_id:
                     credential_refs[key] = ("policy", policy_id, held.expires_on)
-                criteria.append(_criterion(key, label, "pass",
-                                           f"Limit {held.limit:,.0f} {held.currency} is valid through {held.expires_on.isoformat()}.",
-                                           [held.evidence]))
+                basis = wanted.limit_basis or held.limit_basis
+                finding = (f"The cited {held.carrier} excerpt states status and a "
+                           f"{held.limit:,.0f} {held.currency} {basis.replace('_', ' ')} limit through "
+                           f"{held.expires_on.isoformat()}; issuer authentication is not implied."
+                           if basis else f"Limit {held.limit:,.0f} {held.currency} is valid through {held.expires_on.isoformat()}.")
+                criteria.append(_criterion(key, label, "pass", finding, [held.evidence]))
             continue
         unexpired = [record for record in proven if record.expires_on >= packet.as_of]
         if not unexpired:
