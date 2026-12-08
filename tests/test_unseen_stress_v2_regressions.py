@@ -272,5 +272,5 @@ def test_api_accepts_a_single_bid():
         "bids": [_bid()], "decision_as_of": date(2026, 9, 15), "currency": "USD"}).model_dump(mode="json")
     response = TestClient(app).post("/api/tools/level-bids", json=payload)
     assert response.status_code == 200, response.text
-    assert response.json()["noncompetitive_review"]["decision"] == "award"
+    assert response.json()["award"]["decision"] == "noncompetitive_review"
     assert TestClient(app).post("/api/tools/level-bids", json={**payload, "bids": []}).status_code == 422
