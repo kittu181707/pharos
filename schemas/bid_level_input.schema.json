@@ -905,6 +905,20 @@
       ],
       "default": null
     },
+    "package_id": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The buyer's own contract or package ID, used to tell scope in this contract from scope assigned to another contract.",
+      "title": "Package Id"
+    },
     "fx_observations": {
       "items": {
         "$ref": "#/$defs/ExchangeObservation"

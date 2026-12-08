@@ -8,15 +8,19 @@ from time import perf_counter
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from . import core
 from .bids import BidRequirement, ScopeBasis, level_bids
 from .checks import WeekFact
 from .pipeline_contracts import (
+    BidJoinHold,
     OfferRecord,
     SubmittalHold,
     bid_input,
+    delivery_step_status,
+    bid_join,
+    qualification_gaps,
     decision_brief,
     qualification_inputs,
     schedule_input,
@@ -30,6 +34,7 @@ from .vendors import (
     PrequalificationRequirements,
     VendorDiscoveryRequest,
     VendorPacket,
+    VendorRegistryEntry,
     discover_vendors,
     prequalify_vendor,
 )
@@ -44,7 +49,14 @@ class PipelinePackageInput(BaseModel):
     scenario: str
     discovery_capabilities: list[str]
     qualification_policy: PrequalificationRequirements
-    additional_packet: VendorPacket
+    additional_packet: VendorPacket | None = None
+    vendor_registry: list[VendorRegistryEntry] | None = Field(
+        default=None, description="Buyer's sourced vendor registry. Omit to use the bundled sample registry.")
+    qualification_packets: list[VendorPacket] | None = Field(
+        default=None, description="Qualification packets joined to discovered vendors by legal name. Omit to use the bundled sample packet.")
+    discovery_category: str | None = None
+    discovery_location: str | None = None
+    package_id: str | None = None
     currency: str
     required_basis: ScopeBasis | None = None
     bid_requirements: list[BidRequirement]
@@ -97,7 +109,7 @@ def _step_status(output: dict) -> str:
     if "comparable_vendors_by_price" in output:
         return "comparable_bids" if output["comparable_vendors_by_price"] else "no_comparable_bids"
     if "baseline" in output:
-        return str(output["recovery_target_status"] or output["baseline"]["status"])
+        return delivery_step_status(output)
     rows = output.get("requirements") or []
     return "complies" if rows and all(row["verdict"] == "complies" for row in rows) else "review_required"
 
@@ -130,6 +142,14 @@ def sample_pipeline_package() -> dict[str, Any]:
     )
 
 
+def _hold(trace: dict[str, Any], code: str, reason: str, **detail: Any) -> dict[str, Any]:
+    """Stop the run with a structured, human-routed hold instead of an exception."""
+    trace["hold"] = reason
+    trace["needs_human"] = True
+    trace["hold_detail"] = {"code": code, "reason": reason, **detail}
+    return trace
+
+
 @router.post("/pipeline/run")
 def run_procurement_pipeline(req: PipelineRunRequest | None = None) -> dict[str, Any]:
     req = req or PipelineRunRequest()
@@ -145,26 +165,49 @@ def run_procurement_pipeline(req: PipelineRunRequest | None = None) -> dict[str,
         "steps": [],
         "decision": None,
         "hold": None,
+        "needs_human": False,
+        "hold_detail": None,
+        "joins": {"missing_packets": [], "non_bidders": [], "unqualified_bids": []},
     }
 
     registry_raw = json.loads((ROOT / "samples/vendor/discovery-request.json").read_text(encoding="utf-8"))
     registry_raw["capabilities"] = data.discovery_capabilities
     registry_raw["certifications"] = []
+    if data.vendor_registry is not None:
+        registry_raw["registry"] = [entry.model_dump(mode="json") for entry in data.vendor_registry]
+    if data.discovery_category:
+        registry_raw["category"] = data.discovery_category
+    if data.discovery_location:
+        registry_raw["location"] = data.discovery_location
     t0 = perf_counter()
-    discovery_out = discover_vendors(VendorDiscoveryRequest.model_validate(registry_raw)).model_dump(mode="json")
-    _record_step(trace, "discover_vendors", ["sample sourced registry + RFQ"], discovery_out, (perf_counter() - t0) * 1000)
+    try:
+        discovery_out = discover_vendors(VendorDiscoveryRequest.model_validate(registry_raw)).model_dump(mode="json")
+    except ValidationError as exc:
+        return _hold(trace, "invalid_discovery_input", f"Vendor discovery input is invalid: {len(exc.errors())} error(s).")
+    _record_step(trace, "discover_vendors", ["vendor registry + RFQ"], discovery_out, (perf_counter() - t0) * 1000)
     if discovery_out["status"] != "candidates_found":
-        trace["hold"] = discovery_out["summary"]
-        return trace
+        return _hold(trace, "no_candidates", discovery_out["summary"])
 
-    prequal_raw = json.loads((ROOT / "samples/vendor/prequalification-request.json").read_text(encoding="utf-8"))
-    northline = VendorPacket.model_validate(prequal_raw["packet"])
-    additional = data.additional_packet
-    if req.thin_evidence:
-        additional = additional.model_copy(update={"certifications": []})
+    if data.qualification_packets is not None:
+        packets = list(data.qualification_packets)
+    else:
+        prequal_raw = json.loads((ROOT / "samples/vendor/prequalification-request.json").read_text(encoding="utf-8"))
+        packets = [VendorPacket.model_validate(prequal_raw["packet"])]
+    if data.additional_packet is not None:
+        additional = data.additional_packet
+        if req.thin_evidence:
+            additional = additional.model_copy(update={"certifications": []})
+        packets.append(additional)
+
+    missing = qualification_gaps(discovery_out, packets)
+    trace["joins"]["missing_packets"] = missing
+    if missing:
+        return _hold(trace, "missing_qualification_packet",
+                     "Supply a qualification packet for each discovered vendor before bid leveling: " + ", ".join(missing) + ".",
+                     missing_packets=missing)
 
     qualifications: list[dict[str, Any]] = []
-    for candidate, preq_req in qualification_inputs(discovery_out, [northline, additional], data.qualification_policy):
+    for candidate, preq_req in qualification_inputs(discovery_out, packets, data.qualification_policy):
         t0 = perf_counter()
         q_out = prequalify_vendor(preq_req).model_dump(mode="json")
         qualifications.append(q_out)
@@ -177,21 +220,41 @@ def run_procurement_pipeline(req: PipelineRunRequest | None = None) -> dict[str,
         )
 
     if any(r["status"] in {"needs_data", "pass_with_flags"} for r in qualifications):
-        trace["hold"] = "Resolve the flagged qualification evidence before bid leveling."
-        return trace
-    if sum(r["status"] == "pass" for r in qualifications) < 2:
-        trace["hold"] = "Bid leveling requires two passing vendors."
-        return trace
+        return _hold(trace, "qualification_evidence", "Resolve the flagged qualification evidence before bid leveling.")
+    bidders, non_bidders, unqualified = bid_join(qualifications, data.offers)
+    trace["joins"].update(non_bidders=non_bidders, unqualified_bids=unqualified)
+    if not bidders:
+        return _hold(
+            trace, "no_eligible_bid",
+            "No qualified vendor has a matching bid to level: "
+            + (f"qualified without a bid: {', '.join(non_bidders)}. " if non_bidders else "no vendor passed qualification. ")
+            + (f"Bids from vendors that were not qualified: {', '.join(unqualified)}." if unqualified else ""),
+            non_bidders=non_bidders, unqualified_bids=unqualified)
+    join_notes = (
+        [f"{name} passed qualification but submitted no bid." for name in non_bidders]
+        + [f"{name} submitted a bid but is not a qualified vendor in this package; the bid was not leveled." for name in unqualified])
+    if join_notes:
+        trace["needs_human"] = True
 
-    b_req = bid_input(qualifications, data.offers, data.bid_requirements, data.currency, data.required_basis)
-    t0 = perf_counter()
-    leveled_out = level_bids(b_req).model_dump(mode="json")
+    try:
+        b_req = bid_input(qualifications, data.offers, data.bid_requirements, data.currency, data.required_basis,
+                          data.package_id)
+        t0 = perf_counter()
+        leveled_out = level_bids(b_req).model_dump(mode="json")
+    except (BidJoinHold, ValidationError, ValueError) as exc:
+        return _hold(trace, "bid_input_invalid", f"Bid leveling input could not be assembled: {str(exc)[:300]}")
+    leveled_out["needs_human"] = list(dict.fromkeys([*leveled_out.get("needs_human", []), *join_notes]))
     _record_step(trace, "level_bids", ["prequalify_vendor.vendor/status/as_of"], leveled_out, (perf_counter() - t0) * 1000)
     try:
         lead, sub_in = submittal_input(leveled_out, data.offers, data.spec, required_basis=data.required_basis)
     except SubmittalHold as exc:
-        trace["hold"] = str(exc)
+        trace["hold_detail"] = None
+        _hold(trace, "commercial_hold", str(exc))
+        if exc.runner_up is not None:
+            trace["hold_detail"]["alternate"] = exc.runner_up.model_dump(mode="json")
         return trace
+    except ValidationError as exc:
+        return _hold(trace, "handoff_invalid", f"Bid handoff could not be assembled: {len(exc.errors())} error(s).")
     with closing(Store(":memory:")) as store, core.request_store(store):
         t0 = perf_counter()
         checked_out = core.check_submittal(
@@ -206,17 +269,32 @@ def run_procurement_pipeline(req: PipelineRunRequest | None = None) -> dict[str,
         (perf_counter() - t0) * 1000,
     )
     if _step_status(checked_out) != "complies":
-        trace["hold"] = "Resolve the technical review items before assessing the bid's delivery scenario."
+        _hold(trace, "technical_hold",
+              "Resolve the technical review items before assessing the bid's delivery scenario.", failed_vendor=lead.bid.vendor)
+        try:
+            alt, _ = submittal_input(leveled_out, data.offers, data.spec, required_basis=data.required_basis,
+                                     technically_blocked=frozenset({lead.bid.vendor}))
+            trace["hold_detail"]["alternate"] = {
+                "vendor": alt.bid.vendor, "comparable_subtotal": str(alt.comparable_subtotal),
+                "currency": alt.bid.currency,
+                "reason": f"Ranked alternate after {lead.bid.vendor} failed technical review; not yet technically reviewed.",
+            }
+            trace["hold"] += f" Ranked alternate to review next: {alt.bid.vendor}."
+        except (SubmittalHold, ValidationError):
+            pass  # no eligible alternate exists
         return trace
 
-    sched_in = schedule_input(
-        checked_out,
-        data.offers,
-        data.baseline,
-        data.post_handoff_weeks,
-        data.required_handoff_week,
-        data.recovery_target_weeks,
-    )
+    try:
+        sched_in = schedule_input(
+            checked_out,
+            data.offers,
+            data.baseline,
+            data.post_handoff_weeks,
+            data.required_handoff_week,
+            data.recovery_target_weeks,
+        )
+    except (ValidationError, ValueError) as exc:
+        return _hold(trace, "schedule_input_invalid", f"Delivery scenario could not be assembled: {str(exc)[:300]}")
     t0 = perf_counter()
     risk_out = assess_delivery_risk(
         sched_in.po_lines,
@@ -257,6 +335,7 @@ def run_procurement_pipeline(req: PipelineRunRequest | None = None) -> dict[str,
         (perf_counter() - t0) * 1000,
     )
     trace["decision"] = brief
+    trace["needs_human"] = bool(brief["needs_human"])
     return trace
 
 

@@ -280,6 +280,8 @@ class BidLevelRequest(BaseModel, extra="forbid"):
     decision_as_of: date
     currency: Currency
     required_basis: ScopeBasis | None = None
+    package_id: Text | None = Field(
+        default=None, description="The buyer's own contract or package ID, used to tell scope in this contract from scope assigned to another contract.")
     fx_observations: list[ExchangeObservation] = Field(default_factory=list, max_length=200)
     fx_max_age_days: Annotated[int, Field(ge=0, le=90, strict=True)] = 7
     lifecycle_years: Annotated[int, Field(gt=0, le=50, strict=True)] | None = None
@@ -377,7 +379,10 @@ class AwardReason(BaseModel):
 
 
 class AwardRecommendation(BaseModel):
-    decision: Literal["award", "no_award_until_resolved"]
+    decision: Literal["award", "noncompetitive_review", "no_award_until_resolved"] = Field(
+        description="award: competitive recommendation. noncompetitive_review: one clean bid, human-gated, no price competition. "
+                    "no_award_until_resolved: holds remain.")
+    competitive: bool = Field(default=True, description="False when only one bid was compared (no price competition).")
     headline: str
     recommended_vendor: str | None = None
     runner_up: str | None = None
@@ -906,6 +911,70 @@ def _basis_claims(clause: str) -> list[tuple[str, str]]:
     return list(dict.fromkeys(claims))
 
 
+_COMMON_DIMS = ("tax", "duties", "freight")
+_COMMON_WORDS = frozenset(
+    "tax taxes vat gst sales use value added goods and services consumption duty duties customs import tariff tariffs levies "
+    "freight shipping carriage delivery excluded excluding excludes exclude exclusive not included include of from the this our all "
+    "any applicable prices price quoted quote bid pricing are is be to by buyer owner purchaser customer client others account "
+    "for charges charge net ex extra additional on top will shall payable at cost separately added a an in above stated".split())
+
+
+def _common_basis_dims(request: BidLevelRequest) -> frozenset[str]:
+    """Dimensions the RFQ excludes and every firm bid also records as excluded: a bare statement of them is not an exception."""
+    rb = request.required_basis
+    firm = [b for b in request.bids if b.terms is not None and b.terms.pricing == "firm"]
+    if rb is None or not firm or len(firm) != len(request.bids):
+        return frozenset()
+    return frozenset(d for d in _COMMON_DIMS
+                     if getattr(rb, d) == "excluded" and all(getattr(b.terms.basis, d) == "excluded" for b in firm))
+
+
+def _pure_common_basis(clause: str, common: frozenset[str]) -> bool:
+    """True when the clause only restates a tax/duty/freight term the RFQ itself sets and nothing else."""
+    if not common:
+        return False
+    claims = _basis_claims(clause)
+    if not claims or any(state != "excluded" or dim not in common for dim, state in claims):
+        return False
+    if _groups(clause) - {"tax", "duties", "freight"} or re.search(r"\b(?:except|other than|but|and\s+(?:also\s+)?excludes?)\b", clause, re.I):
+        return False
+    return not [w for w in re.findall(r"[a-z]+", clause.casefold()) if w not in _COMMON_WORDS]
+
+
+_INCLUDED_HERE = re.compile(
+    r"\b(?:included|performed|furnished|provided|supplied|covered|carried out|executed)\s+(?:in|under|within|by|as part of)\s+"
+    r"(?:this|the|our|my)\s+(?:contract|proposal|offer|quote|quotation|bid|scope|price|package)\b"
+    r"|\bby\s+(?:the\s+)?(?:vendor|supplier|seller|bidder|us|ourselves)\b", re.I)
+_OTHER_CONTRACT = re.compile(
+    r"\b(?:under|per|pursuant\s+to|via|through|covered\s+by|within|in\s+accordance\s+with)\s+(?:the\s+)?"
+    r"(?:(?:separate|existing|other|another|related|parallel)\s+)?(?:contract|subcontract|po|p\.o\.|purchase\s+order|agreement|work\s+order|task\s+order|package|order)\s*"
+    r"(?:no\.?|number|id|ref\.?|#|:)?\s*(?P<id>[A-Za-z0-9][A-Za-z0-9._/-]*\d[A-Za-z0-9._/-]*)", re.I)
+_OTHER_PARTY = re.compile(
+    r"\bby\s+(?:the\s+)?(?:(?:owner|buyer|purchaser|customer|client|employer)(?:'s|’s|s')?\s+)?(?:[\w-]+\s+){0,3}"
+    r"(?:agency|contractors?|subcontractors?|consultants?|firms?|party|parties|team|laborator(?:y|ies)|labs?|engineers?|trades?|installers?|integrators?|others)\b"
+    r"|\bby\s+(?:the\s+)?division\s+\d+\b|\bby\s+others\b", re.I)
+
+
+def _norm_id(value: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", value.casefold())
+
+
+def _other_scope_owner(clause: str, package_id: str | None) -> tuple[str, str] | None:
+    """(kind, label) when the clause assigns work to a named other contract, PO or party; None for this contract."""
+    if _INCLUDED_HERE.search(clause):
+        return None
+    m = _OTHER_CONTRACT.search(clause)
+    if m and not _EXTERNAL_AGREEMENT_NEGATED.search(clause[:m.start()]):
+        ident = m.group("id").rstrip(".,")
+        if package_id and (_norm_id(ident) == _norm_id(package_id) or _norm_id(package_id) in _norm_id(ident)):
+            return None
+        return ("contract", ident)
+    m = _OTHER_PARTY.search(clause)
+    if m and not _EXTERNAL_AGREEMENT_NEGATED.search(clause[:m.start()]):
+        return ("party", " ".join(m.group(0).split()))
+    return None
+
+
 _SHORT_VALIDITY = re.compile(r"\b(?:valid|validity|firm|open)\b[^.;]{0,25}?\b(\d{1,3})\s*(?:calendar |working |business )?days\b", re.I)
 _WARRANTY = re.compile(r"\bwarrant\w*\b[^.;]{0,60}?(\d{1,3})\s*months?\b", re.I)
 _WARRANTY_START = re.compile(r"\bfrom\s+(shipment|delivery|commissioning|energi[sz]ation|start-?up|installation)\b", re.I)
@@ -1085,7 +1154,8 @@ def _risk_term_hit(category: str, pattern: re.Pattern, clause: str, subtotal: De
 
 def _scan_bid_text(bid: CommercialBid, requirements: dict[str, BidRequirement],
                    cell_status: dict[str, str], as_of: date | None = None,
-                   freight_priced_by_buyer_basis: bool = False) -> tuple[list[AwardFinding], dict[str, AwardFinding], dict]:
+                   freight_priced_by_buyer_basis: bool = False, common_basis: frozenset[str] = frozenset(),
+                   package_id: str | None = None) -> tuple[list[AwardFinding], dict[str, AwardFinding], dict]:
     """Return findings, findings that qualify a priced requirement, and parsed warranty/LD facts."""
     findings: list[AwardFinding] = []
     conditions: dict[str, AwardFinding] = {}
@@ -1110,6 +1180,8 @@ def _scan_bid_text(bid: CommercialBid, requirements: dict[str, BidRequirement],
         for ev in _clause_evidence(source):
             clause = ev.quote
             low = clause.casefold()
+            if _pure_common_basis(clause, common_basis):
+                continue  # the RFQ sets this basis and every firm bid agrees: nothing is unpriced
             mapped_to = next((k for k, g in req_groups.items() if g & _groups(clause)), None)
             handled_freight = False
             for cat, sev, pattern, message, blocking, estimate in _TEXT_RULES:
@@ -1180,6 +1252,7 @@ def _scan_bid_text(bid: CommercialBid, requirements: dict[str, BidRequirement],
                                        [ev], item_id=key)
                     findings.append(finding)
                     conditions[key] = finding
+            deferral_hit = False
             if (not agreement and _DEFERRAL.search(clause) and not _NEGATED_DEFERRAL.search(clause) and not _NEGATED_EXCLUSION.search(clause)
                     and "warrant" not in low and not handled_freight):
                 # Whole-item deferral ("quoted separately", "at additional cost", "by the buyer's electrical contractor")
@@ -1187,10 +1260,24 @@ def _scan_bid_text(bid: CommercialBid, requirements: dict[str, BidRequirement],
                 deferred = [k for k, g in req_groups.items()
                             if g & _groups(clause) and cell_status.get(k) not in {"excluded", "silent"}]
                 if deferred:
+                    deferral_hit = True
                     names = ", ".join(f"'{k}'" for k in deferred)
                     emit("hidden_exclusion", "high",
                          f"Bid text defers required item(s) {names} (separately priced, optional or by others): cost is unpriced",
                          ev, mapped=deferred[0], also=deferred[1:], blocking=True, estimate=True)
+            owner = None if (agreement or deferral_hit or handled_freight) else _other_scope_owner(clause, package_id)
+            if owner is not None and not _NEGATED_DEFERRAL.search(clause) and "warrant" not in low:
+                assigned = [k for k, g in req_groups.items()
+                            if (g & _groups(clause) or requirements[k].item.casefold() in low or own_line.get(id(source)) == k)
+                            and cell_status.get(k) not in {"excluded", "silent"}]
+                if assigned:
+                    kind, label = owner
+                    where = (f"contract/PO '{label}'" + (f", which is not the buyer's package '{package_id}'" if package_id
+                             else " (no buyer package ID was supplied to compare it with)")) if kind == "contract" else f"'{label}'"
+                    names = ", ".join(f"'{k}'" for k in assigned)
+                    emit("external_scope", "high",
+                         f"Required item(s) {names} are assigned to {where}: scope ownership and cost are unresolved",
+                         ev, mapped=assigned[0], also=assigned[1:], blocking=True, estimate=True)
             if bid.terms is not None:
                 for dim, state in _basis_claims(clause):
                     if getattr(bid.terms.basis, dim) != state:
@@ -1260,10 +1347,12 @@ def _award(request: BidLevelRequest, reviews: list[BidReview],
     requirements = {r.id: r for r in request.requirements}
     cur = request.currency
     by_vendor = {r.bid.vendor: r for r in reviews}
+    common_basis = _common_basis_dims(request)
     text_reviews = {
         rv.bid.vendor: _scan_bid_text(
             rv.bid, requirements, {key: row.status for key, row in rv.rows.items()}, request.decision_as_of,
-            bool(request.required_basis and request.required_basis.freight == "included"))
+            bool(request.required_basis and request.required_basis.freight == "included"),
+            common_basis, request.package_id)
         for rv in reviews
     }
     # Peer prices (request currency) for plugs: any bid's included, matched, non-mismatched line.
@@ -1691,7 +1780,7 @@ def _award(request: BidLevelRequest, reviews: list[BidReview],
     conf = 0.95 - 0.1 * min(len(plugs), 3) - 0.1 * high - (0.15 if within else 0) - (0.1 if leader.needs_estimate else 0) \
         - (0.1 if runner is None else 0)
     return AwardRecommendation(
-        decision="award",
+        decision="noncompetitive_review" if single else "award", competitive=not single,
         headline=(f"Single bid from {leader.vendor} at {lead_cost} {cur}: no blocking scope or clause hold; "
                   "no price ranking is possible (human sign-off needed)." if single else
                   f"Recommend award to {leader.vendor} at {lead_cost} {cur} leveled" + (" (human sign-off needed)." if nh else ".")),

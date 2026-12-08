@@ -19,15 +19,18 @@ from pharos.pipeline_contracts import (
     RunnerUp,
     SubmittalHold,
     bid_input,
+    bid_join,
     decision_brief,
+    delivery_step_status,
     handoff_hold_brief,
+    qualification_gaps,
     qualification_inputs,
     schedule_input,
     step_needs_human,
     submittal_input,
 )
 from pharos.schedule import ReadyDate
-from pharos.schemas import DocumentInput, Evidence, SubmittalCheck
+from pharos.schemas import DocumentInput, SubmittalCheck
 from pharos.server import mcp
 from pharos.store import Store
 from pharos.vendors import PrequalificationRequirements, VendorPacket
@@ -75,7 +78,7 @@ def step_status(output: dict) -> str:
     if "comparable_vendors_by_price" in output:
         return "comparable_bids" if output["comparable_vendors_by_price"] else "no_comparable_bids"
     if "baseline" in output:
-        return output["recovery_target_status"] or output["baseline"]["status"]
+        return delivery_step_status(output)
     rows = output["requirements"]
     return "complies" if rows and all(row["verdict"] == "complies" for row in rows) else "review_required"
 
@@ -144,7 +147,12 @@ async def run_steps(session: ClientSession, trace: dict, data: SamplePackage, th
     if thin_evidence:
         additional = additional.model_copy(update={"certifications": []})
     qualifications = []
-    for candidate, request in qualification_inputs(discovery, [northline, additional], data.qualification_policy):
+    packets = [northline, additional]
+    missing = qualification_gaps(discovery, packets)
+    if missing:
+        trace["hold"] = "Supply a qualification packet for each discovered vendor before bid leveling: " + ", ".join(missing) + "."
+        return
+    for candidate, request in qualification_inputs(discovery, packets, data.qualification_policy):
         qualifications.append(await call(
             session, trace, "prequalify_vendor",
             request.model_dump(mode="json", include={"packet", "requirements"}),
@@ -154,9 +162,12 @@ async def run_steps(session: ClientSession, trace: dict, data: SamplePackage, th
     if any(result["status"] in {"needs_data", "pass_with_flags"} for result in qualifications):
         trace["hold"] = "Resolve the flagged qualification evidence before bid leveling."
         return
-    if sum(result["status"] == "pass" for result in qualifications) < 2:
-        trace["hold"] = "Bid leveling requires two passing vendors."
+    bidders, non_bidders, unqualified = bid_join(qualifications, data.offers)
+    if not bidders:
+        trace["hold"] = "No qualified vendor has a matching bid to level."
         return
+    join_notes = ([f"{name} passed qualification but submitted no bid." for name in non_bidders]
+                  + [f"{name} bid without a passing qualification; the bid was not leveled." for name in unqualified])
 
     bids = bid_input(qualifications, data.offers, data.bid_requirements, data.currency, data.required_basis)
     leveled = await call(
@@ -164,7 +175,6 @@ async def run_steps(session: ClientSession, trace: dict, data: SamplePackage, th
         "prequalify_vendor.vendor/status/as_of",
     )
     technical_holds = {}
-    technical_evidence = []
     while True:
         try:
             lead, submittal = submittal_input(
@@ -186,19 +196,27 @@ async def run_steps(session: ClientSession, trace: dict, data: SamplePackage, th
         if step_status(checked_output) == "complies":
             break
         failed = [row for row in checked_output["requirements"] if row["verdict"] != "complies"]
-        technical_evidence.extend(Evidence.model_validate(source) for row in failed
-                                  for source in row["requirement_evidence"] + row["submittal_evidence"])
         technical_holds[lead.bid.vendor] = (
             f"{lead.bid.vendor}'s {submittal.offered_model} failed technical review: "
             + (", ".join(f"{row['field']} ({row['verdict']})" for row in failed) or "no evaluated requirements") + "."
         )
+    # The selected vendor is never its own runner-up: the runner-up is the next eligible bid after it, if any.
+    # Bids set aside after failing technical review are reported as review items, not as the runner-up.
     runner_up = None
-    if technical_holds:
-        runner_up = RunnerUp(
-            vendor=lead.bid.vendor, currency=lead.bid.currency, comparable_subtotal=lead.comparable_subtotal,
-            reason=" ".join(technical_holds.values()),
-            evidence=[lead.bid.subtotal_evidence, lead.bid.terms.basis_evidence, *technical_evidence],
+    try:
+        next_lead, _ = submittal_input(
+            leveled, data.offers, data.spec, required_basis=data.required_basis,
+            technically_blocked=frozenset({*technical_holds, lead.bid.vendor}),
         )
+        if next_lead.bid.vendor != lead.bid.vendor:
+            runner_up = RunnerUp(
+                vendor=next_lead.bid.vendor, currency=next_lead.bid.currency,
+                comparable_subtotal=next_lead.comparable_subtotal,
+                reason=f"Next eligible bid after {lead.bid.vendor}; not yet technically reviewed.",
+                evidence=[next_lead.bid.subtotal_evidence, next_lead.bid.terms.basis_evidence],
+            )
+    except SubmittalHold:
+        pass
     schedule = schedule_input(
         checked_output, data.offers, data.baseline, data.post_handoff_weeks,
         data.required_handoff_week, data.recovery_target_weeks,
@@ -212,6 +230,7 @@ async def run_steps(session: ClientSession, trace: dict, data: SamplePackage, th
     sources = brief_sources(steps)
     confidences = [step["evidence_confidence"] for step in steps[:-1]]
     review_items = [item for step in steps[:-1] for item in step["output"]["needs_human"]]
+    review_items += [*technical_holds.values(), *join_notes]
     brief = decision_brief(
         risk, lead, SubmittalCheck.model_validate(checked_output), confidences, review_items, sources, runner_up,
     )
