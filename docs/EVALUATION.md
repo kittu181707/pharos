@@ -1,27 +1,44 @@
 # Evaluation
 
-Pharos is measured on scenarios the engine never reads labels for. Each evaluation set is frozen by checksum before it is scored, every run is saved as a JSON report in [`eval/results/`](../eval/results/), and every number below can be reproduced from a clean checkout.
+Labeled scenario replays keep labels outside engine requests. The tracked reports record past runs, and some cohorts require separately provisioned data or backends. [Archived reports](../eval/results/)
 
-## Results
+## Archived scenario replays
 
 | Evaluation | Scenarios | Labeled checks |
 | --- | ---: | ---: |
 | Track 03 public-record set: Newark, Greenville Utilities, Town of Landis and Dothan purchasing records | **9 / 9** | **50 / 50** |
-| Independently authored Round 1 suite | 28 / 29 | 204 / 205 |
+| Independently authored Round 1 suite | 28 / 29 (96.55%) | 204 / 205 (99.51%) |
 | Public-record Round 2 suite | 11 / 11 | 66 / 66 |
-| Sealed independent Round 3, after fixes (first run 3 / 12, 14 / 30) | 11 / 12 | 27 / 30 |
+| Sealed independent Round 3, first run | 3 / 12 | 14 / 30 |
+| Sealed independent Round 3, post-remediation replay | 11 / 12 | 27 / 30 |
 | Utility schedule records | 4 / 4 | 14 / 14 |
 
-| Audit | Result |
+| Measurement | Cohort and result |
 | --- | --- |
-| Source citations verified by document hash, page and verbatim quote | **269 / 269** |
-| Labeled submittal checks | **132** (131 correct, 1 abstained), with **0 false approvals** and **0 false rejections** |
-| Manufacturer and publisher PDFs, field and page checks | **32 / 32** |
-| UFGS 26 11 16 guide specification checks | **4 / 4** |
-| MCP calls by an offline client with networking disabled, default stdio profile | **41 / 41** calls, all **21** listed tools exercised |
-| Automated tests collected by `pytest --collect-only` | **1,956** (full run: 1,861 passed, 0 failed) |
+| Archived Round 1 citation audit | **269 / 269** emitted citations verified by document hash, page and verbatim quote |
+| Archived Round 1 submittal audit | **132** labeled checks, 131 correct and one abstention, with zero false approvals and zero false rejections |
+| Archived manufacturer and publisher PDFs | **32 / 32** field and page checks |
+| Archived UFGS 26 11 16 guide specification | **4 / 4** guide checks |
+| Generated submittal stress, independently repeated | **300 / 300** packages with zero false approvals |
+| Default stdio scoreboard contract replay, independently repeated | **41 / 41** calls across **21** tools, including **17** mapped fixture claims checked |
+| Separate `examples/mcp_verify.py` replay in the independent audit | **18 / 18** baseline checks plus four pairs of extended business and invalid-input cases |
+| In-process tool latency benchmark, independently repeated | **520 / 520** schema-valid responses across **26** tools with zero network attempts. Includes offline vendor and unavailable video responses. Timing excludes MCP transport |
+| Extended benchmark, archived and independently repeated | Archived **8 / 8** checks. Audit **7 / 8** with concurrent work, p95 **5,537.995 ms**, and **8 / 8** in isolation, p95 **2,414.984 ms**, against a **2,500 ms** p95 objective |
+| Automated test inventory | Independent audit collected **1,956** tests and passed its **70 / 70** selection. The archived Windows full run reported **1,861 passed** and **95 skipped** |
 
-Round 1, Round 2, citation, MCP and test numbers are measured from the regenerated [scoreboard](../eval/results/SCOREBOARD.md) and `pytest --collect-only` on the current checkout. The manufacturer PDF (32 / 32) and UFGS (4 / 4) rows come from the last run with the pinned public PDFs present; the offline scoreboard skips them when `.cache/public_docs` is empty. Historical first-run numbers, kept only for context: Round 1 scored 203 / 205 checks on 2026-12-02, Round 2 scored 10 / 11 scenarios and 65 / 66 checks on 2026-12-04, citations 268 / 268, the MCP replay 14 / 14 tools and 344 CI tests at that time. They were superseded by later contract fixes.
+The independent audit omitted sealed-dependent suites and used the archived results for those cohorts. Round 3 recorded one false approval on the first run and zero in the post-remediation replay. Earlier releases recorded 203/205 Round 1 checks, 10/11 Round 2 scenarios and 65/66 checks, 268/268 Round 1 citations, an MCP replay covering 14/14 tools, and 344 CI tests. The runner reports publisher and UFGS rows as skipped when their pinned PDFs are absent. [Scoreboard](../eval/results/SCOREBOARD.md) · [Round 3 notes](../eval/results/ROUND3_NOTES.md)
+
+The archived USAID SCMS walk-forward backtest covered 1,642 held-out health-commodity shipments and measured P10–P90 coverage of 0.7083 before and 0.8246 after calibration. The independent audit reran the electrical reference-table holdout separately, scoring 16 quoted lead-time observations at 0.6875 coverage, 48.8 weeks P50 MAE and 128.71 weeks mean interval width. The pinned SCMS CSV was absent during the audit. [Lead-time prediction](LEAD_TIME_PREDICTION.md)
+
+## Run the scoreboard
+
+```sh
+uv run --locked python scripts/run_all_evals.py --fixture-only --stdout
+uv run --locked python scripts/run_all_evals.py --sealed-free --stdout
+uv run --locked python scripts/run_all_evals.py --stdout
+```
+
+The fast fixture mode runs the utility procurement replay, schedule simulation, mocked range guard controls and default stdio contract replay using bundled data. The broader sealed-free mode prunes directories named `sealed` before descending into them. Both modes report policy exclusions by evaluation name and identify their thresholds as inapplicable. Add repeatable `--subset` flags to select named evaluations and `--out-dir` to keep the JSON and Markdown reports. The default mode includes sealed evaluations and applies the full set of configured thresholds. The extended benchmark row reports its own SLO outcome and breach details.
 
 Reports: [Track 03 public records](../eval/results/blind-track03-public-records-contract-regression.json) · [Round 1](../eval/results/blind-independent-round1-contract-regression.json) · [Round 2](../eval/results/blind-independent-round2-contract-regression.json) · [Citation audit](../eval/results/blind-procurement-evidence-verified.json) · [Publisher PDFs](../eval/results/vendor-pdf-hybrid.json) · [Guide specification](../eval/results/public-template-regression.json)
 

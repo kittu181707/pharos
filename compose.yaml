@@ -12,6 +12,7 @@ services:
   mcp:
     image: pharos:local
     build: .
+    # Unauthenticated MCP for the loopback deployment. See docs/PRIVATE_DEPLOYMENT.md for bearer auth.
     command: ["pharos-mcp", "--http", "--host", "0.0.0.0", "--port", "8808"]
     ports:
       - "127.0.0.1:${PHAROS_MCP_PORT:-8808}:8808"

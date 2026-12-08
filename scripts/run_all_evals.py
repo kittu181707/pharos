@@ -6,6 +6,7 @@ import argparse
 import asyncio
 from collections import Counter
 from contextlib import redirect_stdout
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from functools import cache
 import hashlib
@@ -207,9 +208,19 @@ class Unavailable(Exception):
     """A fixture or execution dependency is unavailable in the offline run."""
 
 
-def discover_datasets(eval_dir):
+def evaluation_files(directory, pattern, *, sealed_free=False):
+    if not sealed_free:
+        yield from directory.rglob(pattern)
+        return
+    for root, dirs, files in os.walk(directory):
+        dirs[:] = [name for name in dirs if name.casefold() != "sealed"]
+        yield from (Path(root) / name for name in files if Path(name).match(pattern))
+
+
+def discover_datasets(eval_dir, *, sealed_free=False):
     # Round 3 keeps a flat label list scored by eval/run_round3.py, not the blind_eval directory format.
-    labels = [path for path in eval_dir.rglob("labels.json") if not path.read_text(encoding="utf-8").lstrip().startswith("[")]
+    labels = [path for path in evaluation_files(eval_dir, "labels.json", sealed_free=sealed_free)
+              if not path.read_text(encoding="utf-8").lstrip().startswith("[")]
     datasets = {path.parent.parent for path in labels
                 if path.with_name("request.json").is_file() or path.with_name("manifest.json").is_file()
                 or any(path.parent.glob("spec.*"))}
@@ -262,13 +273,14 @@ def run_mcp():
 SCMS_REQUIRED = "The pinned USAID SCMS delivery CSV is absent. Supply it with --forecast-csv."
 
 
-def find_scms_csv(supplied):
+def find_scms_csv(supplied, *, sealed_free=False):
     from eval.forecast_backtest import SOURCE_SHA256
 
     if supplied is not None:
         return supplied if supplied.is_file() else None
     return next((path for folder in (ROOT / "data", EVAL, ROOT / ".cache")
-                 for path in sorted(folder.rglob("*.csv")) if digest(path) == SOURCE_SHA256), None)
+                 for path in sorted(evaluation_files(folder, "*.csv", sealed_free=sealed_free))
+                 if digest(path) == SOURCE_SHA256), None)
 
 
 def require_scms_csv(supplied):
@@ -343,11 +355,12 @@ def benchmark_score():
 
     result = run_extended_benchmark()
     security = result["security_probe"]
+    slo = result["slo_compliance"]
     return score(security["total_checks"] + 3,
                  security["passed_checks"] + sum((result["slo_compliance"]["compliant"],
                                                   result["provenance_summary"]["is_acyclic"],
                                                   result["fabrication_audit"]["passed"])),
-                 unit="benchmark checks", p95_ms=result["slo_compliance"]["p95_ms"])
+                 unit="benchmark checks", p95_ms=slo["p95_ms"], slo_compliance=slo)
 
 
 def tool_latency_score():
@@ -430,29 +443,70 @@ def audit_report(reports, action):
                  unexpected_unconditional_date_answers=audit["unexpected_unconditional_date_answer"])
 
 
-def run_inventory(scratch, forecast_csv):
-    from eval import prepare_round2, prepare_track03
+SUBSET_DEPENDENCIES = {
+    "blind-outcome-audit": {"independent-round1"},
+    "submittal-accuracy-split": {"independent-round1"},
+    "issue-taxonomy": {"independent-round1"},
+    "tool-coverage": {"independent-round1"},
+    "round1-failure-disposition": {"independent-round1"},
+    "false-approval-checks": {"citation-audit"},
+}
+
+SEALED_SOURCES = {
+    "independent-round1": "eval/sealed/independent-round1",
+    "_generate": "eval/sealed/independent-round1/_generate.py",
+}
+SEALED_RUNS = {
+    "independent-round1", "independent-round2", "independent-round3", "track03-public-records",
+    "citation-audit", "export_recovery_adjudication", "local_model_benchmark", *SUBSET_DEPENDENCIES,
+}
+FIXTURE_RUNS = {"public-procurement", "schedule-simulation", "range-guard-controls", "mcp-stdio"}
+
+
+@dataclass(frozen=True)
+class PolicyExclusion:
+    reason: str
+
+
+def run_inventory(scratch, forecast_csv, *, sealed_free=False, fixture_only=False):
+    sealed_free = sealed_free or fixture_only
+
+    def select(name, runner):
+        if sealed_free and (name in SEALED_RUNS or name in SEALED_SOURCES):
+            return PolicyExclusion("Requires the sealed tree or a sealed evaluation result.")
+        if fixture_only and name not in FIXTURE_RUNS:
+            return PolicyExclusion("Outside the fast fixture-only inventory.")
+        return runner
+
+    def prepared(name):
+        if name == "independent-round2":
+            from eval.prepare_round2 import prepare
+        else:
+            from eval.prepare_track03 import prepare
+        return replay_prepared(prepare, name, scratch, reports)
 
     reports = {}
-    for dataset in discover_datasets(EVAL):
+    for dataset in discover_datasets(EVAL, sealed_free=sealed_free):
         name = dataset.name
-        yield name, dataset.relative_to(ROOT).as_posix(), lambda dataset=dataset, name=name: blind_score(dataset, name, reports)
+        yield name, dataset.relative_to(ROOT).as_posix(), select(
+            name, lambda dataset=dataset, name=name: blind_score(dataset, name, reports))
+    if sealed_free:
+        for name, source in SEALED_SOURCES.items():
+            yield name, source, select(name, None)
 
     audit = {}
 
     @cache
     def scms_csv():
-        return find_scms_csv(forecast_csv)
+        return find_scms_csv(forecast_csv, sealed_free=sealed_free)
 
     def citations():
         audit["report"], telemetry = procurement_audit(EVAL / "sealed/independent-round1")
         return citation_score(audit["report"], telemetry)
 
     runners = local_runners() | {
-        "prepare_round2.py": ("independent-round2", lambda: replay_prepared(
-            prepare_round2.prepare, "independent-round2", scratch, reports)),
-        "prepare_track03.py": ("track03-public-records", lambda: replay_prepared(
-            prepare_track03.prepare, "track03-public-records", scratch, reports)),
+        "prepare_round2.py": ("independent-round2", lambda: prepared("independent-round2")),
+        "prepare_track03.py": ("track03-public-records", lambda: prepared("track03-public-records")),
         "audit_procurement.py": ("citation-audit", citations),
         "audit_blind.py": ("blind-outcome-audit", lambda: audit_report(reports, "outcomes")),
         "accuracy_split.py": ("submittal-accuracy-split", lambda: audit_report(reports, "accuracy")),
@@ -470,19 +524,23 @@ def run_inventory(scratch, forecast_csv):
         "run_round3.py": ("independent-round3", round3_score),
         "round1_failure_disposition.py": ("round1-failure-disposition", lambda: round1_disposition(reports, scratch)),
     }
-    modules = sorted(path.relative_to(EVAL).as_posix() for path in EVAL.rglob("*.py"))
+    modules = sorted(path.relative_to(EVAL).as_posix()
+                     for path in evaluation_files(EVAL, "*.py", sealed_free=sealed_free))
     for module in modules:
         source = f"eval/{module}"
         if module in runners:
             name, runner = runners[module]
-            yield name, source, runner
+            yield name, source, select(name, runner)
         elif module in UNAVAILABLE_MODULES or module in UTILITIES:
             reason = (UNAVAILABLE_MODULES | UTILITIES)[module]
-            yield Path(module).stem, source, reason
+            name = Path(module).stem
+            yield name, source, select(name, reason)
         else:
-            yield Path(module).stem, source, None
+            name = Path(module).stem
+            yield name, source, select(name, None)
     if "audit_procurement.py" in modules:
-        yield "false-approval-checks", "eval/audit_procurement.py", lambda: approval_score(audit["report"])
+        yield "false-approval-checks", "eval/audit_procurement.py", select(
+            "false-approval-checks", lambda: approval_score(audit["report"]))
 
 
 def collect(inventory):
@@ -490,7 +548,9 @@ def collect(inventory):
     for name, source, runner in inventory:
         started = perf_counter()
         row = {"name": name, "source": source, **dict.fromkeys(METRICS)}
-        if isinstance(runner, str):
+        if isinstance(runner, PolicyExclusion):
+            row.update(status="policy_excluded", reason=runner.reason)
+        elif isinstance(runner, str):
             row.update(status="skipped", reason=runner)
         elif runner is None:
             row.update(status="error", reason="A discovered evaluation needs a scoreboard adapter.")
@@ -529,11 +589,17 @@ def threshold_failures(rows, thresholds):
     return failures
 
 
-def build_scoreboard(rows, thresholds):
+def build_scoreboard(rows, thresholds, *, selection=None):
+    excluded = {row["name"] for row in rows if row["status"] == "policy_excluded"}
+    inapplicable = {name: limits for name, limits in thresholds.items() if name in excluded}
+    thresholds = {name: limits for name, limits in thresholds.items() if name not in excluded}
     failures = threshold_failures(rows, thresholds)
-    return {"schema_version": 1, "ran_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "python_version": platform.python_version(), "mode": "offline deterministic",
-            "sets": rows, "thresholds_passed": not failures, "failures": failures}
+    board = {"schema_version": 1, "ran_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+             "python_version": platform.python_version(), "mode": "offline deterministic",
+             "sets": rows, "thresholds_passed": not failures, "failures": failures}
+    if selection is not None:
+        board.update(selection=selection, inapplicable_thresholds=inapplicable)
+    return board
 
 
 def markdown(board):
@@ -553,6 +619,8 @@ def markdown(board):
              f"Thresholds **{'PASS' if board['thresholds_passed'] else 'FAIL'}**.", "",
              "| Evaluation | Cases | Passed | Accuracy | Citation coverage | False approvals | Model calls | Cost (USD) | Runtime (s) |",
              "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+    if "selection" in board:
+        lines.insert(3, f"Selection: `{board['selection']}`.")
     for row in board["sets"]:
         if row["status"] == "completed":
             cells = [row["name"], *(display(key, row[key]) for key in METRICS)]
@@ -562,10 +630,20 @@ def markdown(board):
                   "The MCP row uses the supported share of audited fixture claims. "
                   "Cost covers model API fees. A dash marks an unavailable or inapplicable measurement.",
                   "The false-approval row shares the citation audit's engine calls and reports its own summary time."])
+    for row in board["sets"]:
+        slo = row.get("details", {}).get("slo_compliance")
+        if slo:
+            outcome = "PASS" if slo["compliant"] else "MISS"
+            lines.extend(["", f"**{row['name']} latency SLO {outcome}**. Measured p95 {slo['p95_ms']:.3f} ms."])
+            lines.extend(f"- {breach}" for breach in slo.get("breaches", []))
     notes = [row for row in board["sets"] if row["status"] != "completed"]
     if notes:
         lines.extend(["", "## Evaluation availability", ""])
         lines.extend(f"- **{row['name']}** ({row['status']}). {row['reason']}" for row in notes)
+    if board.get("inapplicable_thresholds"):
+        lines.extend(["", "## Inapplicable thresholds", ""])
+        lines.extend(f"- **{name}**. " + ", ".join(f"`{limit}={bound}`" for limit, bound in limits.items())
+                     for name, limits in board["inapplicable_thresholds"].items())
     if board["failures"]:
         lines.extend(["", "## Failed gates", "", *(f"- {failure}" for failure in board["failures"])])
     return "\n".join(lines) + "\n"
@@ -589,16 +667,6 @@ def new_workspace(create):
     return create(dir=fallback, prefix="pharos-scoreboard-")
 
 
-SUBSET_DEPENDENCIES = {
-    "blind-outcome-audit": {"independent-round1"},
-    "submittal-accuracy-split": {"independent-round1"},
-    "issue-taxonomy": {"independent-round1"},
-    "tool-coverage": {"independent-round1"},
-    "round1-failure-disposition": {"independent-round1"},
-    "false-approval-checks": {"citation-audit"},
-}
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--forecast-csv", type=Path, help="Local pinned USAID SCMS delivery history")
@@ -606,9 +674,16 @@ def main(argv=None):
     parser.add_argument("--stdout", action="store_true", help="Print the Markdown report; omit default file output")
     parser.add_argument("--write-tracked", action="store_true", help="Refresh the tracked reports in eval/results")
     parser.add_argument("--subset", action="append", metavar="EVALUATION", help="Run only the named evaluation (repeatable)")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--sealed-free", action="store_true", help="Prune the sealed tree and exclude dependent evaluations")
+    selection.add_argument("--fixture-only", action="store_true", help="Run a fast, sealed-free suite using bundled fixtures")
     args = parser.parse_args(argv)
-    if args.subset and args.write_tracked:
+    mode = "fixture-only" if args.fixture_only else "sealed-free" if args.sealed_free else None
+    if (args.subset or mode) and args.write_tracked:
         parser.error("--write-tracked requires the full inventory")
+    if (mode and args.forecast_csv is not None
+            and args.forecast_csv.resolve().is_relative_to((EVAL / "sealed").resolve())):
+        parser.error("A sealed-free selection cannot read a forecast CSV from eval/sealed")
 
     tracked = EVAL / "results"
     if args.out_dir is not None and not args.write_tracked:
@@ -637,7 +712,8 @@ def main(argv=None):
     with scratch as tmp, patch.object(tempfile, "tempdir", tmp), patch.dict(
         os.environ, env | {"HYPOTHESIS_STORAGE_DIRECTORY": tmp, "TMP": tmp, "TEMP": tmp, "TMPDIR": tmp}
     ):
-        inventory = run_inventory(Path(tmp), args.forecast_csv)
+        options = {"sealed_free": args.sealed_free, "fixture_only": args.fixture_only} if mode else {}
+        inventory = run_inventory(Path(tmp), args.forecast_csv, **options)
         if args.subset:
             selected = set(args.subset)
             needed = selected.union(*(SUBSET_DEPENDENCIES.get(name, set()) for name in selected))
@@ -647,7 +723,7 @@ def main(argv=None):
                 parser.error(f"Unknown evaluations: {', '.join(sorted(unknown))}")
             thresholds = {name: limits for name, limits in thresholds.items() if name in needed}
         rows = collect(inventory)
-    board = build_scoreboard(rows, thresholds)
+    board = build_scoreboard(rows, thresholds, selection=mode)
     if args.write_tracked:
         write_reports(board, tracked)
     if destination is not None and (not args.write_tracked or destination.resolve() != tracked.resolve()):
@@ -659,7 +735,9 @@ def main(argv=None):
     else:
         counts = Counter(row["status"] for row in rows)
         result = "PASS" if board["thresholds_passed"] else "FAIL"
-        print(f"Scoreboard {result}: {counts['completed']} completed, {counts['skipped']} skipped, {counts['error']} errors.")
+        exclusions = f", {counts['policy_excluded']} policy excluded" if mode else ""
+        print(f"Scoreboard {result}: {counts['completed']} completed, {counts['skipped']} skipped, "
+              f"{counts['error']} errors{exclusions}.")
         for failure in board["failures"]:
             print(f"  {failure}")
     return int(not board["thresholds_passed"])

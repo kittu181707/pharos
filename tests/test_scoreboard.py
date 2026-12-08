@@ -73,6 +73,69 @@ def test_discover_datasets_groups_case_directories(tmp_path):
     assert scoreboard.discover_datasets(tmp_path) == [tmp_path / "sealed/set-a", tmp_path / "set-b"]
 
 
+@pytest.mark.parametrize("mode", ["--sealed-free", "--fixture-only"])
+def test_policy_prunes_sealed_before_enumeration_and_keeps_public_gates(tmp_path, monkeypatch, mode):
+    import os
+
+    root = scoreboard.ROOT
+    sealed = scoreboard.EVAL / "sealed"
+    real_scandir = os.scandir
+    real_read = Path.read_text
+
+    def check(path):
+        if isinstance(path, (str, os.PathLike)) and Path(path).is_relative_to(sealed):
+            pytest.fail(f"Sealed data accessed at {path}")
+
+    def scandir(path):
+        check(path)
+        return real_scandir(path)
+
+    def read(path, *args, **kwargs):
+        check(path)
+        return real_read(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "scandir", scandir)
+    monkeypatch.setattr(Path, "read_text", read)
+    assert scoreboard.main([
+        mode, "--subset", "public-procurement", "--subset", "round1-failure-disposition",
+        "--subset", "track03-public-records", "--subset", "false-approval-checks",
+        "--out-dir", str(tmp_path),
+    ]) == 0
+    board = scoreboard.read_json(tmp_path / "SCOREBOARD.json")
+    by_name = {row["name"]: row for row in board["sets"]}
+    assert board["selection"] == mode[2:]
+    assert set(board["inapplicable_thresholds"]) == {"independent-round1", "track03-public-records",
+                                                   "citation-audit", "false-approval-checks"}
+    public = by_name.pop("public-procurement")
+    assert public["cases"] == public["passed"] == 4
+    assert all(row["status"] == "policy_excluded" and row["cases"] is None for row in by_name.values())
+    assert "## Inapplicable thresholds" in (tmp_path / "SCOREBOARD.md").read_text(encoding="utf-8")
+    inventory = dict((name, runner) for name, _, runner in scoreboard.run_inventory(
+        tmp_path, root / "data/nonexistent.csv", fixture_only=mode == "--fixture-only", sealed_free=True))
+    assert isinstance(inventory["publisher-pdfs"], scoreboard.PolicyExclusion) == (mode == "--fixture-only")
+
+
+@pytest.mark.parametrize("p95_ms, compliant", [(5537.995, False), (2414.984, True)])
+def test_scoreboard_surfaces_benchmark_p95_miss_without_redefining_gates(monkeypatch, p95_ms, compliant):
+    from eval import benchmark_extended
+
+    breach = [] if compliant else [f"p95 latency {p95_ms:.3f}ms exceeds SLO 2500.000ms"]
+    monkeypatch.setattr(benchmark_extended, "run_extended_benchmark", lambda: {
+        "security_probe": {"total_checks": 5, "passed_checks": 5},
+        "slo_compliance": {"compliant": compliant, "p95_ms": p95_ms, "breaches": breach},
+        "provenance_summary": {"is_acyclic": True},
+        "fabrication_audit": {"passed": True},
+    })
+    row, = scoreboard.collect([("extended-benchmark", "eval/benchmark_extended.py", scoreboard.benchmark_score)])
+    assert row["passed"] == (8 if compliant else 7)
+    assert row["details"]["slo_compliance"]["breaches"] == breach
+    board = scoreboard.build_scoreboard([row], {})
+    assert board["thresholds_passed"]
+    report = scoreboard.markdown(board)
+    assert f"latency SLO {'PASS' if compliant else 'MISS'}" in report
+    assert not breach or breach[0] in report
+
+
 def test_real_inventory_subset_stdout_and_explicit_output(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(scoreboard, "gettempdir", lambda: str(tmp_path))
     tracked = {path: path.read_bytes() for path in (scoreboard.EVAL / "results").glob("SCOREBOARD.*")}

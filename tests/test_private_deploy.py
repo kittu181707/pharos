@@ -51,6 +51,8 @@ def test_both_scripts_use_the_private_overlays_and_wait_for_health() -> None:
             assert name in text
         assert "/api/health" in text and "/mcp" in text
         assert "rules-only" in text.lower()
+        assert "MCP (loopback, unauthenticated)" in text
+    assert 'command: ["pharos-mcp", "--http", "--host"' in (ROOT / "compose.yaml").read_text()
 
 
 def test_overlay_has_no_route_out_for_app_and_model_containers() -> None:

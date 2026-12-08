@@ -347,6 +347,6 @@
     "link_procurement_records"
   ],
   "extended_specialists": {
-    "note": "Additional Track 03 tools registered on the default HTTP MCP server, and on stdio only with PHAROS_MCP_EXTENDED=1 (never on the authenticated per-principal server). Contract: confidence, needs_human, human_handoff_reason, sources, data, telemetry; model_calls is always 0."
+    "note": "Additional Track 03 tools are registered on default HTTP, on stdio with PHAROS_MCP_EXTENDED=1, and with typed payloads on authenticated HTTP with --specialists. Contract: confidence, needs_human, human_handoff_reason, sources, data, telemetry; model_calls is always 0."
   }
 }

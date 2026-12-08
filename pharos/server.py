@@ -39,6 +39,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from . import core
 from .bids import level_bids
 from .checks import check_elevator_load, estimate_arrival
+from .context import RULES_ONLY
 from .errors import ErrorCode, PharosError
 from .ingest import DocumentLimitError, InvalidDocumentContent
 from .input_guards import SubmittalInputError
@@ -79,6 +80,7 @@ _REVIEW_INSTRUCTIONS = (
 
 _file_root: Path | None = None
 _principal_store: ContextVar[Store | None] = ContextVar("pharos_mcp_principal_store", default=None)
+_principal_tools: ContextVar[frozenset[str] | None] = ContextVar("pharos_mcp_principal_tools", default=None)
 _TOOL_CONTRACT_META = {"pharos/contractVersion": "1.0"}
 _QUEUE_BUDGET = ContextVar[float | None]("pharos_mcp_queue_budget", default=None)
 _MAX_MCP_REQUEST_BYTES = 32 * 1024 * 1024
@@ -145,19 +147,38 @@ def _protected_error(code: str, message: str, action: str, *, retry_not_started:
 class _ProtectedMCP(FastMCP):
     """Stable application errors without accepting error payloads as successful tool data."""
 
+    offline_specialists = False
+
+    async def list_tools(self):
+        tools = await super().list_tools()
+        allowed = _principal_tools.get()
+        return tools if allowed is None else [tool for tool in tools if tool.name in allowed]
+
     async def call_tool(self, name, arguments):
         # Validation is explicit on this protected handler, so validation output
         # never echoes rejected argument values and uses the same error contract.
         if not hasattr(self, "_pharos_input_validators"):
             self._pharos_input_validators = {
-                tool.name: Draft202012Validator(tool.inputSchema) for tool in await self.list_tools()
+                tool.name: Draft202012Validator(tool.inputSchema) for tool in await super().list_tools()
             }
         validator = self._pharos_input_validators.get(name)
         if validator is None:
             return _protected_error("UNKNOWN_TOOL", "Pharos does not expose that tool.", "Call tools/list and use a listed name.")
+        allowed = _principal_tools.get()
+        if allowed is not None and name not in allowed:
+            return _protected_error("TOOL_NOT_PERMITTED", "This principal lacks permission for the tool.",
+                                    "Call tools/list to see the tools available to this principal.")
         if not validator.is_valid(arguments):
             return _protected_error("INVALID_ARGUMENTS", "The tool arguments do not match its schema.",
                                     "Read this tool's input schema and correct the provided fields.")
+        if self.offline_specialists and (
+            (name == "discover_vendors" and any(arguments.get(field) is not None
+                                                for field in ("public_uk_awards", "public_us_awards")))
+            or (name == "prequalify_vendor" and arguments.get("check_uk_sanctions"))
+        ):
+            return _protected_error("UNAVAILABLE_OFFLINE", "Live award and sanctions queries are unavailable offline.",
+                                    "Supply a buyer registry or uploaded qualification evidence for local review.")
+        rules = RULES_ONLY.set(self.offline_specialists or RULES_ONLY.get())
         try:
             return await super().call_tool(name, arguments)
         except ToolError as exc:
@@ -200,6 +221,8 @@ class _ProtectedMCP(FastMCP):
             _LOG.error("Protected MCP tool failed: %s (%s)", name, type(cause).__name__)
             return _protected_error("TOOL_FAILED", "The tool could not complete this request.",
                                     "Check service status and current case state before retrying a write.")
+        finally:
+            RULES_ONLY.reset(rules)
 
 
 class _DefaultMCP(FastMCP):
@@ -229,7 +252,8 @@ _CREDENTIAL = re.compile(r"[A-Za-z0-9_-]{43,512}")
 def authenticated_http_app(
     tokens: dict[str, str], state_dir: Path, *,
     allowed_hosts: list[str] | None = None, max_concurrent_cases: int = 4,
-    admission_seconds: float = 5,
+    admission_seconds: float = 5, specialist_profile: bool = False,
+    tool_permissions: dict[str, list[str]] | None = None,
 ):
     """Opt-in upload-only remote ASGI app with one database per bearer principal.
 
@@ -260,6 +284,28 @@ def authenticated_http_app(
         for host in allowed_hosts
     )):
         raise ValueError("Configure explicit MCP Host header values without wildcards or URL schemes.")
+    from mcp.server.transport_security import TransportSecuritySettings
+
+    security = None
+    if allowed_hosts:
+        security = TransportSecuritySettings(
+            enable_dns_rebinding_protection=True,
+            allowed_hosts=allowed_hosts,
+            allowed_origins=["https://" + host for host in allowed_hosts],
+        )
+    server = _make_mcp(protected=True, transport_security=security, max_concurrent_cases=max_concurrent_cases,
+                       admission_seconds=admission_seconds, specialist_profile=specialist_profile)
+    grants = {}
+    if tool_permissions is not None:
+        if not isinstance(tool_permissions, dict) or tool_permissions.keys() != tokens.keys():
+            raise ValueError("Configure a tool permission list for each authenticated MCP principal.")
+        available = set(tool_names(server))
+        for principal, names in tool_permissions.items():
+            if not isinstance(names, list) or any(not isinstance(name, str) or name not in available for name in names):
+                raise ValueError("MCP tool permissions must name tools available on the selected profile.")
+            grants[principal] = frozenset(names)
+        server._mcp_server.instructions = _REVIEW_INSTRUCTIONS + " Call tools/list for your permitted specialists."
+
     state_dir = state_dir.expanduser()
     state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     if state_dir.is_symlink() or not state_dir.is_dir() or (
@@ -280,20 +326,8 @@ def authenticated_http_app(
             os.close(fd)
         stores[principal] = Store(str(db))
 
-    from mcp.server.transport_security import TransportSecuritySettings
-
-    security = None
-    if allowed_hosts:
-        security = TransportSecuritySettings(
-            enable_dns_rebinding_protection=True,
-            allowed_hosts=allowed_hosts,
-            allowed_origins=["https://" + host for host in allowed_hosts],
-        )
-    # Use a fresh server and fresh stateless session manager even in a process
-    # that already instantiated the legacy HTTP app.
-    server = _make_mcp(protected=True, transport_security=security, max_concurrent_cases=max_concurrent_cases,
-                       admission_seconds=admission_seconds)
-    return _BearerIsolation(server.streamable_http_app(), [(digest, stores[p]) for p, digest in keys])
+    return _BearerIsolation(server.streamable_http_app(), [(digest, stores[p]) for p, digest in keys],
+                            {stores[p]: grant for p, grant in grants.items()})
 
 
 def _bearer_credential(scope: Scope) -> bytes:
@@ -307,8 +341,10 @@ def _bearer_credential(scope: Scope) -> bytes:
 
 
 class _BearerIsolation:
-    def __init__(self, app: ASGIApp, keys: list[tuple[bytes, Store]]):
+    def __init__(self, app: ASGIApp, keys: list[tuple[bytes, Store]],
+                 grants: dict[Store, frozenset[str]] | None = None):
         self.app, self.keys = app, keys
+        self.grants = grants or {}
         self._pending_bodies = anyio.Semaphore(_MAX_MCP_PENDING_BODIES)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -343,11 +379,13 @@ class _BearerIsolation:
             return
         async def dispatch(messages: Receive) -> None:
             current = _principal_store.set(store)
+            allowed = _principal_tools.set(self.grants.get(store))
             budget = _QUEUE_BUDGET.set(int(budgets[0]) / 1_000 if budgets else None)
             try:
                 await self.app(scope, messages, secure_send)
             finally:
                 _QUEUE_BUDGET.reset(budget)
+                _principal_tools.reset(allowed)
                 _principal_store.reset(current)
 
         if scope["method"] == "POST":
@@ -611,7 +649,9 @@ def ingest_site_media(request: SiteMediaRequest) -> SiteMediaRecords:
 
 
 def _make_mcp(*, protected: bool = False, local_stdio: bool = False, transport_security=None, max_concurrent_cases: int = 4,
-              admission_seconds: float = 5) -> FastMCP:
+              admission_seconds: float = 5, specialist_profile: bool = False) -> FastMCP:
+    if specialist_profile and not protected:
+        raise ValueError("The offline specialist profile requires authenticated HTTP.")
     slots = anyio.Semaphore(max_concurrent_cases) if protected else None
     server_type = _ProtectedMCP if protected else _DefaultMCP
     server = server_type(
@@ -619,6 +659,15 @@ def _make_mcp(*, protected: bool = False, local_stdio: bool = False, transport_s
         stateless_http=protected, json_response=protected,
         transport_security=transport_security,
     )
+
+    def contract_meta(name):
+        meta = dict(_TOOL_CONTRACT_META)
+        if protected:
+            meta["pharos/permission"] = name
+        if specialist_profile:
+            meta["pharos/network"] = "offline"
+        return meta
+
     for name, tool in (
         ("assess_delivery_risk", assess_delivery_risk), ("assess_stage_path", assess_stage_path),
         ("estimate_arrival", estimate_arrival), ("check_elevator_load", check_elevator_load),
@@ -635,7 +684,7 @@ def _make_mcp(*, protected: bool = False, local_stdio: bool = False, transport_s
             "simulate_schedule_risk", "link_procurement_records",
         }:
             tool = _require_case_identity(tool, slots, admission_seconds=admission_seconds)
-        server.add_tool(tool, name=name, structured_output=True, meta=dict(_TOOL_CONTRACT_META))
+        server.add_tool(tool, name=name, structured_output=True, meta=contract_meta(name))
     for name, tool, description in (
         ("compare_substitution", compare_substitution, _COMPARE_SUBSTITUTION_DOC),
         ("screen_consequences", screen_consequences, _SCREEN_CONSEQUENCES_DOC),
@@ -646,7 +695,7 @@ def _make_mcp(*, protected: bool = False, local_stdio: bool = False, transport_s
         if slots is not None:
             tool = _require_case_identity(tool, slots, admission_seconds=admission_seconds)
         server.add_tool(tool, name=name, description=description + " " + _DOC_HELP, structured_output=True,
-                        meta=dict(_TOOL_CONTRACT_META))
+                        meta=contract_meta(name))
     media_mode = configured_media_mode()
     if not protected:
         for tool in (discover_public_vendors, track_site_video, ingest_site_media):
@@ -655,11 +704,20 @@ def _make_mcp(*, protected: bool = False, local_stdio: bool = False, transport_s
         tool = ingest_jobsite_media
         if slots is not None:
             tool = _require_case_identity(tool, slots, admission_seconds=admission_seconds)
-        server.add_tool(tool, name="ingest_jobsite_media", structured_output=True, meta=dict(_TOOL_CONTRACT_META))
+        server.add_tool(tool, name="ingest_jobsite_media", structured_output=True, meta=contract_meta("ingest_jobsite_media"))
+    if specialist_profile:
+        from . import protected_specialists as specialists
+
+        server.offline_specialists = True
+        for tool in (specialists.evaluate_bid_tco_npv, specialists.check_standards_and_multilingual,
+                     specialists.trace_decision_provenance, specialists.create_adjudication_packet,
+                     specialists.discover_public_vendors, ingest_site_media):
+            server.add_tool(_require_case_identity(tool, slots, admission_seconds=admission_seconds),
+                            name=tool.__name__, structured_output=True, meta=contract_meta(tool.__name__))
     server._mcp_server.version = MCP_SERVER_VERSION
     if not protected and (not local_stdio or os.environ.get("PHAROS_MCP_EXTENDED") == "1"):
         # Extended Track 03 specialists on the default/HTTP server (set PHAROS_MCP_EXTENDED=1 to add them to
-        # stdio). The authenticated multi-tenant registry keeps its vetted tools.
+        # stdio). The protected offline profile registers its typed tools separately.
         # ingest_jobsite_media remains gated by media mode.
         from .specialists_extended import register_extended_mcp_tools
 
@@ -895,9 +953,12 @@ def main(argv: Optional[list[str]] = None) -> None:
     ap = argparse.ArgumentParser(prog="pharos-mcp", description="Pharos MCP server")
     ap.add_argument("--http", action="store_true", help="serve streamable HTTP instead of stdio")
     ap.add_argument("--authenticated", action="store_true", help="use per-principal bearer keys over HTTP")
+    ap.add_argument("--specialists", action="store_true", help="enable the offline authenticated specialist profile")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8808)
     args = ap.parse_args(argv)
+    if args.specialists and not args.authenticated:
+        ap.error("--specialists requires --authenticated")
     if args.authenticated:
         if not args.http:
             ap.error("--authenticated requires --http")
@@ -910,8 +971,12 @@ def main(argv: Optional[list[str]] = None) -> None:
             hosts = [host.strip() for host in configured_hosts.split(",")] if configured_hosts is not None else None
             limit = int(os.environ.get("PHAROS_MCP_CONCURRENT_CASES", "4"))
             admission = float(os.environ.get("PHAROS_MCP_ADMISSION_SECONDS", "5"))
+            permissions = json.loads(os.environ["PHAROS_MCP_TOOL_PERMISSIONS"]) if "PHAROS_MCP_TOOL_PERMISSIONS" in os.environ else None
+            if "PHAROS_MCP_TOOL_PERMISSIONS" in os.environ and not isinstance(permissions, dict):
+                raise ValueError("PHAROS_MCP_TOOL_PERMISSIONS must be a JSON object.")
             app = authenticated_http_app(tokens, Path(state), allowed_hosts=hosts, max_concurrent_cases=limit,
-                                         admission_seconds=admission)
+                                         admission_seconds=admission, specialist_profile=args.specialists,
+                                         tool_permissions=permissions)
         except (ValueError, OSError) as exc:
             ap.error("Invalid authenticated MCP configuration: " + str(exc))
         import uvicorn

@@ -88,7 +88,7 @@ Write-Host @"
 
 Pharos private stack is up ($mode).
   Workbench : http://127.0.0.1:$HttpPort
-  MCP       : http://127.0.0.1:$McpPort/mcp
+  MCP (loopback, unauthenticated): http://127.0.0.1:$McpPort/mcp
   Health    : http://127.0.0.1:$HttpPort/api/health
 App, MCP and model containers have no route to the internet (network ${Project}_private is internal).
 Prove it from this checkout:  uv run --locked python scripts/verify_offline.py
