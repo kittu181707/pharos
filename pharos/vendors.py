@@ -1185,10 +1185,18 @@ def _amount_values(quote: str, label: str, currency: str, *, allow_bare: bool = 
 
 def _has_amount(quote: str, label: str, number: float, currency: str) -> bool:
     """The quote states exactly this amount for the label; any other amount for it is a contradiction."""
-    return _amount_values(quote, label, currency) == {Decimal(str(number))}
+    allow_bare = not _CURRENCY_MARK.search(quote)
+    values = set().union(*(
+        _amount_values(clause, label, currency, allow_bare=allow_bare)
+        for clause in re.split(r"[;|·\n]", quote)
+    ))
+    return values == {Decimal(str(number))}
 
 
 _NAMED_INSURED = re.compile(r"\bnamed\s+insured\s*[:=]?\s+(.+?)(?:\s+only)?\s*(?:[.;·|\n]|$)", re.I)
+_INSURED_LABEL = re.compile(r"(?:^|[;|·\n])\s*(?:named\s+)?insured\s*[:=]\s*([^;|·\n]+)", re.I)
+_CERTIFIED_ORGANIZATION = re.compile(
+    r"(?:^|[;|·\n])\s*certified\s+(?:organization|organisation|entity)\s*[:=]\s*([^;|·\n]+)", re.I)
 _UNLABELLED_HOLDER = re.compile(r"\b(?:issued to|granted to|named insured|licensee|holder)\s*[:=]?\s+([^·;\n,]+)", re.I)
 
 
@@ -1216,15 +1224,21 @@ def _entity_leads_excerpt(record, entity: str) -> bool:
 
 
 def _bound_credential(record, entity: str, reference: str, own_documents=None, coverage: str | None = None,
-                      *, negative_text: str | None = None) -> bool:
+                      *, negative_text: str | None = None, expiry_dates: set[date] | None = None) -> bool:
     quote = record.evidence.quote
     holders = _HOLDER.findall(quote)
-    return (((bool(holders) and all(_same_entity(holder, entity) for holder in holders))
-             or _own_document_binding(record, entity, own_documents) or _entity_leads_excerpt(record, entity))
+    if coverage is not None:
+        holders.extend(_INSURED_LABEL.findall(quote))
+    elif isinstance(record, CertificationRecord):
+        holders.extend(_CERTIFIED_ORGANIZATION.findall(quote))
+    holder_matches = (all(_same_entity(holder, entity) for holder in holders) if holders else
+                      _own_document_binding(record, entity, own_documents) or _entity_leads_excerpt(record, entity))
+    expires = _expiry(quote) if expiry_dates is None else expiry_dates
+    return (holder_matches
             and (record.holder is None or _same_entity(record.holder, entity))
             and not _NEGATIVE.search(quote if negative_text is None else negative_text)
             and (_clause_supports(reference, quote) or (coverage is not None and _coverage_named(coverage, quote)))
-            and record.expires_on is not None and _expiry(quote) == {record.expires_on})
+            and record.expires_on is not None and expires == {record.expires_on})
 
 
 def _expiry_evidenced(record, entity: str, reference: str) -> bool:
@@ -1274,6 +1288,9 @@ _POLICY_NEGATED_DEATH = re.compile(
     r"(?:\s+notice)?(?:\s+(?:has\s+been|was|is)\s+(?:issued|received|sent|served|effective))?"
     r"|(?:cancel+ation|termination)\s+(?:notice\s+)?(?:has\s+been\s+|was\s+)?"
     r"(?:withdrawn|rescinded|reversed))\b", re.I)
+_RESCINDED_NOTICE = re.compile(
+    rf"\bnotice\s+of\s+(?:cancel+ation|termination)\s+dated\s+{_DATE}\s+"
+    r"(?:was|has\s+been)\s+(?:withdrawn|rescinded|reversed)\b", re.I)
 _POLICY_AFFIRMATIVE = re.compile(
     r"\b(?:in\s+(?:full\s+)?force|remains?\s+active|status\s*[:=]\s*active"
     r"|(?:coverage|policy)\s+(?:is\s+)?(?:active|currently\s+effective))\b", re.I)
@@ -1283,6 +1300,8 @@ _POLICY_EVENT = re.compile(
     rf"|as\s+of|on)\s*[:=]?\s*({_DATE})(?![\w/-])", re.I)
 _POLICY_UNCERTAIN = re.compile(
     r"\b(?:if|may|might|could|would|unless|subject to|proposed|pending|intends?|may be)\b", re.I)
+_POLICY_STATUS_UNKNOWN = re.compile(
+    r"\b(?:status|coverage)\s+(?:(?:is|remains)\s+)?(?:unknown|uncertain|unconfirmed|unverified|not known)\b", re.I)
 _POLICY_STATUS_BASIS = {
     "per_occurrence": r"(?:each|per)\s+occurrence|occurrence\s+limit",
     "aggregate": r"(?<!general )(?<!operations )aggregate(?:\s+limit)?",
@@ -1295,6 +1314,25 @@ _POLICY_STATUS_BASIS = {
     "per_employee": r"(?:each|per)\s+employee",
     "disease_policy_limit": r"disease\s*[-–]?\s*policy\s+limit",
 }
+_POLICY_PERIOD = re.compile(
+    rf"\bpolicy\s+period\s*[:=]?\s*(?:from\s+)?({_DATE})\s+(?:to|through)\s+({_DATE})(?![\w/-])", re.I)
+_POLICY_FORCE_THROUGH = re.compile(rf"\bin\s+(?:full\s+)?force\s+through\s+({_DATE})(?![\w/-])", re.I)
+_ISSUER_LABEL = re.compile(r"(?:^|[;|·\n])\s*(?:insurer|insurance carrier|carrier)\s*[:=]\s*([^;|·\n]+)", re.I)
+
+
+def _policy_periods(text: str) -> set[tuple[date, date]]:
+    try:
+        return {(_parse_date(start), _parse_date(end)) for start, end in _POLICY_PERIOD.findall(text)}
+    except ValueError:
+        return set()
+
+
+def _policy_expiries(text: str) -> set[date]:
+    try:
+        return (_expiry(text) | {end for _, end in _policy_periods(text)}
+                | {_parse_date(end) for end in _POLICY_FORCE_THROUGH.findall(text)})
+    except ValueError:
+        return set()
 
 _INSURANCE_LIMIT = (r"each occurrence|per occurrence|occurrence limit|limit of liability|liability limit|"
                     r"combined single limit|limit|liability ·")
@@ -1341,7 +1379,7 @@ def _has_insurance_limit(record: InsuranceRecord, required_basis: InsuranceLimit
 def _wrong_insured(record, entity: str) -> str | None:
     """Name of a different insured when the certificate is for someone other than the vendor, else None."""
     quote = record.evidence.quote
-    names = [name.strip() for name in _NAMED_INSURED.findall(quote)]
+    names = [name.strip() for name in (_INSURED_LABEL.findall(quote) or _NAMED_INSURED.findall(quote))]
     if any(_same_entity(name, entity) for name in names):
         return None
     if names:
@@ -1442,7 +1480,7 @@ def _insurance_policy_state(record: InsuranceRecord, as_of: date, *,
     """Read policy state, separating current coverage, ended coverage, and an unresolved notice."""
     key, text = _insurance_policy_scope(record)
     legacy_anonymous = legacy_bound and key is None and not _policy_anchors(text)
-    cleaned = _POLICY_NEGATED_DEATH.sub("", text)
+    cleaned = _POLICY_NEGATED_DEATH.sub("", _RESCINDED_NOTICE.sub("", text))
     clauses = re.split(r"[;|·\n]|(?<=[.!?])\s+", cleaned)
     active = False
     ended = False
@@ -1453,7 +1491,8 @@ def _insurance_policy_state(record: InsuranceRecord, as_of: date, *,
                 and not re.search(r"\b(?:not|no longer|never|without)\b", clause, re.I)
                 and not _POLICY_DEAD.search(clause)):
             active = True
-        if _POLICY_AT_RISK.search(clause):
+        if (_POLICY_AT_RISK.search(clause) or _POLICY_STATUS_UNKNOWN.search(clause)
+                or (uncertain and (_POLICY_AFFIRMATIVE.search(clause) or _POLICY_PERIOD.search(clause)))):
             at_risk = True
         event_dates = _POLICY_EVENT.findall(clause)
         if not event_dates and not _POLICY_DEAD.search(clause):
@@ -1624,7 +1663,8 @@ def _check_originals(criteria: list[CriterionResult], originals: list[VendorOrig
 
 
 _REGISTRATION_STATUS_PHRASES = {
-    "active": ("active", "active and in good standing", "active & in good standing", "active, in good standing"),
+    "active": ("active", "active and in good standing", "active & in good standing", "active, in good standing",
+               "in existence and active"),
     "inactive": ("inactive",),
     "unknown": ("unknown",),
 }
@@ -1639,9 +1679,7 @@ _OTHER_INACTIVE_REGISTRATION = {
 def _legal_excerpt_binds_record(legal: LegalRecord) -> bool:
     """Screen one concise, self-contained legal record without borrowing fields."""
     parts = [" ".join(part.split()).casefold().rstrip(".") for part in re.split(r"[·;|\n]", legal.evidence.quote)]
-    if len(parts) != 4 or parts[0] != " ".join(legal.legal_name.split()).casefold().rstrip("."):
-        return False
-
+    name = " ".join(legal.legal_name.split()).casefold().rstrip(".")
     jurisdiction = "|".join(re.escape(" ".join(alias.split()).casefold())
                             for alias in _jurisdiction_aliases(legal.jurisdiction))
     status_phrases = _REGISTRATION_STATUS_PHRASES[legal.status]
@@ -1651,11 +1689,24 @@ def _legal_excerpt_binds_record(legal: LegalRecord) -> bool:
     status = "|".join(re.escape(phrase) for phrase in status_phrases)
     identifier = re.escape(" ".join(legal.registration_id.split()).casefold())
     patterns = {
-        "jurisdiction": rf"(?:jurisdiction\s*[:=]\s*)?(?:{jurisdiction})",
+        "jurisdiction": rf"(?:(?:jurisdiction|(?:state|jurisdiction) of formation)\s*[:=]\s*)?(?:{jurisdiction})",
         "identifier": rf"(?:(?:registration|entity|company|corporate|file|filing|reg\.?)(?:\s+(?:number|no\.?|id))?"
                       rf"(?:\s*[:=#]\s*|\s+))?{identifier}",
         "status": rf"(?:status\s*[:=]\s*)?(?:{status})",
     }
+    if len(parts) != 4 or parts[0] != name:
+        labels = {
+            "name": r"(?:entity|legal|registered|company) name",
+            "identifier": r"(?:registration|entity|company|corporate|file|filing) (?:number|no\.?|id)",
+            "jurisdiction": r"jurisdiction|(?:state|jurisdiction) of formation",
+            "status": r"status",
+        }
+        expected = {"name": re.escape(name), "identifier": identifier, "jurisdiction": jurisdiction, "status": status}
+        for role, label in labels.items():
+            values = [hit[1] for part in parts if (hit := re.fullmatch(rf"(?:{label})\s*[:=]\s*(.+)", part))]
+            if len(values) != 1 or not re.fullmatch(expected[role], values[0]):
+                return False
+        return True
     covered = set()
     for part in parts[1:]:
         roles = [name for name, pattern in patterns.items() if re.fullmatch(pattern, part)]
@@ -1663,6 +1714,28 @@ def _legal_excerpt_binds_record(legal: LegalRecord) -> bool:
             return False
         covered.add(roles[0])
     return covered == patterns.keys()
+
+
+def _cites_other_license_jurisdiction(record: LicenseRecord, required: str, entity: str) -> bool:
+    quote = record.evidence.quote
+    labels = re.findall(r"(?:^|[;|·\n])\s*jurisdiction\s*[:=]\s*([^;|·\n]+)", quote, re.I)
+    return (len(labels) == 1 and _jurisdiction_match(record.jurisdiction, labels[0].strip().rstrip("."))
+            and not _jurisdiction_in_text(required, quote)
+            and _bound_credential(record, entity, record.number))
+
+
+_CERTIFICATE_TITLE = re.compile(
+    r"^\s*(?:ISO(?:/IEC)?\s+)?\d{3,}(?::\d{4})?\s+(?:[\w/-]+\s+){0,8}certificate\s*$", re.I | re.M)
+
+
+def _certification_assertion(record: CertificationRecord, required: str, entity: str, own_docs: set[str]) -> bool:
+    quote = record.evidence.quote
+    if _credential_assertion(required, quote, entity,
+                             holder_required=not _own_document_binding(record, entity, own_docs)):
+        return True
+    return (record.certificate_id is not None and bool(_CERTIFIED_ORGANIZATION.search(quote))
+            and not _NON_ASSERTION.search(quote) and not _NEGATIVE.search(quote)
+            and any(_matches(required, title.group()) for title in _CERTIFICATE_TITLE.finditer(quote)))
 
 
 # A disqualifier the vendor can cure before award is a hold (needs_data), not a fail. Only these two disqualifiers can
@@ -1758,8 +1831,10 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
             if packet.licenses:
                 # Keep what was submitted so the buyer sees why it does not satisfy this jurisdiction.
                 held_elsewhere = ", ".join(sorted({f"{record.number} ({record.jurisdiction})" for record in packet.licenses}))
+                wrong = [record for record in packet.licenses
+                         if _cites_other_license_jurisdiction(record, jurisdiction, packet.legal_name)]
                 criteria.append(_criterion(
-                    f"license:{jurisdiction}", f"License · {jurisdiction}", absent_status,
+                    f"license:{jurisdiction}", f"License · {jurisdiction}", "fail" if wrong else absent_status,
                     f"No {jurisdiction} license was supplied; the license(s) submitted are for other jurisdictions "
                     f"({held_elsewhere}) and do not establish authority in {jurisdiction}.",
                     [record.evidence for record in packet.licenses]))
@@ -1849,12 +1924,21 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
             if (record.policy_id is not None and policy is None
                     or policy is None and len({value for _, value in _policy_anchors(record.evidence.quote)}) > 1):
                 continue
+            periods = _policy_periods(cleaned)
+            expiries = _policy_expiries(cleaned)
+            period_current = len(periods) == 1 and any(
+                start <= packet.as_of <= end and end == record.expires_on for start, end in periods)
+            issuer_labels = _ISSUER_LABEL.findall(cleaned)
+            issuer_on_certificate = (len(issuer_labels) == 1
+                                     and _same_entity(issuer_labels[0], record.carrier))
             if ((wanted.limit_basis or record.limit_basis) and
-                    (state != "active" or not _clause_supports(record.carrier, cleaned)
-                     or _expiry(cleaned) != {record.expires_on})):
+                    (not (state == "active" or (policy and issuer_on_certificate and period_current))
+                     or (periods and not period_current)
+                     or not _clause_supports(record.carrier, cleaned)
+                     or expiries != {record.expires_on})):
                 continue
             if (_bound_credential(record, packet.legal_name, wanted.coverage.replace("_", " "), own_docs,
-                                  wanted.coverage, negative_text=cleaned)
+                                  wanted.coverage, negative_text=cleaned, expiry_dates=expiries)
                     and _has_insurance_limit(record, wanted.limit_basis, quote_text=cleaned)):
                 proven.append(record)
         if not proven:
@@ -1984,13 +2068,14 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
             criteria.append(_criterion("litigation", "Legal · litigation disclosure", "flag",
                                        "The packet discloses matters that need legal review: "
                                        + "; ".join(packet.litigation.disclosures) + ".", [packet.litigation.evidence]))
-        elif not re.search(r"\b(?:no|none)\s+(?:pending\s+)?(?:litigation|disclosure matters|legal proceedings)\b",
+        elif not re.search(r"\b(?:no|none)\s+(?:pending\s+)?(?:litigation|disclosure matters|legal proceedings)\b"
+                           r"|\bno\s+(?:pending\s+(?:or\s+adjudicated\s+)?|adjudicated\s+)claims\b",
                            packet.litigation.evidence.quote, re.I):
             criteria.append(_criterion("litigation", "Legal · litigation disclosure", "needs_data",
                                        "Confirm the absence of disclosures in a cited statement.", [packet.litigation.evidence]))
         else:
             criteria.append(_criterion("litigation", "Legal · litigation disclosure", "pass",
-                                       "The packet states no litigation or disclosure matters.", [packet.litigation.evidence]))
+                                       "The packet reports no matters within the scope of the cited disclosure.", [packet.litigation.evidence]))
 
     for required in req.required_certifications:
         held_records = [record for record in packet.certifications if _matches(required, record.name)]
@@ -1999,8 +2084,7 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
                                    f"No {required} certificate was supplied."))
             continue
         proven = [record for record in held_records if _bound_credential(record, packet.legal_name, required, own_docs)
-                  and _credential_assertion(required, record.evidence.quote, packet.legal_name,
-                                            holder_required=not _own_document_binding(record, packet.legal_name, own_docs))
+                  and _certification_assertion(record, required, packet.legal_name, own_docs)
                   and (not record.certificate_id or _clause_supports(record.certificate_id, record.evidence.quote))]
         contradicted = any(_NEGATIVE.search(record.evidence.quote) for record in held_records)
         expired = [] if contradicted else _expired_on_evidence(

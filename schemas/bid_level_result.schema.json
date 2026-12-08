@@ -395,6 +395,54 @@
           "default": null,
           "title": "Cost Gap"
         },
+        "quoted_subtotal_gap": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Second-lowest less lowest stated subtotal in the request currency, before leveling.",
+          "title": "Quoted Subtotal Gap"
+        },
+        "quoted_subtotal_gap_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Quoted subtotal gap as a percentage of the second-lowest stated subtotal.",
+          "title": "Quoted Subtotal Gap Pct"
+        },
+        "quoted_subtotal_gap_pct_of_low": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Quoted subtotal gap as a percentage of the lowest stated subtotal.",
+          "title": "Quoted Subtotal Gap Pct Of Low"
+        },
         "uncertainty_band": {
           "anyOf": [
             {
@@ -412,6 +460,7 @@
         },
         "needs_human": {
           "default": false,
+          "description": "Whether open award issues need adjudication. See the result's needs_human for buyer sign-off.",
           "title": "Needs Human",
           "type": "boolean"
         },
@@ -2000,6 +2049,19 @@
         }
       ],
       "default": null
+    },
+    "decision_as_of": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Decision As Of"
     },
     "notice": {
       "default": "Transcribed bid evidence. Planning plugs require confirmation and cannot qualify a bid for award.",
