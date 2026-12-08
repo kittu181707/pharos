@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from contextlib import closing
+from datetime import date
 from pathlib import Path
 from time import perf_counter
 from typing import Any
@@ -14,6 +15,9 @@ from . import core
 from .bids import BidRequirement, ScopeBasis, level_bids
 from .checks import WeekFact
 from .pipeline_contracts import (
+    AmbiguousRecordHold,
+    offer_index,
+    packets_after_decision,
     BidJoinHold,
     OfferRecord,
     SubmittalHold,
@@ -59,6 +63,10 @@ class PipelinePackageInput(BaseModel):
     package_id: str | None = None
     currency: str
     required_basis: ScopeBasis | None = None
+    buyer_decision_date: date | None = Field(
+        default=None, description="Buyer's award decision date. Applied to qualification expiries (insurance, licences, "
+                                  "certificates), packet dating and bid validity. Omit only if undecided: the run then "
+                                  "falls back to the latest packet date and flags it for buyer review.")
     bid_requirements: list[BidRequirement]
     spec: DocumentInput
     offers: list[OfferRecord]
@@ -199,7 +207,16 @@ def run_procurement_pipeline(req: PipelineRunRequest | None = None) -> dict[str,
             additional = additional.model_copy(update={"certifications": []})
         packets.append(additional)
 
-    missing = qualification_gaps(discovery_out, packets)
+    late = packets_after_decision(packets, data.buyer_decision_date)
+    if late:
+        return _hold(trace, "packet_after_decision_date",
+                     f"Qualification packets dated after the buyer decision date {data.buyer_decision_date}: " + "; ".join(late) + ".",
+                     packets=late)
+    try:
+        offer_index(data.offers)
+        missing = qualification_gaps(discovery_out, packets)
+    except AmbiguousRecordHold as exc:
+        return _hold(trace, exc.code, str(exc), vendor_key=exc.vendor_key, records=exc.records)
     trace["joins"]["missing_packets"] = missing
     if missing:
         return _hold(trace, "missing_qualification_packet",
@@ -207,7 +224,7 @@ def run_procurement_pipeline(req: PipelineRunRequest | None = None) -> dict[str,
                      missing_packets=missing)
 
     qualifications: list[dict[str, Any]] = []
-    for candidate, preq_req in qualification_inputs(discovery_out, packets, data.qualification_policy):
+    for candidate, preq_req in qualification_inputs(discovery_out, packets, data.qualification_policy, data.buyer_decision_date):
         t0 = perf_counter()
         q_out = prequalify_vendor(preq_req).model_dump(mode="json")
         qualifications.append(q_out)
@@ -233,12 +250,15 @@ def run_procurement_pipeline(req: PipelineRunRequest | None = None) -> dict[str,
     join_notes = (
         [f"{name} passed qualification but submitted no bid." for name in non_bidders]
         + [f"{name} submitted a bid but is not a qualified vendor in this package; the bid was not leveled." for name in unqualified])
+    if data.buyer_decision_date is None:
+        join_notes.append("No buyer decision date supplied: bid validity and award freshness use the latest qualification "
+                          "packet date. Supply buyer_decision_date to fix the award date.")
     if join_notes:
         trace["needs_human"] = True
 
     try:
         b_req = bid_input(qualifications, data.offers, data.bid_requirements, data.currency, data.required_basis,
-                          data.package_id)
+                          data.package_id, data.buyer_decision_date)
         t0 = perf_counter()
         leveled_out = level_bids(b_req).model_dump(mode="json")
     except (BidJoinHold, ValidationError, ValueError) as exc:

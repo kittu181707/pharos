@@ -415,6 +415,42 @@
       ],
       "title": "Action Deadline Week"
     },
+    "handoff_status": {
+      "default": "unknown",
+      "description": "Required-handoff deadline outcome, independent of relative recovery: the governing scenario (proposed if supplied, else baseline) against required_handoff_week. unknown when the deadline or a complete joint handoff date is missing.",
+      "enum": [
+        "met",
+        "missed",
+        "unknown"
+      ],
+      "title": "Handoff Status",
+      "type": "string"
+    },
+    "handoff_deadline_week": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Handoff Deadline Week"
+    },
+    "handoff_margin_weeks": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "required_handoff_week minus the governing joint handoff week; negative means late.",
+      "title": "Handoff Margin Weeks"
+    },
     "post_handoff_weeks": {
       "$ref": "#/$defs/WeekFact"
     },
