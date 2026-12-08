@@ -1,0 +1,41 @@
+{
+  "tool": "check_submittal",
+  "decision": "conflicting",
+  "human_review_required": true,
+  "approval_or_clearance": false,
+  "rationale": "Two equally current pages give different values at the same rating; both need reconciliation.",
+  "key_values": [
+    {
+      "path": "@check.requirement",
+      "expected": 5.75,
+      "unit": "%Z",
+      "tolerance": 0.001
+    },
+    {
+      "path": "@check.submittal_value",
+      "expected": null,
+      "unit": "%Z",
+      "tolerance": 0.001
+    }
+  ],
+  "required_citations": [
+    {
+      "path": "@check.requirement_evidence",
+      "document": "spec.txt",
+      "page": 1,
+      "excerpt": "Impedance: 5.75% ± 7.5% (relative)."
+    },
+    {
+      "path": "@check.submittal_evidence",
+      "document": "alternate.txt",
+      "page": 1,
+      "excerpt": null
+    },
+    {
+      "path": "@check.submittal_evidence",
+      "document": "alternate.txt",
+      "page": 2,
+      "excerpt": null
+    }
+  ]
+}

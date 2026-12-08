@@ -1,0 +1,6 @@
+SYNTHETIC ACCEPTANCE FIXTURE: HARBOR EXCHANGE, ISSUED BUYER TRANSFORMER REQUIREMENTS
+Rated capacity: not less than 1600 kVA
+Primary voltage: 12470 V
+Secondary voltage: 480 V
+Impedance: 5.75 % (tolerance +/-7.5 %)
+Winding connection: Dyn11

@@ -191,6 +191,8 @@ export interface Sample {
 }
 export interface PageText {
   document: string;
+  role: string;
+  revision?: string | null;
   page: number;
   status: string;
   reason?: string | null;

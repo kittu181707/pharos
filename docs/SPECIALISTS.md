@@ -1,10 +1,26 @@
-# The seven specialist jobs
+# Pharos specialist jobs
 
-Pharos is one product with seven specialist jobs and 14 callable tools. Each tool can be called alone over MCP or HTTP, returns structured JSON, and uses the same evidence contract. A job is not a prompt wrapper: every result is deterministic, source-pinned, and explicit about what it did not assess.
+Pharos gives Amber seven specialist jobs through 21 default MCP tools: compliance, discovery, site impact, delivery risk, commercial, vendor prequalification and the decision brief. Every tool returns structured JSON with an answer, a confidence, its citations and the items a person must check. One engine serves MCP, the REST API and the web workbench.
+
+The registry exporter lists every tool in each configuration. The generated names and counts match [TOOL_REGISTRY.json](TOOL_REGISTRY.json). The [registry exporter](../scripts/export_tool_registry.py) rebuilds them.
+
+| Exported profile | Tools registered |
+| --- | ---: |
+| Default stdio | 21 |
+| Standard HTTP | 25 |
+| Authenticated HTTP baseline | 18 |
+| Extended stdio | 25 |
+| Default stdio with native media | 22 |
+| Extended stdio with native media | 26 |
+| Authenticated HTTP baseline with native media | 19 |
+| Authenticated HTTP specialists | 24 |
+| Authenticated HTTP specialists with native media | 25 |
+
+In [pharos.api](../pharos/api.py) and [schemas/](../schemas/), there are 63 top-level `APIRoute` registrations, including 60 under `/api` across 53 unique paths. The included router adds 7 more `/api` registrations on distinct paths. Across both levels there are 70 registrations overall and 67 under `/api` across 60 unique paths. OpenAPI publishes 62 path-method pairs across those 60 API paths. The repository contains 33 matching `schemas/*.schema.json` files.
 
 ## Shared contract
 
-Every successful output carries:
+Successful procurement and planning outputs use the shared review envelope; media has an explicitly review-only variant:
 
 | Field | Meaning |
 |---|---|
@@ -15,7 +31,21 @@ Every successful output carries:
 
 Every document value also carries document, revision, page and a verbatim quote checked against the page. A page that cannot be read is `could_not_read`, never `not_stated`. A missing value becomes a question, never a guess. No tool approves engineering, awards a contract, verifies a signature, or invents a vendor, product, model, price or date.
 
-**Models, cost and runtime.** The default path is deterministic: zero model calls and **$0 model API fees**. Optional local Qwen proposals are used only to suggest evidence for human review, and every proposed quote must verify verbatim. Each response reports `meta.latency_ms`, `meta.model_calls`, `meta.models_used`, `meta.tokens`, `meta.cost_usd` and `meta.guardrail_log` for that call. Measured wall time was **15.6 ms median / 23.8 ms p95** across 20 fresh cases on the benchmark laptop, excluding MCP transport. The 50-page public-spec probe took about 4.1 s. Local compute is not priced as an API fee.
+**Models, cost and runtime.** The default path is deterministic: zero model calls and **$0 model API fees**. Optional local-model proposals are used only to suggest evidence for human review, and every proposed quote must verify verbatim. Each response reports `meta.latency_ms`, `meta.model_calls`, `meta.models_used`, `meta.tokens`, `meta.cost_usd` and `meta.guardrail_log` for that call. In the bundled-package timing, wall time was **15.6 ms median / 23.8 ms p95** across 20 fresh cases on the benchmark laptop, excluding MCP transport. The 50-page public-spec probe took about 4.1 s.
+
+## Confidence and handoff contract
+
+Every tool result in every profile (default stdio, HTTP, authenticated HTTP, the opt-in specialist profile) and every matching `/api/tools/*` route exposes the same two things at top level: `confidence` and `review`. The contract is checked by `tests/test_confidence_handoff_contract.py`, which enumerates the tools from the live server for all nine exported profiles (18 to 26 tools each, with 26 distinct tools overall), calls each with a valid fixture, a thin input and an empty input, and fails if the envelope is missing.
+
+| Field | Meaning |
+|---|---|
+| `confidence` | A number from 0 to 1 (evidence completeness, not a probability), or null with a non-empty `confidence_basis`. Existing per-tool scores are reused unchanged. |
+| `review.required` | True when the tool abstains or holds, has missing, unreadable or conflicting evidence, uses caller-stated inputs without a source, reports an error or unavailable source, has open `needs_human` items, or reports confidence below 0.7. |
+| `review.reason`, `review.owner`, `review.triggers`, `review.next_call` | Why a person must decide, the routing role for the tool, machine-readable trigger codes, and the tool's own `next_call` when it names one. |
+
+`review` is derived when the result is serialized from the result's own fields (status, verdict counts, award decision, `needs_human`, `buyer_action`, confidence), so it cannot drift from the content. A score of 0.9 or more is never reported while a hard trigger (hold, abstention, missing, unreadable, conflicting or unsourced evidence, unavailable source, error) is open: the reported score is capped at 0.89 and `confidence_basis` says so. The audit run of the suite shows this cap firing for `level_recovery_quote` (unmatched supplier scope at 1.0), `prequalify_vendor` (a criterion lacking data at 0.909) and `link_procurement_records` (an unlinked group at 0.972). `level_bids` awards with items awaiting sign-off are capped at 0.89 at the source, and its top-level score cannot exceed the award score.
+
+Errors carry the same marker: MCP tool errors include `error.review` (default and HTTP) or `_meta["pharos/review"]` (authenticated), and `/api/tools/*` error bodies include a top-level `review`. Infrastructure responses outside `/api/tools/*` are unchanged. Output schemas in `schemas/` and `TOOL_REGISTRY.json` match this contract.
 
 ## 1. Compliance review
 
@@ -59,7 +89,7 @@ Answers: which vendors in a registry **the buyer supplies** have a sourced capab
 - **Outputs:** shortlisted candidates with matched claims, missing requirements, score and per-candidate confidence; excluded entries with the exact reason; `none_found` when nothing qualifies.
 - **Ranking:** match score 0.65 capability + 0.25 certifications + 0.10 location, only for requested dimensions. An entry must match **every** requested capability and certification before it is shortlisted, so a shortlisted entry normally scores 1.0. Ordering is newest registry retrieval date first, then legal name; omitted matches are disclosed when `max_candidates` truncates the list.
 - **Quote check:** a claim value is not enough. The quoted sentence must itself contain the required terms; otherwise the entry is excluded as unsupported.
-- **Confidence:** 0.6 base, +0.3 when certifications were requested and matched, +0.1 when location was requested and matched. The registry is buyer-supplied and is not independently verified.
+- **Confidence:** 0.6 base, +0.3 when certifications were requested and matched, +0.1 when location was requested and matched. The registry is buyer-supplied.
 - **Handoff:** contact each candidate to confirm availability, capacity, price, lead time and current certification.
 - **Refuses to:** scrape the open market, generate a company, or shortlist an entry with no source URL or retrieval date.
 
@@ -183,3 +213,16 @@ Answers: which recovery option should the buyer pursue for this target, and who 
 4. `assess_stage_path` supplies the post-handoff path; `estimate_arrival` supplies the quoted window; both feed the same decision.
 
 Every transition keeps the source, the confidence and the open questions. No tool silently upgrades another tool's evidence.
+
+## Release-candidate planning and records
+
+| Tool | Required evidence | Output boundary |
+| --- | --- | --- |
+| `forecast_lead_time` | Dated supplied orders and observed outcomes, original source locators, and family/region. It withholds on sparse or duplicated evidence. | A planning range from supplied orders, not a supplier commitment. |
+| `import_project_schedule` | Inline XER or XML, supplied reviewed calendar, and source locator. Returns a source-hashed whole-working-day network or holds. | A typed import of supplied XER or XML. |
+| `simulate_schedule_risk` | Typed dependencies, duration assumptions, scenario resources and any deadline source. | A scenario range for planning, not a committed date. |
+| `link_procurement_records` | A declared project scope and source locators. Only exact tag, serial or qualified order-line anchors are used; conflicts are quarantined. | A link review, with no writeback or merge. |
+
+See the [Track 03 compliance map](TRACK03_COMPLIANCE.md) for
+runtime evidence. The [optional jobsite media profile](NATIVE_JOB_SITE_MEDIA.md)
+enriches a case only with human review and never identifies a worker.

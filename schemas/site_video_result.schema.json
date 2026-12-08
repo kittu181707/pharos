@@ -1,0 +1,483 @@
+{
+  "$defs": {
+    "LiftPlanEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "track_id": {
+          "minLength": 1,
+          "title": "Track Id",
+          "type": "string"
+        },
+        "equipment_id": {
+          "minLength": 1,
+          "title": "Equipment Id",
+          "type": "string"
+        },
+        "equipment_id_source": {
+          "minLength": 1,
+          "title": "Equipment Id Source",
+          "type": "string"
+        },
+        "lift_plan_source": {
+          "minLength": 1,
+          "title": "Lift Plan Source",
+          "type": "string"
+        },
+        "confirmed_by": {
+          "minLength": 1,
+          "title": "Confirmed By",
+          "type": "string"
+        },
+        "planned_capacity_kg": {
+          "exclusiveMinimum": 0,
+          "title": "Planned Capacity Kg",
+          "type": "number"
+        },
+        "ready": {
+          "const": true,
+          "title": "Ready",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "track_id",
+        "equipment_id",
+        "equipment_id_source",
+        "lift_plan_source",
+        "confirmed_by",
+        "planned_capacity_kg",
+        "ready"
+      ],
+      "title": "LiftPlanEvidence",
+      "type": "object"
+    },
+    "Review": {
+      "description": "Whether a person must look at this result before it is relied on.",
+      "properties": {
+        "required": {
+          "description": "True when the tool abstains, holds, has missing, conflicting or unreadable evidence, relies on unsourced inputs, reports an error, or its confidence is below the threshold.",
+          "title": "Required",
+          "type": "boolean"
+        },
+        "reason": {
+          "description": "Why a person must decide, or why no handoff is open.",
+          "title": "Reason",
+          "type": "string"
+        },
+        "owner": {
+          "description": "Role that resolves the open items (static routing role for the tool).",
+          "title": "Owner",
+          "type": "string"
+        },
+        "next_call": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Existing next step reported by the tool, when it names one.",
+          "title": "Next Call"
+        },
+        "triggers": {
+          "description": "Machine-readable reasons review is required.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Triggers",
+          "type": "array"
+        },
+        "confidence_threshold": {
+          "default": 0.7,
+          "title": "Confidence Threshold",
+          "type": "number"
+        }
+      },
+      "required": [
+        "required",
+        "reason",
+        "owner"
+      ],
+      "title": "Review",
+      "type": "object"
+    },
+    "RunMeta": {
+      "properties": {
+        "latency_ms": {
+          "default": 0.0,
+          "title": "Latency Ms",
+          "type": "number"
+        },
+        "models_used": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Models Used",
+          "type": "array"
+        },
+        "model_calls": {
+          "default": 0,
+          "title": "Model Calls",
+          "type": "integer"
+        },
+        "guardrail_log": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Guardrail Log",
+          "type": "object"
+        },
+        "tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0,
+          "title": "Tokens"
+        },
+        "cost_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0.0,
+          "title": "Cost Usd"
+        }
+      },
+      "title": "RunMeta",
+      "type": "object"
+    },
+    "SiteFinding": {
+      "properties": {
+        "kind": {
+          "enum": [
+            "presence_observation",
+            "rigging_available",
+            "proximity_cue",
+            "cannot_confirm"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        },
+        "timestamps": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Timestamps",
+          "type": "array"
+        },
+        "track_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Track Ids",
+          "type": "array"
+        },
+        "confidence": {
+          "exclusiveMaximum": 0.9,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "needs_human": {
+          "title": "Needs Human",
+          "type": "boolean"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "lift_plan_evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LiftPlanEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "kind",
+        "summary",
+        "confidence",
+        "needs_human"
+      ],
+      "title": "SiteFinding",
+      "type": "object"
+    },
+    "TrackEvidence": {
+      "properties": {
+        "frame_index": {
+          "title": "Frame Index",
+          "type": "integer"
+        },
+        "timestamp_seconds": {
+          "title": "Timestamp Seconds",
+          "type": "number"
+        },
+        "bbox": {
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Bbox",
+          "type": "array"
+        },
+        "score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Score"
+        }
+      },
+      "required": [
+        "frame_index",
+        "timestamp_seconds",
+        "bbox"
+      ],
+      "title": "TrackEvidence",
+      "type": "object"
+    },
+    "VideoTrack": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "first_timestamp": {
+          "title": "First Timestamp",
+          "type": "number"
+        },
+        "last_timestamp": {
+          "title": "Last Timestamp",
+          "type": "number"
+        },
+        "frame_count": {
+          "title": "Frame Count",
+          "type": "integer"
+        },
+        "max_bbox": {
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Max Bbox",
+          "type": "array"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/TrackEvidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "first_timestamp",
+        "last_timestamp",
+        "frame_count",
+        "max_bbox"
+      ],
+      "title": "VideoTrack",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "review": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Review"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Handoff derived from this result: required is true whenever a person must decide before reliance."
+    },
+    "meta": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RunMeta"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "status": {
+      "enum": [
+        "ok",
+        "unavailable",
+        "not_configured",
+        "checksum_error",
+        "error"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "confidence": {
+      "default": 0.0,
+      "exclusiveMaximum": 0.9,
+      "minimum": 0.0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "confidence_basis": {
+      "default": "Lowest review-lead evidence score; zero when a finding cannot be confirmed.",
+      "title": "Confidence Basis",
+      "type": "string"
+    },
+    "needs_human": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Needs Human",
+      "type": "array"
+    },
+    "install_hint": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Install Hint"
+    },
+    "message": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Message"
+    },
+    "decode_backend": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Decode Backend"
+    },
+    "frame_count": {
+      "default": 0,
+      "title": "Frame Count",
+      "type": "integer"
+    },
+    "elapsed_seconds": {
+      "default": 0.0,
+      "title": "Elapsed Seconds",
+      "type": "number"
+    },
+    "measured_fps": {
+      "default": 0.0,
+      "title": "Measured Fps",
+      "type": "number"
+    },
+    "tracks": {
+      "items": {
+        "$ref": "#/$defs/VideoTrack"
+      },
+      "title": "Tracks",
+      "type": "array"
+    },
+    "findings": {
+      "items": {
+        "$ref": "#/$defs/SiteFinding"
+      },
+      "title": "Findings",
+      "type": "array"
+    },
+    "limitations": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Limitations",
+      "type": "array"
+    }
+  },
+  "required": [
+    "status",
+    "review"
+  ],
+  "title": "VideoPipelineResult",
+  "type": "object"
+}

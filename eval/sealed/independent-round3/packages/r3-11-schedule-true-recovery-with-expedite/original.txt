@@ -1,0 +1,6 @@
+BASELINE TRANSFORMER T-2
+Rated kVA: 2500 kVA
+Primary voltage: 13800 V
+Secondary voltage: 480Y/277 V
+Heaviest shipping section: 3100 kg
+Overall dimensions: 2000 x 1400 x 2200 mm

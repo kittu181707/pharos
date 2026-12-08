@@ -1,10 +1,14 @@
 """Request-local measurements. Persisted decisions and nested calculations are not new runs."""
+from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import wraps
 from math import isfinite
 from time import perf_counter
+from typing import Literal
 
 from pydantic import BaseModel, Field
+
+from .review import ReviewEnvelope
 
 
 class RunMeta(BaseModel):
@@ -16,8 +20,16 @@ class RunMeta(BaseModel):
     cost_usd: float | None = 0.0  # model API fees only; unknown if any call lacks a reported fee
 
 
-class ToolOutput(BaseModel):
+class ToolOutput(ReviewEnvelope):
     meta: RunMeta | None = None  # absent on historical records
+    confidence_semantics: Literal["evidence_heuristic"] = Field(
+        default="evidence_heuristic",
+        description="If a confidence score is present, it summarizes evidence, not the likelihood of a correct decision.",
+    )
+    decision_confidence: None = Field(
+        default=None,
+        description="Decision reliability has not been calibrated against independent outcomes.",
+    )
 
 
 class ReviewedOutput(ToolOutput):
@@ -41,21 +53,32 @@ class ReviewedOutput(ToolOutput):
 _run: ContextVar[RunMeta | None] = ContextVar("pharos_run", default=None)
 
 
+@contextmanager
+def measurement():
+    """Allow a caller to finalize telemetry before saving its response atomically."""
+    if _run.get() is not None:
+        yield lambda result: result
+        return
+    meta = RunMeta()
+    token = _run.set(meta)
+    started = perf_counter()
+
+    def finish(result):
+        meta.latency_ms = round(1000 * (perf_counter() - started), 3)
+        result.meta = meta
+        return result
+
+    try:
+        yield finish
+    finally:
+        _run.reset(token)
+
+
 def measured(fn):
     @wraps(fn)
     def call(*args, **kwargs):
-        if _run.get() is not None:
-            return fn(*args, **kwargs)
-        meta = RunMeta()
-        token = _run.set(meta)
-        started = perf_counter()
-        try:
-            result = fn(*args, **kwargs)
-            meta.latency_ms = round(1000 * (perf_counter() - started), 3)
-            result.meta = meta
-            return result
-        finally:
-            _run.reset(token)
+        with measurement() as finish:
+            return finish(fn(*args, **kwargs))
 
     return call
 

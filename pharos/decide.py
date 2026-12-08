@@ -18,11 +18,12 @@ from decimal import Decimal
 
 from .checks import ComparableObservation, ProductionRange, WeekFact, estimate_arrival
 from .context import CaseContext
-from .exposure import add_delay_exposure
+from .exposure import CostRangeInput, add_delay_exposure
+from .quote_intake import extract_substitution_quote_cost
 from .recovery_options import ExpediteQuote, QuotePrice, QuoteValidity, plan_quote_sets
 from .stages import Stage, assess_stage_path
 from .schedule import OpenCondition, PurchaseOrderLine, ReadyDate, Scenario, assess_delivery_risk
-from .scope import LeveledScope, ScopeRequest, level_recovery_quote
+from .scope import LeveledScope, ScopeRequest, level_recovery_quote, unmatched_scope_issue
 from .schemas import (
     SubmittalCheck,
     CostItem,
@@ -123,6 +124,9 @@ def _collect_questions(findings: list[Finding]) -> tuple[list[str], list[str], l
 
 
 def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[SubmittalCheck]) -> DecisionResult:
+    if ctx.facts.get("site_media"):  # opt-in job-site media findings; no effect without media
+        from .site_media_bridge import augment_screen
+        screen_res = augment_screen(ctx, screen_res)
     findings = screen_res.findings
     settled = [f.key for f in findings if f.label in {"conclusive", "cleared"}]
     open_keys = [f.key for f in findings if f.label not in {"conclusive", "cleared"}]
@@ -179,18 +183,30 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
     timing_question = None
     if lt.status != "documented":
         if lt.status == "could_not_read":
-            copy_q.append(f"The quoted lead time could not be read (page(s) {lt.unreadable_pages}). Please send a text-based copy or state the lead time and its start condition.")
+            copy_q.append(f"The quoted delivery lead time could not be read (page(s) {lt.unreadable_pages}). Please send a text-based copy or state the delivery lead time and its start condition.")
             why = "The alternate's quoted lead time could not be read."
         elif lt.status == "conflicting":
-            vendor_q.append("The submittal gives conflicting lead times. Please confirm one lead time and whether it counts from order placement or from approved drawings.")
+            vendor_q.append("The submittal gives conflicting delivery lead times. Please confirm one delivery lead time and whether it counts from order placement or from approved drawings.")
             why = "The alternate's submittal gives conflicting lead times."
         else:
-            vendor_q.append("Please state the quoted lead time and whether it counts from order placement or from approved drawings.")
+            vendor_q.append("Please confirm the earliest committed on-site delivery date, or state the quoted delivery lead time and whether it counts from order placement or from approved drawings.")
             why = "The alternate's quoted lead time is not stated."
         timing_hold = f"Cannot say how many weeks this swap recovers. {why}"
         timing_question = (copy_q if lt.status == "could_not_read" else vendor_q)[-1]
 
     # ---- needs data: schedule
+    if ctx.schedule_conflicts:
+        schedule_doc = ctx.docs["schedule"]
+        rev = f", revision {schedule_doc.effective_revision}" if schedule_doc.effective_revision else ""
+        keys = ", ".join(ctx.schedule_conflicts)
+        missing.append(
+            f"Controlling schedule inputs ({keys}): uploaded {schedule_doc.name}{rev} and "
+            "caller-supplied project facts do not agree. Confirm the uploaded schedule, or provide its revised document."
+        )
+        return result(
+            "needs_data", "The controlling schedule inputs need reconciliation before this recovery can be evaluated.",
+            conditions=[], cost_note="", confidence=0.0, schedule_answer="needs_data",
+        )
     items = (sched or {}).get("items") if isinstance(sched, dict) else None
     if not sched or not isinstance(items, list) or not items:
         missing.append("project schedule: baseline arrival week of the substituted item and the arrival weeks of the other items the milestone needs")
@@ -249,7 +265,8 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
     alt_ready_best = alt_ready_cons = None
 
     # ---- the shared schedule engine: baseline ranking and the substitution scenario, best and conservative
-    sched_src = ctx.docs["schedule"].name if "schedule" in ctx.docs else "project facts: schedule"
+    schedule_doc = ctx.docs.get("schedule")
+    sched_src = schedule_doc.name if schedule_doc and isinstance(schedule_doc.data, dict) else "project facts: schedule"
     base_lines: list[PurchaseOrderLine] = []
     for it in items:
         if it.get("requires") is False:
@@ -302,6 +319,9 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         order_wk = _num(sched.get("order_release_week"))
         appr = _num(sched.get("submittal_approval_weeks"))
         transit = _num(sched.get("transit_weeks"))
+        quoted_includes_transit = bool((lt.detail or {}).get("includes_transit"))
+        if quoted_includes_transit:
+            transit = 0.0  # the quoted duration already runs to on-site arrival; do not add transit again
         alt_text = " ".join(page.text for page in ctx.docs["alternate"].pages) if "alternate" in ctx.docs else ""
         if transit is None and re.search(
             r"\bexw\b|\bex[- ]works?\b|\b(?:transport|freight|carriage)\s+(?:is\s+)?(?:excluded|not\s+included)\b",
@@ -318,7 +338,7 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         short: list[str] = []
         lt_src = _src(lt.evidence)
         pr = ProductionRange(minimum=_ceil(lt_min), maximum=_ceil(lt_max), source=lt_src)  # part weeks round up
-        tw = WeekFact(value=_ceil(transit or 0), source="schedule: transit_weeks" if transit is not None else "quoted delivery terms; no separate transit duration supplied")
+        tw = WeekFact(value=_ceil(transit or 0), source="quoted on-site arrival already includes transit" if quoted_includes_transit else "schedule: transit_weeks" if transit is not None else "quoted delivery terms; no separate transit duration supplied")
         ow = WeekFact(value=_ceil(order_wk), source="schedule: order_release_week") if order_wk is not None else None
         obs_raw = (ctx.facts.get("arrival_observations") or (sched or {}).get("arrival_observations") or [])
         observations = [ComparableObservation(quoted_weeks=_ceil(o["quoted_weeks"]), actual_weeks=_ceil(o["actual_weeks"]), source=str(o["source"]), observation_id=o.get("observation_id")) for o in obs_raw if isinstance(o, dict) and o.get("quoted_weeks") and o.get("actual_weeks") is not None and o.get("source")]
@@ -407,8 +427,10 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
             if w and r.get("affects") in (None, "substituted_item", sub.get("id")):
                 rem_weeks += w
             c = r.get("cost")
-            if isinstance(c, dict) and _num(c.get("amount")) is not None and c.get("source"):
-                costs.append(CostItem(item=str(r.get("description", "remediation")), amount=float(c["amount"]), currency=str(c.get("currency", "")), source=str(c["source"])))
+            amount = _num(c.get("amount")) if isinstance(c, dict) else None
+            if amount is not None and math.isfinite(amount) and amount >= 0 and c.get("source"):
+                costs.append(CostItem(item=str(r.get("description", "remediation")), amount=amount,
+                                      currency=str(c.get("currency", "")), source=str(c["source"])))
         unresolved = [f for f in blockers if not (f.topic == "physical" and route_for(f) is not None)]
         open_findings = [f for f in findings
                          if f.label not in {"conclusive", "cleared"} and f.key not in verification_keys]
@@ -536,7 +558,10 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         st = res.recovery_target_status
         return None if st is None else (True if st in {"met_on_stated_dates", "conditional_on_open_items"} else False if st == "not_met" else None)
 
-    def priced_part(part: Any) -> QuotePrice | None:
+    unsupported_credits: dict[str, list[QuotePrice]] = {}
+    credit_review = "Confirm the plan's gross charges and document the negative amount as a separate credit."
+
+    def priced_part(part: Any, option_id: str) -> QuotePrice | None:
         if not isinstance(part, dict):
             return None
         amount = _num(part.get("amount"))
@@ -545,9 +570,15 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
             return None
         if not re.fullmatch(r"[A-Za-z]{3}", currency.strip()) or not source.strip():
             return None
-        return {"amount": amount, "currency": currency.strip().upper(), "source": source.strip()}
+        quote: QuotePrice = {"amount": amount, "currency": currency.strip().upper(), "source": source.strip()}
+        if amount < 0:
+            # No reviewed policy here models credits or rebate conditions.
+            # Keep the declaration visible without turning it into a ranked price.
+            unsupported_credits.setdefault(option_id, []).append(quote)
+            return None
+        return quote
 
-    def cost_of(parts: list[QuotePrice | None]) -> dict:
+    def cost_of(parts: list[QuotePrice | None], quote_ids: list[str]) -> dict:
         known = [p for p in parts if p is not None]
         total = None
         if known and len(known) == len(parts) and len({p['currency'] for p in known}) == 1:
@@ -559,6 +590,11 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         note = "Sum of documented quotes." if total else "Total unknown; request a quote on a common currency basis. No price is assumed."
         if known and total is None:
             note += " Known: " + "; ".join(f"{p['amount']:,.2f} {p['currency']} ({p['source']})" for p in known) + "."
+        credits = [credit for quote_id in quote_ids for credit in unsupported_credits.get(quote_id, [])]
+        if credits:
+            note += " Review separately, not applied: " + "; ".join(
+                f"{quote['amount']} {quote['currency']} ({quote['source']})" for quote in credits
+            ) + ". " + credit_review
         return {"incremental_cost": total, "known_cost_components": known, "cost_note": note}
 
     required = sched.get("scope_requirements", {})
@@ -587,6 +623,8 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
                           source=row.offer.source if row.offer else row.requirement.source)
             for row in review.findings if row.issue
         ]
+        conditions.extend(OpenCondition(description=unmatched_scope_issue(offer), source=offer.source)
+                          for offer in review.unmatched_offers)
         return conditions
 
     def attach_scope(option: dict, quote_ids: list[str]) -> None:
@@ -595,14 +633,22 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         if checks:
             option["scope_reviews"] = checks
 
-    sub_parts = [scoped_price("substitute", sub_line_id, priced_part(sched.get("substitution_cost")),
+    raw_sub_cost = sched.get("substitution_cost")
+    if raw_sub_cost is None:
+        quote_docs = [d for role, d in ctx.docs.items() if role in {"alternate", "quote", "quotes"}]
+        cited_sub_cost = extract_substitution_quote_cost(quote_docs or list(ctx.docs.values()))
+        if cited_sub_cost is not None:
+            raw_sub_cost = cited_sub_cost.to_quote_price()
+    sub_parts = [scoped_price("substitute", sub_line_id, priced_part(raw_sub_cost, "substitute"),
                               sched.get("substitution_scope"))]
-    sub_parts.extend(priced_part(r.get("cost")) for r in sched.get("remediation") or [])
+    sub_parts.extend(priced_part(r.get("cost"), "substitute") for r in sched.get("remediation") or [])
     if unresolved and not sched.get("remediation"):
         sub_parts.append(None)  # The cost of addressing an uncovered blocker is unknown.
 
     sub_scope_open = scope_conditions("substitute")
     sub_conditions = [c.description for c in conds + sub_scope_open]
+    if unsupported_credits.get("substitute"):
+        sub_conditions.append(credit_review)
     followup_finding = next((f for f in unresolved + open_findings if f.follow_up.question), None)
     sub_next = followup_finding.follow_up.question if followup_finding else None
     sub_party = ("Engineer of record" if followup_finding and followup_finding.follow_up.kind == "engineer"
@@ -630,12 +676,13 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         "controlling_lines_conservative": eng_cons.proposed.controlling_line_ids if timing_hold is None else [],
         "target_status": eng_best.recovery_target_status if timing_hold is None else "needs_data",
         "meets_target": meets(eng_best) if timing_hold is None else None, "conditions": sub_conditions,
-        **cost_of(sub_parts),
+        **cost_of(sub_parts, ["substitute"]),
         "owner": alternate_supplier, "next_action": sub_next,
     }]
     attach_scope(options[0], ["substitute"])
     baseline = {line.line_id: line.baseline.week for line in base_lines}
     expedites: list[ExpediteQuote] = []
+    cost_ranges: dict[str, CostRangeInput] = {}
     ids = {"substitute", "substitute+expedite", "keep"}
     as_of_raw = ctx.facts.get("decision_as_of", sched.get("decision_as_of"))
     as_of = _calendar_date(as_of_raw, "decision_as_of") if as_of_raw is not None else None
@@ -663,7 +710,9 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
                 description=description.strip() if isinstance(description, str) and description.strip() else "Verify the quote condition",
                 source=str(term_source or source),
             ))
-        price = scoped_price(option_id, line_id, priced_part(raw.get("premium")), raw.get("scope"))
+        price = scoped_price(option_id, line_id, priced_part(raw.get("premium"), option_id), raw.get("scope"))
+        if unsupported_credits.get(option_id):
+            open_items.append(OpenCondition(description=credit_review, source=unsupported_credits[option_id][0]["source"]))
         open_items += scope_conditions(option_id)
         validity: QuoteValidity | None = None
         if raw.get("valid_until") is not None:
@@ -675,6 +724,16 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
             if status == "needs_as_of":
                 open_items.append(OpenCondition(description=f"Confirm quote validity as of the decision date (valid through {until})",
                                                 source=validity_source))
+        if raw.get("cost_range") is not None:
+            explicit_source = raw.get("source")
+            quote_source = explicit_source.strip() if isinstance(explicit_source, str) else None
+            cost_ranges[option_id] = CostRangeInput(
+                raw=raw["cost_range"],
+                quote_source=quote_source,
+                blocked=(price is not None or raw.get("premium") is not None or line_id in required
+                         or bool(open_items) or validity is None or validity["status"] != "current"
+                         or validity["source"].strip() != quote_source),
+            )
         expedites.append(ExpediteQuote(
             id=option_id, line=line_id, description=str(raw.get("description") or f"Expedite {names[line_id]}"),
             best=ReadyDate(week=_ceil(low), source=source, open_conditions=open_items),
@@ -689,7 +748,8 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         eb = run_engine(alt_ready_best if substitute else None, best_dates)
         ec = run_engine(alt_ready_cons if substitute else None, conservative_dates)
         option_scenarios[option_id] = ec.proposed
-        pricing = cost_of((sub_parts if substitute else []) + [q.price for q in bundle])
+        quote_ids = (["substitute"] if substitute else []) + [q.id for q in bundle]
+        pricing = cost_of((sub_parts if substitute else []) + [q.price for q in bundle], quote_ids)
         first = min(bundle, key=lambda q: (not q.best.open_conditions, -q.conservative.week, q.id))
         owner = vendors.get(first.line) or names[first.line]
         ready_range = str(first.best.week) if first.best.week == first.conservative.week else f"{first.best.week} to {first.conservative.week}"
@@ -716,7 +776,7 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
             **pricing, "owner": "several parties" if substitute or len(bundle) > 1 else owner,
             "next_action": sub_next if substitute and sub_conditions else next_action,
         })
-        attach_scope(options[-1], (["substitute"] if substitute else []) + [q.id for q in bundle])
+        attach_scope(options[-1], quote_ids)
 
     for quote in expedites:
         append_plan((quote,), False, quote.id, quote.description)
@@ -744,6 +804,10 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
             multiple = len({q.line for q in expedites}) < len(expedites)
             scope = ", ".join(f"{names[q.line]} ({q.id})" if multiple else names[q.line] for q in bundle)
             append_plan(bundle, use_sub, option_id, prefix + scope)
+    # A conclusive physical blocker with no cited alternative route leaves the substitution undeliverable:
+    # its modeled weeks are potential recovery only and are not credited.
+    route_holds = [f"{f.title} ({f.formula})" if f.formula else f.title
+                   for f in (unresolved if timing_hold is None else []) if f.topic == "physical"]
     for option in options:
         validity = [validity_by_id[qid] for qid in option.get("quote_ids", []) if qid in validity_by_id]
         if validity:
@@ -760,6 +824,13 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
         if option["type"] == "substitute" and timing_hold is not None:
             option["eligible_for_recommendation"] = False
             option["conditions"].extend(compliance_holds)
+        elif option["type"] in {"substitute", "combined"} and route_holds:
+            option["conditions"].extend(route_holds)
+            option["next_action"] = "Hold substitution: " + "; ".join(route_holds)
+            option["eligible_for_recommendation"] = False
+            option["meets_target"] = False
+            option["target_status"] = "route_blocked"
+            option["recovery_weeks_credited"] = 0.0
         elif option["type"] in {"substitute", "combined"} and compliance_holds:
             option["conditions"].extend(compliance_holds)
             option["next_action"] = "Hold substitution: " + "; ".join(compliance_holds)
@@ -771,8 +842,28 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
                 option["target_status"] = "compliance_hold"
             elif option["recovery_weeks_conservative"] < tgt.value:
                 option["target_status"] = "best_case_only"
-    add_delay_exposure([o for o in options if o["id"] not in expired and o["recovery_weeks_best"] is not None], ctx.facts.get("delay_cost_per_week", sched.get("delay_cost_per_week")),
-                       ms_cfg.get("name"), baseline_risk.baseline.milestone_week, install_test is not None and install_test >= 0)
+    delay_key = "delay_cost_per_week"
+    native_term = schedule_doc.data.get(delay_key) if schedule_doc and isinstance(schedule_doc.data, dict) else None
+    caller_schedule = ctx.facts.get("schedule")
+    delay_conflict = native_term is not None and (
+        (delay_key in ctx.facts and ctx.facts[delay_key] != native_term)
+        or (isinstance(caller_schedule, dict) and delay_key in caller_schedule
+            and caller_schedule[delay_key] != native_term)
+    )
+    delay_hold = None
+    dated_options = [o for o in options if o["id"] not in expired and o["recovery_weeks_best"] is not None]
+    if delay_conflict and schedule_doc is not None:
+        revision = f", revision {schedule_doc.effective_revision}" if schedule_doc.effective_revision else ""
+        delay_hold = (
+            f"The delay terms in uploaded {schedule_doc.name}{revision} and caller-supplied project facts differ. "
+            "Confirm the controlling terms before relying on delay exposure or committing recovery spend."
+        )
+        for option in dated_options:
+            option["delay_exposure"] = {"status": "needs_data", "reason": delay_hold}
+    else:
+        term = native_term if native_term is not None else ctx.facts.get(delay_key, sched.get(delay_key))
+        add_delay_exposure(dated_options, term, ms_cfg.get("name"), baseline_risk.baseline.milestone_week,
+                           install_test is not None and install_test >= 0, cost_ranges=cost_ranges)
     viable = [o for o in options if o["meets_target"] and o["eligible_for_recommendation"]]
     recommendation: Optional[str] = None
     recommended_plan_id: Optional[str] = None
@@ -1002,6 +1093,24 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
             if len(quotes) == 1 and quotes[0]["line_id"] in baseline:
                 milestone.weeks_earlier_alternate_ships = baseline[quotes[0]["line_id"]] - quotes[0]["best"]["week"]
 
+    if delay_hold:
+        missing.append(delay_hold)
+        if buyer_action in {"switch", "expedite", "switch_and_expedite"}:
+            buyer_action, recommended_plan_id = "ask", None
+            recommendation = delay_hold
+            next_call = {"party": "Procurement team", "why": delay_hold}
+
+    # A dated, commercially selectable substitution plan is not permission
+    # to release a unit against a documented cooling limit with no usable
+    # rated-load losses. Keep the schedule math and option comparison intact.
+    cooling_hold = next((f for f in verification_findings if f.key == "heat:cooling"
+                         and f.constraint and f.requirement_evidence), None)
+    if cooling_hold and buyer_action in {"switch", "switch_and_expedite"}:
+        buyer_action, recommended_plan_id = "ask", None
+        recommendation = "Hold substitution release pending rated-load heat-loss verification against the documented cooling allowance."
+        next_call = {"party": alternate_supplier, "why": cooling_hold.follow_up.question or recommendation}
+        headline = "Hold substitution release pending cooling verification. Schedule only: " + headline
+
     ranking = []
     for row in baseline_risk.baseline.lines_by_urgency:
         action = row.action
@@ -1031,6 +1140,18 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
     priority: tuple[PlanFit, ...] = ("not_met", "needs_data", "conditional", "met", "not_set")
     schedule_answer = next(status for status in priority if status in fits)
 
+    if route_holds and swap_target is not None and answer in {"yes", "only_if"}:
+        held_txt = "; ".join(route_holds)
+        potential_txt = (f" The modeled {_g(max_rec)} weeks is potential recovery only and is not credited"
+                         " until a dated alternative route (crane, rigging or another documented path) is supplied.")
+        answer = substitute_answer = "no"
+        substitute_recovery_weeks = 0.0
+        headline = f"No. The substitute cannot be delivered by the documented route: {held_txt}.{potential_txt}"
+        substitute_headline = headline
+        schedule_answer = "not_met"
+        if milestone is not None:
+            milestone.conservative_recoverable_weeks = 0.0
+
     return result(
         answer, headline, milestone=milestone, substitute_answer=substitute_answer,
         substitute_recovery_weeks=substitute_recovery_weeks, substitute_headline=substitute_headline,
@@ -1045,14 +1166,14 @@ def decide(ctx: CaseContext, screen_res: ScreenResult, compliance: Optional[Subm
 _ELECTRICAL_FIELDS = {"electrical:impedance": "impedance_pct", "electrical:reactance": "xd_subtransient_pct"}
 
 
-def _unanchored_electrical_gap(ctx: CaseContext, f) -> bool:
+def _unanchored_electrical_gap(ctx: CaseContext, f: Finding) -> bool:
     """An electrical value the alternate does not state, with no specification requirement and no original
     value to compare against. It is still requested from the vendor, but as a verify-before-release item:
     there is no documented requirement it could fail and no documented value it could have changed from."""
     name = _ELECTRICAL_FIELDS.get(f.key)
     if name is None or f.topic != "electrical" or f.label != "not_stated":
         return False
-    return ctx.f("spec", name).status != "documented" and ctx.f("original", name).status != "documented"
+    return all(ctx.f(role, name).status == "not_stated" for role in ("spec", "original", "alternate"))
 
 
 def _schedule_candidate(options: list[dict], target: int) -> dict | None:

@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "authored_date": "2026-12-08",
+  "note": "Hand-authored expected equivalents from downloaded manufacturer datasheets before running Pharos.",
+  "files": {
+    "reference.json": {
+      "sha256": "d0d785472c1e92c6edfb2d9ac65c96a31d92dbee1ff97b63e167ef5beda3a84b",
+      "bytes": 2463
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "milestone": {
+    "name": "Energization",
+    "install_test_weeks": 8
+  },
+  "order_release_week": 0,
+  "submittal_approval_weeks": 2,
+  "substituted_item": "T2",
+  "substituted_item_label": "transformer",
+  "items": [
+    {
+      "id": "T2",
+      "name": "Main transformer T2",
+      "baseline_arrival_week": 52,
+      "requires": true
+    },
+    {
+      "id": "SWGR1",
+      "name": "Main switchgear SWGR-1",
+      "arrival_week": 50,
+      "vendor": "Switchgear Vendor",
+      "requires": true
+    }
+  ],
+  "options": [
+    {
+      "id": "swgr-rush",
+      "type": "expedite",
+      "line": "SWGR1",
+      "new_week": 46,
+      "new_week_conservative": 47,
+      "source": "Quote SG-91, page 1",
+      "premium": {
+        "amount": 28000,
+        "currency": "USD",
+        "source": "Quote SG-91, page 2"
+      }
+    }
+  ],
+  "recovery_target_weeks": 4
+}

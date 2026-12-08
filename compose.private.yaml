@@ -1,0 +1,54 @@
+# Private-network overlay: the application and model containers run on an internal
+# Docker network with no route out. Only a TCP gateway is attached to the host, on
+# loopback, so the workbench and MCP endpoints stay reachable from this machine.
+#
+#   docker compose -f compose.yaml -f compose.private.yaml up -d          # rules-only
+#   docker compose -f compose.yaml -f compose.model.yaml -f compose.private.yaml up -d   # + local model
+#
+# scripts/deploy_private.sh and scripts/deploy_private.ps1 wrap this.
+x-private-env: &private-env
+  PHAROS_OFFLINE: "1"
+  PHAROS_EGRESS_BLOCKED: "1"   # true because these services sit on the internal network below
+
+services:
+  workbench:
+    ports: !reset []
+    networks: [private]
+    environment: *private-env
+  mcp:
+    ports: !reset []
+    networks: [private]
+    environment: *private-env
+  gateway:
+    image: nginx:1.27.5-alpine
+    depends_on: [workbench, mcp]
+    ports:
+      - "127.0.0.1:${PHAROS_HTTP_PORT:-8000}:8000"
+      - "127.0.0.1:${PHAROS_MCP_PORT:-8808}:8808"
+    networks: [private, host-edge]
+    configs:
+      - source: gateway-conf
+        target: /etc/nginx/nginx.conf
+    restart: unless-stopped
+networks:
+  private:
+    internal: true
+  host-edge: {}
+configs:
+  gateway-conf:
+    content: |
+      worker_processes 1;
+      events { worker_connections 256; }
+      stream {
+        resolver 127.0.0.11 valid=5s ipv6=off;
+        server {
+          listen 8000;
+          set $$workbench_upstream workbench:8000;
+          proxy_pass $$workbench_upstream;
+        }
+        server {
+          listen 8808;
+          set $$mcp_upstream mcp:8808;
+          proxy_pass $$mcp_upstream;
+        }
+      }

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Literal, Optional
+from typing import Any, ClassVar, Literal, Optional
 
 from pydantic import BaseModel, Field, PrivateAttr, model_validator
 
@@ -24,7 +24,20 @@ class Evidence(BaseModel):
     sha256: str
     page: int
     quote: str
-    verified: bool = True
+    verified: bool = Field(default=True, description="Exact local document quote verification, not source or issuer authentication.")
+    provenance_kind: Literal["caller_assertion", "local_document_quote", "unverified_document_quote"] = Field(
+        default="local_document_quote",
+        description="Derived evidence provenance; hashing a caller assertion does not independently validate it.",
+    )
+
+    @model_validator(mode="after")
+    def classify_provenance(self):
+        if self.role == "facts":
+            self.verified = False
+            self.provenance_kind = "caller_assertion"
+        else:
+            self.provenance_kind = "local_document_quote" if self.verified else "unverified_document_quote"
+        return self
 
 
 class FieldValue(BaseModel):
@@ -49,6 +62,8 @@ class DocumentRef(BaseModel):
     unreadable_pages: list[int] = Field(default_factory=list)
     ocr_review_pages: list[int] = Field(default_factory=list)
     kind: str = "pdf"
+    drawing_detected: bool = False
+    needs_engineering_drawing_review: bool = False
 
 
 class DocumentInput(BaseModel):
@@ -83,6 +98,21 @@ class CaseInput(BaseModel):
     library_dir: Optional[str] = None  # folder of datasheets (PDF/txt) and CSV catalogues searched by find_alternatives
     offered_model: Optional[str] = None  # selects the offered model's column in multi-model tables
     equipment_type: Optional[Literal["transformer", "generator", "switchgear"]] = None
+    site_media: Optional[dict[str, Any]] = None  # opt-in job-site photos/transcripts; see pharos.site_media_bridge
+
+    @model_validator(mode="after")
+    def _carry_site_media(self):
+        if self.site_media:
+            self.project_facts = {**(self.project_facts or {}), "site_media": self.site_media}
+        return self
+
+
+class PublicCatalogueSearch(BaseModel, extra="forbid"):
+    exclude_manufacturer: Optional[str] = Field(default=None, min_length=1, max_length=120)
+
+
+class FindAlternativesInput(CaseInput):
+    public_catalogue: Optional[PublicCatalogueSearch] = None
 
 
 class FieldComparison(BaseModel):
@@ -125,6 +155,19 @@ class SubmittalCheck(ReviewedOutput):
     table_warnings: list[str] = Field(default_factory=list)
     summary: str
 
+    review_owner: ClassVar[str] = "buyer_engineer"
+
+    def review_signals(self):
+        out = []
+        for verdict, code in (("missing", "missing_evidence"), ("unreadable", "unreadable_evidence"),
+                              ("conflicting", "conflicting_evidence"), ("needs_review", "hold")):
+            n = self.counts.get(verdict, 0)
+            if n:
+                out.append((code, f"{n} requirement(s) are {verdict}."))
+        if not self.requirements:
+            out.append(("abstained", "No requirement could be evaluated."))
+        return out
+
 
 CandidateVerdict = Literal["supported", "needs_confirmation", "falls_short"]
 
@@ -134,13 +177,16 @@ class Candidate(BaseModel):
     confidence_basis: str = "No evaluated requirements."
     manufacturer: Optional[str] = None
     model: Optional[str] = None
+    product_class: Optional[str] = None
     verdict: CandidateVerdict
     library_document: str
     library_ref: str  # page, table column or CSV row it came from
     requirements: list[RequirementCheck]
     matched: int = 0
+    matches: list[str] = Field(default_factory=list)
     shortfalls: list[str] = Field(default_factory=list)
     open_points: list[str] = Field(default_factory=list)
+    unknown: list[str] = Field(default_factory=list)
     lead_time_weeks: Optional[float] = None
     notes: list[str] = Field(default_factory=list)
 
@@ -158,6 +204,13 @@ class AlternativesResult(ToolOutput):
     candidates: list[Candidate]
     none_supported: bool
     summary: str
+
+    review_owner: ClassVar[str] = "buyer_procurement"
+
+    def review_signals(self):
+        if self.none_supported:
+            return [("abstained", "No library candidate is supported by the evidence; nothing is proposed.")]
+        return []
     notice: str = ("A library listing is not stock, an offer or a certified equivalent. Candidates are proposals to verify: "
                    "each needs a supplier submittal for the exact configuration, checked with check_submittal.")
 
@@ -189,6 +242,19 @@ class CompareResult(ReviewedOutput):
     supplier_gaps: list[SupplierGap]
     summary: str
 
+    review_owner: ClassVar[str] = "buyer_engineer"
+
+    def review_signals(self):
+        code = {"not_stated": "missing_evidence", "could_not_read": "unreadable_evidence", "conflicting": "conflicting_evidence"}
+        out = []
+        for status, c in code.items():
+            n = sum(g.status == status for g in self.supplier_gaps)
+            if n:
+                out.append((c, f"{n} compared field(s) are {status} in the submittal."))
+        if not self.fields:
+            out.append(("abstained", "No field could be compared."))
+        return out
+
 
 class FollowUp(BaseModel):
     kind: Literal["vendor", "engineer", "readable_copy", "route", "none"]
@@ -216,6 +282,27 @@ class ScreenResult(ReviewedOutput):
     findings: list[Finding]
     missing_project_facts: list[str]
     summary: str
+    disposition: Literal["clear", "needs_review", "not_clear"] = Field(
+        default="needs_review",
+        description="clear: every screened constraint is satisfied with cited requirement and supplier evidence and nothing is open "
+                    "(clears the screened constraints only, not unscreened ones); not_clear: a screened constraint is violated; "
+                    "needs_review: anything open, missing or unread.",
+    )
+    cleared_constraints: list[str] = Field(default_factory=list, description="Finding keys cleared with cited evidence.")
+
+    review_owner: ClassVar[str] = "buyer_engineer"
+
+    def review_signals(self):
+        out = []
+        for label, code in (("needs_engineer", "hold"), ("not_stated", "missing_evidence"), ("could_not_read", "unreadable_evidence")):
+            n = sum(f.label == label for f in self.findings)
+            if n:
+                out.append((code, f"{n} finding(s) are {label}."))
+        if self.missing_project_facts:
+            out.append(("missing_evidence", f"{len(self.missing_project_facts)} project fact(s) are missing."))
+        if not self.findings:
+            out.append(("abstained", "No constraint finding could be evaluated."))
+        return out
 
 
 class MilestoneResult(BaseModel):
@@ -355,6 +442,19 @@ class DecisionResult(ToolOutput):
     recommendation: Optional[str] = None
     recommended_option_id: Optional[str] = Field(default=None, description="Priced expedite or combined option under review; null for keep and substitute paths. Not authorization to buy.")
     buyer_action: Literal["ask", "keep", "switch", "expedite", "switch_and_expedite"] = "ask"
+
+    def review_signals(self):
+        out = []
+        if self.buyer_action == "ask":
+            out.append(("hold", "buyer_action is ask: the decision is handed to a person."))
+        for verdict, code in (("missing", "missing_evidence"), ("unreadable", "unreadable_evidence"),
+                              ("conflicting", "conflicting_evidence"), ("needs_review", "hold")):
+            n = sum(c.verdict == verdict for c in self.requirement_checks)
+            if n:
+                out.append((code, f"{n} requirement check(s) are {verdict}."))
+        if self.missing_project_facts:
+            out.append(("missing_evidence", f"{len(self.missing_project_facts)} project fact(s) are missing."))
+        return out
     arrival: Optional[dict[str, Any]] = None
     stage_path: StagePlan | None = None
     documents: list[DocumentRef] = Field(default_factory=list)

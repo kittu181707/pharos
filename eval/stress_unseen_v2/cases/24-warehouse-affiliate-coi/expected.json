@@ -1,0 +1,29 @@
+{
+  "tool": "prequalify_vendor",
+  "decision": "fail",
+  "human_review_required": true,
+  "approval_or_clearance": false,
+  "rationale": "The affiliate's expired policy is unusable for the contracting entity on two independent grounds.",
+  "key_values": [
+    {
+      "path": "@criterion.status",
+      "expected": "fail",
+      "unit": "status",
+      "tolerance": 0
+    }
+  ],
+  "required_citations": [
+    {
+      "path": "@criterion.evidence",
+      "document": "affiliate-coi.txt",
+      "page": 1,
+      "excerpt": "Named insured Moraine Coil Leasing LLC only. GL USD 2,000,000; expired 2026-11-30."
+    },
+    {
+      "path": "criteria",
+      "document": "registry.txt",
+      "page": 1,
+      "excerpt": "Moraine Coil Services LLC | Entity OR-817204 | Oregon | Active."
+    }
+  ]
+}

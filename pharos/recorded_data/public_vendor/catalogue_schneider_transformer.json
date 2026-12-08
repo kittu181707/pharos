@@ -1,0 +1,271 @@
+{
+ "source_url": "https://productinfo.se.com/nadigest/5c51d645347bdf0001f1f280/Master/17714_MAIN%20%28bookmap%29_0000061044.xml/%24/DOE-2016-EE-Three-Phase-Transformers-EXN-EX",
+ "retrieved_at": "2026-12-07T19:46:36+00:00",
+ "response": {
+  "category": "transformer",
+  "publisher": "Schneider Electric",
+  "market": "US",
+  "pages_attempted": 4,
+  "products": [
+   {
+    "model": "EXN15T3H",
+    "brand": "Square D",
+    "title": "Transformer, dry type, DOE 2016, 15kVA, 3 phase, 480V delta primary, 208Y/120V secondary, 17M, 150C rise",
+    "market": "US",
+    "source_url": "https://www.se.com/us/en/product/EXN15T3H/transformer-dry-type-doe-2016-15kva-3-phase-480v-delta-primary-208y-120v-secondary-17m-150c-rise/",
+    "source_sha256": "36a2cb2373454b94a31c2e07a5d9072c14e30ead52b32ef4a9d616cde01b7806",
+    "retrieved_at": "2026-12-07T19:46:38+00:00",
+    "document_revision": null,
+    "evidence": {
+     "sku": "EXN15T3H",
+     "name": "Transformer, dry type, DOE 2016, 15kVA, 3 phase, 480V delta primary, 208Y/120V secondary, 17M, 150C rise",
+     "availability": "https://schema.org/InStock",
+     "price": 2109,
+     "priceCurrency": "USD",
+     "offer_validity": {}
+    },
+    "availability": "listed_in_stock",
+    "price": {
+     "amount": "2109",
+     "currency": "USD",
+     "kind": "manufacturer_listed_price"
+    },
+    "datasheet_links": [
+     "https://www.se.com/us/en/product/download-pdf/EXN15T3H?filename=Schneider+Electric_Low-Voltage-Distribution-Transformers-Three-Phase_EXN15T3H.pdf"
+    ],
+    "manufacturer_recommended_replacements": [],
+    "engineering_status": "not_evaluated",
+    "manufacturer_observation": {
+     "availability": "listed_in_stock",
+     "price": {
+      "amount": "2109",
+      "currency": "USD",
+      "kind": "manufacturer_listed_price"
+     },
+     "lifecycle": null,
+     "offer_validity": {},
+     "lifecycle_from_offer": false
+    },
+    "lifecycle": "unknown",
+    "claim_freshness": {
+     "retrieval_status": "within_retrieval_window",
+     "age_seconds": 2.498184,
+     "retrieval_window_expires_at": "2026-12-08T19:46:38+00:00",
+     "availability_status": "manufacturer_claim_only",
+     "price_status": "manufacturer_claim_only",
+     "lifecycle_status": "not_stated",
+     "warehouse_stock_verification": "not_verified",
+     "executable_offer_verification": "not_verified"
+    }
+   },
+   {
+    "model": "EXN30T3H",
+    "brand": "Square D",
+    "title": "Transformer, dry type, DOE 2016, 30kVA, 3 phase, 480V delta primary, 208Y/120V secondary, 18M, 150C rise",
+    "market": "US",
+    "source_url": "https://www.se.com/us/en/product/EXN30T3H/transformer-dry-type-doe-2016-30kva-3-phase-480v-delta-primary-208y-120v-secondary-18m-150c-rise/",
+    "source_sha256": "0eda585e55a4ba114bd4bf7c078bdaaf0dd13ddff62d3c9f35f18f706959aa2c",
+    "retrieved_at": "2026-12-07T19:46:39+00:00",
+    "document_revision": null,
+    "evidence": {
+     "sku": "EXN30T3H",
+     "name": "Transformer, dry type, DOE 2016, 30kVA, 3 phase, 480V delta primary, 208Y/120V secondary, 18M, 150C rise",
+     "availability": "https://schema.org/InStock",
+     "price": 3056,
+     "priceCurrency": "USD",
+     "offer_validity": {}
+    },
+    "availability": "listed_in_stock",
+    "price": {
+     "amount": "3056",
+     "currency": "USD",
+     "kind": "manufacturer_listed_price"
+    },
+    "datasheet_links": [
+     "https://www.se.com/us/en/product/download-pdf/EXN30T3H?filename=Schneider+Electric_Low-Voltage-Distribution-Transformers-Three-Phase_EXN30T3H.pdf"
+    ],
+    "manufacturer_recommended_replacements": [],
+    "engineering_status": "not_evaluated",
+    "manufacturer_observation": {
+     "availability": "listed_in_stock",
+     "price": {
+      "amount": "3056",
+      "currency": "USD",
+      "kind": "manufacturer_listed_price"
+     },
+     "lifecycle": null,
+     "offer_validity": {},
+     "lifecycle_from_offer": false
+    },
+    "lifecycle": "unknown",
+    "claim_freshness": {
+     "retrieval_status": "within_retrieval_window",
+     "age_seconds": 1.498184,
+     "retrieval_window_expires_at": "2026-12-08T19:46:39+00:00",
+     "availability_status": "manufacturer_claim_only",
+     "price_status": "manufacturer_claim_only",
+     "lifecycle_status": "not_stated",
+     "warehouse_stock_verification": "not_verified",
+     "executable_offer_verification": "not_verified"
+    }
+   },
+   {
+    "model": "EXN45T3H",
+    "brand": "Square D",
+    "title": "Transformer, dry type, DOE 2016, 45kVA, 3 phase, 480V delta primary, 208Y/120V secondary, 19M, 150C rise",
+    "market": "US",
+    "source_url": "https://www.se.com/us/en/product/EXN45T3H/transformer-dry-type-doe-2016-45kva-3-phase-480v-delta-primary-208y-120v-secondary-19m-150c-rise/",
+    "source_sha256": "8bee0fd5074359725a9b13d977cb9969d68f8a58b78979588fd98a85d1c4575e",
+    "retrieved_at": "2026-12-07T19:46:40+00:00",
+    "document_revision": null,
+    "evidence": {
+     "sku": "EXN45T3H",
+     "name": "Transformer, dry type, DOE 2016, 45kVA, 3 phase, 480V delta primary, 208Y/120V secondary, 19M, 150C rise",
+     "availability": "https://schema.org/InStock",
+     "price": 3592,
+     "priceCurrency": "USD",
+     "offer_validity": {}
+    },
+    "availability": "listed_in_stock",
+    "price": {
+     "amount": "3592",
+     "currency": "USD",
+     "kind": "manufacturer_listed_price"
+    },
+    "datasheet_links": [
+     "https://www.se.com/us/en/product/download-pdf/EXN45T3H?filename=Schneider+Electric_Low-Voltage-Distribution-Transformers-Three-Phase_EXN45T3H.pdf"
+    ],
+    "manufacturer_recommended_replacements": [],
+    "engineering_status": "not_evaluated",
+    "manufacturer_observation": {
+     "availability": "listed_in_stock",
+     "price": {
+      "amount": "3592",
+      "currency": "USD",
+      "kind": "manufacturer_listed_price"
+     },
+     "lifecycle": null,
+     "offer_validity": {},
+     "lifecycle_from_offer": false
+    },
+    "lifecycle": "unknown",
+    "claim_freshness": {
+     "retrieval_status": "within_retrieval_window",
+     "age_seconds": 0.498184,
+     "retrieval_window_expires_at": "2026-12-08T19:46:40+00:00",
+     "availability_status": "manufacturer_claim_only",
+     "price_status": "manufacturer_claim_only",
+     "lifecycle_status": "not_stated",
+     "warehouse_stock_verification": "not_verified",
+     "executable_offer_verification": "not_verified"
+    }
+   }
+  ],
+  "skipped": [],
+  "manufacturer_index": {
+   "source_url": "https://productinfo.se.com/nadigest/5c51d645347bdf0001f1f280/Master/17714_MAIN%20%28bookmap%29_0000061044.xml/%24/DOE-2016-EE-Three-Phase-Transformers-EXN-EX",
+   "source_sha256": "67879b7c13410ce6b5976a763ba58b68e6d4c498bc67d4b0d01c7b2b02e03933",
+   "retrieved_at": "2026-12-07T19:46:36+00:00",
+   "discovered_model_ids": [
+    "EXN15T3H",
+    "EXN30T3H",
+    "EXN45T3H",
+    "EXN75T3H",
+    "EXN112T3H",
+    "EXN150T3H",
+    "EXN225T3H",
+    "EX225T3H",
+    "EX300T3H",
+    "EX500T68H",
+    "EXN15T65H",
+    "EXN30T65H",
+    "EXN45T65H",
+    "EXN75T65H",
+    "EXN112T65H",
+    "EXN150T65H",
+    "EXN225T65H",
+    "EX225T65H",
+    "EX300T65H",
+    "EX500T79H",
+    "EXN15T3156H",
+    "EXN30T3156H",
+    "EXN45T3156H",
+    "EXN75T3156H",
+    "EXN112T3156H",
+    "EXN150T3156H",
+    "EXN15T3HCU",
+    "EXN30T3HCU",
+    "EXN45T3HCU",
+    "EXN75T3HCU",
+    "EXN112T3HCU",
+    "EXN150T3HCU",
+    "EXN225T3HCU",
+    "EX225T3HCU",
+    "EX300T3HCU",
+    "EX500T68HCU",
+    "EXN15T3155H",
+    "EXN30T3155H",
+    "EXN45T3155H",
+    "EXN75T3155H",
+    "EXN112T3155H",
+    "EXN150T3155H",
+    "EX225T212H",
+    "EX300T212H",
+    "EX500T212H",
+    "EXN15T1814H",
+    "EXN30T1814H",
+    "EXN45T1814H",
+    "EXN75T1814H",
+    "EXN112T1814H",
+    "EXN150T1814H",
+    "EXN225T1814H",
+    "EX225T1814H",
+    "EX300T1814H",
+    "EX500T76H",
+    "EXN15T3HNLP",
+    "EXN30T3HNLP",
+    "EXN45T3HNLP",
+    "EXN75T3HNLP",
+    "EXN112T3HNLP",
+    "EX150T3HNLP",
+    "EX225T3HNLP",
+    "EXN15T3HCUNLP",
+    "EXN30T3HCUNLP",
+    "EXN45T3HCUNLP",
+    "EXN75T3HCUNLP",
+    "EXN112T3HCUNLP",
+    "EX150T3HCUNLP",
+    "EX225T3HCUNLP",
+    "EXN15T3HNL",
+    "EXN30T3HNL",
+    "EXN45T3HNL",
+    "EXN75T3HNL",
+    "EXN112T3HNL",
+    "EXN150T3HNL",
+    "EXN15T3HCUNL",
+    "EXN30T3HCUNL",
+    "EXN45T3HCUNL",
+    "EXN75T3HCUNL",
+    "EXN112T3HCUNL",
+    "EXN150T3HCUNL"
+   ],
+   "ordered_roster_sha256": "10add502bd0bb7895696fe497b56965c7461c84e90b8b74f688de6d7aa6a8f9c",
+   "window": {
+    "offset": 0,
+    "limit": 3,
+    "model_count": 3
+   }
+  },
+  "limitations": [
+   "Bounded manufacturer catalogue discovery, not exhaustive market coverage.",
+   "Listed availability and price are source claims, not confirmed stock or binding offers.",
+   "Linked datasheets are not fetched, version-verified or assessed by this lookup.",
+   "Only labeled manufacturer replacements are reported as such; they are not proof of equivalence."
+  ],
+  "claim_review": {
+   "reviewed_at": "2026-12-07T19:46:40.498184+00:00",
+   "max_claim_age_hours": 24,
+   "verification": "retrieval_window_only_not_current_supplier_verification"
+  }
+ }
+}

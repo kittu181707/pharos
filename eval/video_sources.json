@@ -1,0 +1,40 @@
+{
+  "clips": [
+    {
+      "id": "warehouse_loading_docks",
+      "filename": "Amazon_warehouse_BHX4_loading_docks_1.webm",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Amazon_warehouse_BHX4_loading_docks_1.webm",
+      "direct_url": "https://upload.wikimedia.org/wikipedia/commons/7/75/Amazon_warehouse_BHX4_loading_docks_1.webm",
+      "license_name": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0",
+      "author": "Domdomegg",
+      "download_date": "2026-12-08",
+      "file_size_bytes": 5861837,
+      "sha256": "ca784d69572bc5a7d5e3746d3922bff5cb875c77b35d309d9835d54dc3e5b5f5"
+    },
+    {
+      "id": "loading_bay_truck",
+      "filename": "Saint_Petersburg_Post_Office_192290_loading_bay_with_postal_truck.ogv",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Saint_Petersburg_Post_Office_192290_-_loading_bay_with_postal_truck.ogv",
+      "direct_url": "https://upload.wikimedia.org/wikipedia/commons/6/67/Saint_Petersburg_Post_Office_192290_-_loading_bay_with_postal_truck.ogv",
+      "license_name": "CC SA 1.0",
+      "license_url": "http://creativecommons.org/licenses/sa/1.0/",
+      "author": "Gone_Postal",
+      "download_date": "2026-12-08",
+      "file_size_bytes": 11216156,
+      "sha256": "ff9a0359c97cfcfcc765e82efc6b39c05891f3ef348b031506e2a9a3fc78fac3"
+    },
+    {
+      "id": "construction_site_crane",
+      "filename": "Coin-de-Terre_4_construction-08.webm",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Coin-de-Terre_4,_construction-08.webm",
+      "direct_url": "https://upload.wikimedia.org/wikipedia/commons/1/16/Coin-de-Terre_4%2C_construction-08.webm",
+      "license_name": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "author": "MHM55",
+      "download_date": "2026-12-08",
+      "file_size_bytes": 4468675,
+      "sha256": "6045c82689f25ebcd3fd95aaeef9a362d420d2175ffe73f21b79c09d9554bf93"
+    }
+  ]
+}

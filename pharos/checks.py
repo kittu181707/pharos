@@ -4,7 +4,7 @@ from decimal import Decimal
 from fractions import Fraction
 from math import ceil, floor
 from statistics import median
-from typing import Annotated, Literal
+from typing import Annotated, ClassVar, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
@@ -26,6 +26,8 @@ class WeightResult(ReviewedOutput):
     gross_kg: Decimal | None
     reason: str
     sources: dict[str, str]
+    review_owner: ClassVar[str] = "buyer_engineer"
+
 
 
 @measured
@@ -148,6 +150,12 @@ class ArrivalResult(ReviewedOutput):
     reference: ReferenceRange | None = None
     reference_onsite_week_range: tuple[int, int] | None = None
     reference_note: str | None = None
+    latest_release_week: int | None = Field(
+        default=None, description="Latest start (order or approval) week that still meets need_week: need week minus the "
+                                  "longest quoted production minus transit. Negative means it was already too late at week 0.")
+    latest_release_basis: str | None = None
+
+    review_owner: ClassVar[str] = "project_planner"
     empirical_forecast: EmpiricalForecast | None = None
 
 
@@ -168,6 +176,27 @@ def _reference(obs: list[ComparableObservation], earliest: int, latest: int, tra
         slip_ratio_max=round(ratios[-1], 3), weeks_after_start=(lo, hi),
         basis=f"the observed spread of actual against quoted duration over {len(ratios)} comparable orders, applied to this quote; not a statistical forecast",
     ), None
+
+
+def _optimistic_quote(obs: list[ComparableObservation], production: ProductionRange) -> str | None:
+    """Flag a quoted production duration shorter than what comparable delivered orders actually took.
+
+    The reference distribution is the observed actual duration of the comparable orders (nearest-rank P10 and the
+    minimum). A quote whose longest figure is still below that P10, or below the historical minimum, is optimistic.
+    """
+    actual = sorted(o.actual_weeks for o in obs)
+    if len(actual) < MIN_COMPARABLES:
+        return None
+    p10 = actual[max(0, ceil(Fraction(len(actual), 10)) - 1)]
+    longest = production.maximum
+    ids = ", ".join(sorted({o.source for o in obs})[:5])
+    if longest < actual[0]:
+        return (f"Quoted production of {longest} week(s) is below the historical minimum of {actual[0]} weeks across "
+                f"{len(actual)} comparable delivered orders (P10 {p10}; {ids}): optimistic; confirm in writing with the supplier.")
+    if longest < p10:
+        return (f"Quoted production of {longest} week(s) is below the P10 of {p10} weeks for {len(actual)} comparable "
+                f"delivered orders ({ids}): optimistic; confirm in writing with the supplier.")
+    return None
 
 
 def _unique_observations(raw: list[ComparableObservation]) -> tuple[list[ComparableObservation], str | None]:
@@ -208,6 +237,7 @@ def estimate_arrival(
     start: Literal["approval", "order"] = "approval",
     order_week: WeekFact | None = None,
     comparable_observations: list[ComparableObservation] | None = None,
+    need_week: WeekFact | None = None,
 ) -> ArrivalResult:
     """Calculate on-site weeks for a vendor quote that starts at drawing approval (default) or at order placement.
 
@@ -222,11 +252,20 @@ def estimate_arrival(
     sources = {"quoted_production_weeks": quoted_production_weeks.source, "transit_weeks": transit_weeks.source}
     observations, duplicate_note = _unique_observations(comparable_observations or [])
     reference, note = _reference(observations, earliest, latest, transit_weeks.value)
+    optimistic = _optimistic_quote(observations, quoted_production_weeks)
     note = " ".join(filter(None, (duplicate_note, note))) or None
+    latest_release = latest_basis = None
+    if need_week is not None:
+        sources["need_week"] = need_week.source
+        latest_release = need_week.value - quoted_production_weeks.maximum - transit_weeks.value
+        latest_basis = (f"need week {need_week.value} ({need_week.source}) minus longest quoted production "
+                        f"{quoted_production_weeks.maximum} ({quoted_production_weeks.source}) minus transit "
+                        f"{transit_weeks.value} ({transit_weeks.source})")
     if comparable_observations:
         sources["comparable_observations"] = "; ".join(sorted({o.source for o in comparable_observations}))[:300]
     anchor, anchor_name, status_needed = (approval_week, "approval_week", "needs_approval_date") if start == "approval" else (order_week, "order_week", "needs_order_date")
-    common = dict(start=start, weeks_after_start=(earliest, latest), reference=reference, reference_note=note)
+    common = dict(start=start, weeks_after_start=(earliest, latest), reference=reference, reference_note=note,
+                  latest_release_week=latest_release, latest_release_basis=latest_basis)
     after_approval = (earliest, latest) if start == "approval" else None
     if anchor is None:
         what = "approval" if start == "approval" else "order"
@@ -234,7 +273,8 @@ def estimate_arrival(
             status=status_needed, weeks_after_approval=after_approval, onsite_week_range=None,
             confidence=0.0, confidence_basis="No sourced start week; only elapsed durations can be calculated.",
             reason=f"Request the {what} week to place this interval on the project schedule.", sources=sources, **common,
-            needs_human=[f"Supply the {what} week with a source to place this interval on the project calendar."],
+            needs_human=[f"Supply the {what} week with a source to place this interval on the project calendar.",
+                         *([optimistic] if optimistic else [])],
             limitations=[
                 "Calculates a conditional quote range; it does not predict supplier reliability.",
                 "Calendar time assumes one project week equals one week of production and transit.",
@@ -243,6 +283,13 @@ def estimate_arrival(
     sources[anchor_name] = anchor.source
     base = anchor.value
     window = (base + earliest, base + latest)
+    timing = []
+    if need_week is not None and window[1] >= need_week.value:
+        slack = need_week.value - window[1]
+        timing.append(
+            f"Latest on-site week {window[1]} against need week {need_week.value} ({need_week.source}): "
+            + ("zero float, no buffer; any slip makes it late" if slack == 0 else f"late by {-slack} week(s)")
+            + f". Latest release week was {latest_release} ({latest_basis}).")
     ref_window = (base + reference.weeks_after_start[0], base + reference.weeks_after_start[1]) if reference else None
     return ArrivalResult(
         status="conditional_on_quoted_terms", weeks_after_approval=after_approval, onsite_week_range=window,
@@ -250,7 +297,7 @@ def estimate_arrival(
         reason=f"{'Approval' if start == 'approval' else 'Order'} week plus quoted production duration plus transit; no other delays included.",
         sources=sources, reference_onsite_week_range=ref_window,
         empirical_forecast=_empirical_forecast(observations, quoted_production_weeks, base + transit_weeks.value), **common,
-        needs_human=[note] if note else [],
+        needs_human=[x for x in (note, optimistic, *timing) if x],
         limitations=[
             "Calculates a conditional quote range; it does not predict supplier reliability.",
             "Calendar time assumes one project week equals one week of production and transit.",

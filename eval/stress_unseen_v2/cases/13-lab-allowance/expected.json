@@ -1,0 +1,23 @@
+{
+  "tool": "level_bids",
+  "decision": "no_award_until_resolved",
+  "human_review_required": true,
+  "approval_or_clearance": false,
+  "rationale": "A carrying allowance helps budgeting and does not buy scope.",
+  "key_values": [
+    {
+      "path": "award.ranking.0.scope.0.plug_amount",
+      "expected": 18500,
+      "unit": "USD",
+      "tolerance": 0
+    }
+  ],
+  "required_citations": [
+    {
+      "path": "award.findings",
+      "document": "offer-1.txt",
+      "page": 1,
+      "excerpt": "Temporary load bank and cables excluded per our inclusions list."
+    }
+  ]
+}

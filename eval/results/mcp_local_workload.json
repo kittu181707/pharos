@@ -1,0 +1,490 @@
+{
+  "kind": "local_authenticated_loopback_synthetic_only",
+  "environment": {
+    "python": "3.12.16",
+    "os": "Linux",
+    "machine": "x86_64",
+    "affinity_logical_cpus": 9,
+    "dependencies": {
+      "mcp": "1.30.0",
+      "httpx": "0.29.0",
+      "reportlab": "5.1.2",
+      "uvicorn": "0.54.0"
+    }
+  },
+  "config": {
+    "clients": [
+      1,
+      4,
+      8
+    ],
+    "flows_per_client": 24,
+    "server_worker_slots": 4,
+    "client_timeout_seconds": 15,
+    "max_queue_seconds": 5,
+    "model_enabled": false,
+    "document_types": [
+      "text",
+      "generated_one_page_pdf"
+    ],
+    "percentiles": "Nearest rank of successful calls only; p95 requires 20, p99 requires 100."
+  },
+  "tiers": [
+    {
+      "startup_through_initialize_and_list_ms": 644.164,
+      "tools_advertised": 14,
+      "clients": 1,
+      "flows_planned": 24,
+      "flows_completed": 24,
+      "flows_aborted": 0,
+      "workload_seconds": 0.873,
+      "completed_flows_per_second": 27.482,
+      "client_initialize": {
+        "attempted": 1,
+        "successful": 1,
+        "failures": {},
+        "success_latency_ms": {
+          "p50": 4.406,
+          "p95": null,
+          "p99": null,
+          "max": 4.406
+        },
+        "attempt_max_ms": 4.406
+      },
+      "end_to_end": {
+        "attempted": 24,
+        "successful": 24,
+        "failures": {},
+        "success_latency_ms": {
+          "p50": 34.086,
+          "p95": 84.863,
+          "p99": null,
+          "max": 86.57
+        },
+        "attempt_max_ms": 86.57
+      },
+      "end_to_end_by_format": {
+        "text": {
+          "attempted": 12,
+          "successful": 12,
+          "failures": {},
+          "success_latency_ms": {
+            "p50": 25.122,
+            "p95": null,
+            "p99": null,
+            "max": 35.672
+          },
+          "attempt_max_ms": 35.672
+        },
+        "pdf": {
+          "attempted": 12,
+          "successful": 12,
+          "failures": {},
+          "success_latency_ms": {
+            "p50": 36.986,
+            "p95": null,
+            "p99": null,
+            "max": 86.57
+          },
+          "attempt_max_ms": 86.57
+        }
+      },
+      "calls": {
+        "attempted": 72,
+        "successful": 72,
+        "failures": {},
+        "success_latency_ms": {
+          "p50": 8.946,
+          "p95": 23.486,
+          "p99": null,
+          "max": 67.911
+        },
+        "attempt_max_ms": 67.911
+      },
+      "stages": {
+        "pdf/upload_submittal": {
+          "attempted": 12,
+          "successful": 12,
+          "failures": {},
+          "success_latency_ms": {
+            "p50": 19.762,
+            "p95": null,
+            "p99": null,
+            "max": 67.911
+          },
+          "attempt_max_ms": 67.911
+        },
+        "pdf/reopen_submittal": {
+          "attempted": 12,
+          "successful": 12,
+          "failures": {},
+          "success_latency_ms": {
+            "p50": 7.742,
+            "p95": null,
+            "p99": null,
+            "max": 9.391
+          },
+          "attempt_max_ms": 9.391
+        },
+        "pdf/recovery_brief": {
+          "attempted": 12,
+          "successful": 12,
+          "failures": {},
+          "success_latency_ms": {
+            "p50": 9.294,
+            "p95": null,
+            "p99": null,
+            "max": 12.333
+          },
+          "attempt_max_ms": 12.333
+        },
+        "text/upload_submittal": {
+          "attempted": 12,
+          "successful": 12,
+          "failures": {},
+          "success_latency_ms": {
+            "p50": 8.611,
+            "p95": null,
+            "p99": null,
+            "max": 13.357
+          },
+          "attempt_max_ms": 13.357
+        },
+        "text/reopen_submittal": {
+          "attempted": 12,
+          "successful": 12,
+          "failures": {},
+          "success_latency_ms": {
+            "p50": 7.4,
+            "p95": null,
+            "p99": null,
+            "max": 11.264
+          },
+          "attempt_max_ms": 11.264
+        },
+        "text/recovery_brief": {
+          "attempted": 12,
+          "successful": 12,
+          "failures": {},
+          "success_latency_ms": {
+            "p50": 8.967,
+            "p95": null,
+            "p99": null,
+            "max": 11.268
+          },
+          "attempt_max_ms": 11.268
+        }
+      },
+      "isolation_validation": {
+        "expected_cross_tenant_case_collisions": 0,
+        "checks_attempted": 72,
+        "checks_passed": 72,
+        "mismatches": 0
+      }
+    },
+    {
+      "startup_through_initialize_and_list_ms": 629.115,
+      "tools_advertised": 14,
+      "clients": 4,
+      "flows_planned": 96,
+      "flows_completed": 96,
+      "flows_aborted": 0,
+      "workload_seconds": 3.129,
+      "completed_flows_per_second": 30.679,
+      "client_initialize": {
+        "attempted": 4,
+        "successful": 4,
+        "failures": {},
+        "success_latency_ms": {
+          "p50": 8.183,
+          "p95": null,
+          "p99": null,
+          "max": 9.434
+        },
+        "attempt_max_ms": 9.434
+      },
+      "end_to_end": {
+        "attempted": 96,
+        "successful": 96,
+        "failures": {},
+        "success_latency_ms": {
+          "p50": 127.167,
+          "p95": 180.905,
+          "p99": null,
+          "max": 203.595
+        },
+        "attempt_max_ms": 203.595
+      },
+      "end_to_end_by_format": {
+        "text": {
+          "attempted": 48,
+          "successful": 48,
+          "failures": {},
+          "success_latency_ms": {
+            "p50": 114.138,
+            "p95": 170.643,
+            "p99": null,
+            "max": 203.595
+          },
+          "attempt_max_ms": 203.595
+        },
+        "pdf": {
+          "attempted": 48,
+          "successful": 48,
+          "failures": {},
+          "success_latency_ms": {
+            "p50": 140.579,
+            "p95": 180.905,
+            "p99": null,
+            "max": 185.687
+          },
+          "attempt_max_ms": 185.687
+        }
+      },
+      "calls": {
+        "attempted": 288,
+        "successful": 288,
+        "failures": {},
+        "success_latency_ms": {
+          "p50": 34.675,
+          "p95": 86.08,
+          "p99": 122.465,
+          "max": 128.561
+        },
+        "attempt_max_ms": 128.561
+      },
+      "stages": {
+        "pdf/upload_submittal": {
+          "attempted": 48,
+          "successful": 48,
+          "failures": {},
+          "success_latency_ms": {
+            "p50": 68.411,
+            "p95": 116.638,
+            "p99": null,
+            "max": 122.465
+          },
+          "attempt_max_ms": 122.465
+        },
+        "pdf/reopen_submittal": {
+          "attempted": 48,
+          "successful": 48,
+          "failures": {},
+          "success_latency_ms": {
+            "p50": 29.097,
+            "p95": 40.708,
+            "p99": null,
+            "max": 47.146
+          },
+          "attempt_max_ms": 47.146
+        },
+        "pdf/recovery_brief": {
+          "attempted": 48,
+          "successful": 48,
+          "failures": {},
+          "success_latency_ms": {
+            "p50": 36.589,
+            "p95": 52.967,
+            "p99": null,
+            "max": 90.023
+          },
+          "attempt_max_ms": 90.023
+        },
+        "text/upload_submittal": {
+          "attempted": 48,
+          "successful": 48,
+          "failures": {},
+          "success_latency_ms": {
+            "p50": 33.22,
+            "p95": 75.916,
+            "p99": null,
+            "max": 128.561
+          },
+          "attempt_max_ms": 128.561
+        },
+        "text/reopen_submittal": {
+          "attempted": 48,
+          "successful": 48,
+          "failures": {},
+          "success_latency_ms": {
+            "p50": 28.606,
+            "p95": 43.888,
+            "p99": null,
+            "max": 69.208
+          },
+          "attempt_max_ms": 69.208
+        },
+        "text/recovery_brief": {
+          "attempted": 48,
+          "successful": 48,
+          "failures": {},
+          "success_latency_ms": {
+            "p50": 41.684,
+            "p95": 106.571,
+            "p99": null,
+            "max": 128.423
+          },
+          "attempt_max_ms": 128.423
+        }
+      },
+      "isolation_validation": {
+        "expected_cross_tenant_case_collisions": 48,
+        "checks_attempted": 288,
+        "checks_passed": 288,
+        "mismatches": 0
+      }
+    },
+    {
+      "startup_through_initialize_and_list_ms": 582.941,
+      "tools_advertised": 14,
+      "clients": 8,
+      "flows_planned": 192,
+      "flows_completed": 192,
+      "flows_aborted": 0,
+      "workload_seconds": 6.683,
+      "completed_flows_per_second": 28.731,
+      "client_initialize": {
+        "attempted": 8,
+        "successful": 8,
+        "failures": {},
+        "success_latency_ms": {
+          "p50": 13.524,
+          "p95": null,
+          "p99": null,
+          "max": 14.306
+        },
+        "attempt_max_ms": 14.306
+      },
+      "end_to_end": {
+        "attempted": 192,
+        "successful": 192,
+        "failures": {},
+        "success_latency_ms": {
+          "p50": 270.995,
+          "p95": 372.281,
+          "p99": 425.434,
+          "max": 433.414
+        },
+        "attempt_max_ms": 433.414
+      },
+      "end_to_end_by_format": {
+        "text": {
+          "attempted": 96,
+          "successful": 96,
+          "failures": {},
+          "success_latency_ms": {
+            "p50": 234.708,
+            "p95": 325.314,
+            "p99": null,
+            "max": 371.91
+          },
+          "attempt_max_ms": 371.91
+        },
+        "pdf": {
+          "attempted": 96,
+          "successful": 96,
+          "failures": {},
+          "success_latency_ms": {
+            "p50": 302.616,
+            "p95": 402.415,
+            "p99": null,
+            "max": 433.414
+          },
+          "attempt_max_ms": 433.414
+        }
+      },
+      "calls": {
+        "attempted": 576,
+        "successful": 576,
+        "failures": {},
+        "success_latency_ms": {
+          "p50": 80.002,
+          "p95": 177.323,
+          "p99": 221.65,
+          "max": 251.247
+        },
+        "attempt_max_ms": 251.247
+      },
+      "stages": {
+        "pdf/upload_submittal": {
+          "attempted": 96,
+          "successful": 96,
+          "failures": {},
+          "success_latency_ms": {
+            "p50": 150.247,
+            "p95": 223.929,
+            "p99": null,
+            "max": 251.247
+          },
+          "attempt_max_ms": 251.247
+        },
+        "pdf/reopen_submittal": {
+          "attempted": 96,
+          "successful": 96,
+          "failures": {},
+          "success_latency_ms": {
+            "p50": 72.856,
+            "p95": 141.964,
+            "p99": null,
+            "max": 213.27
+          },
+          "attempt_max_ms": 213.27
+        },
+        "pdf/recovery_brief": {
+          "attempted": 96,
+          "successful": 96,
+          "failures": {},
+          "success_latency_ms": {
+            "p50": 74.392,
+            "p95": 98.71,
+            "p99": null,
+            "max": 104.152
+          },
+          "attempt_max_ms": 104.152
+        },
+        "text/upload_submittal": {
+          "attempted": 96,
+          "successful": 96,
+          "failures": {},
+          "success_latency_ms": {
+            "p50": 76.909,
+            "p95": 113.139,
+            "p99": null,
+            "max": 129.181
+          },
+          "attempt_max_ms": 129.181
+        },
+        "text/reopen_submittal": {
+          "attempted": 96,
+          "successful": 96,
+          "failures": {},
+          "success_latency_ms": {
+            "p50": 62.481,
+            "p95": 103.985,
+            "p99": null,
+            "max": 121.131
+          },
+          "attempt_max_ms": 121.131
+        },
+        "text/recovery_brief": {
+          "attempted": 96,
+          "successful": 96,
+          "failures": {},
+          "success_latency_ms": {
+            "p50": 92.474,
+            "p95": 168.927,
+            "p99": null,
+            "max": 182.957
+          },
+          "attempt_max_ms": 182.957
+        }
+      },
+      "isolation_validation": {
+        "expected_cross_tenant_case_collisions": 96,
+        "checks_attempted": 576,
+        "checks_passed": 576,
+        "mismatches": 0
+      }
+    }
+  ]
+}

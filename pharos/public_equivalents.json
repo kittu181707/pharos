@@ -1,0 +1,192 @@
+[
+  {
+    "manufacturer": "Schneider Electric",
+    "aliases": ["Schneider", "Square D"],
+    "product_class": "dry_type_transformer",
+    "equipment_type": "transformer",
+    "document": "https://www.farnell.com/datasheets/3744934.pdf",
+    "sha256": "fd2a28fcf805ecb7eb19413d6c23034947a174abefcc6b342886c1248cd1d5e1",
+    "retrieved_at": "2026-12-08T05:35:16Z",
+    "page": 1,
+    "ratings": {
+      "primary_voltage_v": [480, "Primary voltage 480 V delta"],
+      "secondary_voltage_v": [208, "Secondary voltage 208Y/120 V"],
+      "frequency_hz": [60, "Network Frequency 60 Hz"]
+    },
+    "models": [
+      {"model": "EXN30T3H", "rated_kva": 30, "quote": "Rated operational power in VA 30 kVA", "identity_quote": "EXN30T3H"}
+    ]
+  },
+  {
+    "manufacturer": "Hammond Power Solutions",
+    "aliases": ["HPS"],
+    "product_class": "dry_type_transformer",
+    "equipment_type": "transformer",
+    "document": "https://documents.hammondpowersolutions.com/documents/Literature/Low_Voltage_Distribution_(Encapsulated_and_Ventilated)_Brochures/Express-L-Commercial-Low-Voltage-Distribution-Transformers.pdf",
+    "sha256": "03a37d63f6607bf5d34bf4f6f520673150c90b6d802a26a2c41b4000e4fc6061",
+    "retrieved_at": "2026-12-08T05:34:07Z",
+    "page": 4,
+    "ratings": {
+      "primary_voltage_v": [480, "480D PRIMARY VOLTS 208Y/120 SECONDARY VOLTS 60 HZ"],
+      "secondary_voltage_v": [208, "480D PRIMARY VOLTS 208Y/120 SECONDARY VOLTS 60 HZ"],
+      "frequency_hz": [60, "480D PRIMARY VOLTS 208Y/120 SECONDARY VOLTS 60 HZ"]
+    },
+    "models": [
+      {"model": "EL1A0015MB", "rated_kva": 15, "quote": "15 EL1A0015MB DH1-N2"},
+      {"model": "EL1A0030MB", "rated_kva": 30, "quote": "30 EL1A0030MB DH2-N2"},
+      {"model": "EL1A0045MB", "rated_kva": 45, "quote": "45 EL1A0045MB DH2-N2"},
+      {"model": "EL1A0075MB", "rated_kva": 75, "quote": "75 EL1A0075MB DH3-N2"}
+    ]
+  },
+  {
+    "manufacturer": "Acme Electric",
+    "aliases": ["Acme"],
+    "product_class": "dry_type_transformer",
+    "equipment_type": "transformer",
+    "document": "https://do1jvmih5t6vs.cloudfront.net/userfiles/ad/documents/acme_electric_t3030k0013b_specification_sheet.pdf",
+    "sha256": "a1c4f8a579a5656fcbe883f5ec95a355c5caf116d7b5c5d1abdd15c73c80632b",
+    "retrieved_at": "2026-12-08T09:15:09Z",
+    "page": 1,
+    "ratings": {
+      "primary_voltage_v": [480, "Low Voltage Distribution Transformer - Three Phase, 480Δ - 208Y/120V, 30kVA"],
+      "secondary_voltage_v": [208, "Low Voltage Distribution Transformer - Three Phase, 480Δ - 208Y/120V, 30kVA"],
+      "nema_type": ["3R", "Nema Rating NEMA 3R"]
+    },
+    "models": [
+      {"model": "T3030K0013B", "rated_kva": 30, "quote": "Low Voltage Distribution Transformer - Three Phase, 480Δ - 208Y/120V, 30kVA", "identity_quote": "Catalog # T3030K0013B"}
+    ]
+  },
+  {
+    "manufacturer": "Jefferson Electric",
+    "aliases": ["Jefferson"],
+    "product_class": "dry_type_transformer",
+    "equipment_type": "transformer",
+    "document": "https://cdn.stevenengineering.com/wordpressprd/wp-content/uploads/2021/04/55_MAIN.pdf",
+    "sha256": "20cc7287ade174ddcd3220e85e4de004f446cd80e8a34463155a54d172e3d334",
+    "retrieved_at": "2026-12-08T09:15:55Z",
+    "page": 15,
+    "ratings": {
+      "primary_voltage_v": [480, "480V Delta — 208Y/120V"],
+      "secondary_voltage_v": [208, "480V Delta — 208Y/120V"],
+      "nema_type": ["3R", "150°C Temperature Rise • Aluminum Windings • NEMA3R Enclosures"]
+    },
+    "models": [
+      {"model": "423-9164-000", "rated_kva": 15, "quote": "15 423-9164-000 24 22 19 21 15.8 12 240 T480E 223-7008-030", "identity_quote": "423-9164-000"},
+      {"model": "423-9194-000", "rated_kva": 30, "quote": "30 423-9194-000 24 25 22 22 18.1 13 360 T480E 223-7008-075", "identity_quote": "423-9194-000"},
+      {"model": "423-9214-000", "rated_kva": 45, "quote": "45 423-9214-000 24 28 25 23.5 19.5 14.5 480 T480E 223-7008-075", "identity_quote": "423-9214-000"},
+      {"model": "423-9234-000", "rated_kva": 75, "quote": "75 423-9234-000 24 32 27 26 23.5 16 625 T480E 223-7008-075", "identity_quote": "423-9234-000"},
+      {"model": "423-9264-000", "rated_kva": 150, "quote": "150 423-9264-000 24 42 33 32.5 30 21 1,125 T480E n/a", "identity_quote": "423-9264-000"},
+      {"model": "423-9314-000", "rated_kva": 300, "quote": "300 423-9314-000 24 52 35 37 30.8 25 1,895 T480E n/a", "identity_quote": "423-9314-000"},
+      {"model": "423-9344-000", "rated_kva": 500, "quote": "500 423-9344-000 24 60 48 43.5 42 27 3,220 T480M n/a", "identity_quote": "423-9344-000"}
+    ]
+  },
+  {
+    "manufacturer": "Prolec GE",
+    "aliases": ["Prolec"],
+    "product_class": "liquid_pad_mount_transformer",
+    "equipment_type": "transformer",
+    "document": "https://www.prolec.energy/wp-content/uploads/2025/01/PGE_Data-Sheet_Three-Phase-Pad-Mounted_RGB_ENG_0224_V1-1-1.pdf",
+    "sha256": "f8d1076cb686a1ff13e08e7bfd3128dce1835b5ff9e8bc338c25978ad0aedc10",
+    "retrieved_at": "2026-12-08T09:17:02Z",
+    "page": 2,
+    "ratings": {
+      "frequency_hz": [60, "Frequency 60 Hz"]
+    },
+    "models": [
+      {"model": "Three-Phase Pad-Mounted 500 kVA ONAN", "rated_kva": 500, "quote": "500 74 62 70 5,950 284", "identity_quote": "Prolec GE three-phase pad-mounted transformers"},
+      {"model": "Three-Phase Pad-Mounted 750 kVA ONAN", "rated_kva": 750, "quote": "750 75 72 72 6,950 275", "identity_quote": "Prolec GE three-phase pad-mounted transformers"},
+      {"model": "Three-Phase Pad-Mounted 1000 kVA ONAN", "rated_kva": 1000, "quote": "1,000 78 75 75 7,800 315", "identity_quote": "Prolec GE three-phase pad-mounted transformers"},
+      {"model": "Three-Phase Pad-Mounted 1500 kVA ONAN", "rated_kva": 1500, "quote": "1,500 83 80 83 10,600 375", "identity_quote": "Prolec GE three-phase pad-mounted transformers"},
+      {"model": "Three-Phase Pad-Mounted 2000 kVA ONAN", "rated_kva": 2000, "quote": "2,000 86 85 89 12,000 440", "identity_quote": "Prolec GE three-phase pad-mounted transformers"},
+      {"model": "Three-Phase Pad-Mounted 2500 kVA ONAN", "rated_kva": 2500, "quote": "2,500 87 88 96 14,000 490", "identity_quote": "Prolec GE three-phase pad-mounted transformers"}
+    ]
+  },
+  {
+    "manufacturer": "Schneider Electric",
+    "aliases": ["Schneider", "APC"],
+    "product_class": "ups",
+    "equipment_type": "ups",
+    "document": "https://cigroup-us.com/wp-content/uploads/2022/04/Galaxy-3500-Technical-Specs-.pdf",
+    "sha256": "47412a1924fa91cffba03f2537c73e0e2b06bf0af9b67360f360baea11dab7ec",
+    "retrieved_at": "2026-12-08T09:16:01Z",
+    "page": 8,
+    "ratings": {
+      "primary_voltage_v": [208, "10–30 kVA 208/220 V"],
+      "secondary_voltage_v": [208, "10–30 kVA 208/220 V"]
+    },
+    "models": [
+      {"model": "Galaxy 3500 10kVA 208V", "rated_kva": 10, "quote": "10kVA208V 87.5 91.8 92.9 93.2", "identity_quote": "Galaxy350010kVA208V"},
+      {"model": "Galaxy 3500 15kVA 208V", "rated_kva": 15, "quote": "15kVA208V 90.4 92.9 93.1 93", "identity_quote": "Galaxy350015kVA208V"},
+      {"model": "Galaxy 3500 20kVA 208V", "rated_kva": 20, "quote": "20kVA208V 88.6 92.4 93.3 93.4", "identity_quote": "Galaxy350020kVA208V"},
+      {"model": "Galaxy 3500 30kVA 208V", "rated_kva": 30, "quote": "30kVA208V 91.2 93.3 93.3 93.1", "identity_quote": "Galaxy350030kVA208V"}
+    ]
+  },
+  {
+    "manufacturer": "Vertiv",
+    "aliases": ["Liebert", "Emerson Network Power"],
+    "product_class": "ups",
+    "equipment_type": "ups",
+    "document": "https://www.vertiv.com/498565/globalassets/products/critical-power/uninterruptible-power-supplies-ups/liebert-ita2-30kva-ups-user-manual_v1.2.pdf",
+    "sha256": "1042de7af378c1742be594f8d3b236930054c5d4fa1f1d1fc9963332b6188697",
+    "retrieved_at": "2026-12-08T09:16:17Z",
+    "page": 1,
+    "ratings": {
+      "primary_voltage_v": [208, "Liebert ITA2 30kVA UPS User Manual (208V)"],
+      "secondary_voltage_v": [208, "Liebert ITA2 30kVA UPS User Manual (208V)"]
+    },
+    "models": [
+      {"model": "Liebert ITA2 30kVA", "rated_kva": 30, "quote": "Liebert ITA2 30kVA UPS", "identity_quote": "Liebert ITA2 30kVA"}
+    ]
+  },
+  {
+    "manufacturer": "Caterpillar",
+    "aliases": ["Cat"],
+    "product_class": "diesel_generator",
+    "equipment_type": "generator",
+    "document": "https://www.depco.com/wp-content/uploads/2024/07/Caterpillar-500-kW-D500-GC-Submittal.pdf",
+    "sha256": "d7d3986047f86851f62ec2f948e1f2643cf131bdf632c26280d67f5b277a568a",
+    "retrieved_at": "2026-12-08T09:15:26Z",
+    "page": 1,
+    "ratings": {
+      "frequency_hz": [60, "Frequency 60 Hz"],
+      "primary_voltage_v": [480, "Voltages 480V 600V"]
+    },
+    "models": [
+      {"model": "D500 GC", "rated_kva": 625, "quote": "D500 GC 500 ekW, 625 kVA EPA Certified for Stationary Emergency Application", "identity_quote": "Cat® D500 GC"}
+    ]
+  },
+  {
+    "manufacturer": "Kohler",
+    "aliases": ["Kohler Power"],
+    "product_class": "diesel_generator",
+    "equipment_type": "generator",
+    "document": "https://resources.kohler.com/power/kohler/industrial/pdf/g5404.pdf",
+    "sha256": "5a30ccb8ba28c8bd9541902351f33719e5375e68a6cf41b246e26f96ccdae8ff",
+    "retrieved_at": "2026-12-08T09:15:29Z",
+    "page": 1,
+    "ratings": {
+      "frequency_hz": [60, "60Hz Standby: kW 400-510 kVA 500-638"],
+      "primary_voltage_v": [480, "208-600 V Diesel"]
+    },
+    "models": [
+      {"model": "500REOZJB", "rated_kva": 625, "quote": "Standby: kW 400-510 kVA 500-638", "identity_quote": "500REOZJB"}
+    ]
+  },
+  {
+    "manufacturer": "Cummins",
+    "aliases": ["Cummins Power Generation"],
+    "product_class": "diesel_generator",
+    "equipment_type": "generator",
+    "document": "https://www.srindustrialsa.com/wp-content/uploads/2021/08/C500D6-KTA19G2.pdf",
+    "sha256": "45f192c5252730f8896573e31731d4c9ec3060a8bfc266e1675846192332b9c1",
+    "retrieved_at": "2026-12-08T09:17:30Z",
+    "page": 1,
+    "ratings": {
+      "frequency_hz": [60, "RATED SPEED r.p.m 1800"],
+      "primary_voltage_v": [220, "STANDARD VOLTAGE V 220/127"]
+    },
+    "models": [
+      {"model": "C500D6", "rated_kva": 500, "quote": "ESP POWER kVA 500 POWER kW 400", "identity_quote": "C500D6 INDUSTRIAL RANGE"}
+    ]
+  }
+]
