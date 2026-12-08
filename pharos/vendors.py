@@ -17,7 +17,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Any, Callable, Literal, Protocol, runtime_checkable
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, Field, model_validator
 
 from .equipment_catalog import category_synonym
 from .ingest import MAX_DOCUMENT_BYTES, ParsedDocument, parse_bytes
@@ -72,7 +72,7 @@ def _parse_date(value: str) -> date:
     if not match:
         raise ValueError(value)
     return date(int(match["y"]), _MONTH_NUMBER[match["m"][:3].casefold()], int(match["d"]))
-_HOLDER = re.compile(r"\b(?:certificate holder|credential holder|named insured|licensee|issued to|holder)\s*[:=]\s*([^·;\n]+)", re.I)
+_HOLDER = re.compile(r"\b(?:certificate holder|credential holder|named insured|licensee|issued to|holder)\s*[:=]\s*([^·;|\n]+)", re.I)
 
 
 _DOTTED_SUFFIX = re.compile(
@@ -98,6 +98,90 @@ def _entity(value: str) -> tuple[str, ...]:
 
 def _same_entity(left: str, right: str) -> bool:
     return bool(_entity(left) and _entity(left) == _entity(right))
+
+
+_US_STATES = {
+    "AL": "Alabama", "AK": "Alaska", "AZ": "Arizona", "AR": "Arkansas", "CA": "California", "CO": "Colorado",
+    "CT": "Connecticut", "DE": "Delaware", "DC": "District of Columbia", "FL": "Florida", "GA": "Georgia",
+    "HI": "Hawaii", "ID": "Idaho", "IL": "Illinois", "IN": "Indiana", "IA": "Iowa", "KS": "Kansas",
+    "KY": "Kentucky", "LA": "Louisiana", "ME": "Maine", "MD": "Maryland", "MA": "Massachusetts",
+    "MI": "Michigan", "MN": "Minnesota", "MS": "Mississippi", "MO": "Missouri", "MT": "Montana",
+    "NE": "Nebraska", "NV": "Nevada", "NH": "New Hampshire", "NJ": "New Jersey", "NM": "New Mexico",
+    "NY": "New York", "NC": "North Carolina", "ND": "North Dakota", "OH": "Ohio", "OK": "Oklahoma",
+    "OR": "Oregon", "PA": "Pennsylvania", "RI": "Rhode Island", "SC": "South Carolina", "SD": "South Dakota",
+    "TN": "Tennessee", "TX": "Texas", "UT": "Utah", "VT": "Vermont", "VA": "Virginia", "WA": "Washington",
+    "WV": "West Virginia", "WI": "Wisconsin", "WY": "Wyoming", "PR": "Puerto Rico",
+}
+_STATE_BY_NAME = {name.casefold(): code for code, name in _US_STATES.items()}
+
+
+def _state_code(value: str) -> str | None:
+    """The USPS code for a US state, territory or DC written as a name or as a postal code."""
+    text = " ".join(value.replace(".", " ").split())
+    if text.upper() in _US_STATES and (len(text) == 2):
+        return text.upper()
+    return _STATE_BY_NAME.get(text.casefold())
+
+
+def _jurisdiction_aliases(value: str) -> list[str]:
+    """Spellings that name the same jurisdiction (state name <-> postal code); otherwise the value itself."""
+    code = _state_code(value)
+    return [value] if code is None else [value, code, _US_STATES[code]]
+
+
+def _jurisdiction_match(required: str, offered: str) -> bool:
+    code = _state_code(required)
+    if code is not None:
+        return _state_code(offered) == code
+    return _matches(required, offered)
+
+
+def _jurisdiction_in_text(jurisdiction: str, text: str) -> bool:
+    """The text names the jurisdiction; a two-letter postal code counts only when written in capitals."""
+    code = _state_code(jurisdiction)
+    if code is None:
+        return _matches(jurisdiction, text)
+    return (_matches(_US_STATES[code], text)
+            or re.search(rf"(?<![A-Za-z0-9]){code}(?![A-Za-z0-9])", text) is not None)
+
+
+_COVERAGE_WORDS = {
+    "general_liability": (r"general\s+liability", "CGL", "GL"),
+    "products_liability": (r"products?\s+liability", r"products?[\s/-]+completed\s+operations", "PCO"),
+    "workers_compensation": (r"workers['’]?\s+comp(?:ensation)?", "WC"),
+    "auto": (r"auto(?:mobile)?(?:\s+liability)?", "AL"),
+    "umbrella": (r"umbrella", r"excess\s+liability", "XS"),
+}
+_COVERAGE_ALIASES = {
+    "gl": "general_liability", "cgl": "general_liability", "commercial_general_liability": "general_liability",
+    "general_liability": "general_liability",
+    "products_liability": "products_liability", "products": "products_liability", "product_liability": "products_liability",
+    "pco": "products_liability", "products_completed_operations": "products_liability",
+    "wc": "workers_compensation", "workers_comp": "workers_compensation", "workers_compensation": "workers_compensation",
+    "workman_s_compensation": "workers_compensation", "workmens_compensation": "workers_compensation",
+    "workers_compensation_and_employers_liability": "workers_compensation",
+    "auto": "auto", "al": "auto", "auto_liability": "auto", "automobile": "auto", "automobile_liability": "auto",
+    "commercial_auto": "auto", "business_auto": "auto",
+    "umbrella": "umbrella", "excess": "umbrella", "excess_liability": "umbrella", "umbrella_liability": "umbrella",
+    "excess_umbrella": "umbrella", "umbrella_excess": "umbrella", "xs": "umbrella",
+}
+
+
+def _normalize_coverage(value):
+    """Map common insurance abbreviations and spellings (GL, CGL, WC, Auto/AL, Umbrella) to the full line."""
+    if not isinstance(value, str):
+        return value
+    key = re.sub(r"[^a-z0-9]+", "_", value.casefold().replace("'", "").replace("’", "")).strip("_")
+    return _COVERAGE_ALIASES.get(key, value)
+
+
+def _coverage_named(coverage: str, text: str) -> bool:
+    """The text names the coverage line in full or by its standard abbreviation (capital letters only for 2-3 letters)."""
+    for alternative in _COVERAGE_WORDS[coverage]:
+        flags = 0 if re.fullmatch(r"[A-Z]{2,3}", alternative) else re.I
+        if re.search(rf"(?<![A-Za-z0-9])(?:{alternative})(?![A-Za-z])", text, flags):
+            return True
+    return False
 
 
 def _expiry(quote: str) -> set[date]:
@@ -749,13 +833,19 @@ class LicenseRecord(BaseModel, extra="forbid"):
 
 
 class InsuranceRequirement(BaseModel, extra="forbid"):
-    coverage: Literal["general_liability", "products_liability", "workers_compensation", "auto", "umbrella"]
+    coverage: Annotated[
+        Literal["general_liability", "products_liability", "workers_compensation", "auto", "umbrella"],
+        BeforeValidator(_normalize_coverage),
+    ] = Field(description="Coverage line. Common abbreviations (GL, CGL, WC, Auto, AL, Umbrella) are accepted and normalized.")
     minimum_limit: Annotated[float, Field(ge=0)]
     currency: Currency
 
 
 class InsuranceRecord(BaseModel, extra="forbid"):
-    coverage: Literal["general_liability", "products_liability", "workers_compensation", "auto", "umbrella"]
+    coverage: Annotated[
+        Literal["general_liability", "products_liability", "workers_compensation", "auto", "umbrella"],
+        BeforeValidator(_normalize_coverage),
+    ] = Field(description="Coverage line. Common abbreviations (GL, CGL, WC, Auto, AL, Umbrella) are accepted and normalized.")
     carrier: Text
     limit: Annotated[float, Field(ge=0)]
     currency: Currency
@@ -826,7 +916,14 @@ class PrequalificationRequirements(BaseModel, extra="forbid"):
     required_category: Text | None = None
     min_largest_unit: Annotated[float, Field(gt=0)] | None = None
     capacity_unit: Text | None = None
-    require_litigation_disclosure: bool = True
+    require_litigation_disclosure: bool | None = Field(
+        default=None,
+        description=(
+            "true: a litigation disclosure is mandatory (missing -> data request or failure per policy). false: not "
+            "scored. Omitted: scored only when the packet supplies a litigation record, because a buyer who did not "
+            "list the criterion has not required it."
+        ),
+    )
     missing_mandatory_item_policy: Literal["needs_data", "fail"] = Field(
         default="needs_data",
         description=(
@@ -976,6 +1073,7 @@ def _has_amount(quote: str, label: str, number: float, currency: str) -> bool:
     return _amount_values(quote, label, currency) == {Decimal(str(number))}
 
 
+_NAMED_INSURED = re.compile(r"\bnamed\s+insured\s*[:=]?\s+(.+?)(?:\s+only)?\s*(?:[.;·|\n]|$)", re.I)
 _UNLABELLED_HOLDER = re.compile(r"\b(?:issued to|granted to|named insured|licensee|holder)\s*[:=]?\s+([^·;\n,]+)", re.I)
 
 
@@ -993,13 +1091,23 @@ def _own_document_binding(record, entity: str, own_documents) -> bool:
     return all(_same_entity(named.strip(), entity) for named in _UNLABELLED_HOLDER.findall(quote))
 
 
-def _bound_credential(record, entity: str, reference: str, own_documents=None) -> bool:
+def _entity_leads_excerpt(record, entity: str) -> bool:
+    """The excerpt is a record row whose first cell is the vendor itself and which names no other labelled holder."""
+    quote = record.evidence.quote
+    cells = [cell.strip() for cell in re.split(r"[·;|\n]", quote) if cell.strip()]
+    return (bool(cells) and _same_entity(cells[0], entity) and not _HOLDER.search(quote)
+            and not _NAMED_INSURED.search(quote)
+            and (record.holder is None or _same_entity(record.holder, entity)))
+
+
+def _bound_credential(record, entity: str, reference: str, own_documents=None, coverage: str | None = None) -> bool:
     quote = record.evidence.quote
     holders = _HOLDER.findall(quote)
     return (((bool(holders) and all(_same_entity(holder, entity) for holder in holders))
-             or _own_document_binding(record, entity, own_documents))
+             or _own_document_binding(record, entity, own_documents) or _entity_leads_excerpt(record, entity))
             and (record.holder is None or _same_entity(record.holder, entity))
-            and not _NEGATIVE.search(quote) and _clause_supports(reference, quote)
+            and not _NEGATIVE.search(quote)
+            and (_clause_supports(reference, quote) or (coverage is not None and _coverage_named(coverage, quote)))
             and record.expires_on is not None and _expiry(quote) == {record.expires_on})
 
 
@@ -1049,24 +1157,71 @@ _BONDING_LABEL = (r"(?:(?:single|aggregate|surety)\s+)*(?:bonding|bond|bonded)\s
                   r"|surety\s+(?:capacity|limit)")
 
 
+def _currency_amounts(quote: str, currency: str) -> set[Decimal]:
+    """Every amount in the quote written with this currency's code or symbol, label or no label."""
+    marks = {mark.casefold() for mark in _CURRENCY_MARK.findall(quote)}
+    if len(marks) > 1:
+        return set()
+    symbol = _CURRENCY_SYMBOLS.get(currency)
+    cur = rf"(?:{re.escape(currency)}|{symbol})" if symbol else re.escape(currency)
+    values: set[Decimal] = set()
+    for pattern in (rf"{cur}\s?{_AMOUNT_BODY}(?!\d|[.,]\d)", rf"{_AMOUNT_BODY}\s+{cur}(?![A-Za-z])"):
+        values |= {_scaled(raw, scale or None) for raw, scale in re.findall(pattern, quote, re.I)}
+    return values
+
+
+def _has_insurance_limit(record) -> bool:
+    """The certificate excerpt states exactly the record's limit.
+
+    A certificate row often gives the coverage line and a single currency amount without a limit label
+    ("GL USD 2,000,000"); that lone amount is read as the limit. Several different amounts need a label.
+    """
+    quote = record.evidence.quote
+    values = _amount_values(quote, _INSURANCE_LIMIT, record.currency) or _currency_amounts(quote, record.currency)
+    return values == {Decimal(str(record.limit))}
+
+
+def _wrong_insured(record, entity: str) -> str | None:
+    """Name of a different insured when the certificate is for someone other than the vendor, else None."""
+    quote = record.evidence.quote
+    names = [name.strip() for name in _NAMED_INSURED.findall(quote)]
+    if any(_same_entity(name, entity) for name in names):
+        return None
+    if names:
+        return names[0]
+    cells = [cell.strip() for cell in re.split(r"[·;|\n]", quote) if cell.strip()]
+    if cells and _same_entity(cells[0], entity):
+        return None
+    if record.holder is not None and not _same_entity(record.holder, entity):
+        return record.holder
+    return None
+
+
 def _insurance_disqualified(records, wanted, entity: str, as_of: date):
-    """Definitive insurance disqualifier from excerpts that state the limit, even if they omit the holder."""
+    """Definitive insurance disqualifier on every record: expired, issued to another insured, or below the limit.
+
+    A disqualifier that the cited evidence states outranks a request for cleaner formatting. It applies only when
+    no held record is unexpired, correctly insured and adequate, which the caller has already ruled out.
+    """
     findings: list[str] = []
     for record in records:
         quote = record.evidence.quote
-        holders = _HOLDER.findall(quote)
-        if (not all(_same_entity(holder, entity) for holder in holders)
-                or (record.holder is not None and not _same_entity(record.holder, entity))
-                or _NEGATIVE.search(quote)
-                or not _has_amount(quote, _INSURANCE_LIMIT, record.limit, record.currency)):
+        reasons: list[str] = []
+        other = _wrong_insured(record, entity)
+        if other is not None:
+            reasons.append(f"The certificate names {other} as insured, not {entity}.")
+        if (record.expires_on is not None and record.expires_on < as_of and _expiry(quote) == {record.expires_on}
+                and not re.search(r"\brenew\w*|\breinstat\w*|\bextend\w*", quote, re.I)):
+            reasons.append(f"The certificate expired on {record.expires_on.isoformat()}.")
+        if (not reasons and record.currency == wanted.currency and record.limit < wanted.minimum_limit
+                and _has_insurance_limit(record) and not _NEGATIVE.search(quote)
+                and all(_same_entity(holder, entity) for holder in _HOLDER.findall(quote))
+                and (record.holder is None or _same_entity(record.holder, entity))):
+            reasons.append(f"The stated limit {record.limit:,.0f} {record.currency} is below the "
+                           f"required {wanted.minimum_limit:,.0f} {wanted.currency}.")
+        if not reasons:
             return None
-        if record.expires_on is not None and record.expires_on < as_of and _expiry(quote) == {record.expires_on}:
-            findings.append(f"The certificate expired on {record.expires_on.isoformat()}.")
-        elif record.currency == wanted.currency and record.limit < wanted.minimum_limit:
-            findings.append(f"The stated limit {record.limit:,.0f} {record.currency} is below the required "
-                            f"{wanted.minimum_limit:,.0f} {wanted.currency}.")
-        else:
-            return None
+        findings.append(" ".join(reasons))
     return (findings[0], [record.evidence for record in records]) if findings else None
 
 
@@ -1233,16 +1388,18 @@ def _check_originals(criteria: list[CriterionResult], originals: list[VendorOrig
 
 def _legal_excerpt_binds_record(legal: LegalRecord) -> bool:
     """Screen one concise, self-contained legal record without borrowing fields."""
-    parts = [" ".join(part.split()).casefold() for part in re.split(r"[·;\n]", legal.evidence.quote)]
-    if len(parts) != 4 or parts[0] != " ".join(legal.legal_name.split()).casefold():
+    parts = [" ".join(part.split()).casefold().rstrip(".") for part in re.split(r"[·;|\n]", legal.evidence.quote)]
+    if len(parts) != 4 or parts[0] != " ".join(legal.legal_name.split()).casefold().rstrip("."):
         return False
 
-    jurisdiction = re.escape(" ".join(legal.jurisdiction.split()).casefold())
+    jurisdiction = "|".join(re.escape(" ".join(alias.split()).casefold())
+                            for alias in _jurisdiction_aliases(legal.jurisdiction))
     identifier = re.escape(" ".join(legal.registration_id.split()).casefold())
     patterns = {
-        "jurisdiction": rf"(?:jurisdiction\s*[:=]\s*)?{jurisdiction}",
-        "identifier": rf"registration(?:\s+(?:number|no\.?|id))?(?:\s*[:=#]\s*|\s+){identifier}",
-        "status": rf"status\s*[:=]\s*{legal.status}",
+        "jurisdiction": rf"(?:jurisdiction\s*[:=]\s*)?(?:{jurisdiction})",
+        "identifier": rf"(?:(?:registration|entity|company|corporate|file|filing|reg\.?)(?:\s+(?:number|no\.?|id))?"
+                      rf"(?:\s*[:=#]\s*|\s+))?{identifier}",
+        "status": rf"(?:status\s*[:=]\s*)?{legal.status}",
     }
     covered = set()
     for part in parts[1:]:
@@ -1284,13 +1441,22 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
 
     own_docs = set(packet.documents)
     for jurisdiction in req.license_jurisdictions:
-        held_records = [license for license in packet.licenses if _matches(jurisdiction, license.jurisdiction)]
+        held_records = [license for license in packet.licenses if _jurisdiction_match(jurisdiction, license.jurisdiction)]
         if not held_records:
+            if packet.licenses:
+                # Keep what was submitted so the buyer sees why it does not satisfy this jurisdiction.
+                held_elsewhere = ", ".join(sorted({f"{record.number} ({record.jurisdiction})" for record in packet.licenses}))
+                criteria.append(_criterion(
+                    f"license:{jurisdiction}", f"License · {jurisdiction}", absent_status,
+                    f"No {jurisdiction} license was supplied; the license(s) submitted are for other jurisdictions "
+                    f"({held_elsewhere}) and do not establish authority in {jurisdiction}.",
+                    [record.evidence for record in packet.licenses]))
+                continue
             criteria.append(absent(f"license:{jurisdiction}", f"License · {jurisdiction}",
                                    f"No license record for {jurisdiction} was supplied."))
             continue
         proven = [record for record in held_records if _bound_credential(record, packet.legal_name, record.number, own_docs)
-                  and _matches(jurisdiction, record.evidence.quote)]
+                  and _jurisdiction_in_text(jurisdiction, record.evidence.quote)]
         expired = _expired_on_evidence(held_records, packet.legal_name, packet.as_of, lambda record: record.number)
         if expired and not proven:
             held = max(expired, key=lambda license: license.expires_on)
@@ -1353,8 +1519,9 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
                 continue
             held_records = live
         proven = [record for record in held_records
-                  if _bound_credential(record, packet.legal_name, wanted.coverage.replace("_", " "), own_docs)
-                  and _has_amount(record.evidence.quote, _INSURANCE_LIMIT, record.limit, record.currency)]
+                  if _bound_credential(record, packet.legal_name, wanted.coverage.replace("_", " "), own_docs,
+                                       wanted.coverage)
+                  and _has_insurance_limit(record)]
         if not proven:
             disqualified = _insurance_disqualified(held_records, wanted, packet.legal_name, packet.as_of)
             if disqualified:
@@ -1469,7 +1636,9 @@ def prequalify_vendor(request: PrequalificationRequest) -> VendorPrequalificatio
                                        f"{stated:,.0f} {financial.currency} for fiscal year {financial.fiscal_year} meets the requirement.",
                                        [financial.evidence]))
 
-    if req.require_litigation_disclosure:
+    litigation_required = (req.require_litigation_disclosure if req.require_litigation_disclosure is not None
+                           else packet.litigation is not None)
+    if litigation_required:
         if packet.litigation is None:
             criteria.append(absent("litigation", "Legal · litigation disclosure",
                                    "No litigation or disclosure record was supplied."))

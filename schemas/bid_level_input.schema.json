@@ -780,7 +780,7 @@
         "$ref": "#/$defs/CommercialBid"
       },
       "maxItems": 50,
-      "minItems": 2,
+      "minItems": 1,
       "title": "Bids",
       "type": "array"
     },

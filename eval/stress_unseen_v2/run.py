@@ -51,8 +51,18 @@ def read_json(path):
 def verify_manifest():
     path = ROOT / "MANIFEST.json"
     manifest = read_json(path)
+    # The set was frozen on Windows with CRLF line endings; .gitattributes checks eval/** out with LF.
+    # A file matches if its bytes, or the same text with CRLF line endings, hash to the frozen value.
+    def frozen_hash(name, data):
+        raw = hashlib.sha256(data).hexdigest()
+        crlf = hashlib.sha256(data.replace(b"
+", b"
+").replace(b"
+", b"
+")).hexdigest()
+        return crlf if manifest["files"].get(name) == crlf else raw
     current = {
-        p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+        p.relative_to(ROOT).as_posix(): frozen_hash(p.relative_to(ROOT).as_posix(), p.read_bytes())
         for p in (ROOT / "cases").rglob("*") if p.is_file()
     }
     if manifest["algorithm"] != "sha256" or manifest["files"] != current or manifest["file_count"] != len(current):
