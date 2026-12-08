@@ -748,7 +748,14 @@ def find_alternatives(ctx: CaseContext, max_candidates: int = 10, *,
             matches_list = [f"{r.label}: {r.submittal_value} ({r.basis})" for r in reqs if r.verdict == "complies"]
             shortfalls = [f"{r.label}: {r.submittal_value} against {r.basis}" for r in reqs if r.verdict == "deviates"]
             deferred = _mark_deferrals(reqs, f)
-            open_pts = [deferred.get(r.field, f"{r.label}: {r.verdict}") for r in reqs if r.verdict not in {"complies", "deviates"}]
+            # A catalogue sheet that never states the supply frequency is not a gap in the rating itself: it is carried as
+            # a note to confirm at submittal, while every stated rating is still compared. Indexed catalogues keep the gap.
+            # A frequency column or label left blank is still a gap: only a sheet with no frequency field at all is relaxed.
+            mentions_frequency = any(re.search(r"\bfreq|\bHz\b|frequency", p.text, re.I) for p in doc.pages if p.status == "ok")
+            unstated_frequency = [r for r in reqs if r.field == "frequency_hz" and r.verdict == "missing"
+                                  and not indexed and not mentions_frequency]
+            open_pts = [deferred.get(r.field, f"{r.label}: {r.verdict}") for r in reqs
+                        if r.verdict not in {"complies", "deviates"} and r not in unstated_frequency]
             if not reqs:
                 open_pts.append("No supported buyer requirements could be evaluated. Request the requirements before proposing an equivalent.")
             if indexed:
@@ -756,6 +763,8 @@ def find_alternatives(ctx: CaseContext, max_candidates: int = 10, *,
                 if ctx.equipment_type == "transformer" and not {"rated_kva", "frequency_hz"}.issubset(used):
                     open_pts.append("Provide the required kVA and frequency before shortlisting an indexed transformer.")
             notes: list[str] = []
+            if unstated_frequency:
+                notes.append("the datasheet does not state the supply frequency; confirm it at submittal")
             if not model:
                 notes.append("the datasheet does not state a model designation; it cannot be ordered from this document alone")
             if any(re.search(r"\boption(al|s)?\b", p.text, re.I) for p in doc.pages if p.status == "ok"):

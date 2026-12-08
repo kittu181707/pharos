@@ -138,7 +138,11 @@ def _native_mass(value: float) -> Decimal:
     return mass
 
 
-_LIFT_HEADROOM = Decimal("0.2")  # whole-unit weight must leave this share of the elevator limit free before rigging is assumed to fit
+_SECTIONAL_HINT = re.compile(r"\b(?:section\w*|split\w*|modular|knock\w*|disassembl\w*|segment\w*|in\s+parts|in\s+pieces|"
+                             r"shipping\s+(?:group|unit|piece)s?|ships?\s+in\s+\d+|multi-?piece)\b", re.I)
+_LIFT_HEADROOM_SPLIT = Decimal("0.2")  # a sectional shipment is mentioned: keep more margin for rigging
+_LIFT_HEADROOM = Decimal("0.1")  # single-piece unit: rigging and pallet are small next to the whole-unit weight
+_WHOLE_INSTALLATION = re.compile(r"\b(?:install\w*|in-service|in\s+service|operating|net|total|filled|complete|with\s+oil|incl\w*\.?\s+oil)\b", re.I)
 
 
 def _above_mass(load: Decimal, limit: Decimal) -> bool:
@@ -335,6 +339,14 @@ def disposition_for(findings: list[Finding], missing: list[str], needs_human: li
     return "needs_review", cited
 
 
+def _sectional_shipment_hint(ctx: CaseContext) -> bool:
+    """True when the supplier document mentions shipping sections, splits or modules (so a total may not be one lift)."""
+    doc = ctx.docs.get("alternate")
+    if doc is None:
+        return False
+    return any(_SECTIONAL_HINT.search(page.text) for page in doc.pages if page.status == "ok")
+
+
 def _elevator(ctx: CaseContext, missing: list[str]) -> Optional[Finding]:
     """A section under the elevator limit clears only when gross load is known and consistent."""
     cap = ctx.constraints["elevator_capacity_kg"]
@@ -351,19 +363,24 @@ def _elevator(ctx: CaseContext, missing: list[str]) -> Optional[Finding]:
     ask_gross = (f"Please state the complete gross weight of each lift, including rigging, pallets and handling equipment (or the weight of all additional payload). "
                  f"The freight elevator limit is {U.fmt(cap_kg)} kg.")
     bounded = False
+    headroom_share = _LIFT_HEADROOM_SPLIT
     section = hv
     if hv.status != "documented":
         bound = ship_total if ship_total.status == "documented" else total if total.status == "documented" else None
         if bound is None:
             return _gap_finding(ctx, "weight:elevator", "physical", hv, "Heaviest shipping section",
                                 f"Please state the shipping sections and the weight of each. The freight elevator limit is {U.fmt(cap_kg)} kg.")
-        if _above_mass(_native_mass(bound.value), native_limit) and bound is ship_total:
+        # A bare "Weight: N kg" on a datasheet with no mention of sections or splits is the weight of the single unit.
+        # A figure labelled "total"/"installed"/"filled" is a whole-installation weight that may ship in pieces.
+        single_piece = (bound is total and not _sectional_shipment_hint(ctx)
+                        and not any(_WHOLE_INSTALLATION.search(ev.quote) for ev in bound.evidence))
+        if _above_mass(_native_mass(bound.value), native_limit) and (bound is ship_total or single_piece):
             excess = float(_native_mass(bound.value) - native_limit)
             return Finding(
                 key="weight:elevator", topic="physical", label="conclusive",
                 title="Shipping weight exceeds the freight elevator limit",
-                summary=(f"The submittal states a shipping weight of {U.fmt(float(bound.value))} kg ({_page_ref(bound.evidence)}) and no lighter "
-                         f"shipping sections; the freight elevator is limited to {U.fmt(cap_kg)} kg, {U.fmt(excess)} kg less, before any rigging. "
+                summary=(f"The submittal states a {'shipping' if bound is ship_total else 'whole-unit'} weight of {U.fmt(float(bound.value))} kg ({_page_ref(bound.evidence)}) and no lighter "
+                         f"shipping sections or split; the freight elevator is limited to {U.fmt(cap_kg)} kg, {U.fmt(excess)} kg less, before any rigging. "
                          f"As described it cannot use this elevator; only a documented split into lighter lifts or another route changes that."),
                 constraint=cdict, requirement_evidence=cap.evidence, supplier_evidence=bound.evidence,
                 formula=f"{U.fmt(float(bound.value))} kg > {U.fmt(cap_kg)} kg",
@@ -380,6 +397,7 @@ def _elevator(ctx: CaseContext, missing: list[str]) -> Optional[Finding]:
                 follow_up=FollowUp(kind="vendor", question=f"Please state the shipping sections and the weight of each. The freight elevator limit is {U.fmt(cap_kg)} kg and the stated total is {U.fmt(float(bound.value))} kg."),
                 confidence=bound.confidence)
         section, bounded = bound, True
+        headroom_share = _LIFT_HEADROOM if single_piece else _LIFT_HEADROOM_SPLIT
     ev = section.evidence + handling.evidence + gross.evidence
     conf = _min_conf(section, cap)
     native_section = _native_mass(section.value)
@@ -406,7 +424,7 @@ def _elevator(ctx: CaseContext, missing: list[str]) -> Optional[Finding]:
             status = "needs_data" if native_gross is None else "within_weight_limit"
     comp = {"section_kg": float(native_section), "limit_kg": cap_kg, "gross_kg": float(native_gross) if native_gross is not None else None, "bounded_by_total": bounded}
     scope = "Clears the weight on this one lift only: the route, turns and installation are checked separately."
-    if bounded and status == "needs_data" and native_section <= native_limit * (1 - _LIFT_HEADROOM):
+    if bounded and status == "needs_data" and native_section <= native_limit * (1 - headroom_share):
         headroom = float(native_limit - native_section)
         return Finding(
             key="weight:elevator", topic="physical", label="cleared",
@@ -414,8 +432,8 @@ def _elevator(ctx: CaseContext, missing: list[str]) -> Optional[Finding]:
             summary=(f"The whole unit weighs {U.fmt(float(section.value))} kg ({_page_ref(ev)}), so no section can be heavier; the limit is {U.fmt(cap_kg)} kg, "
                      f"leaving {U.fmt(headroom)} kg ({headroom / cap_kg:.0%}) for rigging and handling equipment, which are not documented."),
             constraint=cdict, requirement_evidence=cap.evidence, supplier_evidence=ev,
-            formula=f"{U.fmt(float(section.value))} kg ≤ {U.fmt(cap_kg)} kg × {1 - _LIFT_HEADROOM:.0%}", computed=comp,
-            scope_note=scope + f" Cleared on a headroom basis: the whole-unit weight is within {1 - _LIFT_HEADROOM:.0%} of the limit, with no gross lift stated.",
+            formula=f"{U.fmt(float(section.value))} kg ≤ {U.fmt(cap_kg)} kg × {1 - headroom_share:.0%}", computed=comp,
+            scope_note=scope + f" Cleared on a headroom basis: the whole-unit weight is within {1 - headroom_share:.0%} of the limit, with no gross lift stated.",
             confidence=min(conf, 0.7))
     if status == "exceeds_limit":
         load_txt = U.fmt(float(load))
@@ -478,6 +496,8 @@ def _footprint_bounds(dims: FieldValue) -> Optional[tuple[float, float, bool]]:
 def _slab(ctx: CaseContext, missing: list[str]) -> Optional[Finding]:
     lim = ctx.constraints["slab_limit_kg_m2"]
     if lim.status != "documented":
+        if lim.status == "not_stated":
+            return None  # no floor limit was supplied: weight per area was not requested (reported as a limitation)
         missing.append(_missing("floor loading limit (needed to check weight per area)", lim))
         return None
     total = _weight_field(ctx, "total_weight_kg")
@@ -845,6 +865,17 @@ def _unanchored_reactance_gap(ctx: CaseContext, finding: Finding) -> bool:
     return all(ctx.f(role, name).status == "not_stated" for role in ("spec", "original"))
 
 
+_RATING_FIELDS = {"spec:kva": "rated_kva", "spec:primary_voltage": "primary_voltage_v", "spec:secondary_voltage": "secondary_voltage_v"}
+
+
+def _unanchored_rating_gap(ctx: CaseContext, finding: Finding) -> bool:
+    """A specified rating that neither the alternate nor the approved original datasheet states: no change is visible."""
+    name = _RATING_FIELDS.get(finding.key)
+    if name is None or finding.label != "not_stated" or not ctx.has("original"):
+        return False
+    return ctx.f("original", name).status == "not_stated" and ctx.f("alternate", name).status == "not_stated"
+
+
 def screen(ctx: CaseContext) -> ScreenResult:
     if not ctx.has("alternate"):
         raise ValueError("screen_consequences needs an 'alternate' (supplier submittal) document")
@@ -868,7 +899,7 @@ def screen(ctx: CaseContext) -> ScreenResult:
     confidences = [f.confidence for f in findings]
     # An alternate that omits a reactance neither the specification nor the original states leaves no change to screen:
     # the gap stays a finding (a release check for the buyer) but does not by itself hold the screen.
-    unanchored = [f for f in findings if _unanchored_reactance_gap(ctx, f)]
+    unanchored = [f for f in findings if _unanchored_reactance_gap(ctx, f) or _unanchored_rating_gap(ctx, f)]
     judged = [f for f in findings if f not in unanchored]
     needs_human = [f"{f.title}: {f.follow_up.question}" for f in judged if f.follow_up.question] + missing
     disposition, cleared_keys = disposition_for(judged, missing, needs_human)
@@ -882,6 +913,7 @@ def screen(ctx: CaseContext) -> ScreenResult:
         ),
         needs_human=needs_human,
         limitations=[
+            *(["Floor loading was not screened: no floor limit was supplied."] if ctx.constraints["slab_limit_kg_m2"].status == "not_stated" else []),
             *(f"{f.title}: no baseline exists to compare, so it is a release check, not a screened change." for f in unanchored),
             "Checks only the named physical and electrical constraints; it does not approve a design.",
             "A cleared finding clears that one constraint only. disposition=clear means every screened constraint is "

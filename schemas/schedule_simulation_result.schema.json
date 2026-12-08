@@ -157,6 +157,47 @@
       },
       "title": "RunMeta",
       "type": "object"
+    },
+    "ScheduleEvidence": {
+      "description": "A caller-supplied quote and the source reference (document and page) it was taken from.",
+      "properties": {
+        "subject": {
+          "title": "Subject",
+          "type": "string"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "document": {
+          "title": "Document",
+          "type": "string"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page"
+        },
+        "quote": {
+          "title": "Quote",
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "source",
+        "document",
+        "quote"
+      ],
+      "title": "ScheduleEvidence",
+      "type": "object"
     }
   },
   "description": "Result of dependency-aware Monte Carlo schedule simulation.",
@@ -256,6 +297,14 @@
       "default": null,
       "title": "Deadline Source"
     },
+    "evidence": {
+      "description": "Document quotes the caller supplied for durations, resources and the deadline.",
+      "items": {
+        "$ref": "#/$defs/ScheduleEvidence"
+      },
+      "title": "Evidence",
+      "type": "array"
+    },
     "human_handoff_reason": {
       "default": "Confirm durations, calendar assumptions and capacity against the project schedule. Probabilities are conditional on caller-supplied distributions, not calibrated forecasts.",
       "title": "Human Handoff Reason",
@@ -323,6 +372,31 @@
       "description": "Per-milestone P(finish <= deadline); present whenever a deadline is given.",
       "title": "Milestone Prob On Time",
       "type": "object"
+    },
+    "float_weeks": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Deadline week minus the median finish of what the deadline measures (negative = late).",
+      "title": "Float Weeks"
+    },
+    "float_basis": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Float Basis"
     },
     "criticality_scope": {
       "default": "project_finish",

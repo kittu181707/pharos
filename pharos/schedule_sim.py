@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import heapq
 import math
 import random
@@ -20,6 +22,7 @@ if TYPE_CHECKING:
 RelType = Literal["FS", "SS", "FF", "SF"]
 Label = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 Source = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=600)]
+Quote = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
 Weeks = Annotated[float, Field(ge=0, le=5200, allow_inf_nan=False)]
 MAX_TASKS = 5_000
 MAX_LINKS = 20_000
@@ -84,6 +87,7 @@ class ResourceCapacity(_Input):
     resource_id: Label
     capacity: int = Field(default=1, ge=1, le=10_000, strict=True)
     source: Source | None = None
+    source_quote: Quote | None = None
     kind: Literal["installation", "manufacturing", "logistics", "general"] = "general"
 
 
@@ -111,6 +115,7 @@ class SimTask(_Input):
     task_id: Label
     name: str = Field(default="", max_length=200)
     source: Source | None = None
+    source_quote: Quote | None = None
     duration_weeks: Weeks = 0.0
     duration_dist: DurationDist | None = None
     earliest_start_week: Weeks = 0.0
@@ -188,6 +193,7 @@ class ScheduleSimulationRequest(_Input):
     target_milestone_ids: list[Label] | None = Field(default=None, max_length=64)
     deadline_week: Weeks | None = None
     deadline_source: Source | None = None
+    deadline_source_quote: Quote | None = None
 
     @model_validator(mode="after")
     def check_sources(self) -> "ScheduleSimulationRequest":
@@ -201,6 +207,28 @@ class ScheduleSimulationRequest(_Input):
                 if group is not None and f"{kind}:{group}" not in declared:
                     raise ValueError(f"Declare sourced capacity for {kind} group {group}.")
         return self
+
+
+class ScheduleEvidence(BaseModel):
+    """A caller-supplied quote and the source reference (document and page) it was taken from."""
+
+    subject: str
+    source: str
+    document: str
+    page: int | None = None
+    quote: str
+
+
+_SOURCE_PAGE = re.compile(r"^(?P<document>.*?)[\s,;:(\-]*\bp(?:age|g|\.)?\s*(?P<page>\d{1,4})\b[)\s]*$", re.I)
+
+
+def _evidence(subject: str, source: str | None, quote: str | None) -> ScheduleEvidence | None:
+    """Pair a supplied quote with its source reference; a source like "Duration sources, page 1" names document and page."""
+    if not source or not quote:
+        return None
+    m = _SOURCE_PAGE.match(source.strip())
+    document = (m["document"] if m else source).strip(" ,;:-") or source
+    return ScheduleEvidence(subject=subject, source=source, document=document, page=int(m["page"]) if m else None, quote=quote)
 
 
 class MonteCarloResult(ReviewedOutput):
@@ -217,6 +245,8 @@ class MonteCarloResult(ReviewedOutput):
     task_sources: dict[str, str] = Field(default_factory=dict)
     resource_sources: dict[str, str] = Field(default_factory=dict)
     deadline_source: str | None = None
+    evidence: list[ScheduleEvidence] = Field(
+        default_factory=list, description="Document quotes the caller supplied for durations, resources and the deadline.")
     human_handoff_reason: str = ("Confirm durations, calendar assumptions and capacity against the project schedule. "
                                  "Probabilities are conditional on caller-supplied distributions, not calibrated forecasts.")
     limitations: list[str] = Field(default_factory=lambda: [
@@ -235,6 +265,9 @@ class MonteCarloResult(ReviewedOutput):
     deadline_scope: str | None = Field(default=None, description="What prob_on_time measures: project_finish or milestones:<ids>.")
     milestone_prob_on_time: dict[str, float] = Field(
         default_factory=dict, description="Per-milestone P(finish <= deadline); present whenever a deadline is given.")
+    float_weeks: float | None = Field(
+        default=None, description="Deadline week minus the median finish of what the deadline measures (negative = late).")
+    float_basis: str | None = None
     criticality_scope: str = "project_finish"
     criticality_index: dict[str, float] = Field(default_factory=dict, description="Criticality against criticality_scope.")
     milestone_criticality: dict[str, dict[str, float]] = Field(
@@ -684,6 +717,13 @@ def run_monte_carlo(
                                for m, cs in ms_crit_counts.items()},
         elapsed_ms=round(1000.0 * (perf_counter() - t0), 3),
     )
+    if deadline_week is not None:
+        if explicit_targets and ms_ids:
+            result.float_weeks = round(deadline_week - max(result.milestones[m].p50 for m in ms_ids), 4)
+            result.float_basis = f"deadline minus the median finish of milestone(s) {', '.join(ms_ids)}"
+        else:
+            result.float_weeks = round(deadline_week - result.completion.p50, 4)
+            result.float_basis = "deadline minus the median project finish"
     if deadline_week is not None and not explicit_targets:
         result.limitations.append(
             "No target milestone was named, so prob_on_time is the probability that the whole project finish (every task) "
@@ -703,6 +743,10 @@ def simulate_schedule_risk(request: ScheduleSimulationRequest) -> MonteCarloResu
     result.task_sources = {t.task_id: t.source for t in request.tasks if t.source is not None}
     result.resource_sources = {r.resource_id: r.source for r in request.resources if r.source is not None}
     result.deadline_source = request.deadline_source
+    found = [_evidence(f"task {t.task_id}", t.source, t.source_quote) for t in request.tasks]
+    found += [_evidence(f"resource {r.resource_id}", r.source, r.source_quote) for r in request.resources]
+    found.append(_evidence("deadline", request.deadline_source, request.deadline_source_quote))
+    result.evidence = [e for e in found if e is not None]
     return result
 
 

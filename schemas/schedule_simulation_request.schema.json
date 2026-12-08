@@ -88,6 +88,20 @@
           "default": null,
           "title": "Source"
         },
+        "source_quote": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Quote"
+        },
         "kind": {
           "default": "general",
           "enum": [
@@ -187,6 +201,20 @@
           ],
           "default": null,
           "title": "Source"
+        },
+        "source_quote": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Quote"
         },
         "duration_weeks": {
           "default": 0.0,
@@ -412,6 +440,20 @@
       ],
       "default": null,
       "title": "Deadline Source"
+    },
+    "deadline_source_quote": {
+      "anyOf": [
+        {
+          "maxLength": 1000,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Deadline Source Quote"
     }
   },
   "required": [

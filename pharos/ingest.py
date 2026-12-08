@@ -55,7 +55,7 @@ class Page(BaseModel):
     drawing_metadata: dict[str, Any] = Field(default_factory=dict)
 
 
-DOCUMENT_PARSE_GENERATION = 4
+DOCUMENT_PARSE_GENERATION = 5
 
 
 class ParsedDocument(BaseModel):
@@ -97,6 +97,26 @@ class ParsedDocument(BaseModel):
 
 
 _REV_RE = re.compile(r"\b(?:rev(?:ision)?\.?)\s*[:#]?\s*([A-Za-z0-9]{1,3})\b", re.I)
+
+
+_PAGE_MARKER = re.compile(r"^[ \t]*-{2,}\s*page\s+(\d{1,4})\s*-{2,}[ \t]*$", re.I | re.M)
+
+
+def _split_page_markers(text: str) -> list[tuple[int, str]]:
+    """Split a text document on "--- page N ---" lines so every quote is cited to the page it sits on.
+
+    Only used when the markers are strictly increasing and nothing precedes the first one."""
+    marks = list(_PAGE_MARKER.finditer(text))
+    if not marks or text[: marks[0].start()].strip():
+        return []
+    nums = [int(m.group(1)) for m in marks]
+    if any(b <= a for a, b in zip(nums, nums[1:])):
+        return []
+    out: list[tuple[int, str]] = []
+    for i, m in enumerate(marks):
+        end = marks[i + 1].start() if i + 1 < len(marks) else len(text)
+        out.append((nums[i], text[m.end():end].lstrip("\r\n")))
+    return out
 
 
 def detect_revision(first_page_text: str) -> Optional[str]:
@@ -531,10 +551,12 @@ def parse_bytes(name: str, data: bytes, role: str, revision: Optional[str] = Non
             pages = [Page(number=1, text="", status="unreadable", reason=err)]
     else:
         text = data.decode("utf-8", errors="replace")
-        chunks = text.split("\f") if "\f" in text else [text]
+        marked = _split_page_markers(text)
+        chunks = [c for _, c in marked] if marked else text.split("\f") if "\f" in text else [text]
+        numbers = [n for n, _ in marked] if marked else list(range(1, len(chunks) + 1))
         if len(chunks) > MAX_DOCUMENT_PAGES:
             raise DocumentLimitError(f"Text document exceeds the {MAX_DOCUMENT_PAGES}-page limit.")
-        for i, chunk in enumerate(chunks, start=1):
+        for i, chunk in zip(numbers, chunks):
             status, reason = _page_quality(chunk, False)
             dwg_meta = detect_engineering_drawing(chunk)
             native_cue = _native_drawing_cue(chunk)

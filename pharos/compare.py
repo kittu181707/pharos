@@ -585,7 +585,7 @@ _FIELD_KIND = {
     "system_voltage": "voltage", "bil_kv": "bil_kv", "tap_configuration": "tap_configuration",
     "temperature_rise_c": "temperature_rise_c", "continuous_current_a": "current", "main_bus_a": "current",
     "short_circuit_ka": "current", "frequency_hz": "frequency", "impedance_pct": "percentage", "xd_subtransient_pct": "percentage",
-    "efficiency_pct": "percentage", "thd_pct": "percentage", "dimensions_mm": "dimension", "overall_width_mm": "dimension",
+    "efficiency_pct": "percentage", "thd_pct": "percentage", "voltage_dip_pct": "percentage", "dimensions_mm": "dimension", "overall_width_mm": "dimension",
     "overall_length_mm": "dimension", "overall_depth_mm": "dimension", "overall_height_mm": "dimension",
     "total_weight_kg": "weight", "heaviest_transport_weight_kg": "weight", "shipping_total_weight_kg": "weight",
     "heat_loss_kw": "power", "standby_kw": "power", "prime_kw": "power", "continuous_kw": "power", "rated_kw": "power",
@@ -614,6 +614,8 @@ def _rating_kinds(clause: str) -> set[str]:
 
     # A tolerance or load point is not itself a requirement, unless it is all the line states ("Voltage regulation: +/- 0.5 %").
     context_free = _LOADPCT_RE.sub(" ", clause)
+    # "3200 A, drawout, 100 percent rated": a rating descriptor of the device, not a separate percentage requirement.
+    context_free = re.sub(rf"(?<![\w.]){NUM}\s*(?:%|percent\b)\s+rated\b", " ", context_free, flags=re.I)
     if re.search(r"\bdB(?:A|\s*\(\s*A\s*\))?(?!\w)", clause, re.I):
         context_free = _SOUND_DISTANCE.sub(" ", context_free)
     kinds = kinds_of(_TOLERANCE_OR_LOAD_POINT.sub(" ", context_free)) or (

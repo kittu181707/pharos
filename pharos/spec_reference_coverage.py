@@ -99,6 +99,22 @@ def has_spec_reference(quote: str) -> bool:
     return bool(_references(quote))
 
 
+def _norm(text: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", text.casefold())
+
+
+def _supplier_cites_same_standards(item: RequirementCheck, found: list[_Reference]) -> bool:
+    """True when every buyer reference is an edition-less standard that the supplier's own verified quote also cites.
+
+    The buyer names a method standard (for example the test method of a sound level) without an edition, and the
+    supplier states the same designation beside the value: the two sides agree on the reference, so only the
+    number is compared. A drawing, section or an edition-bearing citation is never settled this way."""
+    if not found or any(ref.kind != "standard" or ref.version for ref in found):
+        return False
+    quotes = [_norm(ev.quote) for ev in item.submittal_evidence if ev.verified]
+    return bool(quotes) and all(any(_norm(ref.designation) in q for q in quotes) for ref in found)
+
+
 def preserve_reference_review(
     spec: ParsedDocument, requirements: list[RequirementCheck],
 ) -> list[RequirementCheck]:
@@ -112,6 +128,9 @@ def preserve_reference_review(
             for ref in _references(ev.quote)
         ))
         if not found:
+            updated.append(item)
+            continue
+        if _supplier_cites_same_standards(item, found):
             updated.append(item)
             continue
         cited = "; ".join(ref.description for ref in found[:_REFERENCE_CAP])

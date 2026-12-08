@@ -226,7 +226,7 @@ def _grid_column(cell: str) -> Optional[tuple[str, str]]:
 
 
 _MODEL_COLUMN = re.compile(r"(?:offered\s+)?model(?: (?:no\.?|number|id))?|catalog(?:ue)? (?:no\.?|number)|type", re.I)
-_RATING_UNIT = r"kVA|MVA|kV|V|%Z?|dBA?|deg\s*[CF]|°\s*[CF]|[CF]|kW|W|kg|lbs?|mm|cm|m|in|kA|A|Hz"
+_RATING_UNIT = r"kVA|MVA|kV|V|%Z?|dB\s*\(\s*A\s*\)|dBA?|deg\s*[CF]|°\s*[CF]|[CF]|kW|W|kg|lbs?|mm|cm|m|in|kA|A|Hz"
 _HEADER_UNIT = re.compile(rf"^(.*?)\s*(?:\(\s*({_RATING_UNIT})\s*\)|[\s,]+({_RATING_UNIT}))\s*$", re.I)
 _EXTRA_MODEL_COLUMNS = (
     (r"kva|mva", "Rated power"),

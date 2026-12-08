@@ -52,6 +52,7 @@ EQUIPMENT_FIELDS = [
     "sound_level_dba",
     "efficiency_pct",
     "thd_pct",
+    "voltage_dip_pct",
     "autonomy_min",
     "winding_material",
 ]
@@ -99,6 +100,7 @@ FIELD_LABELS = {
     "sound_level_dba": "Sound level",
     "efficiency_pct": "Efficiency (%)",
     "thd_pct": "Total harmonic distortion (%)",
+    "voltage_dip_pct": "Transient voltage dip (%)",
     "autonomy_min": "Battery autonomy / run time (min)",
     "winding_material": "Winding material",
     "standby_kw": "Standby rating (kW)",
@@ -147,6 +149,7 @@ FIELD_UNITS = {
     "sound_level_dba": "dBA",
     "efficiency_pct": "%",
     "thd_pct": "%",
+    "voltage_dip_pct": "%",
     "autonomy_min": "min",
     "standby_kw": "kW",
     "prime_kw": "kW",
@@ -181,7 +184,7 @@ _QUOTE_FIX = str.maketrans({"“": '"', "”": '"', "″": '"', "’": "'", "‘
 
 
 _LOADPCT_RE = re.compile(
-    rf"(?:\bat\b|@)\s*{NUM}(?:\s*%?\s*(?:to|[-–])\s*{NUM})?\s*%\s*(?:loading|load|rated|of\s+rated)\b", re.I,
+    rf"(?:\bat\b|@)\s*{NUM}(?:\s*%?\s*(?:to|[-–])\s*{NUM})?\s*(?:%|percent\b)\s*(?:loading|load|rated|of\s+rated)\b", re.I,
 )
 
 
@@ -481,6 +484,8 @@ _WINDING_PAIR = re.compile(
     rf"(?P<lv>{NUM})\s*(?:GrdY|Y)\s*/\s*{NUM}\s*(?P<lunit>kV|V)?\b", re.I,
 )
 
+_INPUT_OUTPUT_PAIR = re.compile(
+    rf"\binput\s*/\s*output(?:\s+voltages?)?\s*[:|=]?\s*({NUM})\s*(kV|V)?\s*/\s*({NUM})\s*(kV|V)\b", re.I)
 _VOLT_LABEL_PAIR = re.compile(r"\b(?:HV\s*/\s*LV|primary\s*/\s*secondary)\s*:", re.I)
 _DELTA_PAIR = re.compile(
     rf"({NUM})\s*(kV|V)\s*delta\s*/\s*({NUM})\s*Y\s*/\s*{NUM}\s*(kV|V)\b", re.I,
@@ -498,15 +503,17 @@ def scan_voltages(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
         for s in clauses:
             if _VOLT_EXCL.search(s) or _VOLT_RANGE.search(s):
                 continue  # a range, ceiling or class describes the product line, not this unit
-            if not re.search(r"\b(volt|voltage|ratio|primary|secondary|hv|lv|kv|v)\b", s.lower()):
+            if not re.search(r"\b(volt|voltage|ratio|primary|secondary|hv|lv|kv|v)\b|\bdelta\b|\d\s*(?:grdy|y)\s*/\s*\d", s.lower()):
                 continue
             pair = _WINDING_PAIR.search(s)
             if pair and not (_PRI_LABEL.search(s) or _SEC_LABEL.search(s)):
                 hunit, lunit = pair["hunit"], pair["lunit"]
                 hv, lv = U.parse_number(pair["hv"]), U.parse_number(pair["lv"])
                 if hv is not None and lv is not None:
-                    if not hunit and not lunit and hv >= 100 and lv >= 100 and re.match(r"^voltage\s*:", s, re.I):
-                        hunit = lunit = "V"
+                    if not hunit and not lunit and hv >= 100 and lv >= 100 and (
+                            re.match(r"^voltage\s*:", s, re.I) or re.search(r"\b(?:delta|Δ)\b", s, re.I)
+                            or (hv >= 1000 and hv > lv)):
+                        hunit = lunit = "V"  # "13800 delta - 480Y/277": bare figures on a winding pair are volts
                     high = U.volts_from(hv, hunit or lunit) if hunit or lunit else None
                     low = U.volts_from(lv, lunit or hunit) if hunit or lunit else None
                     if high and low and high > low:
@@ -524,6 +531,15 @@ def scan_voltages(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
                     pri.append(Cand(pr[0], page, line, "V"))
                     sec.append(Cand(pr[1], page, line, "V"))
                 continue
+            io_pair = _INPUT_OUTPUT_PAIR.search(s)
+            if io_pair:  # "Input / output | 480 V / 480 V": the first figure is the input side, the second the output side
+                unit_a, unit_b = io_pair[2] or io_pair[4], io_pair[4] or io_pair[2]
+                va = U.volts_from(U.parse_number(io_pair[1]), unit_a) if unit_a and U.parse_number(io_pair[1]) is not None else None
+                vb = U.volts_from(U.parse_number(io_pair[3]), unit_b) if unit_b and U.parse_number(io_pair[3]) is not None else None
+                if va and vb:
+                    pri.append(Cand(va, page, line, "V"))
+                    sec.append(Cand(vb, page, line, "V"))
+                    continue
             labels = sorted([(m.start(), m.end(), "p") for m in _PRI_LABEL.finditer(s)] + [(m.start(), m.end(), "s") for m in _SEC_LABEL.finditer(s)])
             if labels:
                 segs = [s[: labels[0][0]]]
@@ -1216,7 +1232,13 @@ def scan_identity(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
     return mans, models
 
 
-_LISTISH = re.compile(rf"{NUM}\s*(?:kV|V|A|kA)?\s*(?:,|/|\band\b|\bor\b)\s*{NUM}", re.I)
+# A count of phases or wires ("480Y/277 V, 3-phase 4-wire") is a configuration, not a second alternative rating.
+_LIST_SEP = r"(?:,|/|\band\b|\bor\b)"
+_LISTISH = re.compile(
+    rf"{NUM}\s*(?:kV|V|kA)?\s*{_LIST_SEP}\s*{NUM}(?!\s*[- ]?\s*(?:phase|ph\b|wire|pole|w\b|Hz\b))"
+    # an ampere rating followed by a voltage ("2000 A, 480Y/277 V") is two different quantities, not alternatives
+    rf"|{NUM}\s*A\b\s*{_LIST_SEP}\s*{NUM}(?!\s*[- ]?\s*(?:phase|ph\b|wire|pole|w\b|Hz\b))(?!(?:\s*[YΔ]\s*/\s*{NUM})?\s*(?:kV|V)\b)"
+    rf"|{NUM}\s*{_LIST_SEP}\s*{NUM}(?!\s*[- ]?\s*(?:phase|ph\b|wire|pole|w\b|Hz\b))", re.I)
 
 
 _RATED_VOLTAGE_LABEL = re.compile(
@@ -1249,13 +1271,17 @@ def scan_rated_voltage(doc: ParsedDocument) -> list[Cand]:
     out: list[Cand] = []
     for page, line in _lines(doc):
         s = clean_line(line)
-        if not _RATED_VOLTAGE_LABEL.search(s) or (doc.role == "spec" and _has_unselected_voltage_options(line)):
+        wye = re.search(rf"({NUM})\s*(?:Y|WYE|Δ|D|DELTA)\s*/\s*{NUM}\s*(kV|V)\b", s, re.I)
+        # "Ratings: Main bus 3200 A minimum, 480Y/277 V, 3-phase 4-wire": a ratings list on an assembly that states its
+        # system in wye notation (and no transformer kVA rating) gives the rated voltage without the word "voltage".
+        ratings_list = bool(wye and re.match(r"\s*(?:\d+(?:\.\d+)*[.)]?\s*)?(?:ratings?|(?:main\s+)?bus(?:\s+rating)?|system|equipment"
+                                                         r"|(?:lineup|assembly|switchboard|switchgear|panelboard|ups|generator(?:\s+set)?)[^:\d]{0,30})\s*:", s, re.I) and not re.search(r"\b[kM]VA\b", s))
+        if not (_RATED_VOLTAGE_LABEL.search(s) or ratings_list) or (doc.role == "spec" and _has_unselected_voltage_options(line)):
             continue
         if re.search(r"\b(primary|secondary|hv|lv|bil|impulse|withstand|test|up\s+to|not\s+exceeding)\b", s, re.I) or _LISTISH.search(s):
             continue
         # 480Y/277 V is a 480 V system: the line-to-line value is the rated voltage
-        m = (re.search(rf"({NUM})\s*(?:Y|WYE|Δ|D|DELTA)\s*/\s*{NUM}\s*(kV|V)\b", s, re.I)
-             or re.search(rf"({NUM})\s*(kV|V)\b", s))
+        m = wye or (None if ratings_list else re.search(rf"({NUM})\s*(kV|V)\b", s))
         if m:
             n = U.parse_number(m.group(1))
             v = U.volts_from(n, m.group(m.lastindex)) if n is not None else None
@@ -1296,13 +1322,14 @@ def scan_currents(doc: ParsedDocument) -> tuple[list[Cand], list[Cand]]:
 def scan_short_circuit(doc: ParsedDocument) -> list[Cand]:
     out: list[Cand] = []
     assemblies: list[Cand] = []
+    stated: list[Cand] = []
     for page, line in _lines(doc):
         s = clean_line(line)
         if not re.search(r"\b(short[- ]circuit|interrupting|sccr|aic|fault\s+(?:current|rating)|short[- ]time\s+(?:withstand|current))\b", s, re.I):
             continue
         if re.search(r"\b(peak|crest|momentary|arc\s+flash|incident\s+energy)\b", s, re.I) or _LISTISH.search(s):
             continue
-        m = re.search(rf"({NUM})\s*kA\b", s, re.I)
+        m = re.search(rf"({NUM})\s*kA(?:IC)?\b", s, re.I)  # "50 kAIC" is an interrupting rating in kA
         if m:
             n = U.parse_number(m.group(1))
             if n is not None:
@@ -1310,6 +1337,13 @@ def scan_short_circuit(doc: ParsedDocument) -> list[Cand]:
                 out.append(candidate)
                 if re.search(r"\b(?:assembly|switchgear|switchboard)\s+(?:SCCR|short[- ]circuit\s+(?:current\s+)?rating)\b", s, re.I):
                     assemblies.append(candidate)
+                elif (re.search(r"\b(?:short[- ]circuit\s+(?:current\s+)?rating|SCCR)\b", s, re.I)
+                      and not re.search(r"\b(?:interrupting|AIC|breakers?|devices?|fuses?|trip|components?)\b", s, re.I)):
+                    stated.append(candidate)
+    if assemblies and any(not U.same_number(c.value, a.value, rel=1e-6) for c in stated for a in assemblies):
+        # The document gives a labelled short-circuit rating that its own assembly rating contradicts: neither is
+        # chosen. Component interrupting ratings (breakers, devices) still never override or conflict with it.
+        return [*stated, *assemblies]
     return assemblies or out
 
 
@@ -1338,7 +1372,7 @@ VOLTAGE_CLAUSE_BREAK = re.compile(
 _BIL_VALUE = re.compile(rf"({NUM}|[\d.,]*[?#][\d.,?#]*)\s*kV\b", re.I)
 _ADDITIONAL_BIL_VALUE = re.compile(rf"\s*(?:[/–-]|,|\bor\b|\band\b|\bto\b)\s*{NUM}", re.I)
 _RATING_CONNECTOR = (
-    r"\s*[:=,≥≤]?\s*(?:\(\s*(?:kV|°?\s*C)\s*\)\s*)?[:=]?\s*"
+    r"\s*[:=,≥≤|]?\s*(?:\(\s*(?:kV|°?\s*C)\s*\)\s*)?[:=]?\s*"
     r"(?:(?:shall\s+(?:be|not\s+exceed)|must\s+(?:be|not\s+exceed)|of|is|not\s+(?:less|more)\s+than|"
     r"no\s+(?:less|more)\s+than|at\s+(?:least|most)|(?:min|max)(?:imum)?)\b\s*[:=]?\s*)*"
 )
@@ -1470,6 +1504,8 @@ def scan_bil(doc: ParsedDocument) -> list[Cand]:
             binding_text = part
             for side_match in reversed(list(_BIL_SIDE.finditer(part))):
                 binding_text = binding_text[:side_match.start()] + " " * len(side_match.group()) + binding_text[side_match.end():]
+            # "BIL (primary): 95 kV": with the side word blanked the parentheses are empty and must not break the binding.
+            binding_text = re.sub(r"\(\s*\)", lambda m: " " * len(m.group(0)), binding_text)
             bound = any(
                 (label.end() <= value.start()
                  and re.fullmatch(r"\s*\)?" + _RATING_CONNECTOR, binding_text[label.end():value.start()], re.I))
@@ -1507,8 +1543,12 @@ _SIGNED_TAP_STEPS = re.compile(
 _TAP_MODE = re.compile(r"\b(de[- ]energized|off[- ](?:load|circuit)|on[- ]load|load[- ]tap[- ]changing)\b", re.I)
 _TAP_CONTEXT = re.compile(
     rf"(?:\s+(?:nominal|rated)\s+(?:(?:primary|secondary)\s+)?voltage)?"
+    rf"(?:,\s*full\s+(?:kVA\s+)?capacity)?"
     rf"(?:,\s*{_TAP_MODE.pattern})?[.\s]*$", re.I,
 )
+# "four 2.5 percent taps, two above and two below": a total followed by its split into the two directions.
+_TAP_TOTAL_THEN_SPLIT = re.compile(
+    rf"^({_TAP_COUNT})\s+{_TAP_STEP}\s+taps?\s*,\s*({_TAP_COUNT})\s+above\s+and\s+({_TAP_COUNT})\s+below\b", re.I)
 _NO_TAPS = re.compile(r"(?:no\s+taps?(?:\s+(?:furnished|provided|included|required))?"
                       r"|taps?\s*:\s*(?:none|0))[.\s]*", re.I)
 _RATING_LIST_PREFIX = re.compile(r"^(?:[A-Z]\.|\d+(?:\.\d+)+[.)]?|\d+[.)]|\(\d+\)|[-•])\s+")
@@ -1521,6 +1561,9 @@ _RISE_AMBIENT = re.compile(
     rf"|[,(]?\s*(?:(?:over|above|at|in|with)\s+)?(?:an?\s+)?({NUM})\s*{_RISE_UNIT}C\s+(?:max(?:imum)?\s+)?ambient\)?", re.I)
 _RISE_TAIL = re.compile(
     r"\s*(?:(?:(?:max(?:imum)?|limit|average|winding|temperature|rise|by\s+resistance|over\s+ambient|above\s+ambient)\b)\s*)*[.\s]*", re.I)
+# "..., 220 degrees C insulation system": the insulation class temperature rides beside the rise but is not a rise.
+_INSULATION_COMPANION = re.compile(
+    rf"\s*[,;(]?\s*(?:and\s+)?(?:an?\s+)?(?:class\s+)?{NUM}\s*{_RISE_UNIT}[CF]\s*(?:class\s+)?insulation(?:\s+(?:system|class|rating))?\)?", re.I)
 _OTHER_RISE_BASIS = re.compile(r"\b(?:enclosure|cabinet|surface|(?:top[- ]?)?oil|core|tank|coolant|ambient|hot[- ]?spot)\b", re.I)
 
 
@@ -1591,7 +1634,11 @@ def scan_transformer_taps(doc: ParsedDocument) -> list[Cand]:
             if shared:
                 body = shared["counts"].strip()
             if body is not None:
-                body = re.sub(r"(?<=\d)\s*[x×]\s*(?=" + _TAP_STEP + r"\s+FC[AB]N\b)", " ", body, flags=re.I)
+                body = re.sub(r"(?<=\d)\s*[x×]\s*(?=" + _TAP_STEP + r"\s+(?:FC[AB]N|above|below)\b)", " ", body, flags=re.I)
+                total_split = _TAP_TOTAL_THEN_SPLIT.match(body)
+                if total_split and count(total_split[1]) == count(total_split[3]) + count(total_split[4]):
+                    body = (f"{total_split[3]} {total_split[2]}% above and {total_split[4]} {total_split[2]}% below"
+                            + body[total_split.end():])
                 body = re.sub(r"\bFCAN\b", "above", body, flags=re.I)
                 body = re.sub(r"\bFCBN\b", "below", body, flags=re.I)
             value = None
@@ -1687,6 +1734,8 @@ def scan_temperature_rise(doc: ParsedDocument) -> list[Cand]:
                 else:
                     match = None
             value = None
+            if match:
+                rest = _INSULATION_COMPANION.sub(" ", rest)
             if match and (other := re.fullmatch(
                     rf"\s*\(\s*(?:equivalent\s+)?({NUM})\s*{_RISE_UNIT}([CF])\s*(?:rise)?\s*\)\s*\.?\s*",
                     rest, re.I)):
@@ -1929,7 +1978,7 @@ def scan_cooling(doc: ParsedDocument) -> list[Cand]:
 # "2200 mm" as bare numbers.
 QUANTITY_FIELDS = [
     "overall_width_mm", "overall_length_mm", "overall_depth_mm", "overall_height_mm",
-    "fuel_tank_l", "sound_level_dba", "efficiency_pct", "thd_pct", "autonomy_min", "winding_material",
+    "fuel_tank_l", "sound_level_dba", "efficiency_pct", "thd_pct", "voltage_dip_pct", "autonomy_min", "winding_material",
     "standby_kw", "prime_kw", "continuous_kw", "rated_kw", "system_voltage",
     "doe_efficiency_compliance", "seismic_qualification", "seismic_sds", "seismic_ip", "insulation_level_pct",
 ]
@@ -1937,7 +1986,7 @@ STRING_QUANTITY_FIELDS = {"winding_material", "system_voltage", "doe_efficiency_
 AXIS_QUANTITY_FIELDS = {"overall_width_mm", "overall_length_mm", "overall_depth_mm", "overall_height_mm"}
 MIN_DEFAULT_QUANTITY_FIELDS = {"fuel_tank_l", "efficiency_pct", "autonomy_min", "standby_kw", "prime_kw", "continuous_kw",
                                "rated_kw", "seismic_sds", "seismic_ip"}  # a capability: unqualified means "at least"
-MAX_DEFAULT_QUANTITY_FIELDS = {"sound_level_dba", "thd_pct"}  # an emission: unqualified means "at most"
+MAX_DEFAULT_QUANTITY_FIELDS = {"sound_level_dba", "thd_pct", "voltage_dip_pct"}  # an emission: unqualified means "at most"
 
 _AXIS_LINE = re.compile(
     rf"^\s*(?:(?:maximum|minimum|max\.?|min\.?)\s+)?(?:(?:overall|unit|package|assembly|enclosure|installed|transformer|equipment|switchgear|cabinet)\s+)*"
@@ -1957,14 +2006,18 @@ _SOUND_DISTANCE = re.compile(
     rf"(?:\bat\b|@)\s*({NUM})\s*(m|metres?|meters?|ft|feet)\b"
     rf"(?:\s*\(\s*({NUM})\s*(m|metres?|meters?|ft|feet)\s*\))?", re.I,
 )
-_PCT = re.compile(rf"({NUM})\s*%")
+_PCT = re.compile(rf"({NUM})\s*(?:%|percent\b|per\s+cent\b)", re.I)
 _INSULATION_LEVEL = re.compile(
     rf"\binsulation\s+level\s*[:=]?\s*(?:of\s+)?(?P<after>{NUM})\s*(?:%|percent\b|per\s+cent\b)"
     rf"|(?P<before>{NUM})\s*(?:%|percent\b|per\s+cent\b)\s+insulation\s+level\b", re.I,
 )
 _EFF_LABEL = re.compile(r"\befficien", re.I)
+_DIP_LABEL = re.compile(r"\bvoltage\s+(?:dip|sag)\b|\b(?:dip|sag)\s+(?:in\s+)?voltage\b", re.I)
+_DIP_CONTEXT = re.compile(rf"\b(?:at|@)\s*{NUM}\s*(?:%|percent)\s*(?:load|step)?", re.I)
 _THD_LABEL = re.compile(r"\bTHD[iv]?\b|harmonic\s+distortion", re.I)
-_RUNTIME_LABEL = re.compile(r"\b(?:autonomy|run[- ]?time|backup\s+time|battery\s+(?:life|time)|ride[- ]?through)\b", re.I)
+_RUNTIME_LABEL = re.compile(
+    r"\b(?:autonomy|run[- ]?time|backup\s+time|battery\s+(?:life|time)|ride[- ]?through"
+    r"|(?:(?:sub-?)?base|day|fuel)\s+tank|fuel\s+(?:supply|capacity))\b", re.I)
 _DURATION = re.compile(rf"({NUM})\s*(minutes?|mins?|hours?|hrs?|h|seconds?|secs?)(?![\w])", re.I)
 _MATERIAL = re.compile(r"\b(copper|alumin(?:i)?um)\b", re.I)
 _NEGATED_PAREN = re.compile(r"\([^)]*\b(?:not|no|n't|without|unavailable|cannot)\b[^)]*\)", re.I)
@@ -1987,7 +2040,8 @@ def _distance_m(match: Optional[re.Match]) -> Optional[float]:
         other_unit = "ft" if match[4].lower() in {"ft", "feet"} else "m"
         converted = U.length_to_mm(other, other_unit) if other is not None else None
         if converted is not None and other_unit != unit:
-            if not math.isclose(mm, converted, rel_tol=0.01):
+            # "1 m (3 ft)": a rounded conversion in the parenthesis (within 12%) is the same distance, not a different one.
+            if not math.isclose(mm, converted, rel_tol=0.12):
                 return None
             if other_unit == "m":
                 mm = converted
@@ -2130,6 +2184,10 @@ def scan_quantities(doc: ParsedDocument) -> dict[str, list[Cand]]:
             n = U.parse_number(pm[1])
             if n is not None and 0 < n <= 100:
                 out["efficiency_pct"].append(Cand(n, page, line, "%", qualifier=qual))
+        if _DIP_LABEL.search(s) and (pm := _PCT.search(_DIP_CONTEXT.sub(" ", body))):
+            n = U.parse_number(pm[1])
+            if n is not None and 0 < n <= 100:
+                out["voltage_dip_pct"].append(Cand(n, page, line, "%", qualifier=qual))
         if _THD_LABEL.search(s) and (pm := _PCT.search(body)):
             n = U.parse_number(pm[1])
             if n is not None and 0 <= n <= 100:
