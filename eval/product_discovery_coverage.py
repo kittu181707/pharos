@@ -25,7 +25,7 @@ def _verify_reference() -> list[dict[str, Any]]:
     return json.loads(ref_path.read_text(encoding="utf-8"))
 
 
-def run_coverage() -> dict[str, Any]:
+def run_coverage(*, out: Path | None = OUT) -> dict[str, Any]:
     needs = _verify_reference()
     rows = []
     for need in needs:
@@ -68,8 +68,9 @@ def run_coverage() -> dict[str, Any]:
         "total_false_matches": sum(r["false_matches"] for r in rows),
         "needs": rows,
     }
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     return summary
 
 

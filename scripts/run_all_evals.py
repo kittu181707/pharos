@@ -535,7 +535,7 @@ def run_inventory(scratch, forecast_csv, *, sealed_free=False, fixture_only=Fals
         from eval.product_discovery_coverage import run_coverage
 
         t0 = perf_counter()
-        report = run_coverage()
+        report = run_coverage(out=None)  # the scoreboard never rewrites the tracked result
         elapsed = perf_counter() - t0
         expected = int(report["total_expected"])
         found = int(report["total_true_equivalents_found"])
