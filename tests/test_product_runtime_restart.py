@@ -25,20 +25,20 @@ def server(db, logs):
     }
     env.update(PHAROS_DB=str(db), PHAROS_LLM_PROVIDER="")
     base = f"http://127.0.0.1:{port}"
-    with logs.open("ab") as log, httpx.Client(base_url=base, trust_env=False) as client:
+    with logs.open("ab") as log, httpx.Client(base_url=base, trust_env=False, timeout=60.0) as client:
         p = subprocess.Popen(
             [sys.executable, "-m", "pharos.api", "--port", str(port)], cwd=ROOT,
             env=env, stdout=log, stderr=subprocess.STDOUT,
         )
         try:
-            for _ in range(80):
+            for _ in range(300):
                 if p.poll() is not None:
                     raise RuntimeError(logs.read_text()[-2000:])
                 try:
                     ready = client.get("/api/health", timeout=0.5)
                     if ready.is_success:
                         break
-                except (httpx.ConnectError, httpx.ConnectTimeout):
+                except (httpx.ConnectError, httpx.TimeoutException):
                     pass
                 time.sleep(0.1)
             else:

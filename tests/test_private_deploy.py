@@ -69,7 +69,10 @@ def test_makefile_exposes_private_target() -> None:
     assert re.search(r"^private:\n\tbash scripts/deploy_private\.sh$", make, re.M)
 
 
-def test_airgap_readiness_is_ready_only_after_a_failed_egress_probe() -> None:
+def test_airgap_readiness_is_ready_only_after_a_failed_egress_probe(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A developer machine may hold a real cloud key; that key must block readiness, so clear it here.
+    for key in verify.CLOUD_KEYS:
+        monkeypatch.delenv(key, raising=False)
     ok, detail = verify.airgap_readiness(True)
     assert ok and detail == "READY"
     ok, detail = verify.airgap_readiness(False)
@@ -77,7 +80,8 @@ def test_airgap_readiness_is_ready_only_after_a_failed_egress_probe() -> None:
 
 
 def test_cloud_keys_are_reported(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    for key in verify.CLOUD_KEYS:
+        monkeypatch.delenv(key, raising=False)
     assert verify.no_cloud_keys()[0]
     monkeypatch.setenv("OPENAI_API_KEY", "x")
     ok, detail = verify.no_cloud_keys()
