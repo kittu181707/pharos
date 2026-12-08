@@ -77,7 +77,7 @@ def test_unsupported_drivers_are_not_quantified_not_invented():
 def test_transit_and_drawing_cycles_shift_on_site_range_from_supplied_values():
     base = predict_lead_time(LeadTimePredictionRequest(category="power_transformer", rating_mva=30, order_week=4))
     full = predict_lead_time(LeadTimePredictionRequest(
-        category="power_transformer", rating_mva=30, order_week=4, transit_weeks=6, transit_weeks_source="forwarder quote 12",
+        category="power_transformer", rating_mva=30, order_week=4, transit_weeks=6, transit_weeks_source="forwarder quote 12", base_duration_basis="po_to_factory_gate", drawings_in_base=False,
         drawing_approval_cycles=2, drawing_cycle_weeks=3, drawing_cycle_source="contract cl. 5"))
     assert full.added_weeks_p50 == 12
     assert base.on_site_week_range is None

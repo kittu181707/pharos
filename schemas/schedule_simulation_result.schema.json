@@ -303,11 +303,49 @@
       "default": null,
       "title": "Deadline Week"
     },
+    "deadline_scope": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "What prob_on_time measures: project_finish or milestones:<ids>.",
+      "title": "Deadline Scope"
+    },
+    "milestone_prob_on_time": {
+      "additionalProperties": {
+        "type": "number"
+      },
+      "description": "Per-milestone P(finish <= deadline); present whenever a deadline is given.",
+      "title": "Milestone Prob On Time",
+      "type": "object"
+    },
+    "criticality_scope": {
+      "default": "project_finish",
+      "title": "Criticality Scope",
+      "type": "string"
+    },
     "criticality_index": {
       "additionalProperties": {
         "type": "number"
       },
+      "description": "Criticality against criticality_scope.",
       "title": "Criticality Index",
+      "type": "object"
+    },
+    "milestone_criticality": {
+      "additionalProperties": {
+        "additionalProperties": {
+          "type": "number"
+        },
+        "type": "object"
+      },
+      "description": "Per target milestone: share of runs each task is on its longest path.",
+      "title": "Milestone Criticality",
       "type": "object"
     },
     "elapsed_ms": {

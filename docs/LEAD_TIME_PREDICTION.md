@@ -27,6 +27,15 @@ only when both durations have source references. An unquantified driver reports 
   transit mode and distance, drawing-approval cycles. Transit weeks and cycles x weeks-per-cycle are added only when
   the caller supplies them with a source.
 
+## Chronology, units and basis
+- With `as_of`, reference rows observed after it and supplied history not yet delivered by it (order week + actual weeks) are excluded
+  before any cohort selection. The cutoff and excluded counts are in `evidence_cutoff` and `excluded_after_cutoff`; too little
+  remaining evidence abstains. A quote dated after `as_of` is future evidence: it and its stated slot are not used.
+- `rating_kva` and `rating_mva` are normalized (1000 kVA = 1 MVA); a disagreement is flagged and no size match is made.
+- `base_duration_basis` (`po_to_factory_gate`, `po_to_site`, `unknown`) and `drawings_in_base` say where the base duration ends. Transit and drawing
+  weeks are added only when the base excludes them. If unknown, only `conditional_on_site_week_range` is given and review is required.
+- Schedule simulation: `prob_on_time` carries `deadline_scope`; `milestone_prob_on_time` and `milestone_criticality` are per milestone.
+
 ## Hand-off
 `schedule_handoff` carries both dependency statuses, supplied durations and sources, and the review items.
 A missing or unsourced transit or drawing-approval duration leaves the site-arrival fields empty.
@@ -39,6 +48,10 @@ Results: `eval/results/lead_time_driver_backtest_2026-12.json`.
 - Reference table, whole-source-group leave-out on 16 public bid/procurement observations: P10-P90 coverage
   **0.6875** against 0.80 nominal, P50 MAE 48.8 weeks, mean interval width 128.7 weeks. The table is a market
   spread, not a calibrated interval, and N is small.
+- Naive comparator (chronological, training-only: median of same-category rows observed strictly before each scored row,
+  own source group removed): MAE 51.24 weeks against 48.8 for the P50 on the same 16 rows. The predictor's own pool is
+  leave-group-out but not chronological, so this is not a forward-looking validation. An earlier comparator took its median
+  over the scored outcomes themselves and is withdrawn.
 - USAID SCMS walk-forward (each order predicted only from orders delivered before it was issued): harness is
   implemented and tested on constructed fixture records; the CSV is not bundled, so the report records it as `not_run`.
 

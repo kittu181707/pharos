@@ -494,6 +494,11 @@ class MarketLeadTimeInputs(BaseModel, extra="forbid", allow_inf_nan=False):
     drawing_cycle_weeks: float | None = Field(default=None, ge=0)
     drawing_cycle_source: str | None = None
     order_week: int = Field(default=0, ge=0)
+    base_duration_basis: Literal["po_to_factory_gate", "po_to_site", "unknown"] = Field(
+        default="unknown", description="Where the base lead time (stated slot, supplied history, or reference) ends. "
+        "Transit is added only for po_to_factory_gate; po_to_site already includes it; unknown holds the hand-off.")
+    drawings_in_base: bool | None = Field(
+        default=None, description="Whether the base lead time already includes drawing approval (None = unknown).")
 
 
 class LeadTimePredictionRequest(MarketLeadTimeInputs):
@@ -522,6 +527,9 @@ class LeadTimeScheduleHandoff(BaseModel):
     unsourced_dependencies: list[str]
     on_site_week_range: tuple[float, float] | None = None
     on_site_week_likely: float | None = None
+    conditional_on_site_week_range: tuple[float, float] | None = None
+    unknown_basis: list[str] = Field(default_factory=list)
+    review_required: bool = False
     actionable: bool = False
     needs_human: list[str] = Field(default_factory=list)
 
@@ -538,6 +546,11 @@ class LeadTimePrediction(ToolOutput):
     delivered_p90_weeks: float | None = None
     on_site_week_range: tuple[float, float] | None = None
     on_site_week_likely: float | None = None
+    conditional_on_site_week_range: tuple[float, float] | None = Field(
+        default=None, description="Range if the unknown start/end basis resolves either way; not schedule-ready.")
+    evidence_cutoff: date | None = None
+    excluded_after_cutoff: dict[str, int] = Field(default_factory=dict)
+    chronology_notes: list[str] = Field(default_factory=list)
     on_site_includes: list[str] = Field(default_factory=list)
     on_site_excludes: list[str] = Field(default_factory=list)
     drivers: list[DriverEffect] = Field(default_factory=list, description="Ranked by absolute effect; not-quantified last.")
@@ -574,15 +587,48 @@ def _bounds_match(bounds: list[float | None] | None, value: float | None) -> boo
     return (lo is None or value >= lo) and (hi is None or value <= hi)
 
 
-def select_rows(ref: dict[str, Any], req: LeadTimePredictionRequest, era: str = "current") -> tuple[list[dict], bool]:
-    """Rows for the category, size/voltage-matched when possible. Returns (rows, size_matched)."""
-    mva = req.rating_mva if req.rating_mva is not None else (req.rating_kva / 1000 if req.rating_kva else None)
+_KVA_MVA_TOLERANCE = 0.01
+
+
+def normalized_rating_mva(req: MarketLeadTimeInputs) -> tuple[float | None, str | None]:
+    """Rating in MVA from kVA and/or MVA inputs. Returns (mva, conflict_note); a conflict yields (None, note)."""
+    kva_mva = req.rating_kva / 1000 if req.rating_kva else None
+    if req.rating_mva is not None and kva_mva is not None:
+        if abs(req.rating_mva - kva_mva) > _KVA_MVA_TOLERANCE * max(req.rating_mva, kva_mva):
+            return None, (f"Conflicting ratings: {req.rating_kva:g} kVA = {kva_mva:g} MVA but {req.rating_mva:g} MVA was also "
+                          "supplied; no size match was attempted. Resolve the nameplate rating.")
+        return req.rating_mva, None
+    return (req.rating_mva if req.rating_mva is not None else kva_mva), None
+
+
+def select_rows(ref: dict[str, Any], req: LeadTimePredictionRequest, era: str = "current",
+                excluded: dict[str, int] | None = None) -> tuple[list[dict], bool]:
+    """Rows for the category, size/voltage-matched when possible. Returns (rows, size_matched).
+
+    Rows observed after req.as_of are dropped BEFORE any cohort selection (future evidence);
+    the number dropped is added to excluded["reference_rows"] when a dict is supplied.
+    """
+    mva, _ = normalized_rating_mva(req)
     in_era = [r for r in ref["rows"] if req.category in r["categories"] and r["era"] == era and _row_values(r)]
     if era == "current":
         in_era = [r for r in in_era if r["observed_on"] >= ref["current_era_from"]]
+    if req.as_of is not None:
+        cutoff = req.as_of.isoformat()
+        kept = [r for r in in_era if r["observed_on"] <= cutoff]
+        if excluded is not None:
+            excluded["reference_rows"] = excluded.get("reference_rows", 0) + len(in_era) - len(kept)
+        in_era = kept
     exact = [r for r in in_era if _bounds_match(r.get("rating_mva"), mva) and _bounds_match(r.get("voltage_kv"), req.voltage_kv)]
     specific = (mva is not None or req.voltage_kv is not None) and bool(exact)
     return (exact, True) if specific else (in_era, False)
+
+
+def _history_available(records: list[DeliveryRecord], as_of: date | None) -> tuple[list[DeliveryRecord], int]:
+    """Records whose delivery was complete (order week + actual weeks) on or before as_of."""
+    if as_of is None:
+        return list(records), 0
+    kept = [h for h in records if _EPOCH + timedelta(weeks=h.order_week + h.actual_weeks) <= as_of]
+    return kept, len(records) - len(kept)
 
 
 def reference_range(rows: list[dict]) -> tuple[float, float, float] | None:
@@ -622,21 +668,40 @@ def predict_lead_time(request: LeadTimePredictionRequest) -> LeadTimePrediction:
         "Most sources do not state whether the figure ends at the factory gate or at site.",
         "The reference range is the 10th-90th percentile of pooled published observations; it is not a calibrated coverage guarantee.",
     ]
-    history = [h for h in req.history if h.category in (req.category, "general")]
+    cohort = [h for h in req.history if h.category in (req.category, "general")]
+    history, hist_excluded = _history_available(cohort, req.as_of)  # chronology filter BEFORE cohort use
+    excluded_counts: dict[str, int] = {}
+    chrono: list[str] = []
+    mva_norm, rating_issue = normalized_rating_mva(req)
+    if rating_issue:
+        needs.append(rating_issue)
+    elif mva_norm is not None:
+        small, large = (req.category in ("power_transformer", "gsu_transformer") and mva_norm < 1.0),                        (req.category == "distribution_transformer" and mva_norm > 10.0)
+        if small or large:
+            needs.append(f"Size class: rating {mva_norm:g} MVA is outside the usual size class of {req.category}; "
+                         "reference rows for this category are not a like-for-like comparison.")
+    quote_future = req.quote_date is not None and req.as_of is not None and req.quote_date > req.as_of
+    stated_slot = req.quoted_production_weeks
+    if quote_future:
+        stated_slot = None
+        msg = (f"Quote dated {req.quote_date} is after as_of {req.as_of}: future evidence, excluded. "
+               "Its stated slot was not used; re-date or re-confirm the quote.")
+        chrono.append(msg)
+        needs.append(msg)
     method = "none"
     p10 = p50 = p90 = None
     confidence, basis = "insufficient", ""
-    sized_rows, size_matched = select_rows(ref, req)
+    sized_rows, size_matched = select_rows(ref, req, excluded=excluded_counts)
     rows_used = [{"id": r["id"], "source_url": r["source_url"], "access_date": r["access_date"]} for r in sized_rows]
     slot_slip: DriverEffect | None = None
 
-    use_history = req.quoted_production_weeks is not None and len(history) >= policy["min_history_records"]
+    use_history = stated_slot is not None and len(history) >= policy["min_history_records"]
     if use_history:
         fc = forecast_lead_time(history, ForecastQuery(
-            supplier_id=req.manufacturer or "unknown", quoted_weeks=req.quoted_production_weeks, current_week=req.order_week))
+            supplier_id=req.manufacturer or "unknown", quoted_weeks=stated_slot, current_week=req.order_week))
         method = "history_conformal"
         p10, p50, p90 = fc.p10_weeks, fc.p50_weeks, fc.p90_weeks
-        q, ratio = req.quoted_production_weeks, fc.base_slip_ratio
+        q, ratio = stated_slot, fc.base_slip_ratio
         slot_slip = DriverEffect(
             name="stated_production_slot_and_supplier_slip", status="quantified", effect_weeks=round(q * ratio - q, 2),
             basis=f"Recency-weighted actual/quoted ratio {ratio} over {fc.observations_used} supplied records "
@@ -672,7 +737,7 @@ def predict_lead_time(request: LeadTimePredictionRequest) -> LeadTimePrediction:
         needs.append("Obtain comparable delivery history or a dated supplier commitment; no range is issued from thin evidence.")
 
     # ---- reference-based drivers: category/size, market backlog ----
-    pre_rows, _ = select_rows(ref, req, era="pre_pandemic")
+    pre_rows, _ = select_rows(ref, req, era="pre_pandemic", excluded=excluded_counts)
     pre = reference_range(pre_rows) if pre_rows else None
     cur = reference_range(sized_rows) if sized_rows else None
     if cur is not None and pre is not None:
@@ -694,10 +759,11 @@ def predict_lead_time(request: LeadTimePredictionRequest) -> LeadTimePrediction:
                                     basis="No pre-pandemic reference rows for this category, so the backlog uplift cannot be separated."))
 
     # ---- stated slot ----
-    if req.quoted_production_weeks is None:
-        drivers.append(DriverEffect(name="stated_production_slot", status="not_quantified", basis="No stated slot supplied."))
+    if stated_slot is None:
+        drivers.append(DriverEffect(name="stated_production_slot", status="not_quantified",
+                                    basis="Stated slot excluded: quote dated after as_of." if quote_future else "No stated slot supplied."))
     else:
-        q = req.quoted_production_weeks
+        q = stated_slot
         if method == "reference_table":
             ref_rng = (p10, p50, p90)
         elif len(sized_rows) >= policy["min_rows_for_reference_range"]:
@@ -731,27 +797,54 @@ def predict_lead_time(request: LeadTimePredictionRequest) -> LeadTimePrediction:
     }
     missing = [name for name, dep in dependencies.items() if dep.status == "missing"]
     unsourced = [name for name, dep in dependencies.items() if dep.status == "unsourced"]
+    transit_in_base = {"po_to_site": True, "po_to_factory_gate": False}.get(req.base_duration_basis)
+    drawings_in_base = req.drawings_in_base
+    in_base = {"transit": transit_in_base, "drawing_approval": drawings_in_base}
+    # A dependency already inside the base duration is never added and never required.
+    missing = [n for n in missing if in_base[n] is not True]
+    unsourced = [n for n in unsourced if in_base[n] is not True]
     excludes = missing + unsourced
+    unknown_basis = [n for n, v in in_base.items() if v is None]
     includes = ["equipment_delivery"]
-    added = 0.0
+    added = 0.0          # added only where the basis states the item is excluded from the base
+    maybe_added = 0.0    # sourced durations whose basis is unknown (conditional range only)
     for name, basis_text in (
         ("transit", "Provide transit weeks and a carrier or forwarder reference."),
         ("drawing_approval", "Provide the cycle count and weeks per cycle with their source."),
     ):
         dep = dependencies[name]
         duration = dep.duration_weeks if dep.status == "sourced" else None
+        state = in_base[name]
+        if state is True:
+            eff_text = "Stated as already included in the base lead time; not added."
+        elif duration is None:
+            eff_text = basis_text
+        elif state is None:
+            eff_text = "Duration supplied, but whether the base lead time already includes it is unknown; not added to a schedule-ready date."
+        else:
+            eff_text = "Duration from caller-supplied inputs and reference; base stated to exclude it."
         drivers.append(DriverEffect(
             name="drawing_approval_cycles" if name == "drawing_approval" else name,
-            status="not_quantified" if duration is None else "quantified",
-            effect_weeks=round(duration, 2) if duration is not None else None,
-            basis=basis_text if duration is None else "Duration from caller-supplied inputs and reference.",
-            sources=[dep.source] if duration is not None else [],
+            status="not_quantified" if (duration is None or state is not False) else "quantified",
+            effect_weeks=round(duration, 2) if (duration is not None and state is False) else None,
+            basis=eff_text,
+            sources=[dep.source] if (duration is not None and state is False) else [],
         ))
-        if duration is not None:
+        if state is True:
+            includes.append(f"{name}(in_base)")
+        elif state is False and duration is not None:
             includes.append(name)
             added += duration
-        else:
+        elif state is False:
             needs.append(f"{name} duration is {dep.status}. {basis_text}")
+        else:
+            if duration is not None:
+                maybe_added += duration
+            needs.append(f"{name}: the base lead time's start/end basis is unknown (set "
+                         f"{'base_duration_basis' if name == 'transit' else 'drawings_in_base'}); "
+                         f"{'duration ' + format(duration, 'g') + ' weeks supplied but not added' if duration is not None else 'duration ' + dep.status}.")
+    if unknown_basis:
+        excludes = sorted(set(excludes + unknown_basis))
 
     # ---- drivers with no cited numeric basis ----
     for name, value, why in (
@@ -763,7 +856,10 @@ def predict_lead_time(request: LeadTimePredictionRequest) -> LeadTimePrediction:
         if name == "manufacturer" and use_history:
             continue
         drivers.append(DriverEffect(name=name, status="not_quantified", basis=why + (f" Supplied: {value}." if value is not None else "")))
-    if req.quote_date is not None and req.as_of is not None:
+    if quote_future:
+        drivers.append(DriverEffect(name="quote_age", status="check_only",
+                                    basis=f"Quote dated {req.quote_date} is after as_of {req.as_of}; treated as future evidence, not as an age."))
+    elif req.quote_date is not None and req.as_of is not None:
         age = (req.as_of - req.quote_date).days
         drivers.append(DriverEffect(name="quote_age", status="check_only",
                                     basis=f"Quote is {age} days old; review threshold {policy['stale_quote_days']} days (policy, not a forecast effect)."))
@@ -785,6 +881,12 @@ def predict_lead_time(request: LeadTimePredictionRequest) -> LeadTimePrediction:
         if wide:
             needs.append(f"Range is too wide to act on (P10-P90 spans {ratio:.1f}x the median); obtain a dated supplier commitment.")
         out = dict(p10_weeks=round(p10, 1), p50_weeks=round(p50, 1), p90_weeks=round(p90, 1))
+        if unknown_basis or excludes:
+            hi_add = added + maybe_added
+            out["conditional_on_site_week_range"] = (round(req.order_week + p10, 1), round(req.order_week + p90 + hi_add, 1))
+            if unknown_basis:
+                needs.append("Start/end basis of the base lead time is unknown: the on-site week is a conditional range only "
+                             "and is not schedule-ready until the basis is confirmed.")
         if not excludes:
             out.update(
                 delivered_p10_weeks=round(p10 + added, 1), delivered_p50_weeks=round(p50 + added, 1),
@@ -794,11 +896,21 @@ def predict_lead_time(request: LeadTimePredictionRequest) -> LeadTimePrediction:
             )
         if method == "reference_table" and not size_matched:
             needs.append("Rating or voltage not matched to a reference size class; supply it for a tighter range.")
+    if req.as_of is not None:
+        excluded_counts["history_records"] = hist_excluded
+        n_ref, n_hist = excluded_counts.get("reference_rows", 0), hist_excluded
+        chrono.append(f"Evidence cutoff {req.as_of}: excluded {n_ref} reference rows and {n_hist} history records dated after it.")
+        if thin and (n_ref or n_hist):
+            needs.append(f"Too little evidence dated on or before {req.as_of} remains after excluding {n_ref} reference rows and "
+                         f"{n_hist} history records from later dates; abstaining.")
+    elif req.history:
+        chrono.append("No as_of supplied: no chronological cutoff was applied to history or reference rows.")
     actionable = not thin and not wide and not excludes and not any(
-        n.startswith(("Stated slot", "Quote is", "Custom")) for n in needs
-    )
+        n.startswith(("Stated slot", "Quote is", "Quote dated", "Custom", "Conflicting", "Size class")) for n in needs
+    ) and not unknown_basis
     return LeadTimePrediction(
         category=req.category, method=method, **out, added_weeks_p50=round(added, 2),
+        evidence_cutoff=req.as_of, excluded_after_cutoff=excluded_counts, chronology_notes=chrono,
         on_site_includes=includes, on_site_excludes=excludes, drivers=_rank(drivers),
         not_quantified=sorted(d.name for d in drivers if d.status == "not_quantified"),
         confidence_level=confidence, confidence_basis=basis,
@@ -810,5 +922,6 @@ def predict_lead_time(request: LeadTimePredictionRequest) -> LeadTimePrediction:
         schedule_handoff=LeadTimeScheduleHandoff(
             **dependencies, missing_dependencies=missing, unsourced_dependencies=unsourced,
             on_site_week_range=out.get("on_site_week_range"), on_site_week_likely=out.get("on_site_week_likely"),
-            actionable=actionable, needs_human=needs,
+            conditional_on_site_week_range=out.get("conditional_on_site_week_range"), unknown_basis=unknown_basis,
+            review_required=bool(unknown_basis or excludes), actionable=actionable, needs_human=needs,
         ))

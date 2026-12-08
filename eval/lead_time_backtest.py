@@ -54,6 +54,32 @@ def _summary(rows: list[dict]) -> dict:
     }
 
 
+def _chronological_baseline(rows: list[dict], scored: list[dict]) -> dict:
+    """Training-only naive baseline: median outcome of same-category rows observed strictly BEFORE each scored row.
+
+    Never uses the scored outcomes themselves, later observations, or the target's own source group.
+    Targets with no earlier training row get no baseline and are excluded from this comparison (counted).
+    """
+    by_id = {r["id"]: r for r in rows}
+    errs_base, errs_pred, no_history = [], [], 0
+    for s in scored:
+        t = by_id[s["id"]]
+        group = (t["source_name"], t["observed_on"])
+        train = [_outcome(r) for r in rows if r["categories"][0] == t["categories"][0]
+                 and r["observed_on"] < t["observed_on"] and (r["source_name"], r["observed_on"]) != group]
+        if not train:
+            no_history += 1
+            continue
+        errs_base.append(abs(median(train) - s["actual"]))
+        errs_pred.append(abs(s["p50"] - s["actual"]))
+    return {"definition": "median of same-category rows observed strictly before the scored row (training-only, chronological)",
+            "n_compared": len(errs_base), "n_no_earlier_training_rows": no_history,
+            "baseline_mae_weeks": round(mean(errs_base), 2) if errs_base else None,
+            "predictor_p50_mae_weeks_same_rows": round(mean(errs_pred), 2) if errs_pred else None,
+            "note": "The predictor's own pool is leave-source-group-out but not chronological, so it may see later rows; "
+                    "the baseline is the strictly chronological comparator."}
+
+
 def reference_group_leave_out(path: str | None = None) -> dict:
     ref = load_reference(path)
     rows = [r for r in ref["rows"] if r["era"] == "current" and r["observed_on"] >= ref["current_era_from"]]
@@ -75,7 +101,7 @@ def reference_group_leave_out(path: str | None = None) -> dict:
     return {"method": "reference_table_group_leave_out", "reference_version": ref["version"],
             "held_out_rows": len(held), "scored": len(scored), "skipped_thin_pool": skipped,
             "overall": _summary(scored), "by_category": by_cat,
-            "naive_all_category_median_mae_weeks": round(mean(abs(median([s2["actual"] for s2 in scored if s2["category"] == s["category"]]) - s["actual"]) for s in scored), 2) if scored else None,
+            "chronological_baseline": _chronological_baseline(rows, scored),
             "rows": scored,
             "caveat": "Outcomes are published quoted lead times (midpoint of a stated range), not realised deliveries; samples are small and category-specific."}
 

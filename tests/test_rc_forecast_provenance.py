@@ -74,7 +74,7 @@ def test_forecast_modes_are_explicit_and_preserve_the_history_api():
 def test_market_mcp_handoff_emits_arrival_with_sourced_durations():
     request = {"mode": "market", "category": "distribution_transformer", "rating_kva": 500,
                "order_week": 5, "transit_weeks": 2, "transit_weeks_source": "Carrier quote 17",
-               "drawing_approval_cycles": 1, "drawing_cycle_weeks": 3, "drawing_cycle_source": "Drawing schedule p. 2"}
+               "base_duration_basis": "po_to_factory_gate", "drawings_in_base": False, "drawing_approval_cycles": 1, "drawing_cycle_weeks": 3, "drawing_cycle_source": "Drawing schedule p. 2"}
     mcp = _make_mcp(local_stdio=True)
     _, result = asyncio.run(mcp.call_tool("forecast_lead_time", {"request": request}))
     prediction = result["market_prediction"]

@@ -41,7 +41,14 @@
     "above_p90": 2
    }
   },
-  "naive_all_category_median_mae_weeks": 44.67,
+  "chronological_baseline": {
+   "definition": "median of same-category rows observed strictly before the scored row (training-only, chronological)",
+   "n_compared": 16,
+   "n_no_earlier_training_rows": 0,
+   "baseline_mae_weeks": 51.24,
+   "predictor_p50_mae_weeks_same_rows": 48.8,
+   "note": "The predictor's own pool is leave-source-group-out but not chronological, so it may see later rows; the baseline is the strictly chronological comparator."
+  },
   "rows": [
    {
     "id": "concord-2024-12-bid1",

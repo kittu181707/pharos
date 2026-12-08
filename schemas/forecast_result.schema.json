@@ -308,6 +308,56 @@
           "default": null,
           "title": "On Site Week Likely"
         },
+        "conditional_on_site_week_range": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Range if the unknown start/end basis resolves either way; not schedule-ready.",
+          "title": "Conditional On Site Week Range"
+        },
+        "evidence_cutoff": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Evidence Cutoff"
+        },
+        "excluded_after_cutoff": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Excluded After Cutoff",
+          "type": "object"
+        },
+        "chronology_notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Chronology Notes",
+          "type": "array"
+        },
         "on_site_includes": {
           "items": {
             "type": "string"
@@ -466,6 +516,40 @@
           ],
           "default": null,
           "title": "On Site Week Likely"
+        },
+        "conditional_on_site_week_range": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Conditional On Site Week Range"
+        },
+        "unknown_basis": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Unknown Basis",
+          "type": "array"
+        },
+        "review_required": {
+          "default": false,
+          "title": "Review Required",
+          "type": "boolean"
         },
         "actionable": {
           "default": false,

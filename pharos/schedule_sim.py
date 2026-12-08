@@ -232,7 +232,13 @@ class MonteCarloResult(ReviewedOutput):
     milestones: dict[str, PercentileSummary]
     prob_on_time: float | None = None
     deadline_week: float | None = None
-    criticality_index: dict[str, float] = Field(default_factory=dict)
+    deadline_scope: str | None = Field(default=None, description="What prob_on_time measures: project_finish or milestones:<ids>.")
+    milestone_prob_on_time: dict[str, float] = Field(
+        default_factory=dict, description="Per-milestone P(finish <= deadline); present whenever a deadline is given.")
+    criticality_scope: str = "project_finish"
+    criticality_index: dict[str, float] = Field(default_factory=dict, description="Criticality against criticality_scope.")
+    milestone_criticality: dict[str, dict[str, float]] = Field(
+        default_factory=dict, description="Per target milestone: share of runs each task is on its longest path.")
     elapsed_ms: float = 0.0
 
 
@@ -597,6 +603,13 @@ def run_monte_carlo(
     if len(ms_ids) > 64 or len(set(ms_ids)) != len(ms_ids) or any(mid not in all_ms for mid in ms_ids):
         raise ValueError("Choose at most 64 unique, explicitly declared milestones.")
     ms_indices = [(mid, id_to_idx[mid]) for mid in ms_ids]
+    explicit_targets = target_milestone_ids is not None and bool(ms_ids)
+    deadline_scope = None
+    if deadline_week is not None:
+        deadline_scope = f"milestones:{','.join(ms_ids)}" if explicit_targets else "project_finish"
+    ms_crit_on = bool(ms_indices) and len(ms_indices) * n * n_simulations <= 2_000_000 and not cap_map
+    ms_crit_counts = {mid: [0] * n for mid, _ in ms_indices} if ms_crit_on else {}
+    ms_on_time = {mid: 0 for mid, _ in ms_indices}
     successors = [[] for _ in ordered]
     for successor, dependencies in enumerate(preds):
         for predecessor, rel, lag in dependencies:
@@ -615,10 +628,14 @@ def run_monte_carlo(
         starts, finishes, _ = _run_single_pass(ordered, preds, durations, cap_map, task_reqs)
         comp = max(finishes, default=0.0)
         comp_samples.append(comp)
-        if deadline_week is not None and comp <= deadline_week:
-            on_time_count += 1
+        if deadline_week is not None:
+            scope_finish = max((finishes[i] for _, i in ms_indices), default=0.0) if explicit_targets else comp
+            if scope_finish <= deadline_week:
+                on_time_count += 1
         for mid, m_idx in ms_indices:
             ms_samples[mid].append(finishes[m_idx])
+            if deadline_week is not None and finishes[m_idx] <= deadline_week:
+                ms_on_time[mid] += 1
         if not cap_map:
             latest = [comp - d for d in durations]
             for i in range(n - 1, -1, -1):
@@ -629,6 +646,21 @@ def run_monte_carlo(
                     latest[i] = min(latest[i], latest[successor] - offset - lag)
                 if latest[i] - starts[i] <= 1e-6:
                     crit_counts[i] += 1
+            for mid, m_idx in ms_indices if ms_crit_on else []:
+                # Longest path to this milestone only: tasks that cannot affect it are never critical for it.
+                inf = float("inf")
+                lt = [inf] * n
+                lt[m_idx] = finishes[m_idx] - durations[m_idx]
+                for i in range(m_idx, -1, -1):
+                    for successor, rel, lag in successors[i]:
+                        if lt[successor] == inf:
+                            continue
+                        offset = (durations[i] if rel in {"FS", "FF"} else 0.0)
+                        if rel in {"FF", "SF"}:
+                            offset -= durations[successor]
+                        lt[i] = min(lt[i], lt[successor] - offset - lag)
+                    if lt[i] != inf and lt[i] - starts[i] <= 1e-6:
+                        ms_crit_counts[mid][i] += 1
 
     crit_index = {
         ordered[i].task_id: round(crit_counts[i] / n_simulations, 4)
@@ -636,16 +668,29 @@ def run_monte_carlo(
         if crit_counts[i] > 0
     }
 
-    return MonteCarloResult(
+    result = MonteCarloResult(
         n_simulations=n_simulations,
         seed=seed,
         completion=_summarize_samples(comp_samples),
         milestones={mid: _summarize_samples(vals) for mid, vals in ms_samples.items()},
         prob_on_time=round(on_time_count / n_simulations, 4) if deadline_week is not None else None,
         deadline_week=deadline_week,
+        deadline_scope=deadline_scope,
+        milestone_prob_on_time=({m: round(c / n_simulations, 4) for m, c in ms_on_time.items()}
+                                if deadline_week is not None else {}),
+        criticality_scope="project_finish" if not cap_map else "withheld_capacity_constrained",
         criticality_index=crit_index,
+        milestone_criticality={m: {ordered[i].task_id: round(c / n_simulations, 4) for i, c in enumerate(cs) if c > 0}
+                               for m, cs in ms_crit_counts.items()},
         elapsed_ms=round(1000.0 * (perf_counter() - t0), 3),
     )
+    if deadline_week is not None and not explicit_targets:
+        result.limitations.append(
+            "No target milestone was named, so prob_on_time is the probability that the whole project finish (every task) "
+            "meets the deadline; read milestone_prob_on_time for the deadline milestone itself.")
+    if explicit_targets:
+        result.limitations.append("criticality_index is against the project finish; milestone_criticality is per target milestone.")
+    return result
 
 
 @measured

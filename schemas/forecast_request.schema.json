@@ -318,6 +318,30 @@
           "title": "Order Week",
           "type": "integer"
         },
+        "base_duration_basis": {
+          "default": "unknown",
+          "description": "Where the base lead time (stated slot, supplied history, or reference) ends. Transit is added only for po_to_factory_gate; po_to_site already includes it; unknown holds the hand-off.",
+          "enum": [
+            "po_to_factory_gate",
+            "po_to_site",
+            "unknown"
+          ],
+          "title": "Base Duration Basis",
+          "type": "string"
+        },
+        "drawings_in_base": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whether the base lead time already includes drawing approval (None = unknown).",
+          "title": "Drawings In Base"
+        },
         "mode": {
           "const": "market",
           "title": "Mode",
