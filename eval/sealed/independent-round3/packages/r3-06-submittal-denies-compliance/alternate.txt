@@ -1,0 +1,8 @@
+IBIS TRANSFORMERS - SUBMITTAL DATA SHEET (MODEL IB-2500D)
+Rated kVA: 2500 kVA
+Primary voltage: 13800 V
+Secondary voltage: 480Y/277 V
+BIL: 95 kV
+Winding material: Aluminum windings (copper windings are not offered in this frame)
+Sound level: 66 dBA (exceeds 62 dBA specification; does not comply)
+Overall height: 2450 mm

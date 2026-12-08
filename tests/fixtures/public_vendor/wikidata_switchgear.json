@@ -1,0 +1,136 @@
+{
+ "source_url": "https://query.wikidata.org/sparql?query=SELECT+%3Fitem+%3FitemLabel+%3Fwebsite+%3FcountryLabel+%3Fprod+%3FprodLabel+WHERE+%7B%0A++VALUES+%3Fprod+%7B+wd%3AQ1273786+%7D%0A++%3Fitem+wdt%3AP1056+%3Fprod+.%0A++%3Fitem+wdt%3AP856+%3Fwebsite+.%0A++OPTIONAL+%7B+%3Fitem+wdt%3AP17+%3Fcountry+.+%7D%0A++SERVICE+wikibase%3Alabel+%7B+bd%3AserviceParam+wikibase%3Alanguage+%22en%22.+%7D%0A%7D+LIMIT+200&format=json",
+ "retrieved_at": "2026-12-07T19:43:37+00:00",
+ "response": {
+  "head": {
+   "vars": [
+    "item",
+    "itemLabel",
+    "website",
+    "countryLabel",
+    "prod",
+    "prodLabel"
+   ]
+  },
+  "results": {
+   "bindings": [
+    {
+     "prod": {
+      "type": "uri",
+      "value": "http://www.wikidata.org/entity/Q1273786"
+     },
+     "item": {
+      "type": "uri",
+      "value": "http://www.wikidata.org/entity/Q2596355"
+     },
+     "website": {
+      "type": "uri",
+      "value": "http://www.woehner.com"
+     },
+     "itemLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "Wöhner GmbH & Co. KG"
+     },
+     "countryLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "Germany"
+     },
+     "prodLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "switchgear"
+     }
+    },
+    {
+     "prod": {
+      "type": "uri",
+      "value": "http://www.wikidata.org/entity/Q1273786"
+     },
+     "item": {
+      "type": "uri",
+      "value": "http://www.wikidata.org/entity/Q140114856"
+     },
+     "website": {
+      "type": "uri",
+      "value": "https://entogo.ca"
+     },
+     "itemLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "Entogo"
+     },
+     "countryLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "Canada"
+     },
+     "prodLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "switchgear"
+     }
+    },
+    {
+     "prod": {
+      "type": "uri",
+      "value": "http://www.wikidata.org/entity/Q1273786"
+     },
+     "item": {
+      "type": "uri",
+      "value": "http://www.wikidata.org/entity/Q140224077"
+     },
+     "website": {
+      "type": "uri",
+      "value": "https://lk-energy.com.ua/"
+     },
+     "itemLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "LK Energy Group"
+     },
+     "countryLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "Ukraine"
+     },
+     "prodLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "switchgear"
+     }
+    },
+    {
+     "prod": {
+      "type": "uri",
+      "value": "http://www.wikidata.org/entity/Q1273786"
+     },
+     "item": {
+      "type": "uri",
+      "value": "http://www.wikidata.org/entity/Q141994303"
+     },
+     "website": {
+      "type": "uri",
+      "value": "https://www.allis.com.tw/en/"
+     },
+     "itemLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "Allis Electric"
+     },
+     "countryLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "Taiwan"
+     },
+     "prodLabel": {
+      "xml:lang": "en",
+      "type": "literal",
+      "value": "switchgear"
+     }
+    }
+   ]
+  }
+ }
+}

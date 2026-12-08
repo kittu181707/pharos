@@ -1,0 +1,23 @@
+{
+  "tool": "prequalify_vendor",
+  "decision": "needs_data",
+  "human_review_required": true,
+  "approval_or_clearance": false,
+  "rationale": "No bonding limit is documented; the requested USD 4M threshold cannot be checked.",
+  "key_values": [
+    {
+      "path": "@criterion.status",
+      "expected": "needs_data",
+      "unit": "status",
+      "tolerance": 0
+    }
+  ],
+  "required_citations": [
+    {
+      "path": "criteria",
+      "document": "registry.txt",
+      "page": 1,
+      "excerpt": "Moraine Coil Services LLC | Entity OR-817204 | Oregon | Active."
+    }
+  ]
+}

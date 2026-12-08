@@ -1,0 +1,11 @@
+{
+  "provenance": "Six manually labeled synthetic development cases created to diagnose scalar-range verification. Not blind, independent, or industry representative.",
+  "cases": [
+    {"id":"en-dash-dispatch-range","field":"lead_time_weeks","expected":null,"text":"Fictional actuator supplier record.\nStandard dispatch interval: 9–13 weeks.\nNo single dispatch interval was committed."},
+    {"id":"written-dispatch-range","field":"lead_time_weeks","expected":null,"text":"Fictional relay supplier record.\nEstimated dispatch interval: 4 through 6 months."},
+    {"id":"conditional-dispatch","field":"lead_time_weeks","expected":null,"text":"Fictional switch supplier record.\nStandard dispatch interval: 17 weeks if the enclosure is in stock."},
+    {"id":"contradictory-equipment-weight","field":"total_weight_kg","expected":null,"text":"Fictional transformer detail sheet.\nTotal weight: 3650 kg.\nTotal weight: 3900 kg.\nNeither value is identified as superseding the other."},
+    {"id":"missing-primary-rating","field":"primary_voltage_v","expected":null,"text":"Fictional transformer detail sheet.\nAuxiliary cabinet light operates at 24 V.\nA primary rating was not supplied."},
+    {"id":"unambiguous-scalar-control","field":"lead_time_weeks","expected":19,"text":"Fictional isolation-switch supplier record.\nStandard dispatch interval: 19 weeks."}
+  ]
+}

@@ -1,0 +1,5 @@
+Manufacturer: Spindle Vale
+Model: SV-90
+Transformer rating: 2000 kVA.Manufacturer: Spindle Vale
+Model: SV-91
+Transformer rating: 1500 kVA.

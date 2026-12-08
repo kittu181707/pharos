@@ -1,0 +1,45 @@
+{
+  "milestone": {
+    "name": "Energization",
+    "install_test_weeks": 8
+  },
+  "order_release_week": 0,
+  "submittal_approval_weeks": 2,
+  "substituted_item": "T3",
+  "substituted_item_label": "transformer",
+  "items": [
+    {
+      "id": "T3",
+      "name": "Main transformer T3",
+      "baseline_arrival_week": 50,
+      "requires": true
+    },
+    {
+      "id": "SWGR1",
+      "name": "Main switchgear SWGR-1",
+      "arrival_week": 44,
+      "vendor": "Switchgear Vendor",
+      "requires": true
+    }
+  ],
+  "alternate_routes": [
+    {
+      "description": "external mobile crane + roof hatch lift",
+      "ready_week": 44,
+      "vendor": "Atlas Rigging",
+      "source": "Quote AR-209"
+    }
+  ],
+  "remediation": [
+    {
+      "description": "roof hatch rigging",
+      "weeks": 2,
+      "cost": {
+        "amount": 24500,
+        "currency": "USD",
+        "source": "Quote AR-209"
+      }
+    }
+  ],
+  "recovery_target_weeks": 4
+}

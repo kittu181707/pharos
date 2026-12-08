@@ -1,0 +1,52 @@
+[
+  {
+    "id": "dry-30kva-480-208",
+    "spec_text": "Dry-type three-phase transformer.\nRated capacity: 30 kVA\nPrimary voltage: 480 V delta\nSecondary voltage: 208Y/120 V\nFrequency: 60 Hz\n",
+    "expected_equivalents": ["EXN30T3H", "EL1A0030MB", "T3030K0013B", "423-9194-000"]
+  },
+  {
+    "id": "dry-75kva-480-208",
+    "spec_text": "Dry-type three-phase transformer.\nRated capacity: 75 kVA\nPrimary voltage: 480 V delta\nSecondary voltage: 208Y/120 V\nFrequency: 60 Hz\n",
+    "expected_equivalents": ["EL1A0075MB", "423-9234-000"]
+  },
+  {
+    "id": "dry-15kva-480-208",
+    "spec_text": "Dry-type three-phase transformer.\nRated capacity: 15 kVA\nPrimary voltage: 480 V delta\nSecondary voltage: 208Y/120 V\nFrequency: 60 Hz\n",
+    "expected_equivalents": ["EL1A0015MB", "423-9164-000"]
+  },
+  {
+    "id": "dry-45kva-480-208",
+    "spec_text": "Dry-type three-phase transformer.\nRated capacity: 45 kVA\nPrimary voltage: 480 V delta\nSecondary voltage: 208Y/120 V\nFrequency: 60 Hz\n",
+    "expected_equivalents": ["EL1A0045MB", "423-9214-000"]
+  },
+  {
+    "id": "dry-300kva-480-208",
+    "spec_text": "Dry-type three-phase transformer.\nRated capacity: 300 kVA\nPrimary voltage: 480 V delta\nSecondary voltage: 208Y/120 V\n",
+    "expected_equivalents": ["423-9314-000"]
+  },
+  {
+    "id": "padmount-1500kva-onan",
+    "spec_text": "Liquid-filled three-phase pad-mounted distribution transformer.\nRated capacity: 1500 kVA\nFrequency: 60 Hz\n",
+    "expected_equivalents": ["Three-Phase Pad-Mounted 1500 kVA ONAN"]
+  },
+  {
+    "id": "padmount-1000kva-onan",
+    "spec_text": "Liquid-filled three-phase pad-mounted distribution transformer.\nRated capacity: 1000 kVA\nFrequency: 60 Hz\n",
+    "expected_equivalents": ["Three-Phase Pad-Mounted 1000 kVA ONAN"]
+  },
+  {
+    "id": "ups-30kva-208v",
+    "spec_text": "Uninterruptible power supply (UPS).\nRated capacity: 30 kVA\nPrimary voltage: 208 V\nSecondary voltage: 208 V\n",
+    "expected_equivalents": ["Galaxy 3500 30kVA 208V", "Liebert ITA2 30kVA"]
+  },
+  {
+    "id": "ups-20kva-208v",
+    "spec_text": "Uninterruptible power supply (UPS).\nRated capacity: 20 kVA\nPrimary voltage: 208 V\nSecondary voltage: 208 V\n",
+    "expected_equivalents": ["Galaxy 3500 20kVA 208V"]
+  },
+  {
+    "id": "gen-625kva-480v-60hz",
+    "spec_text": "Standby diesel generator set.\nRated capacity: 625 kVA\nPrimary voltage: 480 V\nFrequency: 60 Hz\n",
+    "expected_equivalents": ["D500 GC", "500REOZJB"]
+  }
+]

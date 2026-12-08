@@ -1,0 +1,464 @@
+{
+  "$defs": {
+    "DurationDist": {
+      "additionalProperties": false,
+      "description": "Stochastic duration distribution for Monte Carlo simulation.",
+      "properties": {
+        "kind": {
+          "default": "fixed",
+          "enum": [
+            "fixed",
+            "pert",
+            "triangular",
+            "empirical"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "optimistic": {
+          "default": 0.0,
+          "maximum": 5200,
+          "minimum": 0,
+          "title": "Optimistic",
+          "type": "number"
+        },
+        "mode": {
+          "default": 0.0,
+          "maximum": 5200,
+          "minimum": 0,
+          "title": "Mode",
+          "type": "number"
+        },
+        "pessimistic": {
+          "default": 0.0,
+          "maximum": 5200,
+          "minimum": 0,
+          "title": "Pessimistic",
+          "type": "number"
+        },
+        "lambd": {
+          "default": 4.0,
+          "exclusiveMinimum": 0.0,
+          "maximum": 20,
+          "title": "Lambd",
+          "type": "number"
+        },
+        "samples": {
+          "items": {
+            "maximum": 5200,
+            "minimum": 0,
+            "type": "number"
+          },
+          "maxItems": 2000,
+          "title": "Samples",
+          "type": "array"
+        }
+      },
+      "title": "DurationDist",
+      "type": "object"
+    },
+    "ResourceCapacity": {
+      "additionalProperties": false,
+      "description": "Finite capacity pool for installation crews, cranes, manufacturing lines, or logistics.",
+      "properties": {
+        "resource_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Resource Id",
+          "type": "string"
+        },
+        "capacity": {
+          "default": 1,
+          "maximum": 10000,
+          "minimum": 1,
+          "title": "Capacity",
+          "type": "integer"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "maxLength": 600,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        },
+        "source_quote": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Quote"
+        },
+        "kind": {
+          "default": "general",
+          "enum": [
+            "installation",
+            "manufacturing",
+            "logistics",
+            "general"
+          ],
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "resource_id"
+      ],
+      "title": "ResourceCapacity",
+      "type": "object"
+    },
+    "ShipmentLot": {
+      "additionalProperties": false,
+      "description": "One lot of a split shipment with optional staged installation duration.",
+      "properties": {
+        "lot_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Lot Id",
+          "type": "string"
+        },
+        "quantity_fraction": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Quantity Fraction",
+          "type": "number"
+        },
+        "ready_week": {
+          "maximum": 5200,
+          "minimum": 0,
+          "title": "Ready Week",
+          "type": "number"
+        },
+        "install_duration_weeks": {
+          "default": 0.0,
+          "maximum": 5200,
+          "minimum": 0,
+          "title": "Install Duration Weeks",
+          "type": "number"
+        },
+        "resource_id": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Resource Id"
+        }
+      },
+      "required": [
+        "lot_id",
+        "quantity_fraction",
+        "ready_week"
+      ],
+      "title": "ShipmentLot",
+      "type": "object"
+    },
+    "SimTask": {
+      "additionalProperties": false,
+      "description": "Simulation task or PO line with dependencies, resources, and optional uncertainty.",
+      "properties": {
+        "task_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Task Id",
+          "type": "string"
+        },
+        "name": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Name",
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "maxLength": 600,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        },
+        "source_quote": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Quote"
+        },
+        "duration_weeks": {
+          "default": 0.0,
+          "maximum": 5200,
+          "minimum": 0,
+          "title": "Duration Weeks",
+          "type": "number"
+        },
+        "duration_dist": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DurationDist"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "earliest_start_week": {
+          "default": 0.0,
+          "maximum": 5200,
+          "minimum": 0,
+          "title": "Earliest Start Week",
+          "type": "number"
+        },
+        "predecessors": {
+          "items": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 100,
+          "title": "Predecessors",
+          "type": "array"
+        },
+        "dependencies": {
+          "items": {
+            "$ref": "#/$defs/TaskDependency"
+          },
+          "maxItems": 100,
+          "title": "Dependencies",
+          "type": "array"
+        },
+        "resource_requirements": {
+          "additionalProperties": {
+            "maximum": 10000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "maxProperties": 32,
+          "propertyNames": {
+            "maxLength": 200,
+            "minLength": 1
+          },
+          "title": "Resource Requirements",
+          "type": "object"
+        },
+        "mfg_group": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mfg Group"
+        },
+        "logistics_group": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Logistics Group"
+        },
+        "is_milestone": {
+          "default": false,
+          "title": "Is Milestone",
+          "type": "boolean"
+        },
+        "priority": {
+          "default": 0,
+          "title": "Priority",
+          "type": "integer"
+        },
+        "split_lots": {
+          "items": {
+            "$ref": "#/$defs/ShipmentLot"
+          },
+          "maxItems": 32,
+          "title": "Split Lots",
+          "type": "array"
+        }
+      },
+      "required": [
+        "task_id"
+      ],
+      "title": "SimTask",
+      "type": "object"
+    },
+    "TaskDependency": {
+      "additionalProperties": false,
+      "description": "Directed dependency between two simulation tasks.",
+      "properties": {
+        "predecessor_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Predecessor Id",
+          "type": "string"
+        },
+        "rel_type": {
+          "default": "FS",
+          "enum": [
+            "FS",
+            "SS",
+            "FF",
+            "SF"
+          ],
+          "title": "Rel Type",
+          "type": "string"
+        },
+        "lag_weeks": {
+          "default": 0.0,
+          "maximum": 5200,
+          "minimum": -5200,
+          "title": "Lag Weeks",
+          "type": "number"
+        }
+      },
+      "required": [
+        "predecessor_id"
+      ],
+      "title": "TaskDependency",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "tasks": {
+      "items": {
+        "$ref": "#/$defs/SimTask"
+      },
+      "maxItems": 5000,
+      "minItems": 1,
+      "title": "Tasks",
+      "type": "array"
+    },
+    "resources": {
+      "items": {
+        "$ref": "#/$defs/ResourceCapacity"
+      },
+      "maxItems": 128,
+      "title": "Resources",
+      "type": "array"
+    },
+    "n_simulations": {
+      "default": 500,
+      "maximum": 2000,
+      "minimum": 1,
+      "title": "N Simulations",
+      "type": "integer"
+    },
+    "seed": {
+      "default": 42,
+      "maximum": 4294967295,
+      "minimum": 0,
+      "title": "Seed",
+      "type": "integer"
+    },
+    "target_milestone_ids": {
+      "anyOf": [
+        {
+          "items": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 64,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Target Milestone Ids"
+    },
+    "deadline_week": {
+      "anyOf": [
+        {
+          "maximum": 5200,
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Deadline Week"
+    },
+    "deadline_source": {
+      "anyOf": [
+        {
+          "maxLength": 600,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Deadline Source"
+    },
+    "deadline_source_quote": {
+      "anyOf": [
+        {
+          "maxLength": 1000,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Deadline Source Quote"
+    }
+  },
+  "required": [
+    "tasks"
+  ],
+  "title": "ScheduleSimulationRequest",
+  "type": "object"
+}

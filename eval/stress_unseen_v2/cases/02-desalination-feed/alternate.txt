@@ -1,0 +1,4 @@
+Shoreglass Transformers | T-03 electrical data
+Primary voltage: 13.8 kV.
+Primary BIL: 75 kV.
+Secondary voltage: 480 V.

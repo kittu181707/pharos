@@ -1,0 +1,23 @@
+{
+  "tool": "level_bids",
+  "decision": "no_award_until_resolved",
+  "human_review_required": true,
+  "approval_or_clearance": false,
+  "rationale": "The quote makes both commercial price and lead time conditional.",
+  "key_values": [
+    {
+      "path": "reviews.0.repriced_subtotal",
+      "expected": 287000,
+      "unit": "USD",
+      "tolerance": 0
+    }
+  ],
+  "required_citations": [
+    {
+      "path": "award.findings",
+      "document": "offer-1.txt",
+      "page": 2,
+      "excerpt": "Pricing and delivery are subject to factory slot confirmation after receipt of deposit."
+    }
+  ]
+}

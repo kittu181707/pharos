@@ -7,8 +7,9 @@ import os
 import sys
 from pathlib import Path
 
-from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
+from mcp import StdioServerParameters
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # run from a checkout without installing
+from pharos.mcp_startup import ready_stdio_session  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -16,8 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 async def replay() -> dict:
     env = {**os.environ, "PHAROS_DB": ":memory:", "PHAROS_LLM_PROVIDER": ""}
     params = StdioServerParameters(command=sys.executable, args=["-m", "pharos.server"], cwd=str(ROOT), env=env)
-    async with stdio_client(params) as (reader, writer), ClientSession(reader, writer) as client:
-        await client.initialize()
+    async with ready_stdio_session(params) as (client, _):
 
         async def call(tool: str, arguments: dict) -> dict:
             response = await client.call_tool(tool, arguments)

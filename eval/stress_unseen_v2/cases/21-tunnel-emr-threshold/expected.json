@@ -1,0 +1,29 @@
+{
+  "tool": "prequalify_vendor",
+  "decision": "fail",
+  "human_review_required": true,
+  "approval_or_clearance": false,
+  "rationale": "EMR exceeds the threshold by 0.01; do not round down.",
+  "key_values": [
+    {
+      "path": "@criterion.status",
+      "expected": "fail",
+      "unit": "status",
+      "tolerance": 0
+    }
+  ],
+  "required_citations": [
+    {
+      "path": "@criterion.evidence",
+      "document": "carrier-emr.txt",
+      "page": 1,
+      "excerpt": "Workers compensation bureau letter: 2026 experience modification rate 1.01."
+    },
+    {
+      "path": "criteria",
+      "document": "registry.txt",
+      "page": 1,
+      "excerpt": "Moraine Coil Services LLC | Entity OR-817204 | Oregon | Active."
+    }
+  ]
+}

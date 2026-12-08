@@ -1,0 +1,429 @@
+{
+  "source_url": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Cummins&page%5Bsize%5D=3",
+  "retrieved_at": "2026-12-08T06:45:20+00:00",
+  "response": {
+    "meta": {
+      "goldenCopy": {
+        "publishDate": "2026-12-08T00:00:00Z"
+      },
+      "pagination": {
+        "currentPage": 1,
+        "perPage": 3,
+        "from": 1,
+        "to": 3,
+        "total": 66,
+        "lastPage": 22
+      }
+    },
+    "links": {
+      "first": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Cummins&page%5Bnumber%5D=1&page%5Bsize%5D=3",
+      "next": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Cummins&page%5Bnumber%5D=2&page%5Bsize%5D=3",
+      "last": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Cummins&page%5Bnumber%5D=22&page%5Bsize%5D=3"
+    },
+    "data": [
+      {
+        "type": "lei-records",
+        "id": "894500EGQFEP0BIUEU43",
+        "attributes": {
+          "lei": "894500EGQFEP0BIUEU43",
+          "entity": {
+            "legalName": {
+              "name": "Cummins NV",
+              "language": "nl"
+            },
+            "otherNames": [],
+            "transliteratedOtherNames": [],
+            "legalAddress": {
+              "language": "nl",
+              "addressLines": [
+                "Catenbergstraat 1"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "Rumst",
+              "region": null,
+              "country": "BE",
+              "postalCode": "2840"
+            },
+            "headquartersAddress": {
+              "language": "nl",
+              "addressLines": [
+                "Catenbergstraat 1"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "Rumst",
+              "region": null,
+              "country": "BE",
+              "postalCode": "2840"
+            },
+            "registeredAt": {
+              "id": "RA000025",
+              "other": null
+            },
+            "registeredAs": "0428096632",
+            "jurisdiction": "BE",
+            "category": "GENERAL",
+            "legalForm": {
+              "id": "R85P",
+              "other": null
+            },
+            "associatedEntity": {
+              "lei": null,
+              "name": null
+            },
+            "status": "ACTIVE",
+            "expiration": {
+              "date": null,
+              "reason": null
+            },
+            "successorEntity": {
+              "lei": null,
+              "name": null
+            },
+            "successorEntities": [],
+            "creationDate": "1985-12-25T21:00:00Z",
+            "subCategory": null,
+            "otherAddresses": [],
+            "eventGroups": []
+          },
+          "registration": {
+            "initialRegistrationDate": "2025-01-14T15:23:07Z",
+            "lastUpdateDate": "2026-12-01T06:22:30Z",
+            "status": "ISSUED",
+            "nextRenewalDate": "2028-01-13T23:00:00Z",
+            "managingLou": "529900F6BNUR3RJ2WH29",
+            "corroborationLevel": "FULLY_CORROBORATED",
+            "validatedAt": {
+              "id": "RA000025",
+              "other": null
+            },
+            "validatedAs": "0428096632",
+            "otherValidationAuthorities": []
+          },
+          "bic": null,
+          "mic": null,
+          "ocid": "be/0428096632",
+          "qcc": "QBE723KKCP",
+          "gem": null,
+          "permid": "4298252056",
+          "spglobal": [
+            "6468186"
+          ],
+          "conformityFlag": "CONFORMING"
+        },
+        "relationships": {
+          "managing-lou": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/894500EGQFEP0BIUEU43/managing-lou"
+            }
+          },
+          "lei-issuer": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/894500EGQFEP0BIUEU43/lei-issuer"
+            }
+          },
+          "field-modifications": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/894500EGQFEP0BIUEU43/field-modifications"
+            }
+          },
+          "direct-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/894500EGQFEP0BIUEU43/direct-parent-reporting-exception"
+            }
+          },
+          "ultimate-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/894500EGQFEP0BIUEU43/ultimate-parent-reporting-exception"
+            }
+          }
+        },
+        "links": {
+          "self": "https://api.gleif.org/api/v1/lei-records/894500EGQFEP0BIUEU43"
+        }
+      },
+      {
+        "type": "lei-records",
+        "id": "549300ISWFZLDPTW6Q75",
+        "attributes": {
+          "lei": "549300ISWFZLDPTW6Q75",
+          "entity": {
+            "legalName": {
+              "name": "CUMMINS LTD.",
+              "language": "en"
+            },
+            "otherNames": [
+              {
+                "name": "CUMMINS ENGINE COMPANY LIMITED",
+                "language": "en",
+                "type": "PREVIOUS_LEGAL_NAME"
+              }
+            ],
+            "transliteratedOtherNames": [],
+            "legalAddress": {
+              "language": "en",
+              "addressLines": [
+                "2nd Floor, 71 Kingsway"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "London",
+              "region": null,
+              "country": "GB",
+              "postalCode": "WC2B 6ST"
+            },
+            "headquartersAddress": {
+              "language": "en",
+              "addressLines": [
+                "500 JACKSON STREET"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "COLUMBUS",
+              "region": "US-IN",
+              "country": "US",
+              "postalCode": "47201"
+            },
+            "registeredAt": {
+              "id": "RA000585",
+              "other": null
+            },
+            "registeredAs": "00573951",
+            "jurisdiction": "GB",
+            "category": "GENERAL",
+            "legalForm": {
+              "id": "H0PO",
+              "other": null
+            },
+            "associatedEntity": {
+              "lei": null,
+              "name": null
+            },
+            "status": "ACTIVE",
+            "expiration": {
+              "date": null,
+              "reason": null
+            },
+            "successorEntity": {
+              "lei": null,
+              "name": null
+            },
+            "successorEntities": [],
+            "creationDate": "1956-11-07T00:00:00Z",
+            "subCategory": null,
+            "otherAddresses": [],
+            "eventGroups": []
+          },
+          "registration": {
+            "initialRegistrationDate": "2015-04-25T01:40:00Z",
+            "lastUpdateDate": "2026-10-13T20:37:44Z",
+            "status": "ISSUED",
+            "nextRenewalDate": "2027-10-16T17:45:00Z",
+            "managingLou": "5493001KJTIIGC8Y1R12",
+            "corroborationLevel": "FULLY_CORROBORATED",
+            "validatedAt": {
+              "id": "RA000585",
+              "other": null
+            },
+            "validatedAs": "00573951",
+            "otherValidationAuthorities": []
+          },
+          "bic": null,
+          "mic": null,
+          "ocid": "gb/00573951",
+          "qcc": "QGBERK6EKP",
+          "gem": null,
+          "permid": "5000232713",
+          "spglobal": [
+            "22547388"
+          ],
+          "conformityFlag": "NON_CONFORMING"
+        },
+        "relationships": {
+          "managing-lou": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/549300ISWFZLDPTW6Q75/managing-lou"
+            }
+          },
+          "lei-issuer": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/549300ISWFZLDPTW6Q75/lei-issuer"
+            }
+          },
+          "field-modifications": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/549300ISWFZLDPTW6Q75/field-modifications"
+            }
+          },
+          "direct-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/549300ISWFZLDPTW6Q75/direct-parent-reporting-exception"
+            }
+          },
+          "ultimate-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/549300ISWFZLDPTW6Q75/ultimate-parent-reporting-exception"
+            }
+          }
+        },
+        "links": {
+          "self": "https://api.gleif.org/api/v1/lei-records/549300ISWFZLDPTW6Q75"
+        }
+      },
+      {
+        "type": "lei-records",
+        "id": "9695002IQK29LPKIW253",
+        "attributes": {
+          "lei": "9695002IQK29LPKIW253",
+          "entity": {
+            "legalName": {
+              "name": "CUMMINS FRANCE",
+              "language": "fr"
+            },
+            "otherNames": [],
+            "transliteratedOtherNames": [],
+            "legalAddress": {
+              "language": "fr",
+              "addressLines": [
+                "259 ALLEE JACQUES MONOD"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "SAINT-PRIEST",
+              "region": "FR-69",
+              "country": "FR",
+              "postalCode": "69800"
+            },
+            "headquartersAddress": {
+              "language": "fr",
+              "addressLines": [
+                "259 ALLEE JACQUES MONOD"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "SAINT-PRIEST",
+              "region": "FR-69",
+              "country": "FR",
+              "postalCode": "69800"
+            },
+            "registeredAt": {
+              "id": "RA000189",
+              "other": null
+            },
+            "registeredAs": "403839228",
+            "jurisdiction": "FR",
+            "category": "GENERAL",
+            "legalForm": {
+              "id": "K65D",
+              "other": null
+            },
+            "associatedEntity": {
+              "lei": null,
+              "name": null
+            },
+            "status": "ACTIVE",
+            "expiration": {
+              "date": null,
+              "reason": null
+            },
+            "successorEntity": {
+              "lei": null,
+              "name": null
+            },
+            "successorEntities": [],
+            "creationDate": "1996-02-12T23:00:00Z",
+            "subCategory": null,
+            "otherAddresses": [],
+            "eventGroups": [
+              {
+                "groupType": "STANDALONE",
+                "events": [
+                  {
+                    "validationDocuments": "REGULATORY_FILING",
+                    "effectiveDate": "2026-09-08T22:00:00Z",
+                    "recordedDate": "2026-09-08T22:00:00Z",
+                    "type": "CHANGE_LEGAL_ADDRESS",
+                    "status": "COMPLETED"
+                  }
+                ]
+              },
+              {
+                "groupType": "STANDALONE",
+                "events": [
+                  {
+                    "validationDocuments": "REGULATORY_FILING",
+                    "effectiveDate": "2026-09-08T22:00:00Z",
+                    "recordedDate": "2026-09-08T22:00:00Z",
+                    "type": "CHANGE_HQ_ADDRESS",
+                    "status": "COMPLETED"
+                  }
+                ]
+              }
+            ]
+          },
+          "registration": {
+            "initialRegistrationDate": "2014-06-09T22:00:00Z",
+            "lastUpdateDate": "2026-09-09T09:08:02Z",
+            "status": "LAPSED",
+            "nextRenewalDate": "2024-06-09T22:00:00Z",
+            "managingLou": "969500Q2MA9VBQ8BG884",
+            "corroborationLevel": "FULLY_CORROBORATED",
+            "validatedAt": {
+              "id": "RA000189",
+              "other": null
+            },
+            "validatedAs": "403839228",
+            "otherValidationAuthorities": []
+          },
+          "bic": null,
+          "mic": null,
+          "ocid": "fr/403839228",
+          "qcc": "QFRPUH7YKS",
+          "gem": null,
+          "permid": "4298160728",
+          "spglobal": [
+            "46424631"
+          ],
+          "conformityFlag": "NON_CONFORMING"
+        },
+        "relationships": {
+          "managing-lou": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/9695002IQK29LPKIW253/managing-lou"
+            }
+          },
+          "lei-issuer": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/9695002IQK29LPKIW253/lei-issuer"
+            }
+          },
+          "field-modifications": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/9695002IQK29LPKIW253/field-modifications"
+            }
+          },
+          "direct-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/9695002IQK29LPKIW253/direct-parent-reporting-exception"
+            }
+          },
+          "ultimate-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/9695002IQK29LPKIW253/ultimate-parent-reporting-exception"
+            }
+          }
+        },
+        "links": {
+          "self": "https://api.gleif.org/api/v1/lei-records/9695002IQK29LPKIW253"
+        }
+      }
+    ]
+  }
+}

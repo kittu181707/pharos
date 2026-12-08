@@ -1,0 +1,368 @@
+{
+  "protocol": "Same six exact FFmpeg Flite slt jobsite phrases plus separately reported RMS synthetic male voice at 0.90 pace and deterministic pink noise. Fresh subprocess per call; true transcript given in reference. Normalize punctuation, switchgear/nameplate, kVA, and 3/68/1800 spellings. Not human accent/noise validation, independent holdout or jobsite accuracy claim.",
+  "kernel_network": "isolated network namespace with only loopback/no usable external routes",
+  "assets": {
+    "tiny.en": "921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f",
+    "base.en": "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002"
+  },
+  "summary": {
+    "pocketsphinx": {
+      "six_clean_normalized_errors": 12,
+      "six_clean_normalized_reference_words": 45,
+      "six_clean_normalized_word_error_rate": 0.2667,
+      "six_clean_median_wall_ms": 778.0,
+      "additional_noisy_normalized_errors": 4,
+      "additional_noisy_normalized_reference_words": 8,
+      "additional_noisy_wall_ms": 1319
+    },
+    "tiny.en": {
+      "six_clean_normalized_errors": 8,
+      "six_clean_normalized_reference_words": 45,
+      "six_clean_normalized_word_error_rate": 0.1778,
+      "six_clean_median_wall_ms": 1038.0,
+      "additional_noisy_normalized_errors": 0,
+      "additional_noisy_normalized_reference_words": 8,
+      "additional_noisy_wall_ms": 1126
+    },
+    "base.en": {
+      "six_clean_normalized_errors": 5,
+      "six_clean_normalized_reference_words": 45,
+      "six_clean_normalized_word_error_rate": 0.1111,
+      "six_clean_median_wall_ms": 1997.0,
+      "additional_noisy_normalized_errors": 0,
+      "additional_noisy_normalized_reference_words": 8,
+      "additional_noisy_wall_ms": 2473
+    }
+  },
+  "rows": [
+    {
+      "reference": "the switchgear delivery is delayed three weeks",
+      "fixture": "slt_clean",
+      "audio_wav_sha256": "54bcfd0a66c830a9e7ba85abc4a281c1b1729775a06da959fb1345a02c0731a9",
+      "pocketsphinx": {
+        "status": "review_only",
+        "transcript": "as much care delivery is delayed three weeks",
+        "normalized_ref_words": 7,
+        "normalized_errors": 3,
+        "wall_ms": 1246,
+        "segments": [
+          {
+            "start_sec": 0.21,
+            "end_sec": 2.79,
+            "text": "as much care delivery is delayed three weeks"
+          }
+        ]
+      },
+      "tiny.en": {
+        "status": "review_only",
+        "transcript": "The Switch dear delivery is delayed three weeks.",
+        "normalized_ref_words": 7,
+        "normalized_errors": 2,
+        "wall_ms": 983,
+        "segments": [
+          {
+            "start_sec": 0.0,
+            "end_sec": 2.72,
+            "text": "The Switch dear delivery is delayed three weeks."
+          }
+        ]
+      },
+      "base.en": {
+        "status": "review_only",
+        "transcript": "The switch gear delivery is delayed three weeks.",
+        "normalized_ref_words": 7,
+        "normalized_errors": 0,
+        "wall_ms": 1930,
+        "segments": [
+          {
+            "start_sec": 0.0,
+            "end_sec": 2.0,
+            "text": "The switch gear delivery is delayed three weeks."
+          }
+        ]
+      }
+    },
+    {
+      "reference": "freight elevator clearance is sixty eight inches",
+      "fixture": "slt_clean",
+      "audio_wav_sha256": "fb9a5e3ac1680d9acae7797127b17c8a62c092e224279bc981cec75264e6275e",
+      "pocketsphinx": {
+        "status": "review_only",
+        "transcript": "freight elevator clearances sixty eight inches",
+        "normalized_ref_words": 6,
+        "normalized_errors": 2,
+        "wall_ms": 660,
+        "segments": [
+          {
+            "start_sec": 0.0,
+            "end_sec": 2.97,
+            "text": "freight elevator clearances sixty eight inches"
+          }
+        ]
+      },
+      "tiny.en": {
+        "status": "review_only",
+        "transcript": "For 8 elevator clear and 68 inches.",
+        "normalized_ref_words": 6,
+        "normalized_errors": 4,
+        "wall_ms": 911,
+        "segments": [
+          {
+            "start_sec": 0.0,
+            "end_sec": 2.96,
+            "text": "For 8 elevator clear and 68 inches."
+          }
+        ]
+      },
+      "base.en": {
+        "status": "review_only",
+        "transcript": "Freight elevator clearance is 68 inches.",
+        "normalized_ref_words": 6,
+        "normalized_errors": 0,
+        "wall_ms": 2200,
+        "segments": [
+          {
+            "start_sec": 0.0,
+            "end_sec": 3.36,
+            "text": "Freight elevator clearance is 68 inches."
+          }
+        ]
+      }
+    },
+    {
+      "reference": "the purchase order is awaiting supplier confirmation",
+      "fixture": "slt_clean",
+      "audio_wav_sha256": "dfd4c33f849f1d8f6d193f5ed9752a0355e65889345a6a1aa06d8cc005bb7e3b",
+      "pocketsphinx": {
+        "status": "review_only",
+        "transcript": "a purchase order is awaiting supplier confirmation",
+        "normalized_ref_words": 7,
+        "normalized_errors": 1,
+        "wall_ms": 584,
+        "segments": [
+          {
+            "start_sec": 0.21,
+            "end_sec": 3.48,
+            "text": "a purchase order is awaiting supplier confirmation"
+          }
+        ]
+      },
+      "tiny.en": {
+        "status": "review_only",
+        "transcript": "The purchase order is awaiting supplier confirmation.",
+        "normalized_ref_words": 7,
+        "normalized_errors": 0,
+        "wall_ms": 892,
+        "segments": [
+          {
+            "start_sec": 0.0,
+            "end_sec": 3.24,
+            "text": "The purchase order is awaiting supplier confirmation."
+          }
+        ]
+      },
+      "base.en": {
+        "status": "review_only",
+        "transcript": "The purchase order is awaiting supplier confirmation.",
+        "normalized_ref_words": 7,
+        "normalized_errors": 0,
+        "wall_ms": 1811,
+        "segments": [
+          {
+            "start_sec": 0.0,
+            "end_sec": 3.52,
+            "text": "The purchase order is awaiting supplier confirmation."
+          }
+        ]
+      }
+    },
+    {
+      "reference": "the transformer nameplate reads eighteen hundred k v a",
+      "fixture": "slt_clean",
+      "audio_wav_sha256": "7b7f9483355df0ac49df3b4eefc90d60ce627f798a117f529eae7e6fe67d7cd8",
+      "pocketsphinx": {
+        "status": "review_only",
+        "transcript": "the transformer nameplate raids eighteen hundred k b a",
+        "normalized_ref_words": 6,
+        "normalized_errors": 4,
+        "wall_ms": 803,
+        "segments": [
+          {
+            "start_sec": 0.0,
+            "end_sec": 3.84,
+            "text": "the transformer nameplate raids eighteen hundred k b a"
+          }
+        ]
+      },
+      "tiny.en": {
+        "status": "review_only",
+        "transcript": "The transformer name plate reads 1800 KVA.",
+        "normalized_ref_words": 6,
+        "normalized_errors": 0,
+        "wall_ms": 1093,
+        "segments": [
+          {
+            "start_sec": 0.0,
+            "end_sec": 4.0,
+            "text": "The transformer name plate reads 1800 KVA."
+          }
+        ]
+      },
+      "base.en": {
+        "status": "review_only",
+        "transcript": "The transformed Murname plate reads 1800 KVA.",
+        "normalized_ref_words": 6,
+        "normalized_errors": 3,
+        "wall_ms": 1940,
+        "segments": [
+          {
+            "start_sec": 0.0,
+            "end_sec": 4.16,
+            "text": "The transformed Murname plate reads 1800 KVA."
+          }
+        ]
+      }
+    },
+    {
+      "reference": "do not approve the lift until the rigging is verified",
+      "fixture": "slt_clean",
+      "audio_wav_sha256": "177ea05b686a2ed1d62feadcf601fbd36fc9610ca526be4942610db6a5badae8",
+      "pocketsphinx": {
+        "status": "review_only",
+        "transcript": "do not approve the lift until the rating is verified",
+        "normalized_ref_words": 10,
+        "normalized_errors": 1,
+        "wall_ms": 753,
+        "segments": [
+          {
+            "start_sec": 0.0,
+            "end_sec": 2.97,
+            "text": "do not approve the lift until the rating is verified"
+          }
+        ]
+      },
+      "tiny.en": {
+        "status": "review_only",
+        "transcript": "Do not approve the lift until the reading is verified.",
+        "normalized_ref_words": 10,
+        "normalized_errors": 1,
+        "wall_ms": 1114,
+        "segments": [
+          {
+            "start_sec": 0.0,
+            "end_sec": 2.96,
+            "text": "Do not approve the lift until the reading is verified."
+          }
+        ]
+      },
+      "base.en": {
+        "status": "review_only",
+        "transcript": "Do not approve the lift until the reading is verified.",
+        "normalized_ref_words": 10,
+        "normalized_errors": 1,
+        "wall_ms": 2054,
+        "segments": [
+          {
+            "start_sec": 0.0,
+            "end_sec": 3.2,
+            "text": "Do not approve the lift until the reading is verified."
+          }
+        ]
+      }
+    },
+    {
+      "reference": "verify the serial number and record the damaged enclosure",
+      "fixture": "slt_clean",
+      "audio_wav_sha256": "00f957ec89303ae87e667669d2abc0456713f5dc82db015197ae99135559a83d",
+      "pocketsphinx": {
+        "status": "review_only",
+        "transcript": "verify the serial number and record the damage enclosure",
+        "normalized_ref_words": 9,
+        "normalized_errors": 1,
+        "wall_ms": 1002,
+        "segments": [
+          {
+            "start_sec": 0.0,
+            "end_sec": 3.54,
+            "text": "verify the serial number and record the damage enclosure"
+          }
+        ]
+      },
+      "tiny.en": {
+        "status": "review_only",
+        "transcript": "Verify the serial number and record the damage enclosure.",
+        "normalized_ref_words": 9,
+        "normalized_errors": 1,
+        "wall_ms": 1250,
+        "segments": [
+          {
+            "start_sec": 0.0,
+            "end_sec": 4.0,
+            "text": "Verify the serial number and record the damage enclosure."
+          }
+        ]
+      },
+      "base.en": {
+        "status": "review_only",
+        "transcript": "Verify the serial number and record the damage enclosure.",
+        "normalized_ref_words": 9,
+        "normalized_errors": 1,
+        "wall_ms": 2131,
+        "segments": [
+          {
+            "start_sec": 0.0,
+            "end_sec": 3.76,
+            "text": "Verify the serial number and record the damage enclosure."
+          }
+        ]
+      }
+    },
+    {
+      "reference": "confirm the switchgear enclosure is dry before energizing",
+      "fixture": "rms_slow_with_seeded_pink_noise",
+      "audio_wav_sha256": "e42c73b7b33ac5ecd78acf5e668891e0cc7181bc86de6c8f9009fdfe13b27f79",
+      "pocketsphinx": {
+        "status": "review_only",
+        "transcript": "confirms which appear enclosure is dry before energized",
+        "normalized_ref_words": 8,
+        "normalized_errors": 4,
+        "wall_ms": 1319,
+        "segments": [
+          {
+            "start_sec": 0.15,
+            "end_sec": 4.29,
+            "text": "confirms which appear enclosure is dry before energized"
+          }
+        ]
+      },
+      "tiny.en": {
+        "status": "review_only",
+        "transcript": "Confirm the switch gear enclosure is dry before energizing.",
+        "normalized_ref_words": 8,
+        "normalized_errors": 0,
+        "wall_ms": 1126,
+        "segments": [
+          {
+            "start_sec": 0.0,
+            "end_sec": 4.96,
+            "text": "Confirm the switch gear enclosure is dry before energizing."
+          }
+        ]
+      },
+      "base.en": {
+        "status": "review_only",
+        "transcript": "Confirm the switch gear enclosure is dry before energizing.",
+        "normalized_ref_words": 8,
+        "normalized_errors": 0,
+        "wall_ms": 2473,
+        "segments": [
+          {
+            "start_sec": 0.0,
+            "end_sec": 4.96,
+            "text": "Confirm the switch gear enclosure is dry before energizing."
+          }
+        ]
+      }
+    }
+  ]
+}

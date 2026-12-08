@@ -1,0 +1,152 @@
+{
+  "schema_version": 1,
+  "suite": "independent-round3",
+  "authored_date": "2026-12-08",
+  "scenario_count": 12,
+  "files": {
+    "AUTHOR.md": {
+      "sha256": "0093a28b7ee4f879bb8dcd8fdfe0dfbd33e4b882ad04671bb3960f39aac05d33",
+      "bytes": 744
+    },
+    "labels.json": {
+      "sha256": "f7ad8ce67bb6eeaefb9fab37d885876939ed5f6b8a0a51e36cc031c8030184a6",
+      "bytes": 5715
+    },
+    "packages/r3-01-prequal-expired-license/input.json": {
+      "sha256": "829392a5cb941002a51cf53a0465239b63e4283d160d953e4989374e0c1781c5",
+      "bytes": 3617
+    },
+    "packages/r3-02-prequal-missing-litigation-and-coverage/input.json": {
+      "sha256": "a77c74471d7756fdfc35d32c4a17537e16825f832db2d7a37ef9919f326fab3e",
+      "bytes": 2434
+    },
+    "packages/r3-03-bids-hidden-exclusion-and-math-error/input.json": {
+      "sha256": "ab98dd7f4200b4e4ce61431353664fda43cb9099cb33e441693bc2cc1a15cc9c",
+      "bytes": 7132
+    },
+    "packages/r3-04-bids-fx-no-rate-and-expired/input.json": {
+      "sha256": "903904c37521dcf7b5498aa9c8d714a4002dae800079fb026fd9702a92ee977e",
+      "bytes": 4114
+    },
+    "packages/r3-05-bids-fx-resolved-clean-award/input.json": {
+      "sha256": "97df6dc53cdaf49632717ba4aea8571d23b3013d796a2da5ca08c8bd1f1f9724",
+      "bytes": 4208
+    },
+    "packages/r3-06-submittal-denies-compliance/alternate.txt": {
+      "sha256": "a9c6a8172dd89b60390f80924a39a2724fe78873f6e1b938eb051bff947b7119",
+      "bytes": 328
+    },
+    "packages/r3-06-submittal-denies-compliance/manifest.json": {
+      "sha256": "c5a7fef404b911a902363a0a52e241ebfb7637805e540a2834dcf4a3ac4c0196",
+      "bytes": 264
+    },
+    "packages/r3-06-submittal-denies-compliance/spec.txt": {
+      "sha256": "80ca2ebd1ef632b915ce2350bf14c9d6224cadc68f9da31914c9108ed4281ed5",
+      "bytes": 251
+    },
+    "packages/r3-07-submittal-near-miss-and-unit-trick/alternate.txt": {
+      "sha256": "4c55a9f4ae57b7e3eb3f497e8594805a04e799cded3ca41275648c62d53856fe",
+      "bytes": 209
+    },
+    "packages/r3-07-submittal-near-miss-and-unit-trick/manifest.json": {
+      "sha256": "0be55d257e45fc9b9fd8bc2bb3cc513550f47514975e1baacf1222134ead2168",
+      "bytes": 267
+    },
+    "packages/r3-07-submittal-near-miss-and-unit-trick/spec.txt": {
+      "sha256": "bd8d8f92f6311348a3bfb1b1b19acbb515f1f0ff02d1692b12654b514d0e4296",
+      "bytes": 216
+    },
+    "packages/r3-08-submittal-conflicting-revisions/alternate.txt": {
+      "sha256": "bac4e1cdd6667e937b64f9000a5c01b8a3e3524e6bfa5fbc2e1ebe8defe2f147",
+      "bytes": 371
+    },
+    "packages/r3-08-submittal-conflicting-revisions/manifest.json": {
+      "sha256": "df74031aa0eea7001c9891c64b7adaf8cffd120c78b54a6bfe2d6fdc822799ab",
+      "bytes": 277
+    },
+    "packages/r3-08-submittal-conflicting-revisions/spec.txt": {
+      "sha256": "3af09e2875c9025078a521a52fbdfcdccb35d967572a2b02d588a8eed9e1259f",
+      "bytes": 220
+    },
+    "packages/r3-09-submittal-unreadable-and-missing/alternate.txt": {
+      "sha256": "f98f9715af651ee49d1b081202bdf32e4262500737a7074ca89d27a99a1d8276",
+      "bytes": 230
+    },
+    "packages/r3-09-submittal-unreadable-and-missing/manifest.json": {
+      "sha256": "e775ed48b33896dc4a15631bf98db2ea9f8f2e68b3357ec43b2c0b93fb3001fa",
+      "bytes": 278
+    },
+    "packages/r3-09-submittal-unreadable-and-missing/spec.txt": {
+      "sha256": "60857c6aa259c77f997cf106027b644de32f404a46e156a3e89e9cb9a4bd4980",
+      "bytes": 187
+    },
+    "packages/r3-10-schedule-undated-clock-trap/alternate.txt": {
+      "sha256": "d813bfe096a96f57a97f486f9195014184c5e5687ccf5f42b8a0fdcf6801a158",
+      "bytes": 236
+    },
+    "packages/r3-10-schedule-undated-clock-trap/manifest.json": {
+      "sha256": "ef596549b434ac63f7180a79a5a6bca6842fbe09c951429f57ccca4c6ec96cb5",
+      "bytes": 438
+    },
+    "packages/r3-10-schedule-undated-clock-trap/original.txt": {
+      "sha256": "7ae42e21e7cad3117f297d7fe392c32c0139fbc2e4cfb516bc6107b53a93cf2a",
+      "bytes": 127
+    },
+    "packages/r3-10-schedule-undated-clock-trap/schedule.json": {
+      "sha256": "d6b8cd91a80d8f19224313da962a19469a1ebc17e7821e73aa5620acc3b8214d",
+      "bytes": 510
+    },
+    "packages/r3-10-schedule-undated-clock-trap/spec.txt": {
+      "sha256": "9eb2029eca91965f5bf2d8b104e0739a11326667017da1625e8c1fbef5847259",
+      "bytes": 128
+    },
+    "packages/r3-11-schedule-true-recovery-with-expedite/alternate.txt": {
+      "sha256": "43fd8e8cf074dbf8e554f1c3af09f52482de1476fc38ee651ed7c4bffe261ca4",
+      "bytes": 284
+    },
+    "packages/r3-11-schedule-true-recovery-with-expedite/logistics.txt": {
+      "sha256": "a1bf2d130585f5a6a382c76848f31d37a85a36166b0ab2a710b9bcc490992553",
+      "bytes": 131
+    },
+    "packages/r3-11-schedule-true-recovery-with-expedite/manifest.json": {
+      "sha256": "ec27cb081cd4909706c0e89d4834fb6d32ba18f25834a700449f4048eaa90bf7",
+      "bytes": 528
+    },
+    "packages/r3-11-schedule-true-recovery-with-expedite/original.txt": {
+      "sha256": "c0a9f3a44692dcc51ba174b0526e7634a5608c7d70e7cb85e1d466524c82ca01",
+      "bytes": 183
+    },
+    "packages/r3-11-schedule-true-recovery-with-expedite/schedule.json": {
+      "sha256": "239559fd4e412e798c47dd7c4696651df984351ca4f90cb974aab693c93ff806",
+      "bytes": 907
+    },
+    "packages/r3-11-schedule-true-recovery-with-expedite/spec.txt": {
+      "sha256": "d4e2a05b771e75676ae8653df8c3f68372a2d3f2eb7b942eb48b5fd99bc8e57b",
+      "bytes": 128
+    },
+    "packages/r3-12-e2e-elevator-blocker-and-rigging/alternate.txt": {
+      "sha256": "9cedc1db686b3aed152216f03e5f3f70046bf06c4d5b81be6f89fdeee6edc55f",
+      "bytes": 336
+    },
+    "packages/r3-12-e2e-elevator-blocker-and-rigging/logistics.txt": {
+      "sha256": "b4f4772303ab493b2c30ec0906b94142ec6953f47ad21c9203243324705367d0",
+      "bytes": 194
+    },
+    "packages/r3-12-e2e-elevator-blocker-and-rigging/manifest.json": {
+      "sha256": "ae6869cc55a7180d34d06c87100884cb5e63f0183fb0dc8ff689168200848b19",
+      "bytes": 534
+    },
+    "packages/r3-12-e2e-elevator-blocker-and-rigging/original.txt": {
+      "sha256": "548f6f3d7442d06ea892a4ca8d51d8d7c99b0ebc8480d4ba1db5351dfea179a5",
+      "bytes": 220
+    },
+    "packages/r3-12-e2e-elevator-blocker-and-rigging/schedule.json": {
+      "sha256": "1d125c31973ab1a574c285619fca625ce83c874ecef23414f3c1ec03f9e6f4be",
+      "bytes": 989
+    },
+    "packages/r3-12-e2e-elevator-blocker-and-rigging/spec.txt": {
+      "sha256": "708355157dfa7c9e7620110505d5bcf879945ab291b2ed65a34a0e9f1119e341",
+      "bytes": 178
+    }
+  }
+}

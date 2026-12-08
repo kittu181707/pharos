@@ -1,0 +1,2 @@
+Marsh Span | PE witnessed routine test at rated kVA and rated tap
+Impedance: 6.19%.

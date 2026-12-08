@@ -1,0 +1,35 @@
+{
+  "tool": "check_submittal",
+  "decision": "complies",
+  "human_review_required": false,
+  "approval_or_clearance": true,
+  "rationale": "1.5 MVA equals 1,500 kVA on the same rating basis.",
+  "key_values": [
+    {
+      "path": "@check.requirement",
+      "expected": 1500,
+      "unit": "kVA",
+      "tolerance": 0.001
+    },
+    {
+      "path": "@check.submittal_value",
+      "expected": 1500,
+      "unit": "kVA",
+      "tolerance": 0.001
+    }
+  ],
+  "required_citations": [
+    {
+      "path": "@check.requirement_evidence",
+      "document": "spec.txt",
+      "page": 1,
+      "excerpt": "Transformer rating: 1500 kVA."
+    },
+    {
+      "path": "@check.submittal_evidence",
+      "document": "alternate.txt",
+      "page": 1,
+      "excerpt": "1.5 MVA"
+    }
+  ]
+}

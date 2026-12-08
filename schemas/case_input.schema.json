@@ -201,6 +201,19 @@
       ],
       "default": null,
       "title": "Equipment Type"
+    },
+    "site_media": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Site Media"
     }
   },
   "title": "CaseInput",

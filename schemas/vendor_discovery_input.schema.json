@@ -1,5 +1,80 @@
 {
   "$defs": {
+    "PublicAwardWindow": {
+      "additionalProperties": false,
+      "properties": {
+        "from_date": {
+          "format": "date",
+          "title": "From Date",
+          "type": "string"
+        },
+        "to_date": {
+          "format": "date",
+          "title": "To Date",
+          "type": "string"
+        },
+        "max_releases": {
+          "default": 30,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Max Releases",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "from_date",
+        "to_date"
+      ],
+      "title": "PublicAwardWindow",
+      "type": "object"
+    },
+    "PublicUSAwardWindow": {
+      "additionalProperties": false,
+      "properties": {
+        "from_date": {
+          "format": "date",
+          "title": "From Date",
+          "type": "string"
+        },
+        "to_date": {
+          "format": "date",
+          "title": "To Date",
+          "type": "string"
+        },
+        "max_releases": {
+          "default": 30,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Max Releases",
+          "type": "integer"
+        },
+        "psc_code": {
+          "pattern": "^[A-Z0-9]{4}$",
+          "title": "Psc Code",
+          "type": "string"
+        },
+        "performance_state": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z]{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Performance State"
+        }
+      },
+      "required": [
+        "from_date",
+        "to_date",
+        "psc_code"
+      ],
+      "title": "PublicUSAwardWindow",
+      "type": "object"
+    },
     "VendorClaim": {
       "additionalProperties": false,
       "description": "One capability or certification assertion with its own citation.",
@@ -222,6 +297,42 @@
       },
       "title": "Registry",
       "type": "array"
+    },
+    "max_registry_age_days": {
+      "anyOf": [
+        {
+          "maximum": 3650,
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Max Registry Age Days"
+    },
+    "public_uk_awards": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PublicAwardWindow"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "public_us_awards": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PublicUSAwardWindow"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     }
   },
   "required": [

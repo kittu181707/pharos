@@ -1,0 +1,599 @@
+{
+  "source_url": "https://nominatim.openstreetmap.org/search?q=electric+Phoenix%2C+Arizona&format=jsonv2&addressdetails=1&extratags=1&limit=15",
+  "retrieved_at": "2026-12-08T06:51:47+00:00",
+  "response": [
+    {
+      "place_id": 318577614,
+      "licence": "Data \u00a9 OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+      "osm_type": "way",
+      "osm_id": 218719343,
+      "lat": "33.4246631",
+      "lon": "-112.0001337",
+      "category": "craft",
+      "type": "electrician",
+      "place_rank": 30,
+      "importance": 7.330205233839959e-05,
+      "addresstype": "craft",
+      "name": "Sturgeon Electric",
+      "display_name": "Sturgeon Electric, 3804, East Watkins Street, South Mountain, Phoenix, Maricopa County, Arizona, 85034, United States",
+      "address": {
+        "craft": "Sturgeon Electric",
+        "house_number": "3804",
+        "road": "East Watkins Street",
+        "suburb": "South Mountain",
+        "city": "Phoenix",
+        "county": "Maricopa County",
+        "state": "Arizona",
+        "ISO3166-2-lvl4": "US-AZ",
+        "postcode": "85034",
+        "country": "United States",
+        "country_code": "us"
+      },
+      "extratags": {
+        "building": "yes"
+      },
+      "boundingbox": [
+        "33.4243367",
+        "33.4248705",
+        "-112.0004742",
+        "-111.9998712"
+      ]
+    },
+    {
+      "place_id": 316790093,
+      "licence": "Data \u00a9 OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+      "osm_type": "way",
+      "osm_id": 240512180,
+      "lat": "33.4158673",
+      "lon": "-112.0034862",
+      "category": "craft",
+      "type": "electrician",
+      "place_rank": 30,
+      "importance": 7.330205233839959e-05,
+      "addresstype": "craft",
+      "name": "Kearney Electric - Communications",
+      "display_name": "Kearney Electric - Communications, 3609, East Superior Avenue, South Mountain, Phoenix, Maricopa County, Arizona, 85040, United States",
+      "address": {
+        "craft": "Kearney Electric - Communications",
+        "house_number": "3609",
+        "road": "East Superior Avenue",
+        "suburb": "South Mountain",
+        "city": "Phoenix",
+        "county": "Maricopa County",
+        "state": "Arizona",
+        "ISO3166-2-lvl4": "US-AZ",
+        "postcode": "85040",
+        "country": "United States",
+        "country_code": "us"
+      },
+      "extratags": {
+        "building": "yes"
+      },
+      "boundingbox": [
+        "33.4156749",
+        "33.4160400",
+        "-112.0037725",
+        "-112.0031993"
+      ]
+    },
+    {
+      "place_id": 321401560,
+      "licence": "Data \u00a9 OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+      "osm_type": "way",
+      "osm_id": 152640489,
+      "lat": "33.4723102",
+      "lon": "-112.1104722",
+      "category": "shop",
+      "type": "repair",
+      "place_rank": 30,
+      "importance": 7.330205233839959e-05,
+      "addresstype": "shop",
+      "name": "Turbo & Electric Sales & Service",
+      "display_name": "Turbo & Electric Sales & Service, 2222, North 23rd Drive, Encanto, Phoenix, Maricopa County, Arizona, 85009, United States",
+      "address": {
+        "shop": "Turbo & Electric Sales & Service",
+        "house_number": "2222",
+        "road": "North 23rd Drive",
+        "suburb": "Encanto",
+        "city": "Phoenix",
+        "county": "Maricopa County",
+        "state": "Arizona",
+        "ISO3166-2-lvl4": "US-AZ",
+        "postcode": "85009",
+        "country": "United States",
+        "country_code": "us"
+      },
+      "extratags": {
+        "building": "yes"
+      },
+      "boundingbox": [
+        "33.4720778",
+        "33.4725594",
+        "-112.1106785",
+        "-112.1102742"
+      ]
+    },
+    {
+      "place_id": 329830543,
+      "licence": "Data \u00a9 OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+      "osm_type": "way",
+      "osm_id": 1312896003,
+      "lat": "33.4200959",
+      "lon": "-111.9934159",
+      "category": "craft",
+      "type": "electrician",
+      "place_rank": 30,
+      "importance": 7.330205233839959e-05,
+      "addresstype": "craft",
+      "name": "Wang Electric Systems",
+      "display_name": "Wang Electric Systems, 4107, East Winslow Avenue, South Mountain, Phoenix, Maricopa County, Arizona, 85040, United States",
+      "address": {
+        "craft": "Wang Electric Systems",
+        "house_number": "4107",
+        "road": "East Winslow Avenue",
+        "suburb": "South Mountain",
+        "city": "Phoenix",
+        "county": "Maricopa County",
+        "state": "Arizona",
+        "ISO3166-2-lvl4": "US-AZ",
+        "postcode": "85040",
+        "country": "United States",
+        "country_code": "us"
+      },
+      "extratags": {
+        "building": "yes"
+      },
+      "boundingbox": [
+        "33.4199610",
+        "33.4204161",
+        "-111.9935648",
+        "-111.9932681"
+      ]
+    },
+    {
+      "place_id": 318478950,
+      "licence": "Data \u00a9 OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+      "osm_type": "way",
+      "osm_id": 241198269,
+      "lat": "33.6737127",
+      "lon": "-112.0214068",
+      "category": "craft",
+      "type": "electrician",
+      "place_rank": 30,
+      "importance": 7.330205233839959e-05,
+      "addresstype": "craft",
+      "name": "Echo Canyon Electric",
+      "display_name": "Echo Canyon Electric, 2820, East Mohawk Lane, Paradise Valley, Phoenix, Maricopa County, Arizona, 85050, United States",
+      "address": {
+        "craft": "Echo Canyon Electric",
+        "house_number": "2820",
+        "road": "East Mohawk Lane",
+        "suburb": "Paradise Valley",
+        "city": "Phoenix",
+        "county": "Maricopa County",
+        "state": "Arizona",
+        "ISO3166-2-lvl4": "US-AZ",
+        "postcode": "85050",
+        "country": "United States",
+        "country_code": "us"
+      },
+      "extratags": {
+        "building": "commercial",
+        "building:levels": "2"
+      },
+      "boundingbox": [
+        "33.6734378",
+        "33.6738245",
+        "-112.0215547",
+        "-112.0212577"
+      ]
+    },
+    {
+      "place_id": 316795229,
+      "licence": "Data \u00a9 OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+      "osm_type": "way",
+      "osm_id": 943365572,
+      "lat": "33.4631286",
+      "lon": "-112.1046856",
+      "category": "shop",
+      "type": "electrical",
+      "place_rank": 30,
+      "importance": 7.330205233839959e-05,
+      "addresstype": "shop",
+      "name": "Sun Valley Electric Manufacturing Inc",
+      "display_name": "Sun Valley Electric Manufacturing Inc, 1334, North 21st Avenue, Central City, Phoenix, Maricopa County, Arizona, 85009, United States",
+      "address": {
+        "shop": "Sun Valley Electric Manufacturing Inc",
+        "house_number": "1334",
+        "road": "North 21st Avenue",
+        "suburb": "Central City",
+        "city": "Phoenix",
+        "county": "Maricopa County",
+        "state": "Arizona",
+        "ISO3166-2-lvl4": "US-AZ",
+        "postcode": "85009",
+        "country": "United States",
+        "country_code": "us"
+      },
+      "extratags": {
+        "building": "yes"
+      },
+      "boundingbox": [
+        "33.4629584",
+        "33.4632623",
+        "-112.1048582",
+        "-112.1045144"
+      ]
+    },
+    {
+      "place_id": 317845467,
+      "licence": "Data \u00a9 OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+      "osm_type": "way",
+      "osm_id": 956117479,
+      "lat": "33.4645032",
+      "lon": "-112.1211182",
+      "category": "craft",
+      "type": "electrician",
+      "place_rank": 30,
+      "importance": 7.330205233839959e-05,
+      "addresstype": "craft",
+      "name": "AEC Electric",
+      "display_name": "AEC Electric, 1401, North 29th Avenue, Maryvale, Phoenix, Maricopa County, Arizona, 85009, United States",
+      "address": {
+        "craft": "AEC Electric",
+        "house_number": "1401",
+        "road": "North 29th Avenue",
+        "suburb": "Maryvale",
+        "city": "Phoenix",
+        "county": "Maricopa County",
+        "state": "Arizona",
+        "ISO3166-2-lvl4": "US-AZ",
+        "postcode": "85009",
+        "country": "United States",
+        "country_code": "us"
+      },
+      "extratags": {
+        "building": "yes"
+      },
+      "boundingbox": [
+        "33.4644310",
+        "33.4647092",
+        "-112.1212845",
+        "-112.1209523"
+      ]
+    },
+    {
+      "place_id": 318572769,
+      "licence": "Data \u00a9 OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+      "osm_type": "way",
+      "osm_id": 82162143,
+      "lat": "33.6759740",
+      "lon": "-112.0219820",
+      "category": "craft",
+      "type": "electrician",
+      "place_rank": 30,
+      "importance": 7.330205233839959e-05,
+      "addresstype": "craft",
+      "name": "SAS Electric",
+      "display_name": "SAS Electric, 20817, North 28th Street, Paradise Valley, Phoenix, Maricopa County, Arizona, 85050, United States",
+      "address": {
+        "craft": "SAS Electric",
+        "house_number": "20817",
+        "road": "North 28th Street",
+        "suburb": "Paradise Valley",
+        "city": "Phoenix",
+        "county": "Maricopa County",
+        "state": "Arizona",
+        "ISO3166-2-lvl4": "US-AZ",
+        "postcode": "85050",
+        "country": "United States",
+        "country_code": "us"
+      },
+      "extratags": {
+        "building": "commercial",
+        "building:levels": "2"
+      },
+      "boundingbox": [
+        "33.6758681",
+        "33.6760428",
+        "-112.0221327",
+        "-112.0218307"
+      ]
+    },
+    {
+      "place_id": 319177248,
+      "licence": "Data \u00a9 OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+      "osm_type": "way",
+      "osm_id": 82162127,
+      "lat": "33.6735129",
+      "lon": "-112.0329631",
+      "category": "craft",
+      "type": "electrician",
+      "place_rank": 30,
+      "importance": 7.330205233839959e-05,
+      "addresstype": "craft",
+      "name": "Sunbelt Electric",
+      "display_name": "Sunbelt Electric, 20622, North Cave Creek Road, Paradise Valley, Phoenix, Maricopa County, Arizona, 85024, United States",
+      "address": {
+        "craft": "Sunbelt Electric",
+        "house_number": "20622",
+        "road": "North Cave Creek Road",
+        "suburb": "Paradise Valley",
+        "city": "Phoenix",
+        "county": "Maricopa County",
+        "state": "Arizona",
+        "ISO3166-2-lvl4": "US-AZ",
+        "postcode": "85024",
+        "country": "United States",
+        "country_code": "us"
+      },
+      "extratags": {
+        "building": "commercial"
+      },
+      "boundingbox": [
+        "33.6734175",
+        "33.6735963",
+        "-112.0331026",
+        "-112.0328235"
+      ]
+    },
+    {
+      "place_id": 316809604,
+      "licence": "Data \u00a9 OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+      "osm_type": "way",
+      "osm_id": 1167853265,
+      "lat": "33.4662185",
+      "lon": "-112.1210104",
+      "category": "shop",
+      "type": "car_repair",
+      "place_rank": 30,
+      "importance": 7.330205233839959e-05,
+      "addresstype": "shop",
+      "name": "Bill Stegner Auto Electric",
+      "display_name": "Bill Stegner Auto Electric, 2844, West McDowell Road, Maryvale, Phoenix, Maricopa County, Arizona, 85009, United States",
+      "address": {
+        "shop": "Bill Stegner Auto Electric",
+        "house_number": "2844",
+        "road": "West McDowell Road",
+        "suburb": "Maryvale",
+        "city": "Phoenix",
+        "county": "Maricopa County",
+        "state": "Arizona",
+        "ISO3166-2-lvl4": "US-AZ",
+        "postcode": "85009",
+        "country": "United States",
+        "country_code": "us"
+      },
+      "extratags": {
+        "building": "retail"
+      },
+      "boundingbox": [
+        "33.4661182",
+        "33.4662602",
+        "-112.1211173",
+        "-112.1209751"
+      ]
+    },
+    {
+      "place_id": 329580309,
+      "licence": "Data \u00a9 OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+      "osm_type": "node",
+      "osm_id": 13004192963,
+      "lat": "33.6755622",
+      "lon": "-111.9636628",
+      "category": "shop",
+      "type": "bicycle",
+      "place_rank": 30,
+      "importance": 7.330205233839959e-05,
+      "addresstype": "shop",
+      "name": "Rogue Electric Cyclery",
+      "display_name": "Rogue Electric Cyclery, 5450, East High Street, Desert Ridge, Desert View, Phoenix, Maricopa County, Arizona, 85054, United States",
+      "address": {
+        "shop": "Rogue Electric Cyclery",
+        "house_number": "5450",
+        "road": "East High Street",
+        "quarter": "Desert Ridge",
+        "suburb": "Desert View",
+        "city": "Phoenix",
+        "county": "Maricopa County",
+        "state": "Arizona",
+        "ISO3166-2-lvl4": "US-AZ",
+        "postcode": "85054",
+        "country": "United States",
+        "country_code": "us"
+      },
+      "extratags": {
+        "email": "info@rogueelectricaz.com",
+        "level": "1",
+        "phone": "+1-480-772-5750",
+        "website": "https://rogueelectricaz.com/",
+        "stroller": "yes",
+        "wheelchair": "yes",
+        "opening_hours": "Tu-Sa 09:00-16:00; Su-Mo off",
+        "air_conditioning": "yes",
+        "service:bicycle:pump": "yes",
+        "service:bicycle:ebike": "yes",
+        "service:bicycle:sales": "yes",
+        "service:bicycle:tools": "yes",
+        "service:bicycle:dealer": "yes",
+        "service:bicycle:rental": "yes",
+        "service:bicycle:repair": "yes",
+        "service:bicycle:retail": "yes",
+        "service:bicycle:service": "yes",
+        "service:bicycle:cleaning": "yes"
+      },
+      "boundingbox": [
+        "33.6755122",
+        "33.6756122",
+        "-111.9637128",
+        "-111.9636128"
+      ]
+    },
+    {
+      "place_id": 317171555,
+      "licence": "Data \u00a9 OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+      "osm_type": "node",
+      "osm_id": 13366790554,
+      "lat": "33.5520047",
+      "lon": "-112.1331474",
+      "category": "craft",
+      "type": "hvac",
+      "place_rank": 30,
+      "importance": 7.330205233839959e-05,
+      "addresstype": "craft",
+      "name": "Any Hour Services - Electric, Plumbing, Heating & Air",
+      "display_name": "Any Hour Services - Electric, Plumbing, Heating & Air, 3415, West Northern Avenue, Alhambra, Phoenix, Maricopa County, Arizona, 85051, United States",
+      "address": {
+        "craft": "Any Hour Services - Electric, Plumbing, Heating & Air",
+        "house_number": "3415",
+        "road": "West Northern Avenue",
+        "suburb": "Alhambra",
+        "city": "Phoenix",
+        "county": "Maricopa County",
+        "state": "Arizona",
+        "ISO3166-2-lvl4": "US-AZ",
+        "postcode": "85051",
+        "country": "United States",
+        "country_code": "us"
+      },
+      "extratags": {
+        "email": "Ahazccr@anyhour.com",
+        "phone": "+1-602-609-7184",
+        "start_date": "1961-06",
+        "opening_hours": "Mo-Sa 00:00-24:00; Su off",
+        "contact:tiktok": "anyhourservices",
+        "contact:twitter": "AnyhourServices",
+        "contact:website": "https://anyhourservices.com/arizona/",
+        "contact:youtube": "Anyhourservices",
+        "contact:facebook": "anyhourservicesaz",
+        "contact:linkedin": "any-hour-services",
+        "contact:instagram": "anyhourservicesaz",
+        "contact:pinterest": "anyhourservices"
+      },
+      "boundingbox": [
+        "33.5519547",
+        "33.5520547",
+        "-112.1331974",
+        "-112.1330974"
+      ]
+    },
+    {
+      "place_id": 320361210,
+      "licence": "Data \u00a9 OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+      "osm_type": "node",
+      "osm_id": 12564975549,
+      "lat": "33.6744729",
+      "lon": "-112.0620995",
+      "category": "craft",
+      "type": "electrician",
+      "place_rank": 30,
+      "importance": 7.330205233839959e-05,
+      "addresstype": "craft",
+      "name": "Tab Electric",
+      "display_name": "Tab Electric, 819, East Potter Drive, Deer Valley, Phoenix, Maricopa County, Arizona, 85024, United States",
+      "address": {
+        "craft": "Tab Electric",
+        "house_number": "819",
+        "road": "East Potter Drive",
+        "suburb": "Deer Valley",
+        "city": "Phoenix",
+        "county": "Maricopa County",
+        "state": "Arizona",
+        "ISO3166-2-lvl4": "US-AZ",
+        "postcode": "85024",
+        "country": "United States",
+        "country_code": "us"
+      },
+      "extratags": {
+        "email": "info@tabelectricaz.com",
+        "phone": "+1-480-253-8653",
+        "website": "https://tabelectricaz.com/",
+        "start_date": "2016-11-21",
+        "description": "Tab Electric is a residential electrical services company based in Phoenix, Arizona, serving Surprise, Glendale, Peoria, Phoenix, Anthem, Carefree, Cave Creek, and Scottsdale.",
+        "language:en": "yes",
+        "language:es": "yes",
+        "payment:cash": "yes",
+        "opening_hours": "24/7",
+        "payment:cheque": "yes",
+        "contact:facebook": "https://www.facebook.com/tabelectricaz",
+        "payment:debit_cards": "yes",
+        "payment:credit_cards": "yes"
+      },
+      "boundingbox": [
+        "33.6744229",
+        "33.6745229",
+        "-112.0621495",
+        "-112.0620495"
+      ]
+    },
+    {
+      "place_id": 318608764,
+      "licence": "Data \u00a9 OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+      "osm_type": "node",
+      "osm_id": 11376223183,
+      "lat": "33.4530471",
+      "lon": "-112.1394504",
+      "category": "craft",
+      "type": "electrician",
+      "place_rank": 30,
+      "importance": 7.330205233839959e-05,
+      "addresstype": "craft",
+      "name": "Tilton Electric, LLC",
+      "display_name": "Tilton Electric, LLC, 401, North 37th Drive, Estrella, Phoenix, Maricopa County, Arizona, 85009, United States",
+      "address": {
+        "craft": "Tilton Electric, LLC",
+        "house_number": "401",
+        "road": "North 37th Drive",
+        "suburb": "Estrella",
+        "city": "Phoenix",
+        "county": "Maricopa County",
+        "state": "Arizona",
+        "ISO3166-2-lvl4": "US-AZ",
+        "postcode": "85009",
+        "country": "United States",
+        "country_code": "us"
+      },
+      "extratags": null,
+      "boundingbox": [
+        "33.4529971",
+        "33.4530971",
+        "-112.1395004",
+        "-112.1394004"
+      ]
+    },
+    {
+      "place_id": 317394857,
+      "licence": "Data \u00a9 OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+      "osm_type": "node",
+      "osm_id": 3434452057,
+      "lat": "33.6407781",
+      "lon": "-112.1083717",
+      "category": "shop",
+      "type": "car_repair",
+      "place_rank": 30,
+      "importance": 7.330205233839959e-05,
+      "addresstype": "shop",
+      "name": "Auto Air & Electric",
+      "display_name": "Auto Air & Electric, West Danbury Road, Deer Valley, Phoenix, Maricopa County, Arizona, 85023, United States",
+      "address": {
+        "shop": "Auto Air & Electric",
+        "road": "West Danbury Road",
+        "suburb": "Deer Valley",
+        "city": "Phoenix",
+        "county": "Maricopa County",
+        "state": "Arizona",
+        "ISO3166-2-lvl4": "US-AZ",
+        "postcode": "85023",
+        "country": "United States",
+        "country_code": "us"
+      },
+      "extratags": null,
+      "boundingbox": [
+        "33.6407281",
+        "33.6408281",
+        "-112.1084217",
+        "-112.1083217"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,398 @@
+{
+  "source_url": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Generator&page%5Bsize%5D=3",
+  "retrieved_at": "2026-12-08T06:50:05+00:00",
+  "response": {
+    "meta": {
+      "goldenCopy": {
+        "publishDate": "2026-12-08T00:00:00Z"
+      },
+      "pagination": {
+        "currentPage": 1,
+        "perPage": 3,
+        "from": 1,
+        "to": 3,
+        "total": 56,
+        "lastPage": 19
+      }
+    },
+    "links": {
+      "first": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Generator&page%5Bnumber%5D=1&page%5Bsize%5D=3",
+      "next": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Generator&page%5Bnumber%5D=2&page%5Bsize%5D=3",
+      "last": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Generator&page%5Bnumber%5D=19&page%5Bsize%5D=3"
+    },
+    "data": [
+      {
+        "type": "lei-records",
+        "id": "335800B5FI46NB9YJ140",
+        "attributes": {
+          "lei": "335800B5FI46NB9YJ140",
+          "entity": {
+            "legalName": {
+              "name": "PRAKASH GENERATOR",
+              "language": "en"
+            },
+            "otherNames": [],
+            "transliteratedOtherNames": [],
+            "legalAddress": {
+              "language": "en",
+              "addressLines": [
+                "A-177, NANDANVAN TOWNSHIP, NAVAGAM DINDOLI ROAD, SURAT"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "SURAT",
+              "region": "IN-GJ",
+              "country": "IN",
+              "postalCode": "394210"
+            },
+            "headquartersAddress": {
+              "language": "en",
+              "addressLines": [
+                "A-177, NANDANVAN TOWNSHIP, NAVAGAM DINDOLI ROAD, SURAT"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "SURAT",
+              "region": "IN-GJ",
+              "country": "IN",
+              "postalCode": "394210"
+            },
+            "registeredAt": {
+              "id": "RA000754",
+              "other": null
+            },
+            "registeredAs": "24AFDPY7723E2ZB",
+            "jurisdiction": "IN",
+            "category": "SOLE_PROPRIETOR",
+            "legalForm": {
+              "id": "4QIE",
+              "other": null
+            },
+            "associatedEntity": {
+              "lei": null,
+              "name": null
+            },
+            "status": "ACTIVE",
+            "expiration": {
+              "date": null,
+              "reason": null
+            },
+            "successorEntity": {
+              "lei": null,
+              "name": null
+            },
+            "successorEntities": [],
+            "creationDate": "2012-02-29T18:30:00Z",
+            "subCategory": null,
+            "otherAddresses": [],
+            "eventGroups": []
+          },
+          "registration": {
+            "initialRegistrationDate": "2026-09-29T12:58:24Z",
+            "lastUpdateDate": "2026-09-29T12:58:24Z",
+            "status": "ISSUED",
+            "nextRenewalDate": "2027-09-28T18:30:00Z",
+            "managingLou": "335800FVH4MOKZS9VH40",
+            "corroborationLevel": "FULLY_CORROBORATED",
+            "validatedAt": {
+              "id": "RA000754",
+              "other": null
+            },
+            "validatedAs": "24AFDPY7723E2ZB",
+            "otherValidationAuthorities": []
+          },
+          "bic": null,
+          "mic": null,
+          "ocid": null,
+          "qcc": null,
+          "gem": null,
+          "permid": null,
+          "spglobal": [
+            "2023576617"
+          ],
+          "conformityFlag": "CONFORMING"
+        },
+        "relationships": {
+          "managing-lou": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/335800B5FI46NB9YJ140/managing-lou"
+            }
+          },
+          "lei-issuer": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/335800B5FI46NB9YJ140/lei-issuer"
+            }
+          },
+          "field-modifications": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/335800B5FI46NB9YJ140/field-modifications"
+            }
+          },
+          "direct-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/335800B5FI46NB9YJ140/direct-parent-reporting-exception"
+            }
+          },
+          "ultimate-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/335800B5FI46NB9YJ140/ultimate-parent-reporting-exception"
+            }
+          }
+        },
+        "links": {
+          "self": "https://api.gleif.org/api/v1/lei-records/335800B5FI46NB9YJ140"
+        }
+      },
+      {
+        "type": "lei-records",
+        "id": "894500GX44LDFMXJZN77",
+        "attributes": {
+          "lei": "894500GX44LDFMXJZN77",
+          "entity": {
+            "legalName": {
+              "name": "Option Generator",
+              "language": "nl"
+            },
+            "otherNames": [],
+            "transliteratedOtherNames": [],
+            "legalAddress": {
+              "language": "nl",
+              "addressLines": [
+                "Grote Heerweg 285"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "Beveren-Leie",
+              "region": null,
+              "country": "BE",
+              "postalCode": "8791"
+            },
+            "headquartersAddress": {
+              "language": "nl",
+              "addressLines": [
+                "Grote Heerweg 285"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "Beveren-Leie",
+              "region": null,
+              "country": "BE",
+              "postalCode": "8791"
+            },
+            "registeredAt": {
+              "id": "RA000025",
+              "other": null
+            },
+            "registeredAs": "0766.523.890",
+            "jurisdiction": "BE",
+            "category": "GENERAL",
+            "legalForm": {
+              "id": "3W7E",
+              "other": null
+            },
+            "associatedEntity": {
+              "lei": null,
+              "name": null
+            },
+            "status": "ACTIVE",
+            "expiration": {
+              "date": null,
+              "reason": null
+            },
+            "successorEntity": {
+              "lei": null,
+              "name": null
+            },
+            "successorEntities": [],
+            "creationDate": "2021-04-08T10:00:00Z",
+            "subCategory": null,
+            "otherAddresses": [],
+            "eventGroups": []
+          },
+          "registration": {
+            "initialRegistrationDate": "2021-04-22T15:03:10Z",
+            "lastUpdateDate": "2026-03-09T06:09:46Z",
+            "status": "ISSUED",
+            "nextRenewalDate": "2027-04-22T15:03:08Z",
+            "managingLou": "529900F6BNUR3RJ2WH29",
+            "corroborationLevel": "FULLY_CORROBORATED",
+            "validatedAt": {
+              "id": "RA000025",
+              "other": null
+            },
+            "validatedAs": "0766.523.890",
+            "otherValidationAuthorities": []
+          },
+          "bic": null,
+          "mic": null,
+          "ocid": "be/0766523890",
+          "qcc": "QBEWQY0TJW",
+          "gem": null,
+          "permid": "5080153011",
+          "spglobal": [
+            "714212221"
+          ],
+          "conformityFlag": "CONFORMING"
+        },
+        "relationships": {
+          "managing-lou": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/894500GX44LDFMXJZN77/managing-lou"
+            }
+          },
+          "lei-issuer": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/894500GX44LDFMXJZN77/lei-issuer"
+            }
+          },
+          "field-modifications": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/894500GX44LDFMXJZN77/field-modifications"
+            }
+          },
+          "direct-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/894500GX44LDFMXJZN77/direct-parent-reporting-exception"
+            }
+          },
+          "ultimate-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/894500GX44LDFMXJZN77/ultimate-parent-reporting-exception"
+            }
+          }
+        },
+        "links": {
+          "self": "https://api.gleif.org/api/v1/lei-records/894500GX44LDFMXJZN77"
+        }
+      },
+      {
+        "type": "lei-records",
+        "id": "335800XAT28GRCZ95518",
+        "attributes": {
+          "lei": "335800XAT28GRCZ95518",
+          "entity": {
+            "legalName": {
+              "name": "PRAKASH GENERATOR SERVICE",
+              "language": "en"
+            },
+            "otherNames": [],
+            "transliteratedOtherNames": [],
+            "legalAddress": {
+              "language": "en",
+              "addressLines": [
+                "BLOCK NO. 393/2, FINAL PLOT NO. 63, DINDOLI ROAD, OPP. BHARWAD NAGAR SOCIETY, NAVAGAM, SURAT"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "SURAT",
+              "region": "IN-GJ",
+              "country": "IN",
+              "postalCode": "394210"
+            },
+            "headquartersAddress": {
+              "language": "en",
+              "addressLines": [
+                "BLOCK NO. 393/2, FINAL PLOT NO. 63, DINDOLI ROAD, OPP. BHARWAD NAGAR SOCIETY, NAVAGAM, SURAT"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "SURAT",
+              "region": "IN-GJ",
+              "country": "IN",
+              "postalCode": "394210"
+            },
+            "registeredAt": {
+              "id": "RA000754",
+              "other": null
+            },
+            "registeredAs": "24ABFPY6480J1Z3",
+            "jurisdiction": "IN",
+            "category": "SOLE_PROPRIETOR",
+            "legalForm": {
+              "id": "4QIE",
+              "other": null
+            },
+            "associatedEntity": {
+              "lei": null,
+              "name": null
+            },
+            "status": "ACTIVE",
+            "expiration": {
+              "date": null,
+              "reason": null
+            },
+            "successorEntity": {
+              "lei": null,
+              "name": null
+            },
+            "successorEntities": [],
+            "creationDate": "2016-09-24T18:30:00Z",
+            "subCategory": null,
+            "otherAddresses": [],
+            "eventGroups": []
+          },
+          "registration": {
+            "initialRegistrationDate": "2026-09-29T12:41:04Z",
+            "lastUpdateDate": "2026-09-29T12:41:04Z",
+            "status": "ISSUED",
+            "nextRenewalDate": "2027-09-28T18:30:00Z",
+            "managingLou": "335800FVH4MOKZS9VH40",
+            "corroborationLevel": "FULLY_CORROBORATED",
+            "validatedAt": {
+              "id": "RA000754",
+              "other": null
+            },
+            "validatedAs": "24ABFPY6480J1Z3",
+            "otherValidationAuthorities": []
+          },
+          "bic": null,
+          "mic": null,
+          "ocid": null,
+          "qcc": null,
+          "gem": null,
+          "permid": null,
+          "spglobal": [
+            "2023580855"
+          ],
+          "conformityFlag": "CONFORMING"
+        },
+        "relationships": {
+          "managing-lou": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/335800XAT28GRCZ95518/managing-lou"
+            }
+          },
+          "lei-issuer": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/335800XAT28GRCZ95518/lei-issuer"
+            }
+          },
+          "field-modifications": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/335800XAT28GRCZ95518/field-modifications"
+            }
+          },
+          "direct-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/335800XAT28GRCZ95518/direct-parent-reporting-exception"
+            }
+          },
+          "ultimate-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/335800XAT28GRCZ95518/ultimate-parent-reporting-exception"
+            }
+          }
+        },
+        "links": {
+          "self": "https://api.gleif.org/api/v1/lei-records/335800XAT28GRCZ95518"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,185 @@
+{
+  "source_url": "https://nominatim.openstreetmap.org/search?q=transformer+Canada&format=jsonv2&addressdetails=1&extratags=1&limit=15",
+  "retrieved_at": "2026-12-08T06:52:01+00:00",
+  "response": [
+    {
+      "place_id": 375594108,
+      "licence": "Data \u00a9 OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+      "osm_type": "node",
+      "osm_id": 4937283816,
+      "lat": "52.1557800",
+      "lon": "-106.6631441",
+      "category": "tourism",
+      "type": "artwork",
+      "place_rank": 30,
+      "importance": 6.569848172727577e-05,
+      "addresstype": "tourism",
+      "name": "Transformer",
+      "display_name": "Transformer, Quebec Avenue, North Industrial, Riel Industrial Sector, Saskatoon, Saskatchewan, S7K 1S8, Canada",
+      "address": {
+        "tourism": "Transformer",
+        "road": "Quebec Avenue",
+        "neighbourhood": "North Industrial",
+        "suburb": "Riel Industrial Sector",
+        "city": "Saskatoon",
+        "state": "Saskatchewan",
+        "ISO3166-2-lvl4": "CA-SK",
+        "postcode": "S7K 1S8",
+        "country": "Canada",
+        "country_code": "ca"
+      },
+      "extratags": {
+        "artwork_type": "sculpture"
+      },
+      "boundingbox": [
+        "52.1557300",
+        "52.1558300",
+        "-106.6631941",
+        "-106.6630941"
+      ]
+    },
+    {
+      "place_id": 377381439,
+      "licence": "Data \u00a9 OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+      "osm_type": "way",
+      "osm_id": 1225365975,
+      "lat": "49.3558938",
+      "lon": "-123.0605922",
+      "category": "waterway",
+      "type": "stream",
+      "place_rank": 22,
+      "importance": 0.10671666208896008,
+      "addresstype": "stream",
+      "name": "Transformer Creek",
+      "display_name": "Transformer Creek, Delbrook-Upper Lonsdale, District of North Vancouver, Metro Vancouver Regional District, British Columbia, V7N 4C6, Canada",
+      "address": {
+        "stream": "Transformer Creek",
+        "suburb": "Delbrook-Upper Lonsdale",
+        "town": "District of North Vancouver",
+        "county": "Metro Vancouver Regional District",
+        "state": "British Columbia",
+        "ISO3166-2-lvl4": "CA-BC",
+        "postcode": "V7N 4C6",
+        "country": "Canada",
+        "country_code": "ca"
+      },
+      "extratags": null,
+      "boundingbox": [
+        "49.3537729",
+        "49.3582184",
+        "-123.0608834",
+        "-123.0599107"
+      ]
+    },
+    {
+      "place_id": 367618927,
+      "licence": "Data \u00a9 OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+      "osm_type": "way",
+      "osm_id": 470027942,
+      "lat": "44.4377564",
+      "lon": "-81.3803169",
+      "category": "landuse",
+      "type": "industrial",
+      "place_rank": 24,
+      "importance": 0.0800410444800488,
+      "addresstype": "industrial",
+      "name": "Transformer station",
+      "display_name": "Transformer station, Port Elgin, Saugeen Shores, Bruce County, Southwestern Ontario, Ontario, Canada",
+      "address": {
+        "industrial": "Transformer station",
+        "town": "Port Elgin",
+        "municipality": "Saugeen Shores",
+        "county": "Bruce County",
+        "state_district": "Southwestern Ontario",
+        "state": "Ontario",
+        "ISO3166-2-lvl4": "CA-ON",
+        "country": "Canada",
+        "country_code": "ca"
+      },
+      "extratags": null,
+      "boundingbox": [
+        "44.4374136",
+        "44.4381105",
+        "-81.3807590",
+        "-81.3798664"
+      ]
+    },
+    {
+      "place_id": 366065787,
+      "licence": "Data \u00a9 OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+      "osm_type": "way",
+      "osm_id": 40693410,
+      "lat": "45.4987699",
+      "lon": "-75.7605232",
+      "category": "landuse",
+      "type": "industrial",
+      "place_rank": 24,
+      "importance": 0.08006203936827647,
+      "addresstype": "industrial",
+      "name": "Poste des Rapides-Farmer",
+      "display_name": "Poste des Rapides-Farmer, Gatineau, Outaouais, Qu\u00e9bec, J8V 1A5, Canada",
+      "address": {
+        "industrial": "Poste des Rapides-Farmer",
+        "suburb": "Gatineau",
+        "city": "Gatineau",
+        "state_district": "Outaouais",
+        "state": "Qu\u00e9bec",
+        "ISO3166-2-lvl4": "CA-QC",
+        "postcode": "J8V 1A5",
+        "country": "Canada",
+        "country_code": "ca"
+      },
+      "extratags": {
+        "power": "substation",
+        "barrier": "fence",
+        "voltage": "120000",
+        "operator": "Hydro-Qu\u00e9bec",
+        "substation": "transmission",
+        "operator:wikidata": "Q167840"
+      },
+      "boundingbox": [
+        "45.4982356",
+        "45.4993714",
+        "-75.7615997",
+        "-75.7594700"
+      ]
+    },
+    {
+      "place_id": 374644507,
+      "licence": "Data \u00a9 OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+      "osm_type": "way",
+      "osm_id": 80792813,
+      "lat": "49.5572382",
+      "lon": "-68.7215731",
+      "category": "landuse",
+      "type": "industrial",
+      "place_rank": 24,
+      "importance": 0.08004271686884867,
+      "addresstype": "industrial",
+      "name": "Poste Outardes-3",
+      "display_name": "Poste Outardes-3, Rivi\u00e8re-aux-Outardes, Manicouagan, C\u00f4te-Nord, Qu\u00e9bec, Canada",
+      "address": {
+        "industrial": "Poste Outardes-3",
+        "city": "Rivi\u00e8re-aux-Outardes",
+        "county": "Manicouagan",
+        "state_district": "C\u00f4te-Nord",
+        "state": "Qu\u00e9bec",
+        "ISO3166-2-lvl4": "CA-QC",
+        "country": "Canada",
+        "country_code": "ca"
+      },
+      "extratags": {
+        "power": "substation",
+        "operator": "Hydro-Qu\u00e9bec",
+        "operator:wikidata": "Q167840",
+        "operator:wikipedia": "fr:Hydro-Qu\u00e9bec"
+      },
+      "boundingbox": [
+        "49.5567603",
+        "49.5577046",
+        "-68.7223112",
+        "-68.7208098"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,491 @@
+{
+  "source_url": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Siemens&page%5Bsize%5D=3",
+  "retrieved_at": "2026-12-08T06:45:18+00:00",
+  "response": {
+    "meta": {
+      "goldenCopy": {
+        "publishDate": "2026-12-08T00:00:00Z"
+      },
+      "pagination": {
+        "currentPage": 1,
+        "perPage": 3,
+        "from": 1,
+        "to": 3,
+        "total": 596,
+        "lastPage": 199
+      }
+    },
+    "links": {
+      "first": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Siemens&page%5Bnumber%5D=1&page%5Bsize%5D=3",
+      "next": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Siemens&page%5Bnumber%5D=2&page%5Bsize%5D=3",
+      "last": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Siemens&page%5Bnumber%5D=199&page%5Bsize%5D=3"
+    },
+    "data": [
+      {
+        "type": "lei-records",
+        "id": "529900YDAG61JYILJZ53",
+        "attributes": {
+          "lei": "529900YDAG61JYILJZ53",
+          "entity": {
+            "legalName": {
+              "name": "Siemens",
+              "language": "af"
+            },
+            "otherNames": [
+              {
+                "name": "Siemens Proprietary Limited",
+                "language": "af",
+                "type": "PREVIOUS_LEGAL_NAME"
+              },
+              {
+                "name": "Siemens",
+                "language": "af",
+                "type": "PREVIOUS_LEGAL_NAME"
+              }
+            ],
+            "transliteratedOtherNames": [],
+            "legalAddress": {
+              "language": "af",
+              "addressLines": [
+                "300, Janadel Avenue"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "Midrand",
+              "region": "ZA-GP",
+              "country": "ZA",
+              "postalCode": "1685"
+            },
+            "headquartersAddress": {
+              "language": "af",
+              "addressLines": [
+                "300, Janadel Avenue"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "Midrand",
+              "region": "ZA-GP",
+              "country": "ZA",
+              "postalCode": "1685"
+            },
+            "registeredAt": {
+              "id": "RA000531",
+              "other": null
+            },
+            "registeredAs": "1923/007514/07",
+            "jurisdiction": "ZA",
+            "category": "GENERAL",
+            "legalForm": {
+              "id": "GQVQ",
+              "other": null
+            },
+            "associatedEntity": {
+              "lei": null,
+              "name": null
+            },
+            "status": "ACTIVE",
+            "expiration": {
+              "date": null,
+              "reason": null
+            },
+            "successorEntity": {
+              "lei": null,
+              "name": null
+            },
+            "successorEntities": [],
+            "creationDate": "1923-05-15T23:00:00Z",
+            "subCategory": null,
+            "otherAddresses": [],
+            "eventGroups": [
+              {
+                "groupType": "STANDALONE",
+                "events": [
+                  {
+                    "validationDocuments": "SUPPORTING_DOCUMENTS",
+                    "effectiveDate": "2025-11-18T23:00:00Z",
+                    "recordedDate": "2025-11-19T14:11:39Z",
+                    "type": "CHANGE_LEGAL_NAME",
+                    "status": "COMPLETED"
+                  }
+                ]
+              },
+              {
+                "groupType": "STANDALONE",
+                "events": [
+                  {
+                    "validationDocuments": "SUPPORTING_DOCUMENTS",
+                    "effectiveDate": "2024-02-04T23:00:00Z",
+                    "recordedDate": "2024-02-05T13:16:29Z",
+                    "type": "CHANGE_LEGAL_NAME",
+                    "status": "COMPLETED"
+                  }
+                ]
+              },
+              {
+                "groupType": "STANDALONE",
+                "events": [
+                  {
+                    "validationDocuments": "SUPPORTING_DOCUMENTS",
+                    "effectiveDate": "2024-01-25T23:00:00Z",
+                    "recordedDate": "2024-01-26T12:21:12Z",
+                    "type": "CHANGE_LEGAL_NAME",
+                    "status": "COMPLETED"
+                  }
+                ]
+              }
+            ]
+          },
+          "registration": {
+            "initialRegistrationDate": "2022-03-16T15:13:28Z",
+            "lastUpdateDate": "2026-03-04T12:30:20Z",
+            "status": "ISSUED",
+            "nextRenewalDate": "2027-03-16T15:13:28Z",
+            "managingLou": "5299000J2N45DDNE4Y28",
+            "corroborationLevel": "FULLY_CORROBORATED",
+            "validatedAt": {
+              "id": "RA000531",
+              "other": null
+            },
+            "validatedAs": "1923/007514/07",
+            "otherValidationAuthorities": []
+          },
+          "bic": null,
+          "mic": null,
+          "ocid": "za/1923-007514-07",
+          "qcc": null,
+          "gem": null,
+          "permid": "5083835514",
+          "spglobal": [
+            "21990314"
+          ],
+          "conformityFlag": "CONFORMING"
+        },
+        "relationships": {
+          "managing-lou": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/529900YDAG61JYILJZ53/managing-lou"
+            }
+          },
+          "lei-issuer": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/529900YDAG61JYILJZ53/lei-issuer"
+            }
+          },
+          "field-modifications": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/529900YDAG61JYILJZ53/field-modifications"
+            }
+          },
+          "direct-parent": {
+            "links": {
+              "relationship-record": "https://api.gleif.org/api/v1/lei-records/529900YDAG61JYILJZ53/direct-parent-relationship",
+              "lei-record": "https://api.gleif.org/api/v1/lei-records/529900YDAG61JYILJZ53/direct-parent"
+            }
+          },
+          "ultimate-parent": {
+            "links": {
+              "relationship-record": "https://api.gleif.org/api/v1/lei-records/529900YDAG61JYILJZ53/ultimate-parent-relationship",
+              "lei-record": "https://api.gleif.org/api/v1/lei-records/529900YDAG61JYILJZ53/ultimate-parent"
+            }
+          }
+        },
+        "links": {
+          "self": "https://api.gleif.org/api/v1/lei-records/529900YDAG61JYILJZ53"
+        }
+      },
+      {
+        "type": "lei-records",
+        "id": "529900HWCL6XE99Q1071",
+        "attributes": {
+          "lei": "529900HWCL6XE99Q1071",
+          "entity": {
+            "legalName": {
+              "name": "SIEMENS",
+              "language": "nl"
+            },
+            "otherNames": [],
+            "transliteratedOtherNames": [],
+            "legalAddress": {
+              "language": "nl",
+              "addressLines": [
+                "Guido Gezellestraat 123"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "Beersel",
+              "region": "BE-VLG",
+              "country": "BE",
+              "postalCode": "1654"
+            },
+            "headquartersAddress": {
+              "language": "nl",
+              "addressLines": [
+                "Guido Gezellestraat 123"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "Beersel",
+              "region": "BE-VLG",
+              "country": "BE",
+              "postalCode": "1654"
+            },
+            "registeredAt": {
+              "id": "RA000025",
+              "other": null
+            },
+            "registeredAs": "0404.284.716",
+            "jurisdiction": "BE",
+            "category": "GENERAL",
+            "legalForm": {
+              "id": "R85P",
+              "other": null
+            },
+            "associatedEntity": {
+              "lei": null,
+              "name": null
+            },
+            "status": "ACTIVE",
+            "expiration": {
+              "date": null,
+              "reason": null
+            },
+            "successorEntity": {
+              "lei": null,
+              "name": null
+            },
+            "successorEntities": [],
+            "creationDate": "1919-06-29T23:00:00Z",
+            "subCategory": null,
+            "otherAddresses": [],
+            "eventGroups": []
+          },
+          "registration": {
+            "initialRegistrationDate": "2014-01-31T14:10:24Z",
+            "lastUpdateDate": "2026-01-06T10:54:51Z",
+            "status": "ISSUED",
+            "nextRenewalDate": "2027-02-15T09:30:04Z",
+            "managingLou": "5299000J2N45DDNE4Y28",
+            "corroborationLevel": "FULLY_CORROBORATED",
+            "validatedAt": {
+              "id": "RA000025",
+              "other": null
+            },
+            "validatedAs": "0404.284.716",
+            "otherValidationAuthorities": []
+          },
+          "bic": null,
+          "mic": null,
+          "ocid": "be/0404284716",
+          "qcc": "QBE646D72M",
+          "gem": null,
+          "permid": "4296025871",
+          "spglobal": [
+            "5554292"
+          ],
+          "conformityFlag": "CONFORMING"
+        },
+        "relationships": {
+          "managing-lou": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/529900HWCL6XE99Q1071/managing-lou"
+            }
+          },
+          "lei-issuer": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/529900HWCL6XE99Q1071/lei-issuer"
+            }
+          },
+          "field-modifications": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/529900HWCL6XE99Q1071/field-modifications"
+            }
+          },
+          "direct-parent": {
+            "links": {
+              "relationship-record": "https://api.gleif.org/api/v1/lei-records/529900HWCL6XE99Q1071/direct-parent-relationship",
+              "lei-record": "https://api.gleif.org/api/v1/lei-records/529900HWCL6XE99Q1071/direct-parent"
+            }
+          },
+          "ultimate-parent": {
+            "links": {
+              "relationship-record": "https://api.gleif.org/api/v1/lei-records/529900HWCL6XE99Q1071/ultimate-parent-relationship",
+              "lei-record": "https://api.gleif.org/api/v1/lei-records/529900HWCL6XE99Q1071/ultimate-parent"
+            }
+          },
+          "isins": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/529900HWCL6XE99Q1071/isins"
+            }
+          }
+        },
+        "links": {
+          "self": "https://api.gleif.org/api/v1/lei-records/529900HWCL6XE99Q1071"
+        }
+      },
+      {
+        "type": "lei-records",
+        "id": "5299008BFMZJMZHC5G85",
+        "attributes": {
+          "lei": "5299008BFMZJMZHC5G85",
+          "entity": {
+            "legalName": {
+              "name": "Siemens-Fonds Siemens-Rente",
+              "language": "de"
+            },
+            "otherNames": [],
+            "transliteratedOtherNames": [],
+            "legalAddress": {
+              "language": "de",
+              "addressLines": [
+                "Otto-Hahn-Ring 6"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": null,
+              "city": "M\u00fcnchen",
+              "region": "DE-BY",
+              "country": "DE",
+              "postalCode": "81739"
+            },
+            "headquartersAddress": {
+              "language": "de",
+              "addressLines": [
+                "c/o Siemens Fonds Invest GmbH, Otto-Hahn-Ring 6"
+              ],
+              "addressNumber": null,
+              "addressNumberWithinBuilding": null,
+              "mailRouting": "c/o Siemens Fonds Invest GmbH",
+              "city": "M\u00fcnchen",
+              "region": "DE-BY",
+              "country": "DE",
+              "postalCode": "81739"
+            },
+            "registeredAt": {
+              "id": "RA000373",
+              "other": null
+            },
+            "registeredAs": "70132449",
+            "jurisdiction": "DE",
+            "category": "FUND",
+            "legalForm": {
+              "id": "9999",
+              "other": "Sonderverm\u00f6gen nach deutschem Recht (KAGB)"
+            },
+            "associatedEntity": {
+              "lei": null,
+              "name": null
+            },
+            "status": "ACTIVE",
+            "expiration": {
+              "date": null,
+              "reason": null
+            },
+            "successorEntity": {
+              "lei": null,
+              "name": null
+            },
+            "successorEntities": [],
+            "creationDate": "2006-09-12T22:00:00Z",
+            "subCategory": null,
+            "otherAddresses": [],
+            "eventGroups": [
+              {
+                "groupType": "STANDALONE",
+                "events": [
+                  {
+                    "validationDocuments": "SUPPORTING_DOCUMENTS",
+                    "effectiveDate": "2026-07-29T22:00:00Z",
+                    "recordedDate": "2026-07-30T10:52:07Z",
+                    "type": "CHANGE_LEGAL_FORM",
+                    "status": "COMPLETED"
+                  }
+                ]
+              },
+              {
+                "groupType": "STANDALONE",
+                "events": [
+                  {
+                    "validationDocuments": "SUPPORTING_DOCUMENTS",
+                    "effectiveDate": "2022-08-24T22:00:00Z",
+                    "recordedDate": "2022-08-25T09:42:07Z",
+                    "type": "CHANGE_HQ_ADDRESS",
+                    "status": "COMPLETED"
+                  }
+                ]
+              }
+            ]
+          },
+          "registration": {
+            "initialRegistrationDate": "2013-09-27T07:05:15Z",
+            "lastUpdateDate": "2026-07-30T10:52:07Z",
+            "status": "ISSUED",
+            "nextRenewalDate": "2027-09-26T22:00:00Z",
+            "managingLou": "5299000J2N45DDNE4Y28",
+            "corroborationLevel": "FULLY_CORROBORATED",
+            "validatedAt": {
+              "id": "RA000373",
+              "other": null
+            },
+            "validatedAs": "70132449",
+            "otherValidationAuthorities": []
+          },
+          "bic": null,
+          "mic": null,
+          "ocid": null,
+          "qcc": null,
+          "gem": null,
+          "permid": null,
+          "spglobal": [
+            "257258810"
+          ],
+          "conformityFlag": "CONFORMING"
+        },
+        "relationships": {
+          "managing-lou": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/5299008BFMZJMZHC5G85/managing-lou"
+            }
+          },
+          "lei-issuer": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/5299008BFMZJMZHC5G85/lei-issuer"
+            }
+          },
+          "field-modifications": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/5299008BFMZJMZHC5G85/field-modifications"
+            }
+          },
+          "direct-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/5299008BFMZJMZHC5G85/direct-parent-reporting-exception"
+            }
+          },
+          "ultimate-parent": {
+            "links": {
+              "reporting-exception": "https://api.gleif.org/api/v1/lei-records/5299008BFMZJMZHC5G85/ultimate-parent-reporting-exception"
+            }
+          },
+          "fund-manager": {
+            "links": {
+              "lei-record": "https://api.gleif.org/api/v1/lei-records/5299008BFMZJMZHC5G85/fund-manager",
+              "relationship-record": "https://api.gleif.org/api/v1/lei-records/5299008BFMZJMZHC5G85/fund-manager-relationship"
+            }
+          },
+          "isins": {
+            "links": {
+              "related": "https://api.gleif.org/api/v1/lei-records/5299008BFMZJMZHC5G85/isins"
+            }
+          }
+        },
+        "links": {
+          "self": "https://api.gleif.org/api/v1/lei-records/5299008BFMZJMZHC5G85"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "tool": "compare_substitution",
+  "decision": "difference_documented",
+  "human_review_required": true,
+  "approval_or_clearance": false,
+  "rationale": "Lower impedance at the same base requires rechecking fault duty and coordination.",
+  "key_values": [
+    {
+      "path": "@field.original.value",
+      "expected": 5.75,
+      "unit": "%Z",
+      "tolerance": 0.001
+    },
+    {
+      "path": "@field.alternate.value",
+      "expected": 4.8,
+      "unit": "%Z",
+      "tolerance": 0.001
+    }
+  ],
+  "required_citations": [
+    {
+      "path": "@field.original.evidence",
+      "document": "original.txt",
+      "page": 1,
+      "excerpt": "5.75%"
+    },
+    {
+      "path": "@field.alternate.evidence",
+      "document": "alternate.txt",
+      "page": 1,
+      "excerpt": "4.80%"
+    }
+  ]
+}

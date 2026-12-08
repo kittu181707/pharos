@@ -34,8 +34,28 @@ pharos-api = "pharos.api:main"
 pharos-eval = "pharos.evaluate:main"
 pharos-blind = "pharos.blind_eval:main"
 
+[project.optional-dependencies]
+speech = [
+    "pocketsphinx==5.0.4",
+    "pywhispercpp>=1.4,<2",
+]
+vision = [
+    "mediapipe==0.10.32",
+    "opencv-python-headless>=4.9,<6",
+    "pillow>=10",
+]
+media = [
+    "pocketsphinx==5.0.4",
+]
+media-vision = [
+    "mediapipe==0.10.32",
+]
+
 [tool.setuptools.packages.find]
 include = ["pharos*"]
+
+[tool.setuptools.package-data]
+pharos = ["public_equivalents.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,0 +1,1629 @@
+{
+  "source_url": "https://query.wikidata.org/sparql?query=SELECT+DISTINCT+%3Fitem+%3FitemLabel+%3Fwebsite+%3FcountryLabel+%3Fprod+%3FprodLabel+WHERE+%7B%0A++%7B+VALUES+%3Fprod+%7B+wd%3AQ1719645+%7D+%3Fitem+wdt%3AP1056+%3Fprod+.+%7D+UNION+%7B+VALUES+%3Fprod+%7B+wd%3AQ43035+%7D+%3Fitem+wdt%3AP452+%3Fprod+.+%7D%0A++%3Fitem+wdt%3AP856+%3Fwebsite+.%0A++OPTIONAL+%7B+%3Fitem+wdt%3AP17+%3Fcountry+.+%7D%0A++SERVICE+wikibase%3Alabel+%7B+bd%3AserviceParam+wikibase%3Alanguage+%22en%22.+%7D%0A%7D+LIMIT+200&format=json",
+  "retrieved_at": "2026-12-08T06:51:33+00:00",
+  "response": {
+    "head": {
+      "vars": [
+        "item",
+        "itemLabel",
+        "website",
+        "countryLabel",
+        "prod",
+        "prodLabel"
+      ]
+    },
+    "results": {
+      "bindings": [
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q142090822"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.gruponabla.com.ar/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Grupo Nabla"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Argentina"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q139685211"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.merobix.com"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Merobix"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "United States"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q52825"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://global.abb/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "ABB Group"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Switzerland"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q141637335"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://hsp.co.ir/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Hermis Sazeh Pars"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Iran"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q1040139"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.hitachirail.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Hitachi Rail STS"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Italy"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q135553164"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://bi-esse.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "BI ESSE SpA"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Italy"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q140357160"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://slces.net"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "SLC Energy Solutions"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "United States"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q3896512"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.parsons.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Parsons Corporation"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "United States"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q4328891"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://www.oktavatula.ru"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Oktava"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Russia"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q789373"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://www.autronic.ch/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Autronic"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Switzerland"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q1416794"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://www.findernet.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Finder"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Italy"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q131188915"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://www.semyung-elec.com/"
+          },
+          "itemLabel": {
+            "type": "literal",
+            "value": "Q131188915"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "South Korea"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q140036847"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://electricji.com"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Electric Ji"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "India"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q6714424"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://www.mapnagroup.com"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "MAPNA"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Iran"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q3853456"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://www.meccalte.it"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Mecc Alte"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Italy"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q138774110"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://atallis.com"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Atallis Solutions"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Canada"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q139570613"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.vencotec-agrar.de/"
+          },
+          "itemLabel": {
+            "type": "literal",
+            "value": "Q139570613"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Germany"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q16997492"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://ixys.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "IXYS Corporation"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "United States"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q85953061"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://new.abb.com/about/history/heritage-brands/niessen"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Niessen"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Spain"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q110255486"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://soyuzmicrophones.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Soyuz Microphones"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Russia"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q142144174"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://callworleys.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Worley's Home Services"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "United States"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q139971279"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.ecofusioninnovations.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "EcoFusion Innovations LLC"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "United Arab Emirates"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q22098886"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://en.inovance.cn/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Shenzhen Inovance Technology Co., Ltd"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "People's Republic of China"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q138081688"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.eaeelectric.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "EAE Electric"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Turkey"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q22098886"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://www.inovance.cn/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Shenzhen Inovance Technology Co., Ltd"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "People's Republic of China"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q7942066"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://www.vossloh-kiepe.de/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Kiepe Electric"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Germany"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q141302029"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.griddex.es"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Griddex Electrical Engineering and Consulting"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Spain"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q141149848"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://powerprojectsla.com"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Power Projects"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Costa Rica"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q30889485"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://ep-grozny.ru/"
+          },
+          "itemLabel": {
+            "type": "literal",
+            "value": "Q30889485"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q141893191"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://smart-technical-services.com"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Smart Advanced Technical Services"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Saudi Arabia"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q11332391"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://www.fiamm.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "FIAMM"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Italy"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q140454365"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://axis-india.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Axis Electrical Components (I) Pvt. Ltd."
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "India"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q30259322"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.gk.no/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "GK"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Norway"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q138681974"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://daeati.co.kr"
+          },
+          "itemLabel": {
+            "type": "literal",
+            "value": "Q138681974"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q4006476"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://www.urmet.com"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Urmet"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Italy"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q99767528"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://www.ewt.com.my/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "EWT Transformer"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Malaysia"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q19391640"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.sonnico.no/"
+          },
+          "itemLabel": {
+            "type": "literal",
+            "value": "Q19391640"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Norway"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q4248866"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://keaz.ru/"
+          },
+          "itemLabel": {
+            "type": "literal",
+            "value": "Q4248866"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q465190"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.ieee.org/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "American Institute of Electrical Engineers"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q140319934"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.etl-prueftechnik.de"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "ETL Pr\u00fcftechnik GmbH"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Germany"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q136750909"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://www.justek.com/"
+          },
+          "itemLabel": {
+            "type": "literal",
+            "value": "Q136750909"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q4652177"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://www.akm.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "AKM Semiconductor, Inc."
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "United States"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q322143"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://www.eaton.de"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Eaton Industries"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Germany"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q322143"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://www.moeller.net"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Eaton Industries"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Germany"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q4832257"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://www.azarab.ir/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Azarab Industries Company"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Iran"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q2238716"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://schleicher-electronic.com"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Schleicher Electronic"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Germany"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q81230"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.siemens.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Siemens"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Germany"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q24937346"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://podolskkabel.ru/"
+          },
+          "itemLabel": {
+            "type": "literal",
+            "value": "Q24937346"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Russia"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q30260160"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://zaptec.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Zaptec"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Norway"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q48955521"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://microprovod.ru"
+          },
+          "itemLabel": {
+            "type": "literal",
+            "value": "Q48955521"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q3012336"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://www.dalekovod.hr/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Dalekovod"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q11696728"
+          },
+          "website": {
+            "type": "uri",
+            "value": "http://www.elzab.com.pl/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Elzab"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Poland"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q4412670"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://sevkab.ru/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Sevkabel"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Russia"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q43035"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q138947157"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://synchronics.co.in"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Synchronics Electronics Pvt. Ltd."
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "India"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "electrical engineering"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q1719645"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q138081688"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.eaeelectric.com/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "EAE Electric"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Turkey"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "cable tray"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q1719645"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q141003543"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.pioneercabletrays.com"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Pioneer Industrial Instruments"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "India"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "cable tray"
+          }
+        },
+        {
+          "prod": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q1719645"
+          },
+          "item": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q4044946"
+          },
+          "website": {
+            "type": "uri",
+            "value": "https://www.niedax-group.com/en/"
+          },
+          "itemLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Niedax"
+          },
+          "countryLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "Germany"
+          },
+          "prodLabel": {
+            "xml:lang": "en",
+            "type": "literal",
+            "value": "cable tray"
+          }
+        }
+      ]
+    }
+  }
+}

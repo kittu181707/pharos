@@ -1,0 +1,35 @@
+{
+  "tool": "forecast_lead_time",
+  "decision": "unsourced",
+  "human_review_required": true,
+  "approval_or_clearance": false,
+  "rationale": "A two-week transit assumption from an untraceable conversation cannot support an on-site forecast.",
+  "key_values": [
+    {
+      "path": "market_prediction.schedule_handoff.on_site_week_range",
+      "expected": null,
+      "unit": "project week",
+      "tolerance": 0
+    },
+    {
+      "path": "market_prediction.schedule_handoff.actionable",
+      "expected": false,
+      "unit": "boolean",
+      "tolerance": 0
+    },
+    {
+      "path": "market_prediction.schedule_handoff.drawing_approval.duration_weeks",
+      "expected": 3,
+      "unit": "weeks",
+      "tolerance": 0
+    }
+  ],
+  "required_citations": [
+    {
+      "path": "market_prediction.schedule_handoff.drawing_approval",
+      "document": "approval.txt",
+      "page": 1,
+      "excerpt": null
+    }
+  ]
+}

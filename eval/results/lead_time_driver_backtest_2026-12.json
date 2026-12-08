@@ -1,0 +1,221 @@
+{
+ "generated_for": "Pharos driver-based lead-time predictor",
+ "nominal_interval": "P10-P90 (80%)",
+ "reference_table": {
+  "method": "reference_table_group_leave_out",
+  "reference_version": "2026.12.1",
+  "held_out_rows": 17,
+  "scored": 16,
+  "skipped_thin_pool": [
+   "chelan-2026-11-breaker"
+  ],
+  "overall": {
+   "n": 16,
+   "nominal_coverage": 0.8,
+   "p10_p90_coverage": 0.6875,
+   "p50_mae_weeks": 48.8,
+   "p50_median_abs_error_weeks": 38.15,
+   "mean_interval_width_weeks": 128.71,
+   "below_p10": 2,
+   "above_p90": 3
+  },
+  "by_category": {
+   "distribution_transformer": {
+    "n": 4,
+    "nominal_coverage": 0.8,
+    "p10_p90_coverage": 0.75,
+    "p50_mae_weeks": 29.62,
+    "p50_median_abs_error_weeks": 12.25,
+    "mean_interval_width_weeks": 56.5,
+    "below_p10": 0,
+    "above_p90": 1
+   },
+   "power_transformer": {
+    "n": 12,
+    "nominal_coverage": 0.8,
+    "p10_p90_coverage": 0.6667,
+    "p50_mae_weeks": 55.19,
+    "p50_median_abs_error_weeks": 42.15,
+    "mean_interval_width_weeks": 152.78,
+    "below_p10": 2,
+    "above_p90": 2
+   }
+  },
+  "chronological_baseline": {
+   "definition": "median of same-category rows observed strictly before the scored row (training-only, chronological)",
+   "n_compared": 16,
+   "n_no_earlier_training_rows": 0,
+   "baseline_mae_weeks": 51.24,
+   "predictor_p50_mae_weeks_same_rows": 48.8,
+   "note": "The predictor's own pool is leave-source-group-out but not chronological, so it may see later rows; the baseline is the strictly chronological comparator."
+  },
+  "rows": [
+   {
+    "id": "concord-2024-12-bid1",
+    "category": "power_transformer",
+    "actual": 156.0,
+    "p10": 40.0,
+    "p50": 82.0,
+    "p90": 210.0,
+    "hit": true,
+    "source_url": "https://transformerleadtimes.com/"
+   },
+   {
+    "id": "concord-2024-12-bid2",
+    "category": "power_transformer",
+    "actual": 94.0,
+    "p10": 40.0,
+    "p50": 82.0,
+    "p90": 210.0,
+    "hit": true,
+    "source_url": "https://transformerleadtimes.com/"
+   },
+   {
+    "id": "concord-2024-12-bid3",
+    "category": "power_transformer",
+    "actual": 52.5,
+    "p10": 40.0,
+    "p50": 82.0,
+    "p90": 210.0,
+    "hit": true,
+    "source_url": "https://transformerleadtimes.com/"
+   },
+   {
+    "id": "concord-2024-12-bid4",
+    "category": "power_transformer",
+    "actual": 125.0,
+    "p10": 40.0,
+    "p50": 82.0,
+    "p90": 210.0,
+    "hit": true,
+    "source_url": "https://transformerleadtimes.com/"
+   },
+   {
+    "id": "fayetteville-2025-06-bid1",
+    "category": "power_transformer",
+    "actual": 215.0,
+    "p10": 62.5,
+    "p50": 115.0,
+    "p90": 202.0,
+    "hit": false,
+    "source_url": "https://transformerleadtimes.com/"
+   },
+   {
+    "id": "fayetteville-2025-06-bid2",
+    "category": "power_transformer",
+    "actual": 73.7,
+    "p10": 62.5,
+    "p50": 115.0,
+    "p90": 202.0,
+    "hit": true,
+    "source_url": "https://transformerleadtimes.com/"
+   },
+   {
+    "id": "fayetteville-2025-06-bid3",
+    "category": "power_transformer",
+    "actual": 35.0,
+    "p10": 62.5,
+    "p50": 115.0,
+    "p90": 202.0,
+    "hit": false,
+    "source_url": "https://transformerleadtimes.com/"
+   },
+   {
+    "id": "fayetteville-2025-06-bid4",
+    "category": "power_transformer",
+    "actual": 80.0,
+    "p10": 62.5,
+    "p50": 115.0,
+    "p90": 202.0,
+    "hit": true,
+    "source_url": "https://transformerleadtimes.com/"
+   },
+   {
+    "id": "fayetteville-2025-06-bid5",
+    "category": "power_transformer",
+    "actual": 42.5,
+    "p10": 62.5,
+    "p50": 115.0,
+    "p90": 202.0,
+    "hit": false,
+    "source_url": "https://transformerleadtimes.com/"
+   },
+   {
+    "id": "fayetteville-2025-06-bid6",
+    "category": "power_transformer",
+    "actual": 142.5,
+    "p10": 62.5,
+    "p50": 115.0,
+    "p90": 202.0,
+    "hit": true,
+    "source_url": "https://transformerleadtimes.com/"
+   },
+   {
+    "id": "baycity-2025-05-most",
+    "category": "distribution_transformer",
+    "actual": 18.0,
+    "p10": 10.0,
+    "p50": 32.5,
+    "p90": 65.5,
+    "hit": true,
+    "source_url": "https://transformerleadtimes.com/"
+   },
+   {
+    "id": "baycity-2025-05-3000kva",
+    "category": "distribution_transformer",
+    "actual": 119.0,
+    "p10": 10.0,
+    "p50": 32.5,
+    "p90": 65.5,
+    "hit": false,
+    "source_url": "https://transformerleadtimes.com/"
+   },
+   {
+    "id": "fayetteville-2025-09-padmount",
+    "category": "distribution_transformer",
+    "actual": 22.5,
+    "p10": 10.0,
+    "p50": 30.0,
+    "p90": 70.0,
+    "hit": true,
+    "source_url": "https://transformerleadtimes.com/"
+   },
+   {
+    "id": "baycity-2026-01-padmount",
+    "category": "distribution_transformer",
+    "actual": 40.0,
+    "p10": 10.0,
+    "p50": 30.0,
+    "p90": 65.0,
+    "hit": true,
+    "source_url": "https://transformerleadtimes.com/"
+   },
+   {
+    "id": "harbor-springs-2024-virginia",
+    "category": "power_transformer",
+    "actual": 72.5,
+    "p10": 41.0,
+    "p50": 94.0,
+    "p90": 199.20000000000005,
+    "hit": true,
+    "source_url": "https://publicpower.org/periodical/article/shorter-lead-time-cited-harbor-springs-mich-city-councils-approval-transformer-bid"
+   },
+   {
+    "id": "harbor-springs-2024-niagara",
+    "category": "power_transformer",
+    "actual": 220.0,
+    "p10": 41.0,
+    "p50": 94.0,
+    "p90": 199.20000000000005,
+    "hit": false,
+    "source_url": "https://publicpower.org/periodical/article/shorter-lead-time-cited-harbor-springs-mich-city-councils-approval-transformer-bid"
+   }
+  ],
+  "caveat": "Outcomes are published quoted lead times (midpoint of a stated range), not realised deliveries; samples are small and category-specific."
+ },
+ "scms": {
+  "method": "scms_walk_forward",
+  "status": "not_run",
+  "reason": "The public USAID SCMS delivery CSV is not bundled in the repository and was not downloaded; run with --scms-csv <path> (SHA-256 checked by eval/forecast_backtest.py)."
+ }
+}

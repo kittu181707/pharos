@@ -1,0 +1,8 @@
+BASELINE TRANSFORMER T-3
+Rated kVA: 2000 kVA
+Primary voltage: 13800 V
+Secondary voltage: 480Y/277 V
+Impedance: 5.75 %
+Heat loss: 16 kW
+Heaviest shipping section: 3300 kg
+Overall dimensions: 2050 x 1450 x 2250 mm

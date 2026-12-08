@@ -1,0 +1,34 @@
+{
+  "kernel_isolation": {
+    "separate_linux_user_network_namespace": true,
+    "interfaces": [
+      "lo"
+    ],
+    "non_loopback_routes": 0,
+    "usable_default_routes": 0,
+    "loopback_socket_round_trip": true,
+    "reserved_ipv4_route_probe": "ENETUNREACH"
+  },
+  "runtime_and_api_same_verified_namespace": true,
+  "startup_until_both_http_ready_ms": 6019,
+  "application_request_wall_ms": 16595,
+  "model_process_vm_hwm_kib": 4065372,
+  "application_result": {
+    "endpoint": "POST /api/tools/compare",
+    "synthetic_request_sha256": "f3a54698a1eb555529edf5aeaf1a8f0e1806f15dafa9bcf87b9818174290ad8b",
+    "provider_calls": 1,
+    "reported_tokens": 330,
+    "third_party_model_api_fees_usd": 0.0,
+    "guardrail_events": {
+      "model_abstained": 1,
+      "model_evidence_rejected": 2,
+      "model_no_relevant_gap": 2
+    },
+    "authoritative_rated_kva": 1600.0,
+    "authoritative_dispatch_and_thermal_values": [
+      null,
+      null
+    ],
+    "verified_review_only_candidates": []
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "tool": "assess_delivery_risk",
+  "decision": "on_stated_dates",
+  "human_review_required": false,
+  "approval_or_clearance": false,
+  "rationale": "Expediting the MCC moves handoff from week 48 to week 46, after which the VFD controls; effect is two weeks.",
+  "key_values": [
+    {
+      "path": "baseline.handoff_week",
+      "expected": 48,
+      "unit": "project week",
+      "tolerance": 0
+    },
+    {
+      "path": "proposed.handoff_week",
+      "expected": 46,
+      "unit": "project week",
+      "tolerance": 0
+    },
+    {
+      "path": "proposed.milestone_week",
+      "expected": 49,
+      "unit": "project week",
+      "tolerance": 0
+    },
+    {
+      "path": "potential_recovery_weeks",
+      "expected": 2,
+      "unit": "weeks",
+      "tolerance": 0
+    },
+    {
+      "path": "proposed.lines_by_urgency[id=MCC].float_to_handoff_weeks",
+      "expected": 4,
+      "unit": "weeks",
+      "tolerance": 0
+    }
+  ],
+  "required_citations": [
+    {
+      "path": "proposed.lines_by_urgency[id=VFD].ready",
+      "document": "vfd.txt",
+      "page": 1,
+      "excerpt": null
+    },
+    {
+      "path": "post_handoff_weeks",
+      "document": "pull-plan.txt",
+      "page": 1,
+      "excerpt": null
+    }
+  ]
+}

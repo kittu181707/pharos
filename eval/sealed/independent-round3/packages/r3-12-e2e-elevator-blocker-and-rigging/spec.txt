@@ -1,0 +1,6 @@
+BUYER SPECIFICATION - SUBSTATION TRANSFORMER T-3
+Rated capacity: 2000 kVA
+Primary voltage: 13800 V
+Secondary voltage: 480Y/277 V
+Impedance: 5.75 %
+Maximum heat loss: 18 kW

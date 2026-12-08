@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections import deque
-from typing import Annotated
+from typing import Annotated, ClassVar
 
 from pydantic import BaseModel, Field
 
@@ -30,6 +30,8 @@ class StagePlan(ReviewedOutput):
     completion_driver_ids: list[str]
     critical_stage_ids: list[str]
     stages: list[StageForecast]
+    review_owner: ClassVar[str] = "project_planner"
+
 
 
 @measured
