@@ -266,7 +266,7 @@ def score(expected, result, inputs, folder):
             actual /= 1000
             actual_unit = "kV"
         unit_matches = actual_unit is MISSING or actual is None or actual_unit in {
-            check["unit"], {"%Z": "%", "?C rise": "?C", "kV line-to-line": "kV"}.get(check["unit"], check["unit"])
+            check["unit"], {"%Z": "%", "°C rise": "°C", "kV line-to-line": "kV"}.get(check["unit"], check["unit"])
         }
         if not unit_matches or not equal_value(actual, check["expected"], check["tolerance"]):
             value_misses.append(dict(check, actual="<absent>" if actual is MISSING else actual,
@@ -354,7 +354,9 @@ def main():
     if verify_manifest() != manifest_sha256:
         raise SystemExit("Manifest changed during replay.")
     write_report(manifest_sha256, cases)
+    # A failed required check is a failed run, so CI and scripts can see it.
+    return 1 if any(case["outcome"] != "pass" for case in cases) else 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
