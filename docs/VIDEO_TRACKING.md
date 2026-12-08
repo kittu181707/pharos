@@ -23,7 +23,7 @@ export PHAROS_LOCAL_OBJECT_MODEL="$(pwd)/models/vision/efficientdet_lite0.tflite
 export PHAROS_LOCAL_POSE_MODEL="$(pwd)/models/vision/pose_landmarker_lite.task"
 ```
 
-## Measured Performance
+## Archived Performance
 
 Measured on **Intel Core i7-1355U, 16 GB RAM, CPU-only (no GPU)** on a 10-second `640x480` MP4 sampled at `2.0 fps` (`20` frames, `cv2` decode + `vision_tracking` + `findings`):
 
@@ -37,7 +37,7 @@ Measured on **Intel Core i7-1355U, 16 GB RAM, CPU-only (no GPU)** on a 10-second
 - **Rigging availability** requires `context.required_capacity_kg` and `context.lift_plan_evidence`. The evidence identifies the clip's `track_id`, confirmed `equipment_id`, `equipment_id_source`, `lift_plan_source`, `confirmed_by`, `planned_capacity_kg`, and `ready: true`. A plan must meet the required capacity.
 - **Human handoff** covers capacity and readiness on rigging sightings, delivery identity on equipment sightings, and actual work-zone separation on 2D proximity cues.
 
-## Real job-site footage
+## Archived real job-site footage
 
 Three Creative Commons clips from Wikimedia Commons were downloaded to `D:\early-access\site_videos\`, verified by SHA-256 (`eval/video_sources.json`, reproducible via `scripts/fetch_eval_videos.py`), and processed end-to-end at `2.0 fps` with `efficientdet-lite0-int8-v1` + `pose-landmarker-lite-float16-v1` on **Intel Core i7-1355U, 16 GB RAM, CPU-only** (`eval/results/video_tracking_real.json`):
 

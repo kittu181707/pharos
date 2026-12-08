@@ -1,6 +1,20 @@
 # Pharos specialist jobs
 
-Pharos is one product with 21 callable tools on the default stdio profile, 25 over HTTP, and 18 on authenticated HTTP; the separately provisioned media profile adds `ingest_jobsite_media` to each (22, 26 and 19 respectively where enabled). The generated per-profile lists are in [`TOOL_REGISTRY.json`](TOOL_REGISTRY.json). Each tool can be called alone over MCP or HTTP, returns structured JSON, and uses the same evidence contract. A job is not a prompt wrapper: every result is deterministic, source-pinned, and explicit about what it did not assess.
+The registry counts below were measured at this commit by listing every tool in each configuration from the [registry exporter](../scripts/export_tool_registry.py). The generated names and counts match [TOOL_REGISTRY.json](TOOL_REGISTRY.json). Each tool returns structured JSON with review information.
+
+| Exported profile | Tools registered |
+| --- | ---: |
+| Default stdio | 21 |
+| Standard HTTP | 25 |
+| Authenticated HTTP baseline | 18 |
+| Extended stdio | 25 |
+| Default stdio with native media | 22 |
+| Extended stdio with native media | 26 |
+| Authenticated HTTP baseline with native media | 19 |
+| Authenticated HTTP specialists | 24 |
+| Authenticated HTTP specialists with native media | 25 |
+
+Measured at this commit in [pharos.api](../pharos/api.py) and [schemas/](../schemas/), there are 63 top-level `APIRoute` registrations, including 60 under `/api` across 53 unique paths. The included router adds 7 more `/api` registrations on distinct paths. Across both levels there are 70 registrations overall and 67 under `/api` across 60 unique paths. OpenAPI publishes 62 path-method pairs across those 60 API paths. The repository contains 33 matching `schemas/*.schema.json` files.
 
 ## Shared contract
 
@@ -15,11 +29,11 @@ Successful procurement and planning outputs use the shared review envelope; medi
 
 Every document value also carries document, revision, page and a verbatim quote checked against the page. A page that cannot be read is `could_not_read`, never `not_stated`. A missing value becomes a question, never a guess. No tool approves engineering, awards a contract, verifies a signature, or invents a vendor, product, model, price or date.
 
-**Models, cost and runtime.** The default path is deterministic: zero model calls and **$0 model API fees**. Optional local-model proposals are used only to suggest evidence for human review, and every proposed quote must verify verbatim. Each response reports `meta.latency_ms`, `meta.model_calls`, `meta.models_used`, `meta.tokens`, `meta.cost_usd` and `meta.guardrail_log` for that call. Measured wall time was **15.6 ms median / 23.8 ms p95** across 20 fresh cases on the benchmark laptop, excluding MCP transport. The 50-page public-spec probe took about 4.1 s. Local compute is not priced as an API fee.
+**Models, cost and runtime.** The default path is deterministic: zero model calls and **$0 model API fees**. Optional local-model proposals are used only to suggest evidence for human review, and every proposed quote must verify verbatim. Each response reports `meta.latency_ms`, `meta.model_calls`, `meta.models_used`, `meta.tokens`, `meta.cost_usd` and `meta.guardrail_log` for that call. In the archived bundled-package timing, wall time was **15.6 ms median / 23.8 ms p95** across 20 fresh cases on the benchmark laptop, excluding MCP transport. The 50-page public-spec probe took about 4.1 s. Local compute is not priced as an API fee.
 
 ## Confidence and handoff contract
 
-Every tool result in every profile (default stdio, HTTP, authenticated HTTP, the opt-in specialist profile) and every matching `/api/tools/*` route exposes the same two things at top level: `confidence` and `review`. The contract is checked by `tests/test_confidence_handoff_contract.py`, which enumerates the tools from the live server for all nine exported profiles (21 to 26 tools each; 26 distinct tools overall), calls each with a valid fixture, a thin input and an empty input, and fails if the envelope is missing.
+Every tool result in every profile (default stdio, HTTP, authenticated HTTP, the opt-in specialist profile) and every matching `/api/tools/*` route exposes the same two things at top level: `confidence` and `review`. The contract is checked by `tests/test_confidence_handoff_contract.py`, which enumerates the tools from the live server for all nine exported profiles (18 to 26 tools each as measured at this commit, with 26 distinct tools overall), calls each with a valid fixture, a thin input and an empty input, and fails if the envelope is missing.
 
 | Field | Meaning |
 |---|---|

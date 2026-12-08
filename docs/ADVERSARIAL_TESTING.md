@@ -16,7 +16,7 @@ The suite calls the default Pharos MCP server through an in-memory MCP client se
 | Unit conversions | Equal and undersized MVA offers are checked against kVA. Equal and too-wide inch dimensions are checked against mm. Equal and longer durations in days are compared with weeks. | 6 passed | 6 passed |
 | Purchase recommendation evidence | A sample produces a switch recommendation. Every complying requirement in the decision has verified buyer and supplier quotes matched verbatim to the named input files. | Pass | Pass |
 
-The suite passed **39 of 39 cases**, including all 17 MCP cases, all 17 FastAPI cases and all five direct guard tests. Every invalid-input case produced a coded tool error or an HTTP 4xx response. The purchase recommendation check requires an actual switch and verifies the cited text against the supplied documents.
+The archived run passed **39 of 39 cases**, including all 17 MCP cases, all 17 FastAPI cases and all five direct guard tests. Every invalid-input case produced a coded tool error or an HTTP 4xx response. The purchase recommendation check requires an actual switch and verifies the cited text against the supplied documents.
 
 ## Input guards
 

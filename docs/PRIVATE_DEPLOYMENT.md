@@ -41,7 +41,7 @@ The Compose scripts start an unauthenticated loopback MCP endpoint. Set the foll
 uv run --locked pharos-mcp --http --authenticated --specialists --host 127.0.0.1 --port 8808
 ```
 
-Clients send `Authorization: Bearer <principal-key>`. The authenticated baseline serves 18 tools and the offline specialist profile serves 24, or 25 with the native media opt-in. Each principal sees and can call the tools granted to their key. The profile accepts inline public vendor recordings and returns `unavailable_offline` when no recording is supplied. Live award and sanctions requests return `UNAVAILABLE_OFFLINE`. Submit transcripts or photo OCR text to `ingest_site_media`, or opt in to bounded inline native media uploads for locally configured backends. Path-based video tracking is confined to the standard local profiles. For deployment-level egress controls, launch the authenticated service on an isolated network. [Generated tool registry](TOOL_REGISTRY.json)
+Clients send `Authorization: Bearer <principal-key>`. Measured at this commit, the authenticated baseline registers 18 tools (19 with native media) and the offline specialist profile registers 24 (25 with native media). Each principal sees and can call the tools granted to their key. The profile accepts inline public vendor recordings and returns `unavailable_offline` when no recording is supplied. Live award and sanctions requests return `UNAVAILABLE_OFFLINE`. Submit transcripts or photo OCR text to `ingest_site_media`, or opt in to bounded inline native media uploads for locally configured backends. Path-based video tracking is confined to the standard local profiles. For deployment-level egress controls, launch the authenticated service on an isolated network. [Generated tool registry](TOOL_REGISTRY.json)
 
 ## Verify offline
 
@@ -51,7 +51,7 @@ make verify-offline        # uv run --locked python scripts/verify_offline.py
 
 `scripts/verify_offline.py` removes cloud keys from the environment, runs inside a fresh network namespace (`unshare --net`; a socket guard is the fallback and is labeled weaker), and checks that outbound DNS and TCP fail, that every labeled check on the bundled sample packages passes, that the MCP suite passes over stdio, and that `check_airgap_readiness` reports READY. It exits non-zero on any failure. `check_airgap_readiness` is ready only when offline mode is on, no cloud key is present, the provider is rules-only or `local`, and `PHAROS_EGRESS_BLOCKED=1` attests the isolation; the environment alone never proves an air gap, which is why the verifier probes the network itself.
 
-The archived network-namespace run of `scripts/verify_offline.py` blocked the egress probe, passed 180 field checks and 30 decision checks on five bundled packages with zero model calls, and passed 38 MCP calls over stdio. Readiness was READY. In a separate entry point, the independent audit reproduced the scoreboard replay of 41 stdio contract calls across 21 tools. [Evaluation](EVALUATION.md)
+The archived network-namespace verifier blocked the egress probe, passed 180/180 field checks and 30/30 decision checks on five bundled packages with zero model calls, and reported READY. The default-stdio scoreboard result measured at this commit is reported under Evaluation. [Evaluation](EVALUATION.md)
 
 ## Hardware
 
@@ -65,9 +65,9 @@ The archived network-namespace run of `scripts/verify_offline.py` blocked the eg
 
 Planning guide (model profiles in `pharos/offline_kit.py`; sizes below the measured rows are not benchmarked): rules-only needs no model and runs in about 60 MB of process memory. Qwen2.5 0.5B, 1.5B and 3B ran on the CPU-only machine above. Larger profiles in the catalogue need a GPU and were not run.
 
-## Measured accuracy and latency
+## Archived accuracy and latency
 
-Same code, same inputs, four arms. Bundled sample packages: `dev` (3 packages) and `milestone` (2). Labeled checks: Track 03 public-record set, 9 scenarios / 50 items. Each arm ran each package three times (five for rules-only) with the review cache disabled, so every repetition asks the model again. A hosted-model comparison was not possible without cloud keys and was not run: the reference is the deterministic path.
+Same code, same inputs, four arms. Bundled sample packages: `dev` (3 packages) and `milestone` (2). Labeled checks: Track 03 public-record set, 9 scenarios / 50 items. Each arm ran each package three times (five for rules-only) with the review cache disabled, so every repetition asks the model again. For this archived run, the comparison arm was deterministic rules. The separate paired comparison below used Claude Code CLI.
 
 | Arm | Sample-package checks (fields / findings / decisions) | Track 03 items | Median per package | p95 per package | Model calls (all runs) | Tokens in / out | Peak RAM (model server) | Fees |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -86,7 +86,7 @@ How to read it:
 
 Reproduce the rules-only rows with `make eval-dev eval-milestone` and `pharos-blind` on the Track 03 set ([evaluation](EVALUATION.md)); the model arms set `PHAROS_LLM_PROVIDER=local`, `PHAROS_LLM_MODEL` and `PHAROS_LOCAL_MODEL_URL` before the same commands.
 
-### Deployment rehearsal on December 8, 2026
+### Archived deployment rehearsal on December 8, 2026
 
 On Windows with Docker Desktop engine 29.9.2, `scripts/deploy_private.ps1`
 started the private workbench, Streamable HTTP MCP, loopback gateway and local
@@ -103,7 +103,7 @@ configuration on deployment and uses Docker DNS for upstream addresses.
 
 ### Paired hosted comparison
 
-Measured on December 8, 2026 with `eval/local_model_benchmark.py --label track03-local-vs-claude --sets samples,track03 --local-provider ollama --local-model qwen2.5:0.5b --hosted`. The report is `eval/results/local_model_benchmark-track03-local-vs-claude.json`.
+Archived comparison recorded on December 8, 2026 with `eval/local_model_benchmark.py --label track03-local-vs-claude --sets samples,track03 --local-provider ollama --local-model qwen2.5:0.5b --hosted`. The report is `eval/results/local_model_benchmark-track03-local-vs-claude.json`.
 
 - Hardware (from the report): 13th Gen Intel Core i7-1355U, 12 logical CPUs, 15.72 GB RAM, no discrete GPU, Windows 11. The local model ran on CPU through Ollama (about 470 MB resident).
 - Arms: deterministic rules only; rules plus local `qwen2.5:0.5b`; rules plus hosted "Claude Sonnet via Claude Code CLI". No cloud API key was available, so the hosted arm used the operator's Claude subscription through the installed `claude` CLI behind `eval/claude_cli_openai_shim.py` (an evaluation adapter, not a product dependency; each call is logged by prompt hash, not content). Only the public-record and synthetic sample sets were sent.

@@ -104,14 +104,14 @@ Source for each: the `se.com` product URL above, retrieved 2026-12-07. The hones
 
 ## Coverage benchmark
 
-`eval/vendor_discovery_coverage.py` measures widened public discovery across 8 equipment and subcontractor needs against a team-built, non-exhaustive reference list frozen in `eval/vendor_discovery_reference/MANIFEST.json` (`eval/results/vendor_discovery_coverage.json`, offline recorded fixtures):
+`eval/vendor_discovery_coverage.py` measures widened public discovery across 8 equipment and subcontractor needs against a team-built, non-exhaustive reference list frozen in `eval/vendor_discovery_reference/MANIFEST.json` using offline recorded fixtures. The table reports the scoreboard replay measured at this commit. [Current scoreboard](EVALUATION.md#scoreboard-measured-at-this-commit) · [Archived vendor report](../eval/results/vendor_discovery_coverage.json)
 
 | Metric | Measured result |
 | --- | --- |
-| Needs evaluated | 8 (`transformer`, `switchgear`, `generator`, `UPS`, `busway`, `cable tray`, `electrical subcontractor`) |
+| Needs evaluated | 8 equipment and subcontractor needs across 7 categories |
 | Leads returned / verified real | **155 / 155** (**0** invented) |
-| Mean recall vs. team-built reference list | **0.308** (range 0.000–0.600) |
-| Median confidence / needing human | **0.40** / **100%** |
+| Mean recall vs. team-built reference list | **0.308** across 8 needs |
+| Median confidence | **0.40** across 155 leads |
 | Product equivalents coverage (`eval/product_discovery_coverage.py`, 10 needs across 4 classes) | **18 / 18** expected equivalents found (**100%** recall, **0** false matches across 90 candidates) |
 
 ## Tests
